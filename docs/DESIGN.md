@@ -46,11 +46,10 @@ the effects.
 ## 2. Entity #1: Weeping Angel
 
 ### Spawn points
-- Vanilla's female angel statues on the map are the Angels' spawn points.
-  Candidate tile: `location_entertainment_gallery_02_52` ("Female Statue", stone, picked up with a
-  hammer). **Not yet confirmed**: the owner checks the tile name in-game in debug mode.
-- Every statue of that tile is an Angel. More can't be added except by placing a carried statue
-  (below).
+- Vanilla's **Angelic Gravestone** statues on the map are the Angels (confirmed in-game by the owner,
+  2026-12-19). One tile per facing: `location_community_cemetary_01_11` (S), `_12` (E), `_13` (N),
+  `_14` (W). Note the game's spelling "cemet**a**ry". Moveable, picked up with a **shovel**, weight 400.
+- The Angel belongs to the statue, not to the spot: wherever a statue stands is its home.
 
 ### Waking
 - The statue wakes as soon as it is inside any player's vision (the game's own view cone and line of
@@ -58,18 +57,30 @@ the effects.
 - **No cooldown**: there are few spawn points, so it can wake again the moment someone else sees it.
 
 ### Hunting
-- It always hunts the **closest player**, chosen again on every brain tick.
+- On waking, the **SCREAM** cue plays, then a **30-second grace period**: it doesn't move at all.
+- After that it always hunts the **closest player**, chosen again on every brain tick, at a
+  **walking pace**.
 - **Frozen while seen**: if any player can see its square, it doesn't move (it holds its pose). When
   no one sees it, it moves toward its target.
+- Every **5 tiles** it moves: the **LOST SOUL** or **DUEL** cue (picked at random).
+- When it gets **within 5 tiles** of its target: the **SINISTER CHORD** cue (once each time it
+  closes in; again only after it has been farther than 5 tiles).
 - **Can't be killed**: all damage is cancelled.
 
 ### The grab
-- When it reaches its target, the player is teleported to a **random dry spot anywhere on the map**
-  (never water). It can be the middle of nowhere; that's the risk.
+Sequence on the caught player's screen:
+1. A screen glitch effect, turning into **full static**.
+2. Static holds for **5 seconds**. Behind it, **electronic glitch 1-4** and **jumpscare roar 1-4**
+   play in a random loop. The teleport happens here, hidden.
+3. The player appears **prone** at the new spot; the sounds fade out slowly.
+
+Rules:
+- Destination: a **random dry spot anywhere on the map** (never water). It can be the middle of
+  nowhere; that's the risk.
 - Hunger and thirst are set to **very hungry** and **very thirsty**.
 - **Arrival protection**: zombies ignore the player while they stand still after landing. Once they
-  move, protection lasts **5 more seconds**, then ends. Mirror how vanilla login protection works.
-- The Angel then returns to its spawn point as a statue, asleep.
+  move, protection lasts **5 more seconds**, then ends.
+- The Angel then returns to its home as a statue, asleep.
 
 ### Mirror trap
 - Mirrors on **all 4 sides** (north, east, south and west neighbouring squares) freeze it, using any of
@@ -78,14 +89,21 @@ the effects.
 
 ### The statue as an object
 - **Can't be destroyed** (no sledgehammer, no disassemble).
-- **Can be picked up** (vanilla hammer pick-up). Placing it anywhere else wakes it at once, since the
-  player who places it is looking at it. That spot becomes its new home (the spawn point moves with it).
+- **Can be picked up** (vanilla shovel pick-up). Placing it anywhere else wakes it at once, since the
+  player who places it is looking at it. That spot becomes its new home; it never returns to the old one.
 
-### Sound
-- A looping ominous sound plus faint, faded screams. Both get louder as the Angel gets closer to the
-  listening player.
-- Prefer vanilla horror or danger music if it can be called by name (vanilla music sits inside FMOD
-  banks; to check). Otherwise add royalty-free or public-domain sounds.
+### Sound (replaces the earlier "ominous loop" idea, 2026-12-19)
+Jumpscare sound effects, no vanilla music. Cues: SCREAM (wake), LOST SOUL / DUEL (every 5 tiles moved),
+SINISTER CHORD (within 5 tiles), electronic glitch 1-4 + jumpscare roar 1-4 (the grab).
+
+| Cue | Source | Licence |
+|---|---|---|
+| SCREAM, LOST SOUL, DUEL, SINISTER CHORD | 99Sounds "Jumpscare Sound Effects" by Alessandro Alcinesio (HAL9K), https://99sounds.org/?p=182 | Royalty-free, game development allowed, credit optional; the files must not be redistributed on their own. Shipping them inside the mod is fine. |
+| Electronic glitch 1-4, jumpscare roar 1-4 | "40 FREE Jumpscare Sound Effects" (YouTube, URL needed) | **Unknown: check the video description before shipping.** |
+
+Owner's local rips: `content/Sound FX/` (git-ignored, never committed). Prefer the original 24-bit WAVs from
+the 99Sounds download over cutting the YouTube rip. Ship as `.ogg` in `common/media/sound/` with a sound
+script, played through an emitter with live volume (same as FMG-RNGesus `FX.lua`).
 
 ### Name and rights
 Called "Weeping Angels" (owner's choice, 2026-12-19). The name belongs to the BBC (Doctor Who); a rights
@@ -96,9 +114,25 @@ The awake Angel must match the statue: a stone-textured 3D model (wings, hood, r
 poses (Blender, approved by the owner in the live Blender). The code is built and tested first with a
 placeholder look. Ask the owner before making any art.
 
-## 3. Open questions / to verify
-- Statue tile name (owner, in-game debug).
-- How vanilla login protection makes zombies ignore a player, and whether Lua can use it.
-- Which vanilla horror/danger music events can be played by name.
-- How Bandits applies its zombie skins and keeps them in sync in multiplayer (reuse what works).
-- A safe way to pick a random dry square on a map that isn't loaded where the player lands.
+## 3. Exploration findings (RM-1, 2026-12-19)
+Reference mod: **Project A-Life** (Workshop 3803984183, v1.5.6), which runs on the TD server.
+
+| Need | How | Proven by |
+|---|---|---|
+| Freeze the zombie and drive it ourselves | `zombie:setUseless(true)` switches its own AI off; `getPathFindBehavior2():pathToLocationF(x, y, z)` walks it | A-Life `server/.../Movement/ALifeMovement.lua`, server side |
+| Know who sees the Angel | `square:isCanSee(playerIndex)` (vision cone + line of sight). **Only works on each player's own game**: the server always gets false. Each client reports "I see Angel N" to the server | A-Life `ALifeSpawnFairness.lua` (`localSeen` returns false on the server) |
+| Can't be killed | `setAvoidDamage(true)` on the zombie | A-Life `ALifeAIFence.lua` |
+| Teleport a player | `player:teleportTo(x + 0.5, y + 0.5, z)` from the server; first clear queued actions and pathing, skip while climbing; recentre after the move (teleportTo floors x/y); the client fades the screen meanwhile | A-Life kidnap `server/.../Kidnap/ALifePlayerKidnap.lua` (`K.move`, `K.stopActions`, `K.climbing`) |
+| Arrival protection | `player:setZombiesDontAttack(true)`; IsoZombie reads this flag. No separate vanilla "login protection" turned up in the code. A-Life's ending scene also uses ghost / invisible / god flags, saving and restoring the old values | A-Life `ALifeHordeRelations.lua`, `ALifeEndingWorld.lua` |
+| Prone on landing | Game has `setBumpType`, `setFallOnFront`, `setOnFloor`; vanilla Lua only uses `setBumpType("stagger")` | **To test** |
+| Random dry spot | The server can't check water where nothing is loaded. Plan: pick random coordinates inside the map, move the player during the 5 s static, let the area load, check the square (not water, floor, free); retry under the static; fall back to the game's `teleportToClosestSpawnPoint` | **To test** |
+| Custom sounds with live volume | `.ogg` + sound script in `common/media/`, `emitter:playSoundImpl` + `setVolume` | FMG-RNGesus `FX.lua` |
+
+Still open:
+- Does `setZombiesDontAttack` stop zombies *noticing* the player, or only attacking? If they still crowd
+  round, add invisible-to-zombies for the protection window. Test.
+- Zombie ownership in multiplayer: a zombie's AI usually runs on a nearby player's game. A-Life drives its
+  zombies from the server and it works on TD; confirm the Angel keeps still while frozen on a dedicated server.
+- A-Life NPCs treat every zombie as an enemy, so they will shoot the Angel (no effect, wasted ammo).
+  Check A-Life leaves zombies it didn't spawn alone (it tags its own with mod data `ProjectALifeSpawnedAtMs`).
+- Licence and timestamps of the second sound file.

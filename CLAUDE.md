@@ -13,11 +13,17 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-19: Entities are reskinned zombies, Lua only. Why: ships through the Workshop, MP sync comes free, survives game updates. Rejected: a new Java character class via ZombieBuddy (every player and the server install it, sync rebuilt by hand, breaks on updates).
 - 2026-12-19: Mod name "FMG Things in the Dark", a collection of horror entities. Rejected: FMG Bestiary of Dread, FMG Cabinet of Horrors, FMG Nightmare Archive.
 - 2026-12-19: Real name "Weeping Angels". Why: owner's choice; BBC rights risk accepted.
-- 2026-12-19: Angel spawn points are vanilla's female angel statues already on the map.
+- 2026-12-19: Angel spawn points are vanilla's female angel statues already on the map. (replaced 2026-12-19)
+- 2026-12-19: The Angels are vanilla's Angelic Gravestone tiles, location_community_cemetary_01_11 to _14 (one per facing). Why: owner checked in-game. Rejected: location_entertainment_gallery_02_52 (Female Statue).
+- 2026-12-19: The Angel belongs to the statue, not the spot; wherever the statue stands is home, it never goes back to an old spot.
+- 2026-12-19: Reference mod is Project A-Life (runs on TD), not Bandits.
+- 2026-12-19: Wake plays SCREAM, then 30 s before it moves; walks at walking pace; LOST SOUL / DUEL every 5 tiles moved; SINISTER CHORD within 5 tiles.
+- 2026-12-19: Grab: screen glitch into static for 5 s with glitch 1-4 + roar 1-4 in a random loop, player lands prone, sounds fade out.
 - 2026-12-19: Angel wakes when any player sees it, always hunts the closest player, moves only while no one sees it, can't be killed.
 - 2026-12-19: Grab teleports to a random dry spot anywhere on the map, sets very hungry + very thirsty; zombies ignore the player while standing still, then for 5 s after they move. Angel returns to its statue spot.
 - 2026-12-19: No wake cooldown. Why: few spawn points.
 - 2026-12-19: Mirror trap needs mirrors on all 4 sides; it stays frozen as long as all 4 stay in place.
 - 2026-12-19: Statue can't be destroyed but can be picked up; placing it elsewhere wakes it at once and moves its home there.
-- 2026-12-19: Sound: ominous loop + faint screams, louder as it nears; prefer vanilla horror music if usable.
+- 2026-12-19: Sound: ominous loop + faint screams, louder as it nears; prefer vanilla horror music if usable. (replaced 2026-12-19)
+- 2026-12-19: Sound is jumpscare FX (99Sounds pack + a second free pack), no vanilla music. Raw files stay in content/ (git-ignored).
 - 2026-12-19: Repo is private.

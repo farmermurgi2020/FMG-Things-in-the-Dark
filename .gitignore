@@ -15,3 +15,6 @@ __pycache__/
 
 # Blender working scenes and their backups
 *.blend1
+
+# Owner-supplied raw source audio and art (licences forbid shipping them on their own)
+content/
