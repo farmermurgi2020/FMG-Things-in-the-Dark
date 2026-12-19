@@ -25,5 +25,6 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-19: Mirror trap needs mirrors on all 4 sides; it stays frozen as long as all 4 stay in place.
 - 2026-12-19: Statue can't be destroyed but can be picked up; placing it elsewhere wakes it at once and moves its home there.
 - 2026-12-19: Sound: ominous loop + faint screams, louder as it nears; prefer vanilla horror music if usable. (replaced 2026-12-19)
+- 2026-12-19: The Angel is the sound source; every nearby player hears its cues, not only the hunted player. LOST SOUL / DUEL picked at random; SINISTER CHORD every time it closes within 5 tiles.
 - 2026-12-19: Sound is jumpscare FX (99Sounds pack + a second free pack), no vanilla music. Raw files stay in content/ (git-ignored).
 - 2026-12-19: Repo is private.

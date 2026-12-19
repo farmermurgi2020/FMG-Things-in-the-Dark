@@ -63,8 +63,8 @@ the effects.
 - **Frozen while seen**: if any player can see its square, it doesn't move (it holds its pose). When
   no one sees it, it moves toward its target.
 - Every **5 tiles** it moves: the **LOST SOUL** or **DUEL** cue (picked at random).
-- When it gets **within 5 tiles** of its target: the **SINISTER CHORD** cue (once each time it
-  closes in; again only after it has been farther than 5 tiles).
+- When it gets **within 5 tiles** of its target: the **SINISTER CHORD** cue, every time it closes in
+  (it plays again after the Angel has been farther than 5 tiles and comes back).
 - **Can't be killed**: all damage is cancelled.
 
 ### The grab
@@ -99,7 +99,12 @@ SINISTER CHORD (within 5 tiles), electronic glitch 1-4 + jumpscare roar 1-4 (the
 | Cue | Source | Licence |
 |---|---|---|
 | SCREAM, LOST SOUL, DUEL, SINISTER CHORD | 99Sounds "Jumpscare Sound Effects" by Alessandro Alcinesio (HAL9K), https://99sounds.org/?p=182 | Royalty-free, game development allowed, credit optional; the files must not be redistributed on their own. Shipping them inside the mod is fine. |
-| Electronic glitch 1-4, jumpscare roar 1-4 | "40 FREE Jumpscare Sound Effects" (YouTube, URL needed) | **Unknown: check the video description before shipping.** |
+| Electronic glitch 1-4, jumpscare roar 1-4 | "40 FREE Jumpscare Sound Effects" by Basic Sound Effects (YouTube, 2025-11-27), https://www.youtube.com/watch?v=XQoOOOKsfe4. Glitch 1-4 at 0:13 / 0:16 / 0:19 / 0:22, roar 1-4 at 0:25 / 0:28 / 0:30 / 0:33 | **Informal only**: "You are FREE TO USE this sound effect unless you are a 'sound effect creator' like me...". No written licence, original source unknown. Get written permission or swap for CC0 sounds before shipping. |
+
+**Who hears what**: the Angel is the sound source. Wake, 5-tile and within-5-tiles cues play at the Angel's
+position and **every nearby player** hears them. The grab sounds play only on the caught player's game.
+
+Test clips (local only): `content/cuts/tid_angel_*.ogg`, `tid_grab_*.ogg`, cut from the owner's rips.
 
 Owner's local rips: `content/Sound FX/` (git-ignored, never committed). Prefer the original 24-bit WAVs from
 the 99Sounds download over cutting the YouTube rip. Ship as `.ogg` in `common/media/sound/` with a sound
