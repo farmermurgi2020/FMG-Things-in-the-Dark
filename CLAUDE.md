@@ -28,3 +28,5 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-19: The Angel is the sound source; every nearby player hears its cues, not only the hunted player. LOST SOUL / DUEL picked at random; SINISTER CHORD every time it closes within 5 tiles.
 - 2026-12-19: Sound is jumpscare FX (99Sounds pack + a second free pack), no vanilla music. Raw files stay in content/ (git-ignored).
 - 2026-12-19: Repo is private.
+- 2026-12-19: Use the "40 FREE Jumpscare Sound Effects" glitch/roar clips as they are. Why: owner's call on the channel's "free to use" line. Rejected: swapping for CC0 sounds, asking the channel first.
+- 2026-12-19: Looks: empty pedestal at home while awake; Angel statue tile when seen; Menacing Angel statue tile when seen within 5 tiles; zombie only while unseen. The three new tiles are picked up with a hammer. Needs models A1-A3 (docs/BUILD-PLAN.md).
