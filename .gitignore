@@ -1,0 +1,17 @@
+# OS / editor
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+
+# Scratch
+*.tmp
+*.bak
+*.log
+
+# Python bytecode caches (Blender add-ons)
+__pycache__/
+*.pyc
+
+# Blender working scenes and their backups
+*.blend1
