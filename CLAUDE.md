@@ -5,8 +5,8 @@ Design: [docs/DESIGN.md](docs/DESIGN.md). Roadmap: [ROADMAP.md](ROADMAP.md).
 Follow the `pz-b42-modding` skill for conventions and workflow.
 
 - Mod ID: `FMGThingsInTheDark` (prefix for globals, ModData keys, network module). Workshop ID: not uploaded yet.
-- Layout (once code starts): `FMGThingsInTheDark/` mod folder (mod.info, 42/media/lua/{shared,client,server}), `docs/`.
-- Tested build: none yet.
+- Layout: `FMGThingsInTheDark/` mod folder (mod.info, 42/media/lua/{shared,client,server}, common/media/{sound,scripts}), `docs/` (DESIGN, BUILD-PLAN, TEST-PLAN), `tools/ship.sh` (check JSON, commit + push with a message, mirror to Zomboid\mods), `content/` (owner's raw files, git-ignored).
+- Tested build: none yet (batch 1 written for 42.23).
 - Repo: private, commits with the GitHub noreply address.
 
 ## Decisions
@@ -28,5 +28,9 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-19: The Angel is the sound source; every nearby player hears its cues, not only the hunted player. LOST SOUL / DUEL picked at random; SINISTER CHORD every time it closes within 5 tiles.
 - 2026-12-19: Sound is jumpscare FX (99Sounds pack + a second free pack), no vanilla music. Raw files stay in content/ (git-ignored).
 - 2026-12-19: Repo is private.
+- 2026-12-19: Hammer pick-up for the pedestal and statues. (replaced 2026-12-19)
+- 2026-12-19: First sight starts the 30 s countdown with the gravestone whole; separation happens the next moment nobody sees it after that. Once separated, neither pedestal nor statue can be picked up or destroyed; only the whole gravestone can be picked up (shovel), never destroyed.
+- 2026-12-19: Menacing look is chosen only when it turns back into a statue after moving unseen within 5 tiles; watching it while walking closer never changes it.
+- 2026-12-19: Mirrors trap it at any stage, the whole gravestone included.
 - 2026-12-19: Use the "40 FREE Jumpscare Sound Effects" glitch/roar clips as they are. Why: owner's call on the channel's "free to use" line. Rejected: swapping for CC0 sounds, asking the channel first.
 - 2026-12-19: Looks: empty pedestal at home while awake; Angel statue tile when seen; Menacing Angel statue tile when seen within 5 tiles; zombie only while unseen. The three new tiles are picked up with a hammer. Needs models A1-A3 (docs/BUILD-PLAN.md).

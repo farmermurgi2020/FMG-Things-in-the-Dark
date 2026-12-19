@@ -1,0 +1,137 @@
+-- FMG Things in the Dark: the Angel's grab (server side; also runs in single player).
+-- Mirrors Project A-Life's kidnap move (ALifePlayerKidnap.lua K.move / K.stopActions / K.climbing):
+-- the client shows glitch -> static, the server teleports under it to a random map square, the client
+-- checks the landing (dry, floor, free) and asks for another spot if it's bad.
+if isClient() then return end
+
+local T = FMGThingsInTheDark
+T.Server = T.Server or {}
+local S = T.Server
+local G = {}
+S.Grab = G
+
+G.active = {}          -- playerKey -> { phase, startMs, sentMs, tries, x, y }
+G.protected = {}       -- playerKey -> true while zombies ignore them after landing
+G.TELEPORT_AFTER_MS = 800
+G.ANSWER_TIMEOUT_MS = 8000
+G.MAX_TRIES = 10
+
+function G.busy(key)
+    return G.active[key] ~= nil or G.protected[key] ~= nil
+end
+
+local function inState(player, state)
+    return state ~= nil and state.instance ~= nil and player:isCurrentState(state.instance())
+end
+
+-- a climb writes the position when it ends, so never move a climbing player
+local function climbing(player)
+    return inState(player, ClimbThroughWindowState) or inState(player, ClimbOverFenceState)
+        or inState(player, ClimbOverWallState) or inState(player, ClimbState) or inState(player, ClimbDownState)
+end
+
+local function stopActions(player)
+    pcall(function() ISTimedActionQueue.clear(player) end)
+    pcall(function()
+        local finder = player:getPathFindBehavior2()
+        if finder then finder:cancel() end
+        player:setPath2(nil)
+    end)
+end
+
+-- Random square that exists in the map data (water is checked by the client after it loads).
+local function pickSpot()
+    local grid = getWorld():getMetaGrid()
+    local minX, maxX = grid:getMinXCell(), grid:getMaxXCell()
+    local minY, maxY = grid:getMinYCell(), grid:getMaxYCell()
+    for _ = 1, 300 do
+        local cx = ZombRand(minX, maxX + 1)
+        local cy = ZombRand(minY, maxY + 1)
+        if grid:getCellData(cx, cy) ~= nil then
+            local x = cx * T.CELL + ZombRand(T.CELL)
+            local y = cy * T.CELL + ZombRand(T.CELL)
+            if grid:isValidSquare(x, y) then return x, y end
+        end
+    end
+    return nil
+end
+
+local function move(player, x, y, z)
+    local cx, cy = x + 0.5, y + 0.5
+    player:teleportTo(cx, cy, z)
+    -- teleportTo floors x and y: put the player back on the centre, off any wall line
+    pcall(function()
+        player:setX(cx)
+        player:setY(cy)
+        player:setLastX(cx)
+        player:setLastY(cy)
+    end)
+end
+
+function G.start(player, angel)
+    local key = T.playerKey(player)
+    if G.active[key] then return end
+    G.active[key] = { phase = "static", startMs = T.now(), tries = 0, angel = angel and angel.id }
+    stopActions(player)
+    T.toClient(player, "grabStart", {})
+    T.log("grab started for " .. key)
+end
+
+local function teleport(player, g)
+    if climbing(player) then return end
+    g.tries = g.tries + 1
+    local x, y = pickSpot()
+    if x == nil then
+        T.log("grab: no valid map square found; leaving " .. T.playerKey(player) .. " where they are")
+        x, y = math.floor(player:getX()), math.floor(player:getY())
+    end
+    stopActions(player)
+    move(player, x, y, 0)
+    player:setZombiesDontAttack(true)
+    T.raiseStat(player, CharacterStat.HUNGER, T.cfg("HungerLevel"))
+    T.raiseStat(player, CharacterStat.THIRST, T.cfg("ThirstLevel"))
+    g.phase, g.sentMs, g.x, g.y = "landing", T.now(), x, y
+    T.toClient(player, "grabLand", { x = x, y = y, z = 0, try = g.tries, last = g.tries >= G.MAX_TRIES })
+    T.log("grab: " .. T.playerKey(player) .. " sent to " .. x .. "," .. y .. " (try " .. g.tries .. ")")
+end
+
+function G.tick(now)
+    for key, g in pairs(G.active) do
+        local player = T.findPlayer(key)
+        if player == nil or player:isDead() then
+            G.active[key] = nil
+        elseif g.phase == "static" and now - g.startMs >= G.TELEPORT_AFTER_MS then
+            teleport(player, g)
+        elseif g.phase == "landing" and now - g.sentMs >= G.ANSWER_TIMEOUT_MS then
+            T.log("grab: no landing answer from " .. key .. "; trying another spot")
+            if g.tries >= G.MAX_TRIES then G.finish(player, key) else teleport(player, g) end
+        end
+    end
+end
+
+function G.finish(player, key)
+    G.active[key] = nil
+    G.protected[key] = true
+    T.log("grab: " .. key .. " landed; zombies ignore them until they have moved for " .. T.cfg("ProtectSeconds") .. " s")
+end
+
+-- Client's verdict on the landing square.
+function G.onResult(player, args)
+    local key = T.playerKey(player)
+    local g = G.active[key]
+    if g == nil or g.phase ~= "landing" or args.try ~= g.tries then return end
+    if args.ok == true or g.tries >= G.MAX_TRIES then
+        G.finish(player, key)
+    else
+        T.log("grab: landing at " .. tostring(g.x) .. "," .. tostring(g.y) .. " refused (" .. tostring(args.why) .. ")")
+        teleport(player, g)
+    end
+end
+
+function G.onProtectEnd(player)
+    local key = T.playerKey(player)
+    if not G.protected[key] then return end
+    G.protected[key] = nil
+    player:setZombiesDontAttack(false)
+    T.log("grab: protection ended for " .. key)
+end

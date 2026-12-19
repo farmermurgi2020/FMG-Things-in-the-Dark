@@ -57,9 +57,12 @@ the effects.
 - **No cooldown**: there are few spawn points, so it can wake again the moment someone else sees it.
 
 ### Hunting
-- On waking, the **SCREAM** cue plays, then a **30-second grace period**: it doesn't move at all.
-- After that it always hunts the **closest player**, chosen again on every brain tick, at a
-  **walking pace**.
+- On waking, the **SCREAM** cue plays, then a **30-second countdown**: the gravestone stays whole.
+- After the countdown, the next moment nobody sees it, the figure **separates** from its pedestal: the
+  home spot shows the **empty pedestal** and the Angel statue starts hunting.
+- It always hunts the **closest player**, chosen again on every brain tick, at a **walking pace**.
+- Its look is chosen only when it turns back into a statue after moving unseen: **menacing** if it is
+  then within 5 tiles of its target, calm otherwise. Walking up to a statue you watch never changes it.
 - **Frozen while seen**: if any player can see its square, it doesn't move (it holds its pose). When
   no one sees it, it moves toward its target.
 - Every **5 tiles** it moves: the **LOST SOUL** or **DUEL** cue (picked at random).
@@ -86,11 +89,15 @@ Rules:
 - Mirrors on **all 4 sides** (north, east, south and west neighbouring squares) freeze it, using any of
   vanilla's 5 movable mirrors (Small, SmallWide, Large, Tall, Wood).
 - It stays frozen **as long as all 4 mirrors stay in place**. Remove one and it's free.
+- Mirrors work at **any stage**, the whole gravestone included: a gravestone in a ring of mirrors never
+  wakes or separates (players can carry one there).
 
 ### The statue as an object
-- **Can't be destroyed** (no sledgehammer, no disassemble).
-- **Can be picked up** (vanilla shovel pick-up). Placing it anywhere else wakes it at once, since the
-  player who places it is looking at it. That spot becomes its new home; it never returns to the old one.
+- The **whole gravestone** can't be destroyed (no sledgehammer, no disassemble) but **can be picked up**
+  (vanilla shovel). Placing it anywhere else wakes it at once, since the player who places it is looking
+  at it. That spot becomes its new home; it never returns to the old one.
+- Once **separated**, neither the empty pedestal nor the Angel statue can be picked up, rotated,
+  disassembled or destroyed.
 
 ### Sound (replaces the earlier "ominous loop" idea, 2026-12-19)
 Jumpscare sound effects, no vanilla music. Cues: SCREAM (wake), LOST SOUL / DUEL (every 5 tiles moved),

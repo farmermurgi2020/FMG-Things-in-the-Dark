@@ -7,20 +7,22 @@ behaviour working, and the art takes the longest, so behaviour comes first with 
 
 | Moment | At the home spot | Where the Angel is | Kind |
 |---|---|---|---|
-| Asleep | Angelic Gravestone (vanilla tile, 4 facings) | same thing | tile |
-| Awake, **someone is looking** | **Empty pedestal** (new tile) | **Angel statue** (new tile) | tile, pick up with a hammer |
-| Awake, someone looking, **within 5 tiles** of its target | Empty pedestal | **Menacing Angel statue** (new tile) | tile, pick up with a hammer |
-| Awake, **nobody looking** | Empty pedestal | **Angel zombie** (zombie with the Angel statue model, no walk animation: it glides in its pose) | zombie |
-| After the grab | Angelic Gravestone again (same facing) | back home | tile |
+| Asleep, and during the 30 s countdown | Angelic Gravestone (vanilla tile, 4 facings) | same thing | tile; shovel pick-up allowed, can't be destroyed |
+| Countdown over, the next moment **nobody looks** | **Empty pedestal** (new tile) | leaves the pedestal | – |
+| Out, **someone is looking** | Empty pedestal | **Angel statue** (new tile) | tile; can't be picked up or destroyed |
+| Out, seen again after moving unseen **within 5 tiles** of its target | Empty pedestal | **Menacing Angel statue** (new tile) | tile; can't be picked up or destroyed |
+| Out, **nobody looking** | Empty pedestal | **Angel zombie** (zombie with the Angel statue model, no walk animation: it glides in its pose) | zombie |
+| After the grab, or nobody within 40 tiles | Angelic Gravestone again (same facing) | back home | tile |
 
-Why it switches between tile and zombie: a tile can be picked up and looks exactly like a statue; a zombie
-can find its way round walls and through doors. The Angel only needs to move while nobody sees it, so it is a
-zombie only then. If a player turns round in the split second before the server swaps it back, they see the
-statue model in its pose, not a walking zombie.
+Why it switches between tile and zombie: a tile looks exactly like a statue; a zombie can find its way round
+walls and through doors. The Angel only needs to move while nobody sees it, so it is a zombie only then. If a
+player turns round in the split second before the server swaps it back, they see the statue model in its pose,
+not a walking zombie.
 
-All three new tiles (empty pedestal, Angel statue, Menacing Angel statue) can be picked up with a **hammer**.
-Picking up a tile gives the matching moveable item automatically (the game makes moveable items from the
-tile's properties); placing it puts the tile back.
+The look is chosen only when it turns back into a statue: walking up to a statue you are watching never changes
+it. Only the intact gravestone can be picked up (vanilla shovel); once separated, neither the pedestal nor the
+statue can be picked up, rotated, disassembled or destroyed. Mirrors on all 4 sides stop it at any stage, the
+whole gravestone included (players can carry a gravestone into a ring of mirrors).
 
 ## 2. Art list (batch 2; ask the owner before making any of it)
 
@@ -67,8 +69,8 @@ starving player stays starving).
 - Menacing statue tile: vanilla Female Statue (`location_entertainment_gallery_02_52`).
 - Empty pedestal: the home square is left empty (the home is remembered in ModData).
 - Angel zombie: an ordinary zombie in a grey outfit, kept still while seen.
-- Stand-ins can still be picked up the vanilla way (shovel / hammer), which would break the Angel's tracking:
-  **don't pick them up in batch 1**. Hammer pick-up is tested in batch 2.
+- The stand-in statues carry the mod's "piece" tag, so the protection hooks already refuse pick-up and
+  destroy on them in batch 1.
 
 ## 4. Roadmap mapping
 | RM | Part | Batch |
@@ -77,42 +79,20 @@ starving player stays starving).
 | RM-3 | Angel: wake on sight, 30 s grace, freeze while seen, hunt closest, walking pace | 1 |
 | RM-4 | Grab, random dry teleport, hunger/thirst, protection, prone landing | 1 |
 | RM-5 | 4-mirror trap | 1 |
-| RM-6 | Statue can't be destroyed; picked-up statues wake where placed | 2 (needs own tiles) |
+| RM-6 | Pick-up/destroy rules; a carried gravestone wakes where placed | 1 (rules), 2 (own tiles) |
 | RM-7 | Sound cues and glitch-to-static screen | 1 |
 | RM-8 | Models, textures, tiles, items (A1-A5) | 2 |
 
-## 5. Test batch 1 (hosted multiplayer, 2 players: P1 hunted, P2 watcher)
-Setup: host a disposable world with the mod; P1 and P2 near a cemetery with an Angelic Gravestone.
-Read `coop-console.txt` afterwards (lines start `[FMGThingsInTheDark]`).
-
-| ID | Steps | Expected |
-|---|---|---|
-| WA1 | P1 walks until the statue comes into view | SCREAM plays at the statue (P2 hears it too if near); home spot empties; statue stands where it was |
-| WA2 | Both look away for under 30 s | It doesn't move during the grace period |
-| WA3 | After 30 s, both look away for a few seconds, then look back | It has moved toward P1 at walking pace and is a statue again when seen |
-| WA4 | P1 keeps it in view, P2 looks away | It stays frozen (any one watcher is enough) |
-| WA5 | Let it close in 5 tiles at a time | LOST SOUL or DUEL every 5 tiles moved, heard from its position |
-| WA6 | Let it get within 5 tiles of P1 | SINISTER CHORD plays; it turns into the menacing statue when seen; plays again if it drops back past 5 and returns |
-| WA7 | P2 is nearer to it than P1 | It switches to hunting P2 (closest player) |
-| WA8 | Hit it with a weapon and a gun while it's a zombie or a statue | No damage, never dies |
-| WA9 | Let it reach P1 with nobody looking | Glitch → static 5 s with glitch/roar loop; P1 lands prone somewhere dry; sounds fade; hunger and thirst at "very" |
-| WA10 | P1 stands still after landing, zombies nearby | Zombies ignore P1 |
-| WA11 | P1 moves after landing | Protection lasts 5 more s, then zombies react |
-| WA12 | After the grab, go back to the cemetery | The Angelic Gravestone is back, same facing |
-| WA13 | P2 sees it again straight away | Wakes at once (no cooldown) |
-| WA14 | Surround it with 4 mirrors while it's frozen, then look away | It never moves; remove one mirror and look away: it moves again |
-| WA15 | Leave the area and come back; restart the server mid-hunt | Angel state is kept or safely put back home asleep; no duplicate statues |
-| WA16 | Check the console | No errors mentioning the mod |
+## 5. Test batch 1
+Hosted multiplayer, 2 players. Steps and expected results: [TEST-PLAN.md](TEST-PLAN.md).
 
 ## 6. Test batch 2 (after the art is approved)
-Hammer pick-up of each of the 3 new tiles, placing them (statue wakes at once), the gravestone can't be
-destroyed, the models in all 4 facings, the zombie look, then the dedicated server.
+The new pedestal / statue / menacing tiles and models in all 4 facings, the zombie look, the protection rules on
+the new tiles, then the dedicated server.
 
-## 7. Questions for the owner (defaults used until answered)
-1. A carried Angel statue (picked up with a hammer and placed elsewhere): it wakes at once where placed. After
-   a grab, does it go back to its **empty pedestal** (default) or make the new spot its home?
-2. Someone picks up the **empty pedestal** while the Angel is out. Default: after a grab the Angel returns to
-   wherever the pedestal now stands; if the pedestal is in someone's inventory, the Angel goes to sleep as a
-   plain statue where it stopped, and wakes from there.
-3. Mirror-trapped Angel: shown as the calm statue, or the menacing one if a player is within 5 tiles?
-   Default: same rule as always (menacing within 5 tiles).
+## 7. Owner answers (2026-12-19)
+1-2. Only the intact gravestone can be picked up (shovel); a carried gravestone placed anywhere becomes the
+   Angel's new home. Once separated, neither pedestal nor statue can be picked up or destroyed.
+3. Menacing look only when it is seen again after moving unseen within 5 tiles; mirrors trap it at any stage.
+
+Test plan with the batch 1 table: [TEST-PLAN.md](TEST-PLAN.md).

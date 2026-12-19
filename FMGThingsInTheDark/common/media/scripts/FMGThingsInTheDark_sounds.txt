@@ -1,0 +1,126 @@
+/* FMG Things in the Dark sounds. Format as FMG-RNGesus (loose .ogg in common/media/sound).
+   Angel cues: SCREAM, LOST SOUL, DUEL, SINISTER CHORD from the 99Sounds "Jumpscare Sound Effects" pack (HAL9K).
+   Grab: Electronic Glitch 1-4 and Jumpscare Roar 1-4 from "40 FREE Jumpscare Sound Effects" (Basic Sound Effects, YouTube).
+   Sources and terms: docs/DESIGN.md, Sound. */
+module Base
+{
+    sound FMGTitD_AngelScream
+    {
+        category = World,
+        clip
+        {
+            file = media/sound/tid_angel_scream.ogg,
+            distanceMax = 60,
+        }
+    }
+
+    sound FMGTitD_AngelLostSoul
+    {
+        category = World,
+        clip
+        {
+            file = media/sound/tid_angel_lostsoul.ogg,
+            distanceMax = 60,
+        }
+    }
+
+    sound FMGTitD_AngelDuel
+    {
+        category = World,
+        clip
+        {
+            file = media/sound/tid_angel_duel.ogg,
+            distanceMax = 60,
+        }
+    }
+
+    sound FMGTitD_AngelSinister
+    {
+        category = World,
+        clip
+        {
+            file = media/sound/tid_angel_sinister.ogg,
+            distanceMax = 60,
+        }
+    }
+
+    sound FMGTitD_GrabGlitch1
+    {
+        category = Player,
+        clip
+        {
+            file = media/sound/tid_grab_glitch1.ogg,
+            distanceMax = 10,
+        }
+    }
+
+    sound FMGTitD_GrabGlitch2
+    {
+        category = Player,
+        clip
+        {
+            file = media/sound/tid_grab_glitch2.ogg,
+            distanceMax = 10,
+        }
+    }
+
+    sound FMGTitD_GrabGlitch3
+    {
+        category = Player,
+        clip
+        {
+            file = media/sound/tid_grab_glitch3.ogg,
+            distanceMax = 10,
+        }
+    }
+
+    sound FMGTitD_GrabGlitch4
+    {
+        category = Player,
+        clip
+        {
+            file = media/sound/tid_grab_glitch4.ogg,
+            distanceMax = 10,
+        }
+    }
+
+    sound FMGTitD_GrabRoar1
+    {
+        category = Player,
+        clip
+        {
+            file = media/sound/tid_grab_roar1.ogg,
+            distanceMax = 10,
+        }
+    }
+
+    sound FMGTitD_GrabRoar2
+    {
+        category = Player,
+        clip
+        {
+            file = media/sound/tid_grab_roar2.ogg,
+            distanceMax = 10,
+        }
+    }
+
+    sound FMGTitD_GrabRoar3
+    {
+        category = Player,
+        clip
+        {
+            file = media/sound/tid_grab_roar3.ogg,
+            distanceMax = 10,
+        }
+    }
+
+    sound FMGTitD_GrabRoar4
+    {
+        category = Player,
+        clip
+        {
+            file = media/sound/tid_grab_roar4.ogg,
+            distanceMax = 10,
+        }
+    }
+}

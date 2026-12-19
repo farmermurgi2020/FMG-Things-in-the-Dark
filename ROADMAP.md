@@ -1,20 +1,20 @@
 # Roadmap: FMG Things in the Dark
 Stage: alpha
-Current version: none yet
+Current version: 0.1.0
 
 ## In progress
-- [ ] RM-1 Design and exploration (feature) – findings in docs/DESIGN.md §3; left: second sound pack's source and licence
+- [ ] RM-2 Entity framework: registry, spawn-point finder, wake/sleep swap, brain runner (feature) – batch 1 code v0.1.0, testing
+- [ ] RM-3 Weeping Angel: wake on sight, freeze while seen, hunt closest player (feature) – batch 1 code v0.1.0, testing
+- [ ] RM-4 Weeping Angel: grab, random dry teleport, hunger/thirst, arrival protection (feature) – batch 1 code v0.1.0, testing
+- [ ] RM-5 Weeping Angel: 4-mirror trap (feature) – batch 1 code v0.1.0, testing
+- [ ] RM-6 Weeping Angel: statue can't be destroyed; moved statue wakes at its new spot (feature) – batch 1 rules; own tiles in batch 2
+- [ ] RM-7 Angel sound cues and grab screen: scream, 5-tile cues, sinister chord, glitch-to-static (feature) – batch 1 code v0.1.0, testing
 ## Planned
-- [ ] RM-2 Entity framework: registry, spawn-point finder, wake/sleep swap, brain runner (feature)
-- [ ] RM-3 Weeping Angel: wake on sight, freeze while seen, hunt closest player (feature)
-- [ ] RM-4 Weeping Angel: grab, random dry teleport, hunger/thirst, arrival protection (feature)
-- [ ] RM-5 Weeping Angel: 4-mirror trap (feature)
-- [ ] RM-6 Weeping Angel: statue can't be destroyed; moved statue wakes at its new spot (feature)
-- [ ] RM-7 Angel sound cues and grab screen: scream, 5-tile cues, sinister chord, glitch-to-static (feature)
-- [ ] RM-8 Weeping Angel model and frozen poses (feature) – ask before any art
+- [ ] RM-8 Weeping Angel art: statue, menacing statue and empty pedestal models, tiles, zombie look (feature) – BUILD-PLAN §2; ask before any art
 ## Ideas
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked
 ## Done
+- [x] RM-1 Design and exploration (feature) – docs/DESIGN.md §3 – v0.1.0
 
 ## Mod compatibility
 | Mod | Workshop ID | Status | Notes | Work item |

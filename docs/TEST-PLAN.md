@@ -1,0 +1,40 @@
+# Test plan: FMG Things in the Dark
+
+## Batch 1: Weeping Angel behaviour (v0.1.0, stand-in looks)
+
+**Setup**
+1. The mod is copied to `%USERPROFILE%\Zomboid\mods\FMGThingsInTheDark` (tools/ship.sh does it).
+2. Host a disposable multiplayer world with the mod enabled. Turn on **Sandbox → FMG Things in the Dark →
+   Debug logging** for this test.
+3. Two players: **P1** (the one hunted) and **P2** (the watcher). Both near a cemetery with an Angelic
+   Gravestone. A few mirrors in inventory for WA14-WA15 (any vanilla mirror; spawn them in debug).
+4. Stand-in looks: the moving statue shows as the gravestone itself, the menacing statue as the vanilla
+   Female Statue, the empty pedestal as an empty square, the moving Angel as an ordinary zombie.
+5. After the session: send me the time you finished. I read `coop-console.txt` (server) and `console.txt`
+   (client); lines start with `[FMGThingsInTheDark]`.
+
+| ID | Steps | Expected |
+|---|---|---|
+| WA1 | P1 walks until a gravestone comes into view | SCREAM from the gravestone (P2 hears it too if near). The gravestone stays whole. Log: "woke … 30 s countdown" |
+| WA2 | Keep looking away and back during the first 30 s | Nothing happens; the gravestone stays whole |
+| WA3 | After 30 s, both look away | The figure leaves: the home square is empty (pedestal stand-in) and it starts moving toward P1 at walking pace. Log: "separated" |
+| WA4 | Look back at it | It is a statue (stand-in: the gravestone sprite) where it stopped, facing P1; it doesn't move while seen |
+| WA5 | P1 looks at it, P2 looks away | It stays still (one watcher is enough) |
+| WA6 | Let it close in over several look-aways | LOST SOUL or DUEL from its position every 5 tiles it moves |
+| WA7 | Let it get within 5 tiles of P1 | SINISTER CHORD plays; it plays again only after it has been farther than 5 tiles and comes back |
+| WA8 | While it is a statue 8-10 tiles away, walk up to within 5 tiles while watching it | Its look doesn't change |
+| WA9 | Look away while it is within 5 tiles, then look back | It is now the menacing statue (stand-in: Female Statue) |
+| WA10 | P2 stands nearer to it than P1 | It switches to hunting P2 |
+| WA11 | Hit it with a weapon and shoot it, as statue and (if you catch it) as zombie | No damage; it never dies |
+| WA12 | Try to pick up, rotate, disassemble and sledgehammer the separated statue | All refused |
+| WA13 | Let it reach P1 with nobody looking | Glitch → static; glitch/roar sounds loop; after ≥5 s P1 is somewhere else, dry, knocked prone; sounds fade out; hunger "Very Hungry", thirst "Parched" (unless already worse) |
+| WA14 | P1 stands still after landing, zombies nearby | Zombies ignore P1 |
+| WA15 | P1 starts moving | 5 s later zombies react normally. Log: "protection ended" |
+| WA16 | Back at the cemetery | The whole gravestone is back home, same facing. Log: "home asleep … caught a player" |
+| WA17 | Look at it again right away | Wakes at once (SCREAM, new countdown): no cooldown |
+| WA18 | Place mirrors on all 4 sides of a separated statue while watching it, then look away | It never moves; take one mirror away and look away: it moves again |
+| WA19 | Pick up a whole gravestone (shovel), carry it, place it between 4 mirrors | It never wakes/separates there. Place it somewhere open instead: SCREAM at once, its new home is there |
+| WA20 | Try to sledgehammer or disassemble a whole gravestone | Refused (pick-up with a shovel still works) |
+| WA21 | Let the Angel be out, then both players run more than 40 tiles away | It goes home: whole gravestone back, no zombie or statue left behind |
+| WA22 | While it is out, restart the hosted game, come back | Gravestone whole at home; no leftover statue or useless zombie near where it was |
+| WA23 | Check both consoles | No errors that mention the mod |

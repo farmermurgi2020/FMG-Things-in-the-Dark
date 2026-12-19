@@ -1,0 +1,19 @@
+{
+    "Sandbox_FMGThingsInTheDark": "FMG Things in the Dark",
+    "Sandbox_FMGThingsInTheDark.Enabled": "Weeping Angels",
+    "Sandbox_FMGThingsInTheDark.Enabled_tooltip": "Angelic Gravestones wake when a player sees them and hunt the closest player while nobody is looking.",
+    "Sandbox_FMGThingsInTheDark.GraceSeconds": "Angel countdown (seconds)",
+    "Sandbox_FMGThingsInTheDark.GraceSeconds_tooltip": "After a player first sees a gravestone, how long before the Angel leaves its pedestal.",
+    "Sandbox_FMGThingsInTheDark.StepTiles": "Footstep cue every (tiles)",
+    "Sandbox_FMGThingsInTheDark.StepTiles_tooltip": "A sound plays from the Angel each time it has moved this far.",
+    "Sandbox_FMGThingsInTheDark.CloseTiles": "Close range (tiles)",
+    "Sandbox_FMGThingsInTheDark.CloseTiles_tooltip": "Within this range the sinister chord plays, and the Angel takes its menacing form the next time it is seen.",
+    "Sandbox_FMGThingsInTheDark.ProtectSeconds": "Protection after landing (seconds)",
+    "Sandbox_FMGThingsInTheDark.ProtectSeconds_tooltip": "After an Angel sends a player away, zombies ignore them while they stand still, and for this long once they start moving.",
+    "Sandbox_FMGThingsInTheDark.HungerLevel": "Hunger after a grab",
+    "Sandbox_FMGThingsInTheDark.HungerLevel_tooltip": "Hunger is raised to this level (0.45 = Very Hungry). Never lowered.",
+    "Sandbox_FMGThingsInTheDark.ThirstLevel": "Thirst after a grab",
+    "Sandbox_FMGThingsInTheDark.ThirstLevel_tooltip": "Thirst is raised to this level (0.70 = Parched). Never lowered.",
+    "Sandbox_FMGThingsInTheDark.DebugLog": "Debug logging",
+    "Sandbox_FMGThingsInTheDark.DebugLog_tooltip": "Writes detailed lines (cues, form changes) to the console and server log, for testing. Leave off for normal play."
+}
