@@ -72,8 +72,11 @@ the effects.
 - **Who counts** (owner, 2026-12-19): only living players. Animals never count (they are a kind of player in the
   game's code). An admin counts only with invisibility, god mode and ghost mode all off. Players who don't count
   never wake it, never freeze it by looking, aren't hunted and don't keep it awake. Everyone still hears the cues.
-- **Out of reach**: if its target is more than 40 tiles away, it waits as a statue where it stands, and moves again
-  once a player is back within 40 tiles and nobody looks. (Claude: keeps its zombie inside the loaded area.)
+- **Range and no clipping** (owner, 2026-12-19): while it is out, it moves toward the closest player who counts
+  within **200 tiles**, in a straight line **through walls**. Players hear its cues grow as it gets closer. Claude:
+  where its square is loaded it is the zombie, pushed along each moment; where it isn't, it moves "on paper" (no
+  object) and appears once the square loads, so its zombie is never saved into the map. Speed 1.7 tiles a second
+  (the game's walking pace; to confirm). It changes floor only next to its target.
 - **Giving up** (owner, 2026-12-19): when no player who counts is within **200 tiles** (sandbox setting), the
   Angel goes home: its zombie or statue disappears and the gravestone stands whole again. The same happens after a
   grab.
