@@ -55,6 +55,11 @@ option FMGThingsInTheDark.TrackSpeed = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.TrackSpeed,
 }
 
+option FMGThingsInTheDark.TrapDays = {
+    type = integer, min = 0, max = 7, default = 1,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.TrapDays,
+}
+
 option FMGThingsInTheDark.DebugLog = {
     type = boolean, default = false,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.DebugLog,

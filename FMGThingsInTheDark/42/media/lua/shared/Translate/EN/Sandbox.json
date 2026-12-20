@@ -22,6 +22,8 @@
     "Sandbox_FMGThingsInTheDark.TrackTiles_tooltip": "A player within this range is followed even where the map isn't loaded around the Angel. 0 = it waits as a statue there instead.",
     "Sandbox_FMGThingsInTheDark.TrackSpeed": "Angel speed out of sight range (tiles per second)",
     "Sandbox_FMGThingsInTheDark.TrackSpeed_tooltip": "How fast the Angel closes in where the map around it isn't loaded (more than about 44 tiles from every player).",
+    "Sandbox_FMGThingsInTheDark.TrapDays": "Mirror trap holds for (in-game days)",
+    "Sandbox_FMGThingsInTheDark.TrapDays_tooltip": "A mirror-trapped Angel breaks free after this many in-game days (1 to 7), then ignores that mirror. 0 = never: only taking the mirror away frees it.",
     "Sandbox_FMGThingsInTheDark.DebugLog": "Debug logging",
     "Sandbox_FMGThingsInTheDark.DebugLog_tooltip": "Writes detailed lines (cues, form changes) to the console and server log, for testing. Leave off for normal play."
 }

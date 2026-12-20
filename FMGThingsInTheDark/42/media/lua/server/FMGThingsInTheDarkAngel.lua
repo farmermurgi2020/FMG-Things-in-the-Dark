@@ -30,8 +30,13 @@ A.CLIP_RING = 3                     -- nothing free on the line: any free square
 -- statue there.
 A.LOADED_TILES = 44
 -- Owner, 2026-12-20: once a mirror traps it, it stays trapped facing the mirror until someone takes the mirror away or a
--- full in-game day has passed; then it ignores that mirror until it goes home.
-A.TRAP_HOURS = 24
+-- set number of in-game days has passed (sandbox TrapDays, 1 to 7; 0 = never); then it ignores that mirror until it
+-- goes home.
+local function trapHours()
+    local days = tonumber(T.cfg("TrapDays")) or 1
+    if days <= 0 then return nil end
+    return days * 24
+end
 A.LAND_TILES = 38           -- tracking out of range lands only this close, so it doesn't flip at the edge (test 2026-12-20)
 A.GRAB_TILES = 1.2
 -- Owner, 2026-12-19: at a staircase it doesn't climb step by step; from the foot it goes straight to the landing at the
@@ -847,10 +852,10 @@ local function tickOut(a, r, now, seen)
         if msq ~= nil and not T.squareHasMirror(msq) then
             a.trap = nil
             T.log("Angel " .. a.id .. " released: the mirror at " .. t.x .. "," .. t.y .. "," .. t.z .. " is gone")
-        elseif hours - t.since >= A.TRAP_HOURS then
+        elseif trapHours() and hours - t.since >= trapHours() then
             a.trap = nil
             a.freedFrom = t.x .. "," .. t.y .. "," .. t.z
-            T.log("Angel " .. a.id .. " broke free after a day facing the mirror at " .. a.freedFrom .. " (ignores it from now on)")
+            T.log("Angel " .. a.id .. " broke free after " .. T.cfg("TrapDays") .. " in-game day(s) facing the mirror at " .. a.freedFrom .. " (ignores it from now on)")
         else
             trapped = true   -- its mirror square unloaded counts as still there
         end
@@ -861,8 +866,8 @@ local function tickOut(a, r, now, seen)
             trapped = true
             a.trap = { x = mx, y = my, z = z, since = hours }
             T.log("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y .. ": " .. (mnear and "next to it" or "in front of it")
-                .. " at " .. mx .. "," .. my .. "," .. z .. " (" .. describe(square(mx, my, z)) .. "); held until it is moved, or "
-                .. A.TRAP_HOURS .. " in-game hours")
+                .. " at " .. mx .. "," .. my .. "," .. z .. " (" .. describe(square(mx, my, z)) .. "); held until it is moved"
+                .. (trapHours() and (" or for " .. T.cfg("TrapDays") .. " in-game day(s)") or " (never breaks free)"))
             -- turn the statue to the mirror
             if r.form == "zombie" then
                 A.toTile(a, r, target, a.trap)

@@ -68,6 +68,7 @@ local DEFAULTS = {
     SprintTiles = 30,      -- farther than this from its target it sprints, closer it walks (owner, 2026-12-20)
     TrackTiles = 100,      -- a player within this range is followed even where the map isn't loaded (owner, 2026-12-20)
     TrackSpeed = 4,        -- tiles per second while it moves where the map isn't loaded
+    TrapDays = 1,          -- a mirror-trapped Angel breaks free after this many in-game days; 0 = never (owner, 2026-12-20)
     DebugLog = false,
 }
 

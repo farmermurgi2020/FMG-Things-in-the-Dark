@@ -90,7 +90,7 @@ the effects.
   after passing through); with nothing free on that line, the free square within 3 tiles nearest its goal.
 - **Never activated, never there** (owner, 2026-12-19): an Angel nobody has looked at is only its gravestone.
 - **Mirror trap holds** (owner, 2026-12-20): once trapped, it stays frozen and turned to the mirror until someone
-  removes the mirror or a full in-game day has passed; after a day it ignores that mirror until it goes home.
+  removes the mirror or the sandbox time has passed (1 to 7 in-game days, default 1, or never); then it ignores that mirror until it goes home.
 - **Unloaded area** (owner, 2026-12-19): if its area unloads (everyone left, a player logged off), it stays a
   statue where it was last and moves on once a player within 200 tiles brings the area back. Claude: the game
   loads 13 to 19 chunks of 8 tiles around each player by screen size, at least 48 tiles out, and saves an unloaded
