@@ -6,7 +6,8 @@
 //     "approvals": { "label": "Sounds", "path": "/sounds/", "module": "sounds.js" } }   (approvals optional)
 // Tabs (tools/workbench/shell.html):
 //   <approvals>    the mod's own approvals page, served by tools/workbench/<module> (handle(req, res) returns false
-//                  when a request isn't its own). Left out when config.json has no "approvals".
+//                  when a request isn't its own; it runs after the test routes, so it may also answer everything
+//                  else). Left out when config.json has no "approvals".
 //   Tests Pending  the open tests from docs/TEST-PLAN.md (tools/workbench/tests.js; marks to docs/test-results.json)
 //   Test History   one line per closed test batch (docs/test-history.json)
 // Only this PC can reach it (127.0.0.1). Route modules load fresh on every request: no restart after a change.
@@ -47,12 +48,14 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, "text/html; charset=utf-8", page);
     }
     if (url === "/api/history") return send(res, 200, "application/json", JSON.stringify(readJson(HISTORY, { batches: [] })));
-    if (cfg.approvals && cfg.approvals.module) {
-      const handled = await fresh(path.join(WB, path.basename(cfg.approvals.module))).handle(req, res);
-      if (handled !== false) return;
-    }
     const handled = await fresh(path.join(WB, "tests.js")).handle(req, res);   // /tests/, /api/plan, /api/result
-    if (handled === false) send(res, 404, "text/plain", "not found");
+    if (handled !== false) return;
+    // the approvals module goes last, so it may answer every other path (RNGesus's FX board does)
+    if (cfg.approvals && cfg.approvals.module) {
+      const done = await fresh(path.join(WB, path.basename(cfg.approvals.module))).handle(req, res);
+      if (done !== false) return;
+    }
+    send(res, 404, "text/plain", "not found");
   } catch (e) {
     log("error:", e.message);
     if (!res.headersSent) send(res, 500, "text/plain; charset=utf-8", "Workbench error: " + e.message);
