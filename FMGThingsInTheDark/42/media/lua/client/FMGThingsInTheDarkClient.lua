@@ -48,7 +48,8 @@ local function scan()
     local cell = getCell()
     if cell == nil then return end
     local seen = {}
-    for id, e in pairs(C.angels) do
+    local counts = T.counts(player)   -- invisible / god mode / ghost mode: report seeing nothing
+    for id, e in pairs(counts and C.angels or {}) do
         local sq = cell:getGridSquare(e.x, e.y, e.z)
         if sq ~= nil and sq:isCanSee(pnum) then seen[#seen + 1] = id end
     end

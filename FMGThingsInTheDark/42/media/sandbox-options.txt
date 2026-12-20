@@ -35,6 +35,11 @@ option FMGThingsInTheDark.ThirstLevel = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.ThirstLevel,
 }
 
+option FMGThingsInTheDark.DeactivateTiles = {
+    type = integer, min = 20, max = 1000, default = 200,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.DeactivateTiles,
+}
+
 option FMGThingsInTheDark.DebugLog = {
     type = boolean, default = false,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.DebugLog,

@@ -69,6 +69,14 @@ the effects.
 - When it gets **within 5 tiles** of its target: the **SINISTER CHORD** cue, every time it closes in
   (it plays again after the Angel has been farther than 5 tiles and comes back).
 - **Can't be killed**: all damage is cancelled.
+- **Who counts** (owner, 2026-12-19): only living players. Animals never count (they are a kind of player in the
+  game's code). An admin counts only with invisibility, god mode and ghost mode all off. Players who don't count
+  never wake it, never freeze it by looking, aren't hunted and don't keep it awake. Everyone still hears the cues.
+- **Out of reach**: if its target is more than 40 tiles away, it waits as a statue where it stands, and moves again
+  once a player is back within 40 tiles and nobody looks. (Claude: keeps its zombie inside the loaded area.)
+- **Giving up** (owner, 2026-12-19): when no player who counts is within **200 tiles** (sandbox setting), the
+  Angel goes home: its zombie or statue disappears and the gravestone stands whole again. The same happens after a
+  grab.
 
 ### The grab
 Sequence on the caught player's screen:

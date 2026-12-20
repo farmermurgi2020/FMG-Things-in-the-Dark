@@ -13,7 +13,9 @@ local CFG = T.Angel
 A.run = {}                  -- runtime per angel id (not saved): seen, form, zombie, piece, cue counters
 A.SEEN_MS = 1200            -- a "seen" report counts this long
 A.UNSEEN_TO_MOVE_MS = 400   -- nobody sees it this long before it turns zombie and moves
-A.LEAVE_TILES = 40          -- nobody this close: it goes home and sleeps
+-- Nobody who counts within the DeactivateTiles setting (default 200): it goes home and the gravestone is whole again.
+A.CHASE_TILES = 40          -- its target farther than this: it waits as a statue where it stands (keeps its zombie
+                            -- inside the loaded area, so the game never saves it into the map as a stray zombie)
 A.GRAB_TILES = 1.2
 A.REPATH_MS = 1000
 A.CUE_TILES = 60
@@ -147,11 +149,12 @@ function A.cue(name, x, y, z)
     T.dbg("cue " .. name .. " at " .. x .. "," .. y)
 end
 
--- Closest living player not caught in a grab or under arrival protection.
+-- Closest player who counts (T.counts: no animals, no invisible / god mode / ghost mode admins), not caught in a
+-- grab or under arrival protection.
 local function closestPlayer(x, y)
     local best, bestD
-    for _, p in ipairs(T.players()) do
-        if not p:isDead() and not (S.Grab and S.Grab.busy(T.playerKey(p))) then
+    for _, p in ipairs(T.hunters()) do
+        if not (S.Grab and S.Grab.busy(T.playerKey(p))) then
             local d = T.dist(p:getX(), p:getY(), x, y)
             if bestD == nil or d < bestD then best, bestD = p, d end
         end
@@ -160,10 +163,49 @@ local function closestPlayer(x, y)
 end
 
 local function anyoneNear(x, y, tiles)
-    for _, p in ipairs(T.players()) do
+    for _, p in ipairs(T.hunters()) do
         if T.dist(p:getX(), p:getY(), x, y) <= tiles then return true end
     end
     return false
+end
+
+local function deactivateTiles()
+    return T.cfg("DeactivateTiles")
+end
+
+-- Walk towards (x, y, z). Setting only the path goal leaves the zombie standing (test 2026-12-19); start the walk
+-- the way Project A-Life does: goal, bPathfind on, PathFindState (ALifeMovement.lua retarget).
+local function walkTo(zed, x, y, z)
+    zed:setUseless(true)
+    pcall(function() zed:setTarget(nil) end)
+    zed:getPathFindBehavior2():pathToLocationF(x, y, z)
+    pcall(function() zed:setVariable("bPathfind", true) end)
+    if PathFindState ~= nil then zed:changeState(PathFindState.instance()) end
+end
+
+-- What stands on a square (sprite names, our pieces marked), for log lines.
+local function describe(sq)
+    if sq == nil then return "square not loaded" end
+    local out = {}
+    local objects = sq:getObjects()
+    for i = 0, objects:size() - 1 do
+        local o = objects:get(i)
+        out[#out + 1] = tostring(T.spriteName(o)) .. (T.isPiece(o) and "(piece " .. tostring(o:getModData().fmgTitDAngel) .. ")" or "")
+    end
+    return #out > 0 and table.concat(out, ", ") or "nothing"
+end
+
+-- Every piece of this Angel on a square.
+local function removePieces(sq, id)
+    if sq == nil then return 0 end
+    local found = {}
+    local objects = sq:getObjects()
+    for i = 0, objects:size() - 1 do
+        local o = objects:get(i)
+        if T.isPiece(o) and o:getModData().fmgTitDAngel == id then found[#found + 1] = o end
+    end
+    for _, o in ipairs(found) do removeObject(o) end
+    return #found
 end
 
 -- Form changes ------------------------------------------------------------------------------------
@@ -224,15 +266,17 @@ function A.toTile(a, r, target)
 end
 
 -- Countdown over and nobody looking: the figure leaves its pedestal.
+-- A gravestone picked up by a player is forgotten when it's picked up (OnObjectAboutToBeRemoved), so a missing one
+-- here is unexpected: log what is on the square and separate anyway (test 2026-12-19 lost an Angel this way).
 function A.separate(a, r)
     local hs = square(a.hx, a.hy, a.hz)
     local grave = findObject(hs, T.isGrave)
     if grave == nil then
-        T.log("Angel " .. a.id .. ": gravestone missing at separation; forgetting it")
-        return A.forget(a, "gravestone gone")
+        T.log("Angel " .. a.id .. ": no whole gravestone at " .. a.homeKey .. " at separation (on the square: " .. describe(hs) .. "); separating anyway")
     end
     edit("separate", function()
-        removeObject(grave)
+        if grave then removeObject(grave) end
+        removePieces(hs, a.id)
         if CFG.pedestalByFacing then addTile(hs, CFG.pedestalByFacing[a.facing], a.id) end
     end)
     a.state = "out"
@@ -254,10 +298,10 @@ function A.goHome(a, why)
             r.piece = nil
         end
     end
-    if a.px and not (r and r.pieceRemoved) then
+    if a.px then
         local ps = square(a.px, a.py, a.pz)
-        local piece = findObject(ps, function(o) return T.isPiece(o) and o:getModData().fmgTitDAngel == a.id end)
-        if piece then edit("remove statue", function() removeObject(piece) end) end
+        edit("remove statue", function() removePieces(ps, a.id) end)
+        -- a statue on an unloaded square is removed when it loads (onPieceLoad: no live Angel owns it there)
     end
     local hs = square(a.hx, a.hy, a.hz)
     if hs == nil then
@@ -266,11 +310,14 @@ function A.goHome(a, why)
         T.log("Angel " .. a.id .. " going home (" .. tostring(why) .. "); home not loaded, will finish there")
         return
     end
+    -- Owner, 2026-12-19: the zombie just disappears and the gravestone stands whole again at home.
     edit("restore gravestone", function()
-        local pedestal = findObject(hs, function(o) return T.isPiece(o) and o:getModData().fmgTitDAngel == a.id end)
-        if pedestal then removeObject(pedestal) end
+        removePieces(hs, a.id)
         if findObject(hs, T.isGrave) == nil then addTile(hs, CFG.graveByFacing[a.facing] or CFG.graveByFacing.S, nil) end
     end)
+    if findObject(hs, T.isGrave) == nil then
+        T.log("Angel " .. a.id .. ": gravestone not rebuilt at " .. a.homeKey .. " (on the square: " .. describe(hs) .. ")")
+    end
     a.state = "dormant"
     a.px, a.py, a.pz, a.look = nil, nil, nil, nil
     A.run[a.id] = nil
@@ -301,9 +348,9 @@ local function tickDormant(a, r, now, seen)
         end
         return
     end
-    if not anyoneNear(a.hx, a.hy, A.LEAVE_TILES) then
+    if not anyoneNear(a.hx, a.hy, deactivateTiles()) then
         A.run[a.id] = nil
-        T.log("Angel " .. a.id .. " countdown cancelled: nobody near")
+        T.log("Angel " .. a.id .. " countdown cancelled: nobody within " .. deactivateTiles() .. " tiles")
         return
     end
     if now - r.countdownMs < T.cfg("GraceSeconds") * 1000 then return end
@@ -314,8 +361,11 @@ end
 
 local function tickOut(a, r, now, seen)
     local x, y, z = A.position(a)
-    if not anyoneNear(x, y, A.LEAVE_TILES) then return A.goHome(a, "nobody near") end
+    if not anyoneNear(x, y, deactivateTiles()) then
+        return A.goHome(a, "nobody within " .. deactivateTiles() .. " tiles")
+    end
     local target, d = closestPlayer(x, y)
+    local inReach = target ~= nil and d <= A.CHASE_TILES
 
     -- SINISTER CHORD every time it comes within range (re-armed once it is farther again).
     if target then
@@ -335,10 +385,23 @@ local function tickOut(a, r, now, seen)
         r.form = "tile"
     end
 
+    -- "away": its statue's square isn't loaded; it stands there as soon as the square loads again
+    if r.form == "away" then
+        local sq = square(x, y, z)
+        if sq == nil then return end
+        edit("statue back", function()
+            removePieces(sq, a.id)
+            r.piece = addTile(sq, CFG.statueByFacing[a.facing] or CFG.statueByFacing.S, a.id)
+        end)
+        r.form = "tile"
+        T.dbg("Angel " .. a.id .. " statue back at " .. x .. "," .. y)
+        return
+    end
+
     if r.form == "tile" then
         if seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS then return end
         if T.isTrapped(x, y, z) then return end
-        if target == nil then return end
+        if not inReach then return end
         A.toZombie(a, r)
         return
     end
@@ -349,7 +412,19 @@ local function tickOut(a, r, now, seen)
         T.log("Angel " .. a.id .. ": its zombie is gone; sending it home")
         return A.goHome(a, "zombie gone")
     end
+    if not zed:isExistInTheWorld() then
+        -- unloaded with its chunk: drop the zombie and wait as a statue at its last spot
+        removeZombie(zed)
+        r.zombie = nil
+        r.form = "away"
+        T.log("Angel " .. a.id .. ": its zombie was unloaded at " .. tostring(a.px) .. "," .. tostring(a.py) .. "; waits there as a statue")
+        return
+    end
     if seen then return A.toTile(a, r, target) end
+    if not inReach then
+        T.dbg("Angel " .. a.id .. ": nobody within " .. A.CHASE_TILES .. " tiles; waits as a statue")
+        return A.toTile(a, r, target)
+    end
 
     local zx, zy = zed:getX(), zed:getY()
     r.moved = r.moved + T.dist(zx, zy, r.lastX or zx, r.lastY or zy)
@@ -371,9 +446,12 @@ local function tickOut(a, r, now, seen)
     end
     if now - (r.pathMs or 0) >= A.REPATH_MS then
         r.pathMs = now
-        zed:setUseless(true)
-        pcall(function() zed:setTarget(nil) end)
-        zed:getPathFindBehavior2():pathToLocationF(target:getX(), target:getY(), target:getZ())
+        walkTo(zed, target:getX(), target:getY(), target:getZ())
+        if T.cfg("DebugLog") then
+            local st = zed:getCurrentState()
+            T.dbg("Angel " .. a.id .. " walks to " .. T.playerKey(target) .. " (" .. string.format("%.1f", d) .. " tiles, state "
+                .. tostring(st) .. ")")
+        end
     end
 end
 

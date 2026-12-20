@@ -52,6 +52,7 @@ function S.onCommand(player, command, args)
     if player == nil or type(args) ~= "table" or S.data == nil then return end
     if command == "seen" then
         if type(args.ids) ~= "table" then return end
+        if not T.counts(player) then return end   -- invisible / god mode / ghost mode admins never wake or freeze one
         local key = T.playerKey(player)
         local n = 0
         for _, id in pairs(args.ids) do

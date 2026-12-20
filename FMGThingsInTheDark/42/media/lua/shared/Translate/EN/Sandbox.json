@@ -14,6 +14,8 @@
     "Sandbox_FMGThingsInTheDark.HungerLevel_tooltip": "Hunger is raised to this level (0.45 = Very Hungry). Never lowered.",
     "Sandbox_FMGThingsInTheDark.ThirstLevel": "Thirst after a grab",
     "Sandbox_FMGThingsInTheDark.ThirstLevel_tooltip": "Thirst is raised to this level (0.70 = Parched). Never lowered.",
+    "Sandbox_FMGThingsInTheDark.DeactivateTiles": "Angel gives up beyond (tiles)",
+    "Sandbox_FMGThingsInTheDark.DeactivateTiles_tooltip": "When no player is within this range, a hunting Angel vanishes and its gravestone stands whole again at home. Invisible, god mode and ghost mode players don't count.",
     "Sandbox_FMGThingsInTheDark.DebugLog": "Debug logging",
     "Sandbox_FMGThingsInTheDark.DebugLog_tooltip": "Writes detailed lines (cues, form changes) to the console and server log, for testing. Leave off for normal play."
 }

@@ -35,6 +35,19 @@
 | WA18 | Place mirrors on all 4 sides of a separated statue while watching it, then look away | It never moves; take one mirror away and look away: it moves again |
 | WA19 | Pick up a whole gravestone (shovel), carry it, place it between 4 mirrors | It never wakes/separates there. Place it somewhere open instead: SCREAM at once, its new home is there |
 | WA20 | Try to sledgehammer or disassemble a whole gravestone | Refused (pick-up with a shovel still works) |
-| WA21 | Let the Angel be out, then both players run more than 40 tiles away | It goes home: whole gravestone back, no zombie or statue left behind |
+| WA21 | Let the Angel be out, then both players get more than 200 tiles away (or set **Angel gives up beyond** to 50 for a quicker test) | It goes home: whole gravestone back, no zombie or statue left behind. Log: "home asleep … (nobody within 200 tiles)" |
 | WA22 | While it is out, restart the hosted game, come back | Gravestone whole at home; no leftover statue or useless zombie near where it was |
 | WA23 | Check both consoles | No errors that mention the mod |
+
+Round 2 (v0.1.1, after the first try on 2026-12-19): sounds fixed, the Angel now walks, new rules. Single player is fine for WA24-WA31; **Debug logging must be on**.
+
+| ID | Steps | Expected |
+|---|---|---|
+| WA24 | Look at a sleeping gravestone for the first time | SCREAM is heard. No "failed to load sound" line in the console |
+| WA25 | After the countdown, look away from the Angel for a few seconds, then look back | It has come closer, a statue again. Log: "walks to … state …PathFindState" |
+| WA26 | Keep looking away and back while walking off | It keeps following at walking pace; LOST SOUL or DUEL every 5 tiles it moves; SINISTER CHORD when it gets within 5 tiles |
+| WA27 | Get more than 40 tiles ahead of it | It stops as a statue where it was. Come back within 40 tiles and look away: it moves again |
+| WA28 | As admin, invisible on (god mode and ghost mode off), look at a sleeping gravestone | Nothing happens (no SCREAM). Invisible off: it wakes |
+| WA29 | As admin, god mode on (invisible off), look at a gravestone; then, with an Angel out, stand nearest to it in god mode | Doesn't wake; an Angel that is out ignores you (hunts the other player, or waits) |
+| WA30 | Let it catch you | Its zombie disappears and the whole gravestone stands at home again right away. Log: "home asleep … (caught a player)" |
+| WA31 | Optional: a farm animal near a sleeping gravestone, no player looking | Nothing wakes |

@@ -64,6 +64,7 @@ local DEFAULTS = {
     ProtectSeconds = 5,
     HungerLevel = 0.45,   -- "Very Hungry" moodle
     ThirstLevel = 0.70,   -- "Parched": the game's thirst moodle one step below "Dying of Thirst"
+    DeactivateTiles = 200, -- nobody who counts within this range: the Angel goes home (owner, 2026-12-19)
     DebugLog = false,
 }
 
@@ -171,6 +172,25 @@ function T.players()
             local p = getSpecificPlayer(i)
             if p then list[#list + 1] = p end
         end
+    end
+    return list
+end
+
+-- Does this player count for the Angels (waking, being hunted, keeping one awake)? Owner, 2026-12-19: an admin only
+-- with god mode, invisibility and ghost mode all off; never an animal (IsoAnimal is a kind of IsoPlayer); never the dead.
+-- Everyone still hears the cues.
+function T.counts(p)
+    if p == nil or p:isDead() then return false end
+    if instanceof(p, "IsoAnimal") then return false end
+    if p:isInvisible() or p:isGodMod() then return false end
+    if p.isGhostMode and p:isGhostMode() then return false end
+    return true
+end
+
+function T.hunters()
+    local list = {}
+    for _, p in ipairs(T.players()) do
+        if T.counts(p) then list[#list + 1] = p end
     end
     return list
 end
