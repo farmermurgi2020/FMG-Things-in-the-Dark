@@ -116,6 +116,15 @@
       "fail": 0,
       "open": 1,
       "summary": "Server route-finding works on a hosted game: round the church pews, through doors, up stairs (PW5-PW7, PW9). Found: the grab screen never ended on a hosted game (server cannot move the player; fixed in 0.4.1), and route searches that cannot reach the player took up to 0.7 s (capped)."
+    },
+    {
+      "at": "2026-12-20 13:17 EST",
+      "section": "Batch 4: The Angel finds its way (round 3, single player and hosted)",
+      "version": "0.4.1",
+      "pass": 3,
+      "fail": 0,
+      "open": 0,
+      "summary": "Hosted grab lands first try and the screen ends (GR1); clean host log (GR2); single-player hunt, mirrors, stairs and grab all work (PW8). Error over the head was a missing vegetation tile in the landing area, not this mod. Batch 4 closed."
     }
   ]
 }

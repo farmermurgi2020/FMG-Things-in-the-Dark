@@ -146,6 +146,10 @@ either feels wrong.
 | PW6 | Hosted game: stand among the pews (behind a row, in a corner) and keep looking away | It reaches you along the aisles; passing through a pew only if no way round exists. Log: routes with "N squares", few or no "no way round" lines |
 | PW7 | Hosted game: go up a staircase (inside and outside) and let it follow | It reaches the stairs and comes up. Log: "heads for the stairs", "took the stairs up" |
 | PW8 | Single player: a short hunt (wake, look away, let it come, look back, let it grab you) | Same as before: statue only, it comes for you, freezes when faced, grab works |
+
+- Progress (owner, 2026-12-20, single player and hosted, v0.4.1): GR1, GR2, PW8 pass
+  Notes: hosted grab landed on the first try (drop-off zone B, about 4 s). Single player: hunt, two mirror traps and releases, stairs up, grab all fine. The error seen over the head came 4 s after landing: "CellLoader: missing tile vegetation_groundcover_01_18-23" while the landing area loaded (map data or another mod, not this mod). Hosted route searches: 8, slowest 228 ms.
+- Result: batch closed.
 | PW9 | Hosted game: close a door between you and it | It comes through the closed door |
 | PW10 | Check the host log after the session | No "tick error" lines; route lines mostly under 20 ms |
 
