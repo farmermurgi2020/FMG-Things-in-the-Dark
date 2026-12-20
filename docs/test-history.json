@@ -44,6 +44,15 @@
       "fail": 0,
       "open": 6,
       "summary": "WA32 passes: it takes the stairs up and down, basement included. Seen: stuck by a bench on a railed deck, and at an upstairs door (a mirror trap, working as meant). Log also showed slow 1-tile passes and flipping at the 44-tile edge (fixed in 0.2.3, WA45-WA46)."
+    },
+    {
+      "at": "2026-12-20 05:20 EST",
+      "section": "Batch 1: Weeping Angel behaviour (round 6, single player)",
+      "version": "0.2.5",
+      "pass": 5,
+      "fail": 0,
+      "open": 3,
+      "summary": "Passed WA45 (gets off a railed deck), WA46 (steady chase, no edge flicker), WA47 (uses the stairs of the player's building), WA48 (trap holds; log named a dresser mirror, furniture_storage_01_43), WA49 (picking up the mirror releases it). Asked: a freed Angel must be trappable again."
     }
   ]
 }

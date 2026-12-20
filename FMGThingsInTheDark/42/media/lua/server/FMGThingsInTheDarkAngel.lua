@@ -30,8 +30,10 @@ A.CLIP_RING = 3                     -- nothing free on the line: any free square
 -- statue there.
 A.LOADED_TILES = 44
 -- Owner, 2026-12-20: once a mirror traps it, it stays trapped facing the mirror until someone takes the mirror away or a
--- set number of in-game days has passed (sandbox TrapDays, 1 to 7; 0 = never); then it ignores that mirror until it
--- goes home.
+-- set number of in-game days has passed (sandbox TrapDays, 1 to 7; 0 = never). Once free it can be trapped again
+-- (owner, 2026-12-20: otherwise a player could never escape it); it only ignores the mirror that held it for
+-- A.FREED_HOURS, so it can leave that mirror's line instead of being caught by it again at once.
+A.FREED_HOURS = 1
 local function trapHours()
     local days = tonumber(T.cfg("TrapDays")) or 1
     if days <= 0 then return nil end
@@ -662,7 +664,7 @@ function A.goHome(a, why)
     end
     a.state = "dormant"
     a.px, a.py, a.pz, a.look = nil, nil, nil, nil
-    a.trap, a.freedFrom = nil, nil
+    a.trap, a.freedFrom, a.freedUntil = nil, nil, nil
     A.run[a.id] = nil
     T.log("Angel " .. a.id .. " home asleep at " .. a.homeKey .. " (" .. tostring(why) .. ")")
 end
@@ -855,14 +857,18 @@ local function tickOut(a, r, now, seen)
         elseif trapHours() and hours - t.since >= trapHours() then
             a.trap = nil
             a.freedFrom = t.x .. "," .. t.y .. "," .. t.z
-            T.log("Angel " .. a.id .. " broke free after " .. T.cfg("TrapDays") .. " in-game day(s) facing the mirror at " .. a.freedFrom .. " (ignores it from now on)")
+            a.freedUntil = hours + A.FREED_HOURS
+            T.log("Angel " .. a.id .. " broke free after " .. T.cfg("TrapDays") .. " in-game day(s) facing the mirror at " .. a.freedFrom
+                .. " (ignores that mirror for " .. A.FREED_HOURS .. " in-game hour, then any mirror traps it again)")
         else
             trapped = true   -- its mirror square unloaded counts as still there
         end
     end
+    if a.freedFrom and hours >= (a.freedUntil or 0) then a.freedFrom, a.freedUntil = nil, nil end
     if not a.trap then
         local hit, mx, my, mnear = T.isTrapped(x, y, z, lookX, lookY, a.freedFrom)
         if hit then
+            a.freedFrom, a.freedUntil = nil, nil
             trapped = true
             a.trap = { x = mx, y = my, z = z, since = hours }
             T.log("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y .. ": " .. (mnear and "next to it" or "in front of it")
