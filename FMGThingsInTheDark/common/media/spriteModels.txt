@@ -9,109 +9,109 @@ spriteModel
         tile
         {
             xy = 0 0,
-            modelScript = Base.RadioBlack_Ground,
+            modelScript = Base.FMGTitD_Statue,
             translate = 0.0000 0.0000 0.0000,
             rotate = 180.0000 0.0000 180.0000,
-            scale = 3.0000,
+            scale = 1.0000,
         }
 
         tile
         {
             xy = 1 0,
-            modelScript = Base.RadioBlack_Ground,
+            modelScript = Base.FMGTitD_Statue,
             translate = 0.0000 0.0000 0.0000,
             rotate = 0.0000 -90.0000 0.0000,
-            scale = 3.0000,
+            scale = 1.0000,
         }
 
         tile
         {
             xy = 2 0,
-            modelScript = Base.RadioBlack_Ground,
+            modelScript = Base.FMGTitD_Statue,
             translate = 0.0000 0.0000 0.0000,
             rotate = 0.0000 0.0000 0.0000,
-            scale = 3.0000,
+            scale = 1.0000,
         }
 
         tile
         {
             xy = 3 0,
-            modelScript = Base.RadioBlack_Ground,
+            modelScript = Base.FMGTitD_Statue,
             translate = 0.0000 0.0000 0.0000,
             rotate = 0.0000 90.0000 0.0000,
-            scale = 3.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 4 0,
+            modelScript = Base.FMGTitD_Menace,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 180.0000 0.0000 180.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 5 0,
+            modelScript = Base.FMGTitD_Menace,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 -90.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 6 0,
+            modelScript = Base.FMGTitD_Menace,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 0.0000 0.0000,
+            scale = 1.0000,
+        }
+
+        tile
+        {
+            xy = 7 0,
+            modelScript = Base.FMGTitD_Menace,
+            translate = 0.0000 0.0000 0.0000,
+            rotate = 0.0000 90.0000 0.0000,
+            scale = 1.0000,
         }
 
         tile
         {
             xy = 0 1,
-            modelScript = Base.RadioRed_Ground,
+            modelScript = Base.FMGTitD_Pedestal,
             translate = 0.0000 0.0000 0.0000,
             rotate = 180.0000 0.0000 180.0000,
-            scale = 3.0000,
+            scale = 1.0000,
         }
 
         tile
         {
             xy = 1 1,
-            modelScript = Base.RadioRed_Ground,
+            modelScript = Base.FMGTitD_Pedestal,
             translate = 0.0000 0.0000 0.0000,
             rotate = 0.0000 -90.0000 0.0000,
-            scale = 3.0000,
+            scale = 1.0000,
         }
 
         tile
         {
             xy = 2 1,
-            modelScript = Base.RadioRed_Ground,
+            modelScript = Base.FMGTitD_Pedestal,
             translate = 0.0000 0.0000 0.0000,
             rotate = 0.0000 0.0000 0.0000,
-            scale = 3.0000,
+            scale = 1.0000,
         }
 
         tile
         {
             xy = 3 1,
-            modelScript = Base.RadioRed_Ground,
+            modelScript = Base.FMGTitD_Pedestal,
             translate = 0.0000 0.0000 0.0000,
             rotate = 0.0000 90.0000 0.0000,
-            scale = 3.0000,
-        }
-
-        tile
-        {
-            xy = 0 2,
-            modelScript = Base.Bucket_Ground,
-            translate = 0.0000 0.0000 0.0000,
-            rotate = 180.0000 0.0000 180.0000,
-            scale = 3.0000,
-        }
-
-        tile
-        {
-            xy = 1 2,
-            modelScript = Base.Bucket_Ground,
-            translate = 0.0000 0.0000 0.0000,
-            rotate = 0.0000 -90.0000 0.0000,
-            scale = 3.0000,
-        }
-
-        tile
-        {
-            xy = 2 2,
-            modelScript = Base.Bucket_Ground,
-            translate = 0.0000 0.0000 0.0000,
-            rotate = 0.0000 0.0000 0.0000,
-            scale = 3.0000,
-        }
-
-        tile
-        {
-            xy = 3 2,
-            modelScript = Base.Bucket_Ground,
-            translate = 0.0000 0.0000 0.0000,
-            rotate = 0.0000 90.0000 0.0000,
-            scale = 3.0000,
+            scale = 1.0000,
         }
 
     }

@@ -125,6 +125,15 @@
       "fail": 0,
       "open": 0,
       "summary": "Hosted grab lands first try and the screen ends (GR1); clean host log (GR2); single-player hunt, mirrors, stairs and grab all work (PW8). Error over the head was a missing vegetation tile in the landing area, not this mod. Batch 4 closed."
+    },
+    {
+      "at": "2026-12-20 13:59 EST",
+      "section": "Batch 5: The Angel's own tiles, probe (round 1, single player)",
+      "version": "0.4.2",
+      "pass": 6,
+      "fail": 2,
+      "open": 1,
+      "summary": "Own tile sheet loads with no errors from this mod (TP1; start-up errors were the Viewpoint mod). Calm statue model turns to face the player (TP4); pieces can't be picked up or destroyed and block like the gravestone (TP5, TP6); state survives a reload (TP7); grab restores the gravestone (TP8). Fail: the pedestal showed the menacing model and the menacing statue showed its flat placeholder picture (TP2, TP3): the game reads a sheet as 8 tiles wide. Models were normal size: spriteModels scale is ignored. TP9 parked with the two-player tests."
     }
   ]
 }

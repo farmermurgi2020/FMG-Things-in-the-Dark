@@ -1,0 +1,25 @@
+/* FMG Things in the Dark: the models its tiles are drawn with (spriteModels.txt). Written by tools/make-tiles.js. */
+module Base
+{
+    model FMGTitD_Statue
+    {
+        mesh = WorldItems/Radio,
+        texture = WorldItems/RadioBlack,
+        scale = 1.2,
+    }
+
+    model FMGTitD_Menace
+    {
+        mesh = WorldItems/Radio,
+        texture = WorldItems/RadioRed,
+        scale = 1.2,
+    }
+
+    model FMGTitD_Pedestal
+    {
+        mesh = WorldItems/Bucket,
+        texture = WorldItems/BucketFullConcrete_New,
+        scale = 1.05,
+    }
+
+}

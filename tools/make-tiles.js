@@ -15,16 +15,22 @@ const ROOT = path.join(__dirname, '..', 'FMGThingsInTheDark', 'common', 'media')
 const SHEET = 'FMGThingsInTheDark';          // .tiles file name = tiledef name in mod.info
 const PACK = 'FMGThingsInTheDark';           // .pack file name = pack name in mod.info
 const TILESET = 'fmg_titd_angel_01';         // sprite names are fmg_titd_angel_01_<index>
-const COLS = 4, ROWS = 3;                    // row 0 statue, row 1 menacing, row 2 pedestal; columns S, E, N, W
+// The game reads a sheet as 8 tiles wide: spriteModels.txt "xy = x y" means tile y * 8 + x whatever width the .tiles
+// file gives (test TP2/TP3, 2026-12-20: a 4-wide sheet put the menacing model on the pedestal and none on the menacing
+// statue). So the sheet is 8 x 2; tile n sits at xy (n % 8, n / 8). Tiles 0-3 statue, 4-7 menacing, 8-11 pedestal, each
+// S, E, N, W; 12-15 are empty slots.
+const COLS = 8, ROWS = 2, PER_LOOK = 4;
 const FACINGS = ['S', 'E', 'N', 'W'];
 // Model turn per facing, as vanilla's radios (appliances_radio_01_0..3 face S, E, N, W).
 const ROTATE = { S: '180.0000 0.0000 180.0000', E: '0.0000 -90.0000 0.0000', N: '0.0000 0.0000 0.0000', W: '0.0000 90.0000 0.0000' };
 
-// Batch A probe models: vanilla, easy to tell apart. Batch B: FMGThingsInTheDark.AngelStatue etc.
+// The mod's own model scripts (written to scripts/FMGThingsInTheDark_models.txt, module Base like the sound scripts).
+// spriteModels.txt "scale" is ignored by the game (TP2, 2026-12-20: scale 3 drew normal-size radios), so size is set
+// here. Batch A probe: vanilla meshes made 3x bigger, easy to tell apart. Batch B: the Angel meshes.
 const LOOKS = [
-  { key: 'statue',   name: 'Weeping Angel',  model: 'Base.RadioBlack_Ground', scale: 3.0, colour: [150, 150, 150], h: 150 },
-  { key: 'menace',   name: 'Weeping Angel',  model: 'Base.RadioRed_Ground',   scale: 3.0, colour: [170, 60, 60],   h: 160 },
-  { key: 'pedestal', name: 'Angel Pedestal', model: 'Base.Bucket_Ground',     scale: 3.0, colour: [110, 110, 110], h: 60 },
+  { key: 'statue',   name: 'Weeping Angel',  model: 'FMGTitD_Statue',   mesh: 'WorldItems/Radio',  texture: 'WorldItems/RadioBlack', scale: 1.2,  colour: [150, 150, 150], h: 150 },
+  { key: 'menace',   name: 'Weeping Angel',  model: 'FMGTitD_Menace',   mesh: 'WorldItems/Radio',  texture: 'WorldItems/RadioRed',   scale: 1.2,  colour: [170, 60, 60],   h: 160 },
+  { key: 'pedestal', name: 'Angel Pedestal', model: 'FMGTitD_Pedestal', mesh: 'WorldItems/Bucket', texture: 'WorldItems/BucketFullConcrete_New', scale: 1.05, colour: [110, 110, 110], h: 60 },
 ];
 
 function tileProps(look, facing) {
@@ -60,7 +66,7 @@ const FRAME_W = 128, FRAME_H = 256, SHAPE_W = 40;
 const entries = [];
 let pageW = 0, pageH = 0;
 LOOKS.forEach((look, row) => FACINGS.forEach((facing, col) => {
-  const index = row * COLS + col;
+  const index = row * PER_LOOK + col;
   const w = SHAPE_W, h = look.h;
   entries.push({ name: `${TILESET}_${index}`, look, facing, x: col * (w + 2), y: 0, w, h, ox: 64 - w / 2, oy: 224 - h, row });
 }));
@@ -101,9 +107,9 @@ function writeTiles() {
   const txt = ['version = 1', 'tileset', '{', `    file = ${TILESET}`, `    size = ${COLS},${ROWS}`, '    id = 1'];
   for (let i = 0; i < COLS * ROWS; i++) {
     const e = entries[i];
-    const props = tileProps(e.look, e.facing);
+    const props = e ? tileProps(e.look, e.facing) : [];
     parts.push(i32(props.length));
-    txt.push(`    // ${e.name}`, '    tile', '    {', `        xy = ${i % COLS},${Math.floor(i / COLS)}`);
+    txt.push(`    // ${TILESET}_${i}${e ? '' : ' (empty)'}`, '    tile', '    {', `        xy = ${i % COLS},${Math.floor(i / COLS)}`);
     for (const [k, v] of props) { parts.push(line(k), line(v)); txt.push(`        ${k} = ${v}`); }
     txt.push('    }');
   }
@@ -114,10 +120,17 @@ function writeTiles() {
 function writeSpriteModels() {
   const out = ['spriteModel', '{', '    VERSION = 1,', '', '    tileset', '    {', `        name = ${TILESET},`, ''];
   entries.forEach((e, i) => {
-    out.push('        tile', '        {', `            xy = ${i % COLS} ${Math.floor(i / COLS)},`, `            modelScript = ${e.look.model},`,
-      '            translate = 0.0000 0.0000 0.0000,', `            rotate = ${ROTATE[e.facing]},`, `            scale = ${e.look.scale.toFixed(4)},`, '        }', '');
+    out.push('        tile', '        {', `            xy = ${i % COLS} ${Math.floor(i / COLS)},`, `            modelScript = Base.${e.look.model},`,
+      '            translate = 0.0000 0.0000 0.0000,', `            rotate = ${ROTATE[e.facing]},`, '            scale = 1.0000,', '        }', '');
   });
   out.push('    }', '}', '');
+  return out.join('\r\n');
+}
+
+function writeModels() {
+  const out = ['/* FMG Things in the Dark: the models its tiles are drawn with (spriteModels.txt). Written by tools/make-tiles.js. */', 'module Base', '{'];
+  for (const l of LOOKS) out.push(`    model ${l.model}`, '    {', `        mesh = ${l.mesh},`, `        texture = ${l.texture},`, `        scale = ${l.scale},`, '    }', '');
+  out.push('}', '');
   return out.join('\r\n');
 }
 
@@ -159,12 +172,14 @@ fs.writeFileSync(path.join(ROOT, SHEET + '.tiles'), tiles.bin);
 fs.writeFileSync(path.join(ROOT, SHEET + '.tiles.txt'), tiles.txt);
 fs.writeFileSync(path.join(ROOT, 'texturepacks', PACK + '.pack'), pack);
 fs.writeFileSync(path.join(ROOT, 'spriteModels.txt'), writeSpriteModels());
+fs.mkdirSync(path.join(ROOT, 'scripts'), { recursive: true });
+fs.writeFileSync(path.join(ROOT, 'scripts', 'FMGThingsInTheDark_models.txt'), writeModels());
 
 const t = readTiles(fs.readFileSync(path.join(ROOT, SHEET + '.tiles')));
 const p = readPack(fs.readFileSync(path.join(ROOT, 'texturepacks', PACK + '.pack')));
 const set = t.sets[0];
 if (t.sets.length !== 1 || set.name !== TILESET || set.tiles.length !== COLS * ROWS) throw new Error('tiles: wrong tileset');
 const packed = new Set(p.pages[0].es.map(e => e.name));
-for (let i = 0; i < COLS * ROWS; i++) if (!packed.has(`${TILESET}_${i}`)) throw new Error(`pack: ${TILESET}_${i} missing`);
+for (let i = 0; i < entries.length; i++) if (!packed.has(`${TILESET}_${i}`)) throw new Error(`pack: ${TILESET}_${i} missing`);
 console.log(`[make-tiles] ${set.name}: ${set.tiles.length} tiles (${COLS}x${ROWS}), pack page ${p.pages[0].name} ${pageW}x${pageH} px, ${pack.length} bytes; spriteModels.txt ${entries.length} tiles`);
-LOOKS.forEach((l, row) => console.log(`  ${l.key.padEnd(8)} ${FACINGS.map((f, c) => `${f}=${TILESET}_${row * COLS + c}`).join(' ')}  model ${l.model}`));
+LOOKS.forEach((l, row) => console.log(`  ${l.key.padEnd(8)} ${FACINGS.map((f, c) => `${f}=${TILESET}_${row * PER_LOOK + c}`).join(' ')}  model Base.${l.model} x${l.scale}`));

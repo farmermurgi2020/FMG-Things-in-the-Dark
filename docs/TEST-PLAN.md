@@ -183,3 +183,17 @@ its old look until it next turns). **Debug logging on.**
 | TP7 | Save and quit while it is out, load again | The bucket is still at home; the radio where it was. Log: no "removed a leftover Angel pedestal" |
 | TP8 | Let it grab you (or go 100+ tiles away and wait out ReturnDays) | The bucket is gone and the whole Angelic Gravestone stands at home again |
 | TP9 | Hosted game, second player watching | The second player sees the same radios and bucket in the same places and facings |
+
+- Progress (owner, 2026-12-20, single player, v0.4.2): TP1, TP4–TP8 pass; TP2, TP3 fail; TP9 parked (two-player tests)
+  Notes: the pedestal showed the red radio (menacing model) and the menacing statue showed its flat red placeholder bar. The game reads a tile sheet as 8 tiles wide when matching spriteModels.txt, and ours was 4 wide, so models were one row off (statue tiles happened to line up). Radios were normal size: the scale in spriteModels.txt is ignored. TP7 passed with the wrong look (the red radio at home stayed after reload). Start-up errors were the Viewpoint mod, none from this mod.
+- Result: round 1 closed; TP2, TP3, TP7 again in round 2.
+
+Round 2 (v0.4.2, rebuilt): the sheet is 8 tiles wide, and the stand-ins are the mod's own models (vanilla radio and
+bucket, 3x bigger). Same sprite names, so no Lua change. **New world**, debug logging on.
+
+| ID | Steps | Expected |
+|---|---|---|
+| TP2 | Wake an Angel, wait out the 30 s, look away, look back | A **big bucket** at home (about 3x a normal bucket); a **big black radio** where the Angel stopped |
+| TP3 | Let it close within 5 tiles unseen on your floor, look back | A **big red radio**; no flat red bar anywhere |
+| TP7 | Save and quit while it is out, load again | The big bucket still at home; the radio where it was. Log: no "removed a leftover Angel pedestal" |
+| TP10 | Load the game | No error mentioning FMGTitD_Statue, FMGTitD_Menace, FMGTitD_Pedestal or FMGThingsInTheDark_models in console.txt |
