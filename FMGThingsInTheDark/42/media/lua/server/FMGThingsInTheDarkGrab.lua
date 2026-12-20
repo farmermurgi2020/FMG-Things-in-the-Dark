@@ -110,7 +110,37 @@ function G.tick(now)
     end
 end
 
+-- Owner, 2026-12-19: zombies within 2 tiles of where the player lands are removed.
+G.CLEAR_TILES = 2
+local function clearZombiesAround(player)
+    local cell = getCell()
+    if cell == nil then return 0 end
+    local px, py, pz = math.floor(player:getX()), math.floor(player:getY()), math.floor(player:getZ())
+    local found = {}
+    for x = px - G.CLEAR_TILES, px + G.CLEAR_TILES do
+        for y = py - G.CLEAR_TILES, py + G.CLEAR_TILES do
+            local sq = cell:getGridSquare(x, y, pz)
+            local list = sq and sq:getMovingObjects()
+            if list then
+                for i = 0, list:size() - 1 do
+                    local o = list:get(i)
+                    if instanceof(o, "IsoZombie") then found[#found + 1] = o end
+                end
+            end
+        end
+    end
+    for _, z in ipairs(found) do
+        pcall(function()
+            z:removeFromWorld()
+            z:removeFromSquare()
+        end)
+    end
+    return #found
+end
+
 function G.finish(player, key)
+    local n = clearZombiesAround(player)
+    if n > 0 then T.log("grab: removed " .. n .. " zombie(s) within " .. G.CLEAR_TILES .. " tiles of the landing") end
     G.active[key] = nil
     G.protected[key] = true
     T.log("grab: " .. key .. " landed; zombies ignore them until they have moved for " .. T.cfg("ProtectSeconds") .. " s")

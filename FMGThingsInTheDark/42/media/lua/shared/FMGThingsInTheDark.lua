@@ -245,11 +245,14 @@ local function protectedFromDestroy(obj)
     return T.isPiece(obj) or T.isGrave(obj)
 end
 
--- Each class is hooked once, at the first event where it exists (server/ files load after shared/).
+-- Each class is hooked at the first event where it exists (server/ files load after shared/). The mark is kept on the
+-- class itself: single player loads server/ Lua again when a save starts, which brings back unhooked classes (test
+-- WA20, 2026-12-19: the sledgehammer still destroyed a whole gravestone).
 local hooked = {}
 
 local function installHooks()
-    if ISMoveableSpriteProps and not hooked.moveable then
+    if ISMoveableSpriteProps and not ISMoveableSpriteProps.fmgTitDHooked then
+        ISMoveableSpriteProps.fmgTitDHooked = true
         hooked.moveable = true
         local origPick = ISMoveableSpriteProps.canPickUpMoveable
         ISMoveableSpriteProps.canPickUpMoveable = function(self, character, square, object)
@@ -271,7 +274,8 @@ local function installHooks()
         end
     end
 
-    if ISDestroyCursor and not hooked.cursor then
+    if ISDestroyCursor and not ISDestroyCursor.fmgTitDHooked then
+        ISDestroyCursor.fmgTitDHooked = true
         hooked.cursor = true
         local origCan = ISDestroyCursor.canDestroy
         ISDestroyCursor.canDestroy = function(self, object)
@@ -280,7 +284,8 @@ local function installHooks()
         end
     end
 
-    if ISDestroyStuffAction and not hooked.destroy then
+    if ISDestroyStuffAction and not ISDestroyStuffAction.fmgTitDHooked then
+        ISDestroyStuffAction.fmgTitDHooked = true
         hooked.destroy = true
         local origValid = ISDestroyStuffAction.isValid
         ISDestroyStuffAction.isValid = function(self)
@@ -298,4 +303,6 @@ end
 Events.OnGameBoot.Add(installHooks)
 Events.OnInitWorld.Add(installHooks)
 Events.OnGameStart.Add(installHooks)
+Events.OnLoad.Add(installHooks)
+if Events.OnServerStarted then Events.OnServerStarted.Add(installHooks) end
 if Events.OnServerStarted then Events.OnServerStarted.Add(installHooks) end

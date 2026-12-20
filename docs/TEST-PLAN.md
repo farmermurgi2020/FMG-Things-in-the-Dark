@@ -32,14 +32,14 @@
 | WA15 | P1 starts moving | 5 s later zombies react normally. Log: "protection ended" |
 | WA16 | Back at the cemetery | The whole gravestone is back home, same facing. Log: "home asleep … caught a player" |
 | WA17 | Look at it again right away | Wakes at once (SCREAM, new countdown): no cooldown |
-| WA18 | Place mirrors on all 4 sides of a separated statue while watching it, then look away | It never moves; take one mirror away and look away: it moves again |
+| WA18 | Spawn 4 **Tall Mirror** (`Base.Mov_MirrorTall`, debug item list; Wooden Framed Mirror works too) and place one on each side (N, E, S, W) of a separated statue while watching it, then look away | It never moves; take one mirror away and look away: it moves again |
 | WA19 | Pick up a whole gravestone (shovel), carry it, place it between 4 mirrors | It never wakes/separates there. Place it somewhere open instead: SCREAM at once, its new home is there |
 | WA20 | Try to sledgehammer or disassemble a whole gravestone | Refused (pick-up with a shovel still works) |
 | WA21 | Let the Angel be out, then both players get more than 200 tiles away (or set **Angel gives up beyond** to 50 for a quicker test) | It goes home: whole gravestone back, no zombie or statue left behind. Log: "home asleep … (nobody within 200 tiles)" |
 | WA22 | While it is out, restart the hosted game, come back | Gravestone whole at home; no leftover statue or useless zombie near where it was |
 | WA23 | Check both consoles | No errors that mention the mod |
 
-Round 2 (v0.1.5, after the first try on 2026-12-19): sounds fixed, the Angel walks (passes through only when stuck), new rules; v0.1.4: you see it only when you face it, and you only ever see a statue (an invisible, silent zombie walks for it); v0.1.5: the statue never moves on screen, the grab teleport works, no gravestone copy left at home. Single player is fine for WA24-WA33; **Debug logging must be on**.
+Round 2 (v0.1.6, after the first try on 2026-12-19): sounds fixed, the Angel walks (passes through only when stuck), new rules; v0.1.4: you see it only when you face it, and you only ever see a statue (an invisible, silent zombie walks for it); v0.1.5: the statue never moves on screen, the grab teleport works, no gravestone copy left at home; v0.1.6: stairs in one jump, zombies cleared at the landing, sledgehammer block kept after a save loads. Single player is fine for WA24-WA33; **Debug logging must be on**.
 
 | ID | Steps | Expected |
 |---|---|---|
@@ -51,10 +51,14 @@ Round 2 (v0.1.5, after the first try on 2026-12-19): sounds fixed, the Angel wal
 | WA29 | As admin, god mode on (invisible off), look at a gravestone; then, with an Angel out, stand nearest to it in god mode | Doesn't wake; an Angel that is out ignores you (hunts the other player, or waits) |
 | WA30 | Let it catch you | Its zombie disappears and the whole gravestone stands at home again right away. Log: "home asleep … (caught a player)" |
 | WA31 | Optional: a farm animal near a sleeping gravestone, no player looking | Nothing wakes |
-| WA32 | Go upstairs in a building whose stairs it can reach | It follows up the stairs (no clipping). Then stand on a floor it can't reach (no stairs): after about 2 s under you it comes up |
+| WA32 | Go upstairs in a building (also try one with a basement flight under the upstairs flight), stand still, back to the stairs | When it reaches the foot of the stairs it is at the top landing at once (no climbing step by step); going down works the same way. Log: "took the stairs up / down to …" |
 | WA33 | With an Angel out, run 60+ tiles away (or quit to the menu and load again), then come back | It stands as a statue where it was when you left; once you are near and look away, it moves on. No extra plain zombie where it stood |
 | WA34 | With an Angel out, stand still with your back to it (Keen Hearing helps if you have it) | It keeps coming right up behind you and grabs you. It freezes only when you turn to face it |
 | WA35 | Turn around fast, several times, while it closes in | You only ever see the statue, closer each time; never a zombie, even for a moment. No zombie groans or footsteps from it |
 | WA36 | With your back to it, watch the statue at the edge of the screen while it hunts you | The statue never moves while it's on screen. Turn to face it: it is now closer, menacing once within 5 tiles of you |
 | WA37 | Separate an Angel and look back at home right after | Only one statue: the gravestone at home is gone (no copy left behind). If an old copy is still standing from 0.1.4, it is removed when the Angel separates |
 | WA38 | Let it grab you | Glitch and static, then you land somewhere else on the map, prone. No errors in the console (0.1.4 printed a "pickSpot" error every tick) |
+| WA39 | Let it grab you a few times | No zombie stands within 2 tiles of you when you land. Log: "removed … zombie(s) within 2 tiles of the landing" (only when there were some) |
+
+- Progress (owner, 2026-12-19, single player): WA1, WA2, WA4, WA6–WA9, WA11–WA13, WA15–WA17, WA19, WA24–WA26, WA28–WA30, WA33–WA38 pass; WA18, WA20 and WA32 failed and were changed for the next build (mirror names, hooks kept on reload, stairs); tests that need two players are still open
+  Notes: WA15 zombies near the landing should go (now WA39). WA17 it waits the 30 s again after a grab, as wanted. WA18 no standing mirror found. WA20 the sledgehammer still destroyed a whole gravestone. WA32 stuck at stacked stairs.

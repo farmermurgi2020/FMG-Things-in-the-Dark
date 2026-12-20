@@ -92,6 +92,8 @@ the effects.
   loads 13 to 19 chunks of 8 tiles around each player by screen size, at least 48 tiles out, and saves an unloaded
   zombie as a plain one (no mod data). So the Angel turns into its statue whenever no player is within 44 tiles
   (square distance) and at every game save; it moves only inside that range.
+- **Stairs** (owner, 2026-12-19): it never climbs step by step. When its target is on another floor and it reaches a
+  staircase, it is at the other end of the flight at once (foot to top landing, or top to foot), one flight at a time.
 - **Giving up** (owner, 2026-12-19): when no player who counts is within **200 tiles** (sandbox setting), the
   Angel goes home: its zombie or statue disappears and the gravestone stands whole again. The same happens after a
   grab.
@@ -101,7 +103,7 @@ Sequence on the caught player's screen:
 1. A screen glitch effect, turning into **full static**.
 2. Static holds for **5 seconds**. Behind it, **electronic glitch 1-4** and **jumpscare roar 1-4**
    play in a random loop. The teleport happens here, hidden.
-3. The player appears **prone** at the new spot; the sounds fade out slowly.
+3. The player appears **prone** at the new spot; the sounds fade out slowly. Zombies within **2 tiles** of the landing spot are removed (owner, 2026-12-19).
 
 Rules:
 - Destination: a **random dry spot anywhere on the map** (never water). It can be the middle of

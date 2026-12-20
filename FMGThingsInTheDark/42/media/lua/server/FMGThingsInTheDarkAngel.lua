@@ -28,6 +28,9 @@ A.CLIP_TILES = { 1.0, 1.5, 2.0 }   -- tried in this order along the line to its 
 -- statue there.
 A.LOADED_TILES = 44
 A.GRAB_TILES = 1.2
+-- Owner, 2026-12-19: at a staircase it doesn't climb step by step; from the foot it goes straight to the landing at the
+-- top, and from the top straight to the foot (one flight at a time, toward its target's floor).
+A.STAIRS_PAUSE_MS = 1500    -- after one flight, wait this long before the next
 A.CUE_TILES = 60
 
 S.editing = S.editing or 0
@@ -362,6 +365,72 @@ local function clipThrough(a, r, zed, target)
     return false
 end
 
+-- Stairs: the game climbs toward smaller x (stairs "W") or smaller y (stairs "N"); the top step is stairsTW / stairsTN,
+-- and the landing is the next square that way, one floor up (IsoGridSquare.isStairBlockedTo, HasStairTopNorth).
+local function stairStep(north)
+    if north then return 0, -1 end
+    return -1, 0
+end
+
+local function landingAbove(s)
+    local north = s:HasStairsNorth()
+    local dx, dy = stairStep(north)
+    local t = s
+    for _ = 1, 4 do
+        if (north and t:HasStairTopNorth()) or (not north and t:HasStairTopWest()) then
+            return square(t:getX() + dx, t:getY() + dy, t:getZ() + 1)
+        end
+        t = square(t:getX() + dx, t:getY() + dy, t:getZ())
+        if t == nil or not (north and t:HasStairsNorth() or (not north and t:HasStairsWest())) then return nil end
+    end
+    return nil
+end
+
+local function footBelow(top, north)
+    local dx, dy = stairStep(north)
+    local b = top
+    for _ = 1, 4 do
+        local nxt = square(b:getX() - dx, b:getY() - dy, b:getZ())
+        if nxt == nil or not (north and nxt:HasStairsNorth() or (not north and nxt:HasStairsWest())) then
+            return nxt
+        end
+        b = nxt
+    end
+    return nil
+end
+
+-- At a staircase while its target is on another floor: straight to the other end of the flight.
+local function takeStairs(a, r, zed, target, now)
+    if now - (r.stairsMs or 0) < A.STAIRS_PAUSE_MS then return false end
+    local zx, zy, zz = math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ())
+    local tz = math.floor(target:getZ())
+    if tz == zz then return false end
+    local dest
+    for dx = -1, 1 do
+        for dy = -1, 1 do
+            if dest == nil then
+                if tz > zz then
+                    local s = square(zx + dx, zy + dy, zz)
+                    if s and s:HasStairs() then dest = landingAbove(s) end
+                else
+                    -- a top step on the floor below, whose landing is this square or next to it
+                    local n = square(zx + dx, zy + dy + 1, zz - 1)
+                    local w = square(zx + dx + 1, zy + dy, zz - 1)
+                    if n and n:HasStairTopNorth() then dest = footBelow(n, true)
+                    elseif w and w:HasStairTopWest() then dest = footBelow(w, false) end
+                end
+            end
+        end
+    end
+    if dest == nil or not dest:isFree(false) then return false end
+    r.stairsMs = now
+    placeZombie(zed, dest:getX() + 0.5, dest:getY() + 0.5, dest:getZ(), target:getX(), target:getY())
+    r.lastX, r.lastY = zed:getX(), zed:getY()
+    r.checkX, r.checkY, r.stuckMs, r.pathMs = zed:getX(), zed:getY(), 0, 0
+    T.dbg("Angel " .. a.id .. " took the stairs " .. (tz > zz and "up" or "down") .. " to " .. dest:getX() .. "," .. dest:getY() .. "," .. dest:getZ())
+    return true
+end
+
 -- Countdown over and nobody looking: the figure leaves its pedestal.
 -- A gravestone picked up by a player is forgotten when it's picked up (OnObjectAboutToBeRemoved), so a missing one
 -- here is unexpected: log what is on the square and separate anyway (test 2026-12-19 lost an Angel this way).
@@ -536,6 +605,8 @@ local function tickOut(a, r, now, seen)
     end
     setPos(a, r, zx, zy, zed:getZ())
     hideZombie(zed)
+
+    if takeStairs(a, r, zed, target, now) then return end
 
     if d <= A.GRAB_TILES and math.abs(target:getZ() - zed:getZ()) < 1 then
         T.log("Angel " .. a.id .. " caught " .. T.playerKey(target))

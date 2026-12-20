@@ -1,3 +1,13 @@
 {
-  "batches": []
+  "batches": [
+    {
+      "at": "2026-12-19 23:53 EST",
+      "section": "Batch 1: Weeping Angel behaviour (round 2, single player)",
+      "version": "0.1.5",
+      "pass": 26,
+      "fail": 3,
+      "open": 10,
+      "summary": "Angel hunts, freezes only when faced, only ever a statue, grab and teleport work. Failed: WA18 (no mirror found), WA20 (sledgehammer destroyed a whole gravestone), WA32 (stuck at stacked stairs). Two-player tests left for later."
+    }
+  ]
 }
