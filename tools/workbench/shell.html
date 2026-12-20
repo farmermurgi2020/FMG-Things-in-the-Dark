@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FMG Things in the Dark Workbench</title>
-<!-- Things in the Dark Workbench shell (tools/workbench.js, copied from FMG-RNGesus): Sounds and Tests Pending, each in its
+<title>{{TITLE}}</title>
+<!-- FMG Workbench shell. SHARED COPY from the pz-b42-modding skill (scripts/workbench/shell.html). {{...}} come from
+     tools/workbench/config.json (tools/workbench.js fills them in). The approvals page and Tests Pending are each in its
      own frame; Test History reads docs/test-history.json. -->
 <style>
 :root{--bg:#16181b;--card:#1f2226;--ink:#e6e6e3;--mute:#9aa0a7;--line:#33373d;--acc:#f0b429;--pass:#4cc57e;--fail:#ff7468;--skip:#d9b55a}
@@ -36,16 +37,16 @@ iframe{border:0;width:100%;height:100%;display:block;background:var(--bg)}
 </head>
 <body>
 <header>
-  <h1>FMG Things in the Dark Workbench</h1>
+  <h1>{{TITLE}}</h1>
   <nav>
-    <button data-tab="approvals">Sounds</button>
+    <button data-tab="approvals">{{APPROVALS_LABEL}}</button>
     <button data-tab="tests">Tests Pending<span class="count" id="nTests">·</span></button>
     <button data-tab="history">Test History<span class="count" id="nHist">·</span></button>
   </nav>
   <span id="status"></span>
 </header>
 <main>
-  <div class="pane hidden" id="approvals"><iframe title="Sounds" data-src="/sounds/"></iframe></div>
+  <div class="pane hidden" id="approvals"><iframe title="{{APPROVALS_LABEL}}" data-src="{{APPROVALS_PATH}}"></iframe></div>
   <div class="pane hidden" id="tests"><iframe title="Tests Pending" data-src="/tests/"></iframe></div>
   <div class="pane hidden" id="history"><div class="wrap" id="hlist">Loading…</div></div>
 </main>
@@ -62,9 +63,14 @@ function show(tab) {
   if (tab === "history") loadHistory();
 }
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(b.dataset.tab);
+if (!"{{APPROVALS_PATH}}") {   // no approvals page in config.json: drop its tab
+  document.querySelector('nav button[data-tab="approvals"]').remove();
+  $("#approvals").remove();
+}
 let start = "tests";
 try { start = localStorage.getItem("wb-tab") || start; } catch (e) {}
 if (["approvals", "tests", "history"].includes(location.hash.slice(1))) start = location.hash.slice(1);   // /#history opens that tab
+if (!document.getElementById(start)) start = "tests";
 show(start);
 
 function when(iso) {

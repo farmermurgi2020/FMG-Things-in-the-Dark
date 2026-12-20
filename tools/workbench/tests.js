@@ -1,4 +1,5 @@
-// FMG Things in the Dark Workbench, Tests Pending tab (copied from the FMG-RNGesus Workbench, 2026-12-19; keep in step with it).
+// FMG Workbench, Tests Pending tab. SHARED COPY from the pz-b42-modding skill (scripts/workbench/tests.js): edit it there, then
+// run scripts/workbench/setup.js on each mod. (Started in FMG-RNGesus as tools/testboard.js, 2026-11-25.)
 // Shows the open tests from docs/TEST-PLAN.md live and records results.
 // What counts as open: in each "## " section, the test tables (header row starting "| ID |") that come after the
 // section's last "Result"/"Results" line. A section with no such line is open in full. A "- Progress ..." line closes

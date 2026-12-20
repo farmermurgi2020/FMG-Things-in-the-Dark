@@ -12,7 +12,9 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
   The two marks files are git-ignored. When the owner says the tests are updated: copy the marks into the plan's Result
   lines, add one batch to the history (time of the last mark, section, version, counts, short summary), clear what was
   copied. Write new tests only as `| ID |` tables with no Result line until the batch closes; don't repeat test tables
-  in replies. `tools/workbench/tests.js` is a copy of RNGesus's: keep it in step.
+  in replies. `workbench.js`, `workbench.cmd`, `workbench/shell.html`, `workbench/tests.js` are the shared copy from the
+  pz-b42-modding skill (`scripts/workbench/`): change them there and run its `setup.js` on every mod. This mod's own
+  parts: `workbench/config.json` (title, port), `workbench/sounds.js` / `sounds.html` / `sounds.json` (Sounds tab).
 - Tested build: none yet (batch 1 written for 42.23).
 - Repo: private, commits with the GitHub noreply address.
 

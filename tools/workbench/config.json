@@ -1,0 +1,5 @@
+{
+  "title": "FMG Things in the Dark Workbench",
+  "port": 4322,
+  "approvals": { "label": "Sounds", "path": "/sounds/", "module": "sounds.js" }
+}

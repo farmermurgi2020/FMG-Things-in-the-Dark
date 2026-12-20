@@ -1,5 +1,6 @@
 @echo off
-rem FMG Things in the Dark Workbench: Sounds, Tests Pending and Test History in one window (port 4322).
-title FMG Things in the Dark Workbench
+rem FMG Workbench (shared copy from the pz-b42-modding skill): approvals, Tests Pending and Test History in one window.
+rem Title and port: tools\workbench\config.json.
+title FMG Workbench
 node "%~dp0workbench.js"
 pause
