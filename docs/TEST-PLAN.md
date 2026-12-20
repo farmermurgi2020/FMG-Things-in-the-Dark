@@ -197,3 +197,7 @@ bucket, 3x bigger). Same sprite names, so no Lua change. **New world**, debug lo
 | TP3 | Let it close within 5 tiles unseen on your floor, look back | A **big red radio**; no flat red bar anywhere |
 | TP7 | Save and quit while it is out, load again | The big bucket still at home; the radio where it was. Log: no "removed a leftover Angel pedestal" |
 | TP10 | Load the game | No error mentioning FMGTitD_Statue, FMGTitD_Menace, FMGTitD_Pedestal or FMGThingsInTheDark_models in console.txt |
+
+- Progress (owner, 2026-12-20, single player, v0.4.2): TP2, TP3, TP10 pass; TP7 not run (moves to batch B)
+  Notes: every look now draws its own model at 3x size (big bucket at home, big black radio, big red radio within 5 tiles). Log clean for this mod: no model, tile or script errors; the Angel registered, woke and separated normally.
+- Result: batch closed; the tile probe works. The reload check (TP7) is repeated with the real models in batch B.

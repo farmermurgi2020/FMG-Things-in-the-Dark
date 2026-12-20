@@ -65,3 +65,4 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-20: No inventory items or icons for the statue, menacing statue or pedestal (A5 dropped). Why: owner; separated pieces can never be picked up and the whole gravestone stays vanilla.
 - 2026-12-20: The tile sheet is written by a script (tools/make-tiles.js), not by hand in TileZed. Why: owner has TileZed, but it has no command line; the script checks its own output and TileZed can open it.
 - 2026-12-20: RM-8 probe lives in the mod itself (v0.4.2), not FMGProbe. Why: owner; the files are the real ones kept.
+- 2026-12-20: The tile probe passed (batch 5): a mod tile drawn by a mod model script works. The sheet must be 8 tiles wide (spriteModels xy is read as 8 a row) and size goes in the model script (spriteModels scale is ignored).

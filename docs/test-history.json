@@ -134,6 +134,15 @@
       "fail": 2,
       "open": 1,
       "summary": "Own tile sheet loads with no errors from this mod (TP1; start-up errors were the Viewpoint mod). Calm statue model turns to face the player (TP4); pieces can't be picked up or destroyed and block like the gravestone (TP5, TP6); state survives a reload (TP7); grab restores the gravestone (TP8). Fail: the pedestal showed the menacing model and the menacing statue showed its flat placeholder picture (TP2, TP3): the game reads a sheet as 8 tiles wide. Models were normal size: spriteModels scale is ignored. TP9 parked with the two-player tests."
+    },
+    {
+      "at": "2026-12-20 14:37 EST",
+      "section": "Batch 5: The Angel's own tiles, probe (round 2, single player)",
+      "version": "0.4.2",
+      "pass": 3,
+      "fail": 0,
+      "open": 1,
+      "summary": "With the sheet 8 tiles wide and the mod's own model scripts, every look draws the right model at 3x size: big bucket pedestal at home, big black radio statue (TP2), big red radio when close (TP3). No errors from this mod or its model files (TP10). The tile probe works; TP7 (reload) moves to the batch B tests with the real models."
     }
   ]
 }
