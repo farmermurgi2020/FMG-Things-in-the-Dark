@@ -1,7 +1,8 @@
 -- FMG Things in the Dark: the Weeping Angel brain (server side; also runs in single player).
 -- States: dormant (gravestone whole) -> countdown (seen once, 30 s) -> out (separated, hunting) -> home again.
--- While out players only ever see a statue tile; while nobody sees it an invisible, silent zombie walks for it and the
--- statue stays where it was last seen until someone faces it again. It walks with the game's path finding and passes through a wall, door or floor only when stuck. Where its area isn't loaded it stays a statue.
+-- While out players only ever see a statue tile; while nobody sees it the server moves it along a route it works out
+-- itself (no zombie), and the statue stays where it was last seen until someone faces it or its moving spot again. It
+-- passes through a wall or floor only when no route gets it closer. Where its area isn't loaded it moves "on paper".
 if isClient() then return end
 
 local T = FMGThingsInTheDark
@@ -11,31 +12,29 @@ local A = {}
 S.Angel = A
 local CFG = T.Angel
 
-A.run = {}                  -- runtime per angel id (not saved): seen, form, zombie, piece, cue counters
+A.run = {}                  -- runtime per angel id (not saved): seen, form, moving spot and route, piece, cue counters
 A.SEEN_MS = 1200            -- a "seen" report counts this long
-A.UNSEEN_TO_MOVE_MS = 400   -- nobody sees it this long before it turns zombie and moves
+A.UNSEEN_TO_MOVE_MS = 400   -- nobody sees it this long before it moves
 -- Owner, 2026-12-19: while out, it hunts the closest player who counts within the DeactivateTiles setting (default
--- 200) with normal zombie path finding (doors, stairs); only when it is stuck does it pass through the wall, door or
--- floor in its way. Nobody within that range: it waits as a statue where it is and goes home (gravestone whole) only
--- after ReturnDays in-game days alone (owner, 2026-12-20, RM-12). Where its area isn't loaded it stays a statue where
--- it was last, and moves on once a player is close enough to load it.
-A.REPATH_MS = 1000
-A.STUCK_MS = 2000           -- no progress this long while walking: it passes through what blocks it
-A.STUCK_MIN_TILES = 0.3     -- less than this moved in one REPATH_MS counts as no progress
--- Test 2026-12-20 (church pews, hosted): asking for a new path every second kept it turning in place among the pews,
--- and pacing back and forth counted as progress. Like Project A-Life (ALifeMovement): keep the path it has and ask for
--- a new one only when its goal moved, it stopped, or now and then; never leaving a small circle counts as stuck too.
-A.GOAL_MOVED_TILES = 1.5    -- its goal moved this far from the last path's end: new path
-A.PATH_REFRESH_MS = 4000    -- otherwise a new path this often at most
-A.JITTER_TILES = 1.0        -- never got this far from one spot ...
-A.JITTER_MS = 4000          -- ... for this long while away from its target: stuck, even if it shuffles about
+-- 200). Nobody within that range: it waits as a statue where it is and goes home (gravestone whole) only after
+-- ReturnDays in-game days alone (owner, 2026-12-20, RM-12).
+-- Owner, 2026-12-20 (hosted test PW1/PW2, replaces the invisible walker zombie of 2026-12-19): the server works out the
+-- route itself, square by square, and moves the Angel along it at WalkSpeed / SprintSpeed. On a hosted or dedicated
+-- server the game hands every zombie near a player to that player's game to run (NetworkZombieManager.updateAuth), so
+-- the server's walker never took a step and its pass-through jumps snapped back. Doors (open or closed) let it
+-- through; walls, windows, fences, hedges and furniture block it. When no route gets it any closer it passes through.
+A.PATH_BOX = 60             -- the route search looks at most this far from where it stands (square distance)
+A.PATH_MAX_NODES = 3000     -- and at most this many squares; then it heads for the reachable square nearest its goal
+A.PATH_REFRESH_MS = 3000    -- a fresh route this often while it moves
+A.PATH_MIN_MS = 1000        -- and when its goal moved, at most once a second
+A.GOAL_MOVED_TILES = 1.5    -- its goal moved this far (or a fifth of the way to it, if more) from the route's end
+A.CLIP_PAUSE_MS = 1500      -- after passing through, this long before it may pass through again
 A.CLIP_TILES = { 2.0, 1.5, 1.0 }   -- tried in this order along the line to its target
 A.CLIP_FAR_TILES = { 4.0, 3.0 }     -- tried first when it was stuck again right after passing through
 A.CLIP_RING = 3                     -- nothing free on the line: any free square this close that is nearer its goal
 -- The game loads 13 to 19 chunks of 8 tiles around each player, by screen size (IsoChunkMap.CalcChunkWidth): at
--- least 48 tiles out in each direction. Beyond 44 (square distance) from every player who counts, its zombie could
--- unload and the game would save it as a plain zombie (ZombiePopulationManager keeps no mod data), so it waits as a
--- statue there.
+-- least 48 tiles out in each direction. Beyond 44 (square distance) from every player who counts its squares may not
+-- be loaded, so the route search can't see them: there it moves "on paper" (straight line, TrackSpeed).
 A.LOADED_TILES = 44
 -- Owner, 2026-12-20: once a mirror traps it, it stays trapped facing the mirror until someone takes the mirror away or a
 -- set number of in-game days has passed (sandbox TrapDays, 1 to 7; 0 = never). Once free it can be trapped again
@@ -102,14 +101,6 @@ local function removeObject(obj)
     if sq then sq:transmitRemoveItemFromSquare(obj) end
 end
 
-local function removeZombie(zed)
-    if zed == nil then return end
-    pcall(function()
-        zed:removeFromWorld()
-        zed:removeFromSquare()
-    end)
-end
-
 local function homeKey(x, y, z)
     return tostring(x) .. "," .. tostring(y) .. "," .. tostring(z)
 end
@@ -151,12 +142,11 @@ function A.forget(a, why)
     T.log("Angel " .. a.id .. " forgotten (" .. tostring(why) .. ")")
 end
 
--- Where the Angel is right now (whole tiles): its zombie while it moves, else its last spot, else home.
+-- Where the Angel is right now (whole tiles): its moving spot while it moves, else its last spot, else home.
 function A.position(a)
     local r = A.run[a.id]
     if a.state == "out" then
-        local zed = r and r.zombie
-        if zed then return math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ()) end
+        if r and r.form == "ghost" then return math.floor(r.gx), math.floor(r.gy), r.gz end
         if a.px then return a.px, a.py, a.pz end
     end
     return a.hx, a.hy, a.hz
@@ -170,9 +160,8 @@ function A.markSeen(id, playerKey)
     local r = runOf(a)
     r.seen[playerKey] = T.now() + A.SEEN_MS
     -- freeze at once, not on the next brain tick, so the statue is in place the moment a player faces it
-    if a.state == "out" and r.form == "zombie" and r.zombie then
-        local zx, zy = r.zombie:getX(), r.zombie:getY()
-        local ok, err = pcall(A.toTile, a, r, (closestPlayer(zx, zy)))
+    if a.state == "out" and r.form == "ghost" then
+        local ok, err = pcall(A.toTile, a, r, (closestPlayer(r.gx, r.gy)))
         if not ok then T.log("Angel " .. a.id .. ": freeze failed: " .. tostring(err)) end
     end
 end
@@ -219,41 +208,160 @@ local function deactivateTiles()
     return T.cfg("DeactivateTiles")
 end
 
--- Walk towards (x, y, z) with the game's path finding. Setting only the path goal leaves the zombie standing (test
--- 2026-12-19); start the walk the way Project A-Life does: goal, bPathfind on, PathFindState (ALifeMovement.lua).
-local function walkTo(zed, x, y, z)
-    zed:setUseless(true)
-    pcall(function() zed:setTarget(nil) end)
-    zed:getPathFindBehavior2():pathToLocationF(x, y, z)
-    pcall(function() zed:setVariable("bPathfind", true) end)
-    if PathFindState ~= nil then zed:changeState(PathFindState.instance()) end
+-- Route search (owner, 2026-12-20: the server finds the way itself; see the note at A.PATH_BOX) --------------------
+-- A square it can stand on: a floor and nothing solid on it (pews, tables, counters: IsoGridSquare.isFree checks
+-- solid / solidtrans / trees and a solid floor). Not stair squares (isFree passes them): it never stands on steps, the
+-- stairs jump takes it from next to the flight to the other end.
+local function standable(sq)
+    return sq ~= nil and sq:isFree(false) and not sq:HasStairs()
 end
 
--- Put the zombie at (x, y, z) directly, through walls (used only when it is stuck): the way the game's teleportTo does it, but with decimals so
--- the steps are smooth (IsoGameCharacter.teleportTo: setX/Y/Z, setLastX/Y, ensureOnTile).
-local function placeZombie(zed, x, y, z, faceX, faceY)
-    zed:setUseless(true)
-    pcall(function() zed:setTarget(nil) end)
-    zed:setX(x)
-    zed:setY(y)
-    zed:setZ(z)
-    zed:setLastX(x)
-    zed:setLastY(y)
-    -- The character keeps its cached square (current / last) until it moves on; ensureOnTile only fills an empty one.
-    -- Left on the stair below, the game's stair and fall code put it back on that floor within a frame (test
-    -- 2026-12-20: every jump up ended on the ground floor under the landing). Point both at the new square.
-    local sq = square(math.floor(x), math.floor(y), math.floor(z))
-    pcall(function()
-        zed:setLastZ(z)
-        if sq then
-            zed:setCurrent(sq)
-            zed:setLast(sq)
-            zed:setMovingSquareNow()
+-- One straight step (dx or dy is 0) from square s to its neighbour n. Doors let it through, open or closed; walls,
+-- windows, and whatever else the game's collision grid blocks there (fences, hedges, railings) don't.
+local function stepOpen(s, n, dx, dy)
+    if not standable(n) then return false end
+    if s:isDoorTo(n) then return true end
+    if s:isWallTo(n) or s:isWindowTo(n) then return false end
+    return not s:testCollideAdjacent(nil, dx, dy, 0)
+end
+
+-- A small binary heap of { f, key } for the search.
+local function heapPush(h, f, k)
+    local i = #h + 1
+    h[i] = { f, k }
+    while i > 1 do
+        local p = math.floor(i / 2)
+        if h[p][1] <= h[i][1] then break end
+        h[p], h[i] = h[i], h[p]
+        i = p
+    end
+end
+
+local function heapPop(h)
+    local top = h[1]
+    local last = h[#h]
+    h[#h] = nil
+    if #h > 0 then
+        h[1] = last
+        local i = 1
+        while true do
+            local l, rr, m = i * 2, i * 2 + 1, i
+            if l <= #h and h[l][1] < h[m][1] then m = l end
+            if rr <= #h and h[rr][1] < h[m][1] then m = rr end
+            if m == i then break end
+            h[m], h[i] = h[i], h[m]
+            i = m
         end
-    end)
-    zed:ensureOnTile()
-    -- facing its own spot prints "faceLocationF at itself!" with a stack trace in the server log
-    if faceX and T.dist(x, y, faceX, faceY) > 0.1 then pcall(function() zed:faceLocationF(faceX, faceY) end) end
+    end
+    return top
+end
+
+local DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
+local KEY = 100000   -- map coordinates stay below this
+
+-- Route on floor z from (sx, sy) toward (tx, ty), A* over squares, diagonal steps only where both straight ways round
+-- are open (no cutting corners past a wall end or a pew). Returns the list of squares to walk ({ x, y }, its own
+-- square left out), whether it reaches the goal, and how many squares it looked at. With the goal out of reach (or
+-- beyond the search box) the route ends at the reachable square nearest the goal; nil when no square is nearer than
+-- where it stands.
+local function findRoute(sx, sy, z, tx, ty)
+    local sqCache = {}
+    local function sqAt(x, y)
+        local k = x * KEY + y
+        local s = sqCache[k]
+        if s == nil then
+            s = square(x, y, z) or false
+            sqCache[k] = s
+        end
+        return s or nil
+    end
+    local openCache = {}
+    local function open(x, y, dx, dy)
+        local k = (x * KEY + y) * 4 + (dx == 1 and 0 or dx == -1 and 1 or dy == 1 and 2 or 3)
+        local v = openCache[k]
+        if v == nil then
+            local s, n = sqAt(x, y), sqAt(x + dx, y + dy)
+            v = s ~= nil and n ~= nil and stepOpen(s, n, dx, dy)
+            openCache[k] = v
+        end
+        return v
+    end
+    local function h(x, y)
+        local ax, ay = math.abs(x - tx), math.abs(y - ty)
+        return math.max(ax, ay) + 0.41 * math.min(ax, ay)
+    end
+    local start = sx * KEY + sy
+    local goal = tx * KEY + ty
+    local g, parent, closed = { [start] = 0 }, {}, {}
+    local heap = {}
+    heapPush(heap, h(sx, sy), start)
+    local best, bestH = start, h(sx, sy)
+    local nodes, found = 0, false
+    while #heap > 0 and nodes < A.PATH_MAX_NODES do
+        local k = heapPop(heap)[2]
+        if not closed[k] then
+            closed[k] = true
+            nodes = nodes + 1
+            if k == goal then best, found = k, true break end
+            local x, y = math.floor(k / KEY), k % KEY
+            local hk = h(x, y)
+            if hk < bestH then best, bestH = k, hk end
+            for _, d in ipairs(DIRS) do
+                local dx, dy = d[1], d[2]
+                local nx, ny = x + dx, y + dy
+                if math.abs(nx - sx) <= A.PATH_BOX and math.abs(ny - sy) <= A.PATH_BOX then
+                    local ok
+                    if dx == 0 or dy == 0 then
+                        ok = open(x, y, dx, dy)
+                    else
+                        ok = open(x, y, dx, 0) and open(x + dx, y, 0, dy) and open(x, y, 0, dy) and open(x, y + dy, dx, 0)
+                    end
+                    if ok then
+                        local nk = nx * KEY + ny
+                        local ng = g[k] + ((dx == 0 or dy == 0) and 1 or 1.41)
+                        if not closed[nk] and (g[nk] == nil or ng < g[nk]) then
+                            g[nk], parent[nk] = ng, k
+                            heapPush(heap, ng + h(nx, ny), nk)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if best == start then return nil, false, nodes end
+    local route = {}
+    local k = best
+    while k ~= start do
+        table.insert(route, 1, { math.floor(k / KEY), k % KEY })
+        k = parent[k]
+    end
+    return route, found, nodes
+end
+
+-- Its moving spot ("ghost"): r.gx, r.gy (tile decimals), r.gz (floor). Put it somewhere directly (stairs, passing
+-- through): the old route no longer fits.
+local function setGhost(r, x, y, z)
+    r.gx, r.gy, r.gz = x, y, z
+    r.route, r.routeI = nil, nil
+end
+
+-- Walk the route at `speed` tiles a second for dt seconds; returns how far it went.
+local function ghostStep(r, speed, dt)
+    local budget, went = speed * dt, 0
+    while budget > 0 and r.route and r.routeI <= #r.route do
+        local n = r.route[r.routeI]
+        local nx, ny = n[1] + 0.5, n[2] + 0.5
+        local dd = T.dist(r.gx, r.gy, nx, ny)
+        if dd <= budget then
+            r.gx, r.gy = nx, ny
+            budget, went = budget - dd, went + dd
+            r.routeI = r.routeI + 1
+        else
+            r.gx, r.gy = r.gx + (nx - r.gx) / dd * budget, r.gy + (ny - r.gy) / dd * budget
+            went, budget = went + budget, 0
+        end
+    end
+    return went
 end
 
 -- What stands on a square (sprite names, our pieces marked), for log lines.
@@ -292,29 +400,15 @@ local function removePieces(sq, id)
 end
 
 -- Form changes ------------------------------------------------------------------------------------
--- Owner, 2026-12-19: players only ever see the statue. While it moves, an invisible, silent zombie walks the path
--- (setDoRender(false): both renderers skip it; every game hides its own copy, see the client). The statue stays where
--- it was last seen; the moment a player faces the statue or the walker, the walker goes and the statue stands where
--- the walker was (owner, 2026-12-19: it must never be seen moving, not even at the edge of the screen).
--- Forms while out: "zombie" (moving), "tile" (standing still), "pending" (its square isn't loaded, or its saved
--- statue isn't found yet after a restart: put back or picked up as soon as the square loads).
+-- Owner, 2026-12-19: players only ever see the statue. While it moves, the statue stays where it was last seen; the
+-- moment a player faces the statue or its moving spot, the statue stands at the moving spot (owner, 2026-12-19: it must
+-- never be seen moving, not even at the edge of the screen). Since 2026-12-20 the moving spot is the server's own
+-- ("ghost"), not an invisible zombie.
+-- Forms while out: "ghost" (moving), "tile" (standing still), "pending" (its square isn't loaded, or its saved statue
+-- isn't found yet after a restart: put back or picked up as soon as the square loads), "paper" (moving where nothing
+-- is loaded).
 local function setPos(a, r, x, y, z)
     a.px, a.py, a.pz = math.floor(x), math.floor(y), math.floor(z)
-end
-
--- Has its walker left the world (unloaded, removed, dead)? Not isExistInTheWorld(): that reads a square field a hosted
--- or dedicated server fills in only later, so there a fresh walker counted as gone within 0.3 s and was respawned every
--- second without ever moving (hosted test, 2026-12-20). The cell's zombie list is the same on both sides.
-local function zombieGone(zed)
-    if zed == nil or zed:isDead() then return true end
-    local cell = getCell()
-    local list = cell and cell:getZombieList()
-    return list ~= nil and not list:contains(zed)
-end
-
-local function hideZombie(zed)
-    zed:setDoRender(false)
-    pcall(function() zed:getEmitter():stopAll() end)
 end
 
 -- The statue on square sq, turned toward its target. Menacing within CloseTiles of its target: it gets there only
@@ -343,52 +437,26 @@ local function placeStatue(a, r, sq, target, mirror)
     a.look = look
 end
 
-local function spawnZombie(a, r)
-    local list = addZombiesInOutfit(a.px, a.py, a.pz, 1, nil, 100)
-    local zed = list and list:size() > 0 and list:get(0) or nil
-    if zed == nil then
-        T.log("Angel " .. a.id .. ": zombie spawn failed at " .. a.px .. "," .. a.py)
-        return false
-    end
-    hideZombie(zed)
-    zed:setUseless(true)
-    zed:setAvoidDamage(true)
-    pcall(function() zed:setWalkType("1") end)
-    pcall(function() zed:setTarget(nil) end)
-    zed:getModData().fmgTitDAngel = a.id
-    r.zombie = zed
-    r.form = "zombie"
-    r.lastX, r.lastY = zed:getX(), zed:getY()
-    r.checkX, r.checkY, r.stuckMs = zed:getX(), zed:getY(), 0
-    r.anchorX, r.anchorY, r.anchorMs = zed:getX(), zed:getY(), T.now()
-    r.goalX, r.walkMs = nil, nil
-    r.pathMs = 0
-    r.sprint = nil
-    return true
-end
-
 -- Where the statue stands (players look for this square), or nil.
 local function statueSquare(r)
     local piece = r.piece
     return piece and piece:getSquare() or nil
 end
 
--- Nobody sees it: the invisible walker starts at its spot; the statue stays there until someone faces it again.
-function A.toZombie(a, r)
-    if r.zombie then removeZombie(r.zombie) r.zombie = nil end
-    if spawnZombie(a, r) then
-        T.dbg("Angel " .. a.id .. " moving from " .. a.px .. "," .. a.py)
-    end
+-- Nobody sees it: it starts moving from its spot; the statue stays there until someone faces it again.
+function A.toGhost(a, r)
+    r.form = "ghost"
+    setGhost(r, a.px + 0.5, a.py + 0.5, a.pz)
+    r.moveMs, r.searchMs, r.sprint = nil, 0, nil
+    T.dbg("Angel " .. a.id .. " moving from " .. a.px .. "," .. a.py)
 end
 
--- Seen (or nothing to hunt): the walker goes and the statue stands where the walker was.
+-- Seen (or nothing to hunt): the statue stands where its moving spot was.
 function A.toTile(a, r, target, mirror)
-    local zed = r.zombie
-    local sq = (zed and zed:getCurrentSquare()) or statueSquare(r) or square(a.px, a.py, a.pz)
-    if zed then
-        removeZombie(zed)
-        r.zombie = nil
-    end
+    local sq
+    if r.form == "ghost" then sq = square(math.floor(r.gx), math.floor(r.gy), r.gz) end
+    sq = sq or statueSquare(r) or square(a.px, a.py, a.pz)
+    r.route, r.routeI = nil, nil
     if sq == nil then
         if r.piece then
             local piece = r.piece
@@ -405,17 +473,17 @@ function A.toTile(a, r, target, mirror)
     T.dbg("Angel " .. a.id .. " frozen as " .. tostring(a.look) .. " statue at " .. a.px .. "," .. a.py)
 end
 
--- Stuck: pass through what blocks it, along the line to its target (or straight up / down to its target's floor
--- when it stands under or over it). Lands only where a zombie can stand.
-local function clipThrough(a, r, zed, target, gx, gy)
-    local zx, zy, zz = zed:getX(), zed:getY(), math.floor(zed:getZ())
+-- No route gets it closer: pass through what blocks it, along the line to its goal (or straight up / down to its
+-- target's floor when it stands under or over it). Lands only where it could stand.
+local function clipThrough(a, r, target, gx, gy)
+    local zx, zy, zz = r.gx, r.gy, r.gz
     local tx, ty, tz = target:getX(), target:getY(), math.floor(target:getZ())
     if gx and tz ~= zz then tx, ty = gx, gy end   -- heading for a staircase: pass through toward it
     local d = T.dist(zx, zy, tx, ty)
     local tries = {}
     if tz ~= zz and d < 1.5 then tries[#tries + 1] = { tx, ty, tz } end
-    -- stuck again soon after passing through (a long fence, a hedge row): take longer steps first
-    local again = r.clipMs and T.now() - r.clipMs < A.STUCK_MS * 2
+    -- passing through again soon after the last time (a long fence, a hedge row): take longer steps first
+    local again = r.clipMs and T.now() - r.clipMs < A.CLIP_PAUSE_MS * 3
     local steps = {}
     if again then for _, st in ipairs(A.CLIP_FAR_TILES) do steps[#steps + 1] = st end end
     for _, st in ipairs(A.CLIP_TILES) do steps[#steps + 1] = st end
@@ -428,9 +496,9 @@ local function clipThrough(a, r, zed, target, gx, gy)
     for _, p in ipairs(tries) do
         local sq = square(math.floor(p[1]), math.floor(p[2]), p[3])
         if sq and sq:isFree(false) and not (sq:getX() == fx and sq:getY() == fy and p[3] == zz) then
-            placeZombie(zed, math.floor(p[1]) + 0.5, math.floor(p[2]) + 0.5, p[3], tx, ty)
+            setGhost(r, math.floor(p[1]) + 0.5, math.floor(p[2]) + 0.5, p[3])
             r.clipMs = T.now()
-            T.dbg("Angel " .. a.id .. " stuck; passed through to " .. sq:getX() .. "," .. sq:getY() .. "," .. p[3])
+            T.dbg("Angel " .. a.id .. " no way round; passed through to " .. sq:getX() .. "," .. sq:getY() .. "," .. p[3])
             return true
         end
     end
@@ -449,12 +517,13 @@ local function clipThrough(a, r, zed, target, gx, gy)
         end
     end
     if best then
-        placeZombie(zed, best:getX() + 0.5, best:getY() + 0.5, zz, tx, ty)
+        setGhost(r, best:getX() + 0.5, best:getY() + 0.5, zz)
         r.clipMs = T.now()
-        T.dbg("Angel " .. a.id .. " stuck; passed through (around) to " .. best:getX() .. "," .. best:getY() .. "," .. zz)
+        T.dbg("Angel " .. a.id .. " no way round; passed through (around) to " .. best:getX() .. "," .. best:getY() .. "," .. zz)
         return true
     end
-    T.dbg("Angel " .. a.id .. " stuck and found no square to pass through to")
+    r.clipMs = T.now()
+    T.dbg("Angel " .. a.id .. " no way round and found no square to pass through to")
     return false
 end
 
@@ -512,8 +581,8 @@ local function buildingOf(sq)
     return ok and b or nil
 end
 
-local function findStairGoal(r, zed, target, now)
-    local zx, zy, zz = math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ())
+local function findStairGoal(r, target, now)
+    local zx, zy, zz = math.floor(r.gx), math.floor(r.gy), r.gz
     local tx, ty, tz = target:getX(), target:getY(), math.floor(target:getZ())
     local wantB = buildingOf(target:getCurrentSquare())
     local skip = r.stairSkip or {}
@@ -559,14 +628,14 @@ local function findStairGoal(r, zed, target, now)
 end
 
 -- Where to walk now: the target, or a staircase while the target is on another floor (kept a few seconds).
-local function walkGoal(a, r, zed, target, now)
-    local zz, tz = math.floor(zed:getZ()), math.floor(target:getZ())
+local function walkGoal(a, r, target, now)
+    local zz, tz = r.gz, math.floor(target:getZ())
     if zz == tz then
         r.stairGoal = nil
         return target:getX(), target:getY(), target:getZ()
     end
     if r.stairGoal == nil or r.stairGoal.z ~= zz or r.stairGoal.tz ~= tz or now - r.stairGoal.ms > A.STAIRS_GOAL_MS then
-        local g = findStairGoal(r, zed, target, now)
+        local g = findStairGoal(r, target, now)
         local had = r.stairGoal and r.stairGoal.sq
         r.stairGoal = { sq = g, z = zz, tz = tz, ms = now }
         if g and g ~= had then
@@ -580,32 +649,15 @@ local function walkGoal(a, r, zed, target, now)
     return target:getX(), target:getY(), target:getZ()
 end
 
--- Owner, 2026-12-20: farther than SprintTiles from its target it sprints, closer it walks (the game's own sprinter and
--- walker speeds: IsoZombie.doSprinter / doFakeShambler).
-local function setSpeed(a, r, zed, sprint)
-    if r.sprint == sprint then return end
-    r.sprint = sprint
-    pcall(function()
-        if sprint then
-            zed:doSprinter()
-        else
-            zed:doFakeShambler(2)
-            zed:setWalkType("1")
-        end
-    end)
-    T.dbg("Angel " .. a.id .. (sprint and " sprints" or " walks"))
-end
-
 -- At a staircase while its target is on another floor: straight to the other end of the flight.
-local function takeStairs(a, r, zed, target, now)
+local function takeStairs(a, r, target, now)
     if now - (r.stairsMs or 0) < A.STAIRS_PAUSE_MS then return false end
-    local zx, zy, zz = math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ())
+    local zx, zy, zz = math.floor(r.gx), math.floor(r.gy), r.gz
     local tz = math.floor(target:getZ())
     if tz == zz then return false end
     -- only the flight it chose (target's building, not skipped), once it is next to it
     local goal = r.stairGoal and r.stairGoal.z == zz and r.stairGoal.sq or nil
-    if goal and T.dist(zed:getX(), zed:getY(), goal:getX() + 0.5, goal:getY() + 0.5) > 1.6 then return false end
-    local fromKey = goal and (goal:getX() .. "," .. goal:getY() .. "," .. goal:getZ()) or nil
+    if goal and T.dist(r.gx, r.gy, goal:getX() + 0.5, goal:getY() + 0.5) > 1.6 then return false end
     local dest
     if goal and tz > zz then dest = landingAbove(goal) end
     for dx = -1, 1 do
@@ -626,18 +678,8 @@ local function takeStairs(a, r, zed, target, now)
     end
     if dest == nil or not dest:isFree(false) then return false end
     r.stairsMs = now
-    placeZombie(zed, dest:getX() + 0.5, dest:getY() + 0.5, dest:getZ(), target:getX(), target:getY())
-    r.lastX, r.lastY = zed:getX(), zed:getY()
-    r.checkX, r.checkY, r.stuckMs = zed:getX(), zed:getY(), 0
-    r.anchorX, r.anchorY, r.anchorMs = zed:getX(), zed:getY(), now
+    setGhost(r, dest:getX() + 0.5, dest:getY() + 0.5, dest:getZ())   -- a fresh route is searched on the new floor
     r.stairGoal = nil
-    -- the old path led back down (test 2026-12-20: it walked off the landing and dropped a floor every time)
-    pcall(function() zed:getPathFindBehavior2():reset() end)
-    r.pathMs = now
-    local sx, sy, sz = walkGoal(a, r, zed, target, now)
-    walkTo(zed, sx, sy, sz)
-    r.goalX, r.goalY, r.goalZ, r.walkMs = sx, sy, sz, now
-    r.stairsCheck = { z = dest:getZ(), ms = now, key = fromKey }
     T.dbg("Angel " .. a.id .. " took the stairs " .. (tz > zz and "up" or "down") .. " to " .. dest:getX() .. "," .. dest:getY() .. "," .. dest:getZ())
     return true
 end
@@ -659,17 +701,15 @@ function A.separate(a, r)
     a.state = "out"
     setPos(a, r, a.hx + 0.5, a.hy + 0.5, a.hz)
     r.moved, r.chordArmed, r.tickMs = 0, true, nil
-    if hs then placeStatue(a, r, hs, nil) end   -- the statue stands at home until the walker leaves the square
+    if hs then placeStatue(a, r, hs, nil) end   -- the statue stands at home until someone faces its moving spot
     T.log("Angel " .. a.id .. " separated from its pedestal at " .. a.homeKey)
-    A.toZombie(a, r)
+    A.toGhost(a, r)
 end
 
 -- Back to a whole gravestone at home. If home isn't loaded, finish later (state "restore").
 function A.goHome(a, why)
     local r = A.run[a.id]
     if r then
-        removeZombie(r.zombie)
-        r.zombie = nil
         if r.piece then
             local piece = r.piece
             edit("remove statue", function() removeObject(piece) end)
@@ -688,7 +728,7 @@ function A.goHome(a, why)
         T.log("Angel " .. a.id .. " going home (" .. tostring(why) .. "); home not loaded, will finish there")
         return
     end
-    -- Owner, 2026-12-19: the zombie just disappears and the gravestone stands whole again at home.
+    -- Owner, 2026-12-19: the moving Angel just disappears and the gravestone stands whole again at home.
     edit("restore gravestone", function()
         removePieces(hs, a.id)
         if findObject(hs, T.isGrave) == nil then addTile(hs, CFG.graveByFacing[a.facing] or CFG.graveByFacing.S, nil) end
@@ -714,7 +754,7 @@ function A.onPieceLoad(obj)
     if a and a.state == "out" and a.px == sq:getX() and a.py == sq:getY() and a.pz == sq:getZ() then
         local r = runOf(a)
         if r.piece == obj then return end
-        if r.piece == nil and r.form ~= "zombie" then
+        if r.piece == nil and r.form ~= "ghost" then
             r.piece, r.form = obj, "tile"
             T.dbg("Angel " .. a.id .. " statue loaded at " .. sq:getX() .. "," .. sq:getY())
             return
@@ -780,11 +820,11 @@ local function freeNear(x, y, z)
 end
 
 -- Owner, 2026-12-20: within TrackTiles of a player it keeps heading for them even where the map isn't loaded (it would
--- lose them when they ran off). There is no zombie or statue then (nothing can be loaded to hold it): it moves in a
+-- lose them when they ran off). There is no statue then (nothing can be loaded to hold it): it moves in a
 -- straight line at TrackSpeed and lands on a free square once a player is close enough for its area to load.
 -- (Replaces the 2026-12-19 rule "where its area unloads it stays a statue".)
 local function startTracking(a, r, target, d, now)
-    if r.zombie then removeZombie(r.zombie) r.zombie = nil end
+    r.route, r.routeI = nil, nil
     if r.piece then
         local piece = r.piece
         edit("remove statue", function() removeObject(piece) end)
@@ -826,8 +866,8 @@ local function waitAlone(a, r, x, y)
     if hours - a.aloneSince >= returnHours() then
         return A.goHome(a, "alone for " .. T.cfg("ReturnDays") .. " in-game day(s)")
     end
-    -- its walker becomes a statue on the spot; moving where nothing is loaded ("paper") just stops there
-    if r.form == "zombie" then A.toTile(a, r, nil) end
+    -- a moving Angel becomes a statue on the spot; moving where nothing is loaded ("paper") just stops there
+    if r.form == "ghost" then A.toTile(a, r, nil) end
 end
 
 local function tickOut(a, r, now, seen)
@@ -850,7 +890,7 @@ local function tickOut(a, r, now, seen)
         if d <= close then
             if r.chordArmed then
                 r.chordArmed = false
-                if r.form == "zombie" then A.cue(CFG.cues.close, x, y, z) end
+                if r.form == "ghost" then A.cue(CFG.cues.close, x, y, z) end
             end
         elseif d > close + 0.5 then
             r.chordArmed = true
@@ -897,14 +937,6 @@ local function tickOut(a, r, now, seen)
         return
     end
 
-    -- its zombie should never unload (it turns to a statue first), but if it did: wait there as a statue
-    if r.form == "zombie" and zombieGone(r.zombie) then
-        T.log("Angel " .. a.id .. ": its zombie left the world at " .. tostring(a.px) .. "," .. tostring(a.py) .. "; waits there as a statue")
-        removeZombie(r.zombie)
-        r.zombie, r.form = nil, "pending"
-        return
-    end
-
     -- Hold still as a statue: seen or just seen, trapped, nobody to hunt, or its area could unload.
     -- it looks toward its target (or, with none, the way its statue faces)
     local lookX, lookY
@@ -938,7 +970,7 @@ local function tickOut(a, r, now, seen)
                 .. " at " .. mx .. "," .. my .. "," .. z .. " (" .. describe(square(mx, my, z)) .. "); held until it is moved"
                 .. (trapHours() and (" or for " .. T.cfg("TrapDays") .. " in-game day(s)") or " (never breaks free)"))
             -- turn the statue to the mirror
-            if r.form == "zombie" then
+            if r.form == "ghost" then
                 A.toTile(a, r, target, a.trap)
             elseif r.form == "tile" and statueSquare(r) then
                 placeStatue(a, r, statueSquare(r), target, a.trap)
@@ -964,98 +996,65 @@ local function tickOut(a, r, now, seen)
     local frozen = seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS or target == nil or trapped
         or not areaLoaded(x, y)
     if frozen then
-        if r.form == "zombie" then A.toTile(a, r, target, a.trap) end
+        if r.form == "ghost" then A.toTile(a, r, target, a.trap) end
         return
     end
-    if r.form == "tile" then return A.toZombie(a, r) end
+    if r.form == "tile" then return A.toGhost(a, r) end
 
-    -- zombie form: walk with the game's path finding
-    local zed = r.zombie
-    local zx, zy = zed:getX(), zed:getY()
-    r.moved = r.moved + T.dist(zx, zy, r.lastX or zx, r.lastY or zy)
-    r.lastX, r.lastY = zx, zy
-    local every = T.cfg("StepTiles")
-    if r.moved >= every then
-        r.moved = r.moved - every
-        local list = CFG.cues.step
-        A.cue(list[ZombRand(#list) + 1], math.floor(zx), math.floor(zy), math.floor(zed:getZ()))
+    -- moving: along the server's own route (owner, 2026-12-20)
+    local dt = math.min(now - (r.moveMs or now), 1000) / 1000
+    r.moveMs = now
+    -- owner, 2026-12-20: farther than SprintTiles from its target it sprints, closer it walks
+    local sprint = d > T.cfg("SprintTiles")
+    if r.sprint ~= sprint then
+        r.sprint = sprint
+        T.dbg("Angel " .. a.id .. (sprint and " sprints" or " walks"))
     end
-    setPos(a, r, zx, zy, zed:getZ())
-    hideZombie(zed)
-
-    setSpeed(a, r, zed, d > T.cfg("SprintTiles"))
-    if r.stairsCheck and now - r.stairsCheck.ms >= 500 then
-        local zNow = math.floor(zed:getZ() + 0.05)
-        if zNow ~= r.stairsCheck.z then
-            T.log("Angel " .. a.id .. " fell back to floor " .. zNow .. " after the stairs (expected " .. r.stairsCheck.z .. ")")
-            local key = r.stairsCheck.key
-            if key then
-                r.stairFalls = r.stairFalls or {}
-                r.stairFalls[key] = (r.stairFalls[key] or 0) + 1
-                if r.stairFalls[key] >= 2 then
-                    r.stairFalls[key] = 0
-                    r.stairSkip = r.stairSkip or {}
-                    r.stairSkip[key] = now + 60000
-                    r.stairGoal = nil
-                    T.log("Angel " .. a.id .. " skips the stairs at " .. key .. " for 60 s (no way to its target from the top)")
-                end
-            end
-        end
-        r.stairsCheck = nil
+    if takeStairs(a, r, target, now) then
+        setPos(a, r, r.gx, r.gy, r.gz)
+        return
     end
-    if takeStairs(a, r, zed, target, now) then return end
 
-    if d <= A.GRAB_TILES and math.abs(target:getZ() - zed:getZ()) < 1 then
+    local td = T.dist(r.gx, r.gy, target:getX(), target:getY())
+    if td <= A.GRAB_TILES and math.floor(target:getZ()) == r.gz then
         T.log("Angel " .. a.id .. " caught " .. T.playerKey(target))
         A.goHome(a, "caught a player")
         if S.Grab then S.Grab.start(target, a) end
         return
     end
 
-    if now - (r.pathMs or 0) >= A.REPATH_MS then
-        local elapsed = r.pathMs > 0 and now - r.pathMs or 0
-        r.pathMs = now
-        -- stuck: hardly moved since the last check while still away from its target
-        local away = d > A.GRAB_TILES + 0.5 or math.floor(target:getZ()) ~= math.floor(zed:getZ())
-        if T.dist(zx, zy, r.checkX or zx, r.checkY or zy) < A.STUCK_MIN_TILES and away then
-            r.stuckMs = (r.stuckMs or 0) + elapsed
-        else
-            r.stuckMs = 0
-        end
-        -- pacing about one spot (between pews, test 2026-12-20) is no progress either
-        if T.dist(zx, zy, r.anchorX or zx, r.anchorY or zy) >= A.JITTER_TILES or not away then
-            r.anchorX, r.anchorY, r.anchorMs = zx, zy, now
-        end
-        local jitter = now - (r.anchorMs or now) >= A.JITTER_MS
-        local gx, gy, gz = walkGoal(a, r, zed, target, now)
-        local why = nil
-        if r.stuckMs >= A.STUCK_MS or jitter then
-            T.dbg("Angel " .. a.id .. (jitter and " kept pacing within " .. A.JITTER_TILES .. " tile for " .. A.JITTER_MS / 1000 .. " s"
-                or " made no progress for " .. A.STUCK_MS / 1000 .. " s") .. " at " .. math.floor(zx) .. "," .. math.floor(zy))
-            r.stuckMs = 0
-            r.anchorX, r.anchorY, r.anchorMs = zx, zy, now
-            if clipThrough(a, r, zed, target, gx, gy) then gx, gy, gz = walkGoal(a, r, zed, target, now) end
-            why = "stuck"
-            r.anchorX, r.anchorY = zed:getX(), zed:getY()
-        end
-        r.checkX, r.checkY = zed:getX(), zed:getY()
-        -- keep the path it has unless its goal moved, it stands idle, it was stuck, or it is due a fresh one
-        if why == nil then
-            local idle = false
-            pcall(function() idle = ZombieIdleState ~= nil and zed:getCurrentState() == ZombieIdleState.instance() end)
-            if r.goalX == nil then why = "first path"
-            elseif gz ~= r.goalZ or T.dist(gx, gy, r.goalX, r.goalY) > A.GOAL_MOVED_TILES then why = "goal moved"
-            elseif idle then why = "idle"
-            elseif now - (r.walkMs or 0) >= A.PATH_REFRESH_MS then why = "refresh" end
-        end
-        if why then
-            walkTo(zed, gx, gy, gz)
-            r.goalX, r.goalY, r.goalZ, r.walkMs = gx, gy, gz, now
-        end
+    local gx, gy = walkGoal(a, r, target, now)
+    local why = nil
+    if r.route == nil then why = "first route"
+    elseif r.routeI > #r.route then why = "end of route"
+    elseif now - r.searchMs >= A.PATH_REFRESH_MS then why = "refresh"
+    elseif now - r.searchMs >= A.PATH_MIN_MS
+        and T.dist(gx, gy, r.goalX, r.goalY) > math.max(A.GOAL_MOVED_TILES, td * 0.2) then why = "goal moved" end
+    if why and (why ~= "end of route" or now - r.searchMs >= 250) then
+        local t0 = T.now()
+        local route, found, nodes = findRoute(math.floor(r.gx), math.floor(r.gy), r.gz, math.floor(gx), math.floor(gy))
+        r.searchMs, r.goalX, r.goalY = now, gx, gy
+        r.route, r.routeI = route, 1
         if T.cfg("DebugLog") then
-            T.dbg("Angel " .. a.id .. (why and " new path (" .. why .. ")" or " keeps its path") .. " to " .. T.playerKey(target)
-                .. " (" .. string.format("%.1f", d) .. " tiles, state " .. tostring(zed:getCurrentState()) .. ")")
+            T.dbg("Angel " .. a.id .. " route (" .. why .. ") from " .. math.floor(r.gx) .. "," .. math.floor(r.gy) .. "," .. r.gz
+                .. " toward " .. math.floor(gx) .. "," .. math.floor(gy) .. ": "
+                .. (route == nil and "no square nearer" or (#route .. " squares" .. (found and "" or ", ends short of it")))
+                .. " (looked at " .. nodes .. " squares in " .. (T.now() - t0) .. " ms; " .. string.format("%.1f", td) .. " tiles to "
+                .. T.playerKey(target) .. ")")
         end
+        if route == nil and now - (r.clipMs or 0) >= A.CLIP_PAUSE_MS then
+            clipThrough(a, r, target, gx, gy)
+        end
+    end
+
+    local went = ghostStep(r, sprint and T.cfg("SprintSpeed") or T.cfg("WalkSpeed"), dt)
+    setPos(a, r, r.gx, r.gy, r.gz)
+    r.moved = r.moved + went
+    local every = T.cfg("StepTiles")
+    if r.moved >= every then
+        r.moved = r.moved - every
+        local list = CFG.cues.step
+        A.cue(list[ZombRand(#list) + 1], math.floor(r.gx), math.floor(r.gy), r.gz)
     end
 end
 
@@ -1078,8 +1077,8 @@ function A.tick(now)
     end
 end
 
--- Positions for each player's vision check: angels within 60 tiles. x, y, z is the statue; wx, wy, wz the invisible
--- walker (facing either one freezes it); zid is the walker's online id, so each game can hide and silence its copy.
+-- Positions for each player's vision check: angels within 60 tiles. x, y, z is the statue; wx, wy, wz its moving spot
+-- while it moves (facing either one freezes it).
 function A.positionsFor(player)
     local list = {}
     local px, py = player:getX(), player:getY()
@@ -1091,10 +1090,8 @@ function A.positionsFor(player)
             if sq then x, y, z = sq:getX(), sq:getY(), sq:getZ() end
             if T.dist(px, py, x, y) <= A.CUE_TILES then
                 local e = { id = a.id, x = x, y = y, z = z }
-                local zed = r and r.zombie
-                if zed then
-                    e.zid = zed:getOnlineID()
-                    e.wx, e.wy, e.wz = math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ())
+                if r and r.form == "ghost" then
+                    e.wx, e.wy, e.wz = math.floor(r.gx), math.floor(r.gy), r.gz
                 end
                 list[#list + 1] = e
             end
@@ -1141,12 +1138,12 @@ Events.OnObjectAboutToBeRemoved.Add(function(obj)
 end)
 
 -- Before the game saves (quitting single player, a server save): a moving Angel becomes a statue where it stands,
--- so the save holds the statue, never its zombie (the game would keep the zombie as a plain one).
+-- so the save holds the statue.
 Events.OnSave.Add(function()
     if S.data == nil then return end
     for _, a in pairs(S.getData().angels) do
         local r = A.run[a.id]
-        if a.state == "out" and r and r.form == "zombie" then
+        if a.state == "out" and r and r.form == "ghost" then
             local ok, err = pcall(A.toTile, a, r, nil)
             if not ok then T.log("Angel " .. a.id .. ": statue before save failed: " .. tostring(err)) end
         end

@@ -133,3 +133,18 @@ where it got stuck on 0.3.1 is the test spot; any room full of furniture also wo
 
 - Progress (owner, 2026-12-20, hosted, v0.3.2): PW4 pass; PW1 and PW2 fail; PW3 not reached
   Notes: it boxed itself in among the pews again and ended at the same spot. Debug log: on a hosted game its walker never walks at all ("made no progress for 2 s" right after every new path); all movement came from the pass-through jumps, and those snapped back (12757,1419 → 12759,1415 → 12761,1411 → back to 12757,1419, dozens of times). Cause: a server hands every zombie near a player to that player's game to run (NetworkZombieManager.updateAuth), so the server's path and jumps never reach the game that moves it. Single player has no owners, so batch 1 worked there.
+- Result: round 1 closed; the pews and stairs are retested on 0.4.0 as PW5-PW7.
+
+Round 2 (v0.4.0): the Angel no longer uses a zombie; the server finds its route. Same setup, **debug logging on**. The
+log shows each route: "route (why) from … toward …: N squares (looked at M squares in X ms …)". Two new sandbox
+settings: **Angel walking speed** (default 1.5 tiles a second) and **Angel sprinting speed** (default 4); tell me if
+either feels wrong.
+
+| ID | Steps | Expected |
+|---|---|---|
+| PW5 | Hosted game: wake the Angel in the church, go outside past the pews, look away and let it come for you | It comes round the pews and out the door to you, never boxed in a corner |
+| PW6 | Hosted game: stand among the pews (behind a row, in a corner) and keep looking away | It reaches you along the aisles; passing through a pew only if no way round exists. Log: routes with "N squares", few or no "no way round" lines |
+| PW7 | Hosted game: go up a staircase (inside and outside) and let it follow | It reaches the stairs and comes up. Log: "heads for the stairs", "took the stairs up" |
+| PW8 | Single player: a short hunt (wake, look away, let it come, look back, let it grab you) | Same as before: statue only, it comes for you, freezes when faced, grab works |
+| PW9 | Hosted game: close a door between you and it | It comes through the closed door |
+| PW10 | Check the host log after the session | No "tick error" lines; route lines mostly under 20 ms |

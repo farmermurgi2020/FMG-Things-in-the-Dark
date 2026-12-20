@@ -45,6 +45,16 @@ option FMGThingsInTheDark.SprintTiles = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.SprintTiles,
 }
 
+option FMGThingsInTheDark.WalkSpeed = {
+    type = double, min = 0.3, max = 10.0, default = 1.5,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.WalkSpeed,
+}
+
+option FMGThingsInTheDark.SprintSpeed = {
+    type = double, min = 0.5, max = 20.0, default = 4.0,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.SprintSpeed,
+}
+
 option FMGThingsInTheDark.TrackTiles = {
     type = integer, min = 0, max = 1000, default = 100,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.TrackTiles,

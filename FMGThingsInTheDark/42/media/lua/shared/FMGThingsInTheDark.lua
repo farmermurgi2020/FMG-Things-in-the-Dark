@@ -67,6 +67,8 @@ local DEFAULTS = {
     DeactivateTiles = 200, -- nobody who counts within this range: the Angel waits, then goes home (owner, 2026-12-19/20)
     ReturnDays = 1,        -- in-game days alone (nobody within DeactivateTiles) before it goes home, 1-7 (owner, 2026-12-20, RM-12)
     SprintTiles = 30,      -- farther than this from its target it sprints, closer it walks (owner, 2026-12-20)
+    WalkSpeed = 1.5,       -- tiles per second while it walks (owner, 2026-12-20: the server moves it, no zombie)
+    SprintSpeed = 4,       -- tiles per second while it sprints
     TrackTiles = 100,      -- a player within this range is followed even where the map isn't loaded (owner, 2026-12-20)
     TrackSpeed = 4,        -- tiles per second while it moves where the map isn't loaded
     TrapDays = 1,          -- a mirror-trapped Angel breaks free after this many in-game days; 0 = never (owner, 2026-12-20)

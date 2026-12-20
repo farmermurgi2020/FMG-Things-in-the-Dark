@@ -58,61 +58,16 @@ local function facing(player, x, y)
     return (dx * lx + dy * ly) / len >= C.FACING_DOT
 end
 
--- The walker zombie is invisible and silent on every game: find this game's copy by its online id (single player:
--- the server's own object), then keep it hidden and its voice and steps stopped.
-C.walkers = {}          -- angel id -> zombie
-local function findWalker(cell, id, e)
-    if not isClient() then
-        local S = T.Server
-        local r = S and S.Angel and S.Angel.run[id]
-        return r and r.zombie or nil
-    end
-    if e.zid == nil or e.zid < 0 then return nil end
-    local list = cell:getZombieList()
-    for i = 0, list:size() - 1 do
-        local z = list:get(i)
-        if z:getOnlineID() == e.zid then return z end
-    end
-    return nil
-end
-
-local lastFindMs = 0
-local function updateWalkers(cell)
-    local keep = {}
-    local now = T.now()
-    local canSearch = now - lastFindMs >= 250   -- the zombie-list search runs at most 4 times a second
-    for id, e in pairs(C.angels) do
-        if e.zid ~= nil or not isClient() then
-            local z = C.walkers[id]
-            if (z == nil or not z:isExistInTheWorld() or (isClient() and z:getOnlineID() ~= e.zid)) and canSearch then
-                lastFindMs = now
-                z = findWalker(cell, id, e)
-            end
-            keep[id] = z
-        end
-    end
-    C.walkers = keep
-end
-
-local function hideWalkers()
-    for _, z in pairs(C.walkers) do
-        z:setDoRender(false)
-        local em = z:getEmitter()
-        if em then em:stopAll() end
-    end
-end
-
 local function scan()
     local player = getSpecificPlayer(0)
     if player == nil or player:isDead() then return end
     local pnum = player:getPlayerNum()
     local cell = getCell()
     if cell == nil then return end
-    updateWalkers(cell)
     local seen = {}
     local counts = T.counts(player)   -- invisible / god mode / ghost mode: report seeing nothing
     for id, e in pairs(counts and C.angels or {}) do
-        -- the statue, or the invisible walker's square (the statue goes there the moment either one is faced)
+        -- the statue, or its moving spot (the statue goes there the moment either one is faced)
         local sq = cell:getGridSquare(e.x, e.y, e.z)
         local wsq = e.wx and cell:getGridSquare(e.wx, e.wy, e.wz) or nil
         if (sq ~= nil and sq:isCanSee(pnum) and facing(player, e.x, e.y))
@@ -130,7 +85,6 @@ local function scan()
 end
 
 Events.OnTick.Add(function()
-    pcall(hideWalkers)
     local now = T.now()
     if now - lastScan < C.SCAN_MS then return end
     lastScan = now
