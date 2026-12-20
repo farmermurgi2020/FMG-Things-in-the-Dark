@@ -39,8 +39,16 @@ local function stopActions(player)
     end)
 end
 
--- Random square that exists in the map data (water is checked by the client after it loads).
+-- Random square inside an Angel Drop off Zone (Zone Manager), or with none, anywhere that exists in the map data.
+-- Water and floors are checked by the client after the square loads.
 local function pickSpot()
+    if S.Zones then
+        local x, y, name = S.Zones.randomSpot("angelDrop")
+        if x then
+            T.dbg("grab: landing picked in drop-off zone \"" .. tostring(name) .. "\"")
+            return x, y
+        end
+    end
     local grid = getWorld():getMetaGrid()
     -- the map's bounds in cells (IsoMetaGrid getMinX / getMaxX; there is no getMinXCell: test 2026-12-19)
     local minX, maxX = grid:getMinX(), grid:getMaxX()

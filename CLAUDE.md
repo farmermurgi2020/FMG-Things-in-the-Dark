@@ -31,7 +31,7 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-19: Angel wakes when any player sees it, always hunts the closest player, moves only while no one sees it, can't be killed.
 - 2026-12-19: Grab teleports to a random dry spot anywhere on the map, sets very hungry + very thirsty; zombies ignore the player while standing still, then for 5 s after they move. Angel returns to its statue spot.
 - 2026-12-19: No wake cooldown. Why: few spawn points.
-- 2026-12-19: Mirror trap needs mirrors on all 4 sides; it stays frozen as long as all 4 stay in place.
+- 2026-12-19: Mirror trap needs mirrors on all 4 sides; it stays frozen as long as all 4 stay in place. (replaced 2026-12-20)
 - 2026-12-19: Statue can't be destroyed but can be picked up; placing it elsewhere wakes it at once and moves its home there.
 - 2026-12-19: Sound: ominous loop + faint screams, louder as it nears; prefer vanilla horror music if usable. (replaced 2026-12-19)
 - 2026-12-19: The Angel is the sound source; every nearby player hears its cues, not only the hunted player. LOST SOUL / DUEL picked at random; SINISTER CHORD every time it closes within 5 tiles.
@@ -48,3 +48,5 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-19: Players only ever see a statue: while it moves, an invisible, silent zombie walks the path; the statue stays where it was last seen and jumps to the walker's spot the moment a player faces either one (it never moves on screen; replaces the 0.1.4 statue that crept one square behind). A player sees it only when facing it (within 90 degrees of where they look), so it can come up behind anyone, Keen Hearing or not. Why: owner, it froze 5 tiles behind them and never grabbed, and a zombie flashed into view on a quick turn.
 - 2026-12-19: Stairs: the Angel never climbs step by step; at a staircase, with its target on another floor, it is at the other end of the flight at once (foot to top landing or back), one flight at a time. Why: owner, it got stuck at stacked stairs.
 - 2026-12-19: Zombies within 2 tiles of where a grabbed player lands are removed. Why: owner, WA15 note.
+- 2026-12-20: One mirror traps the Angel: it must see the mirror (no wall or closed door between) and face it within 5 tiles (35 degrees of where it looks) or be within 1 tile of it. Why: owner, 4 mirrors around it was too hard to set up.
+- 2026-12-20: Things In The Dark Zone Manager (world map, admins; single player too): named rectangles with a purpose; first purpose Angel Drop off Zone, where grabbed players land (anywhere on the map while none exist). Built like FMG Vehicle Zoning (admin role only).

@@ -512,9 +512,15 @@ function A.onPieceLoad(obj)
 end
 
 -- Brain tick -----------------------------------------------------------------------------------------
+-- A sleeping gravestone looks the way it faces.
+local function homeTrapped(a)
+    local lx, ly = T.lookPoint(a.hx, a.hy, a.facing)
+    return T.isTrapped(a.hx, a.hy, a.hz, lx, ly)
+end
+
 local function tickDormant(a, r, now, seen)
     if r.countdownMs == nil then
-        if seen and not T.isTrapped(a.hx, a.hy, a.hz) then
+        if seen and not homeTrapped(a) then
             r.countdownMs = now
             A.cue(CFG.cues.wake, a.hx, a.hy, a.hz)
             T.log("Angel " .. a.id .. " woke at " .. a.homeKey .. "; " .. T.cfg("GraceSeconds") .. " s countdown")
@@ -528,7 +534,7 @@ local function tickDormant(a, r, now, seen)
     end
     if now - r.countdownMs < T.cfg("GraceSeconds") * 1000 then return end
     if seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS then return end
-    if T.isTrapped(a.hx, a.hy, a.hz) then return end
+    if homeTrapped(a) then return end
     A.separate(a, r)
 end
 
@@ -584,7 +590,13 @@ local function tickOut(a, r, now, seen)
     end
 
     -- Hold still as a statue: seen or just seen, trapped, nobody to hunt, or its area could unload.
-    local frozen = seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS or target == nil or T.isTrapped(x, y, z)
+    -- it looks toward its target (or, with none, the way its statue faces)
+    local lookX, lookY
+    if target then lookX, lookY = target:getX(), target:getY() else lookX, lookY = T.lookPoint(x, y, a.facing) end
+    local trapped = T.isTrapped(x, y, z, lookX, lookY)
+    if trapped and not r.trapped then T.dbg("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y) end
+    r.trapped = trapped
+    local frozen = seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS or target == nil or trapped
         or not areaLoaded(x, y)
     if frozen then
         if r.form == "zombie" then A.toTile(a, r, target) end

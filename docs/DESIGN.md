@@ -114,11 +114,24 @@ Rules:
 - The Angel then returns to its home as a statue, asleep.
 
 ### Mirror trap
-- Mirrors on **all 4 sides** (north, east, south and west neighbouring squares) freeze it, using any of
-  vanilla's 5 movable mirrors (Small, SmallWide, Large, Tall, Wood).
-- It stays frozen **as long as all 4 mirrors stay in place**. Remove one and it's free.
-- Mirrors work at **any stage**, the whole gravestone included: a gravestone in a ring of mirrors never
-  wakes or separates (players can carry one there).
+- **One mirror** is enough (owner, 2026-12-20; replaces "mirrors on all 4 sides"). The Angel is frozen while it
+  sees a mirror and either faces it within **5 tiles** or is within **1 tile** of it. Any vanilla mirror counts
+  (Small, Small Wide, Large, Tall, Wooden Framed, wall mirrors).
+- Facing: the mirror lies within 35 degrees of where it looks: toward the player it hunts, or (a sleeping
+  gravestone) the way the gravestone faces. So an Angel following a player straight toward a mirror stops 4 to 5
+  tiles from it.
+- Seeing: no wall or closed door between them (glass windows don't block).
+- It stays frozen **as long as the mirror stays**. Move the mirror (or lead its target off to the side) and it's free.
+- Mirrors work at **any stage**, the whole gravestone included: a gravestone facing a mirror never wakes or
+  separates (players can carry one there).
+
+### Zone Manager (owner, 2026-12-20)
+- Admins (single player: the player) right-click the world map: **Things In The Dark Zone Manager**. They draw
+  rectangles (two corners), name them and pick a **purpose**; they can select a zone (list or click on the map),
+  redraw, rename or delete it. Saved with the world; the server checks every change.
+- Purpose **Angel Drop off Zone**: a grabbed player lands at a random spot inside one of these (bigger zones are
+  picked more often), with the usual dry-ground check and retries. With none, they land anywhere on the map.
+- More purposes come with later entities.
 
 ### The statue as an object
 - The **whole gravestone** can't be destroyed (no sledgehammer, no disassemble) but **can be picked up**

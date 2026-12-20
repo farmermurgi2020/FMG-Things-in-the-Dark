@@ -21,6 +21,8 @@ function S.getData()
     data.version = data.version or T.DATA_VERSION
     data.angels = data.angels or {}
     data.nextId = data.nextId or 0
+    data.zones = data.zones or {}            -- Zone Manager rectangles (server/FMGThingsInTheDarkZones.lua)
+    data.nextZoneId = data.nextZoneId or 0
     -- Runtime (zombies, statues in motion) isn't saved: anything that was out goes home on load.
     local count = 0
     for _, a in pairs(data.angels) do
@@ -64,6 +66,8 @@ function S.onCommand(player, command, args)
         if type(args.try) == "number" then S.Grab.onResult(player, args) end
     elseif command == "protectEnd" then
         S.Grab.onProtectEnd(player)
+    elseif S.Zones then
+        S.Zones.onCommand(player, command, args)
     end
 end
 

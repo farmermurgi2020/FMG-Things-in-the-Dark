@@ -139,14 +139,70 @@ local function squareHasMirror(square)
     return false
 end
 
--- Trapped: a mirror on each of the 4 neighbouring squares (north, east, south, west).
-function T.isTrapped(x, y, z)
+-- Trapped (owner, 2026-12-20; replaces "a mirror on all 4 sides"): one mirror is enough when the Angel
+--   * is within 1 tile of it, or
+--   * faces it within 5 tiles: the mirror lies within 35 degrees of the way it looks (towards its target, or the way
+--     the gravestone faces), so an Angel following a player straight toward a mirror stops 4 to 5 tiles from it.
+-- Either way it must see the mirror: no wall or closed door between them (glass windows don't block).
+T.MIRROR_NEAR = 1
+T.MIRROR_SIGHT = 5
+T.MIRROR_COS = 0.82     -- cos(35 degrees)
+
+local function clearLine(cell, x, y, z, tx, ty)
+    local steps = math.max(math.abs(tx - x), math.abs(ty - y))
+    local prev = cell:getGridSquare(x, y, z)
+    if prev == nil then return false end
+    for i = 1, steps do
+        local cx = x + math.floor((tx - x) * i / steps + 0.5)
+        local cy = y + math.floor((ty - y) * i / steps + 0.5)
+        local cur = cell:getGridSquare(cx, cy, z)
+        if cur == nil then return false end
+        if cur ~= prev and (prev:isWallTo(cur) or prev:isDoorBlockedTo(cur)) then return false end
+        prev = cur
+    end
+    return true
+end
+
+-- (x, y, z): the Angel's square. (lookX, lookY): the point it looks toward, or nil (then only the 1-tile rule).
+function T.isTrapped(x, y, z, lookX, lookY)
     local cell = getCell()
     if cell == nil then return false end
-    return squareHasMirror(cell:getGridSquare(x, y - 1, z))
-        and squareHasMirror(cell:getGridSquare(x + 1, y, z))
-        and squareHasMirror(cell:getGridSquare(x, y + 1, z))
-        and squareHasMirror(cell:getGridSquare(x - 1, y, z))
+    local fx, fy, flen = 0, 0, 0
+    if lookX then
+        fx, fy = lookX - (x + 0.5), lookY - (y + 0.5)
+        flen = math.sqrt(fx * fx + fy * fy)
+    end
+    local r = T.MIRROR_SIGHT
+    for dx = -r, r do
+        for dy = -r, r do
+            local near = math.max(math.abs(dx), math.abs(dy)) <= T.MIRROR_NEAR
+            local d = math.sqrt(dx * dx + dy * dy)
+            local faced = flen > 0 and d > 0 and d <= r and (dx * fx + dy * fy) / (d * flen) >= T.MIRROR_COS
+            if (near or faced) and squareHasMirror(cell:getGridSquare(x + dx, y + dy, z))
+                and clearLine(cell, x, y, z, x + dx, y + dy) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Zone purposes for the Zone Manager (ids are saved: never rename one). Colour: map rectangle (r, g, b).
+T.ZONE_PURPOSES = {
+    { id = "angelDrop", label = "Angel Drop off Zone", color = { 0.62, 0.22, 0.86 } },
+}
+function T.zonePurpose(id)
+    for _, p in ipairs(T.ZONE_PURPOSES) do
+        if p.id == id then return p end
+    end
+    return nil
+end
+
+-- The point a sleeping gravestone looks toward (its facing), for T.isTrapped.
+local FACING_STEP = { N = { 0, -1 }, S = { 0, 1 }, E = { 1, 0 }, W = { -1, 0 } }
+function T.lookPoint(x, y, facing)
+    local s = FACING_STEP[facing or "S"] or FACING_STEP.S
+    return x + 0.5 + s[1] * 3, y + 0.5 + s[2] * 3
 end
 
 -- Facing from (x, y) towards (tx, ty), as tile facings N/E/S/W (south = +y, east = +x).

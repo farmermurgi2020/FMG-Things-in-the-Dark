@@ -24,6 +24,8 @@ function C.onCommand(command, args)
         if C.Grab then C.Grab.start() end
     elseif command == "grabLand" then
         if C.Grab then C.Grab.land(args) end
+    elseif command == "zones" or command == "zoneResult" then
+        if C.ZoneManager then C.ZoneManager.onCommand(command, args) end
     end
 end
 

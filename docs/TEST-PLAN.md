@@ -32,8 +32,8 @@
 | WA15 | P1 starts moving | 5 s later zombies react normally. Log: "protection ended" |
 | WA16 | Back at the cemetery | The whole gravestone is back home, same facing. Log: "home asleep … caught a player" |
 | WA17 | Look at it again right away | Wakes at once (SCREAM, new countdown): no cooldown |
-| WA18 | Spawn 4 **Tall Mirror** (`Base.Mov_MirrorTall`, debug item list; Wooden Framed Mirror works too) and place one on each side (N, E, S, W) of a separated statue while watching it, then look away | It never moves; take one mirror away and look away: it moves again |
-| WA19 | Pick up a whole gravestone (shovel), carry it, place it between 4 mirrors | It never wakes/separates there. Place it somewhere open instead: SCREAM at once, its new home is there |
+| WA18 | Spawn one **Tall Mirror** (`Base.Mov_MirrorTall`, debug item list; Wooden Framed Mirror works too) and place it in the open. With an Angel following you, walk in a straight line toward the mirror and past it | The Angel stops 4 to 5 tiles before the mirror and stays there. Log: "trapped by a mirror". Pick the mirror up: it hunts again |
+| WA19 | Pick up a whole gravestone (shovel), carry it, place it facing a mirror 3 tiles in front of it (or right next to a mirror) | It never wakes/separates there. Place it somewhere open instead: SCREAM at once, its new home is there |
 | WA20 | Try to sledgehammer or disassemble a whole gravestone | Refused (pick-up with a shovel still works) |
 | WA21 | Let the Angel be out, then both players get more than 200 tiles away (or set **Angel gives up beyond** to 50 for a quicker test) | It goes home: whole gravestone back, no zombie or statue left behind. Log: "home asleep … (nobody within 200 tiles)" |
 | WA22 | While it is out, restart the hosted game, come back | Gravestone whole at home; no leftover statue or useless zombie near where it was |
@@ -58,7 +58,25 @@ Round 2 (v0.1.6, after the first try on 2026-12-19): sounds fixed, the Angel wal
 | WA36 | With your back to it, watch the statue at the edge of the screen while it hunts you | The statue never moves while it's on screen. Turn to face it: it is now closer, menacing once within 5 tiles of you |
 | WA37 | Separate an Angel and look back at home right after | Only one statue: the gravestone at home is gone (no copy left behind). If an old copy is still standing from 0.1.4, it is removed when the Angel separates |
 | WA38 | Let it grab you | Glitch and static, then you land somewhere else on the map, prone. No errors in the console (0.1.4 printed a "pickSpot" error every tick) |
+| WA40 | Put a mirror right next to a separated statue (any side, even behind it), look away | It doesn't move |
+| WA41 | Put the mirror on the other side of a wall from the Angel, in its path | It isn't trapped (it can't see the mirror) |
 | WA39 | Let it grab you a few times | No zombie stands within 2 tiles of you when you land. Log: "removed … zombie(s) within 2 tiles of the landing" (only when there were some) |
 
-- Progress (owner, 2026-12-19, single player): WA1, WA2, WA4, WA6–WA9, WA11–WA13, WA15–WA17, WA19, WA24–WA26, WA28–WA30, WA33–WA38 pass; WA18, WA20 and WA32 failed and were changed for the next build (mirror names, hooks kept on reload, stairs); tests that need two players are still open
-  Notes: WA15 zombies near the landing should go (now WA39). WA17 it waits the 30 s again after a grab, as wanted. WA18 no standing mirror found. WA20 the sledgehammer still destroyed a whole gravestone. WA32 stuck at stacked stairs.
+- Progress (owner, 2026-12-19, single player): WA1, WA2, WA4, WA6–WA9, WA11–WA13, WA15–WA17, WA24–WA26, WA28–WA30, WA33–WA38 pass; WA18, WA20 and WA32 failed and were changed for the next build (mirror names, hooks kept on reload, stairs); tests that need two players are still open
+  Notes: WA15 zombies near the landing should go (now WA39). WA17 it waits the 30 s again after a grab, as wanted. WA18 no standing mirror found. WA20 the sledgehammer still destroyed a whole gravestone. WA19 passed under the 4-mirror rule; rewritten for one mirror (v0.2.0), so it is open again. WA32 stuck at stacked stairs.
+
+## Batch 2: Zone Manager (v0.2.0)
+
+**Setup**: single player is fine for ZM1-ZM7 (the player counts as admin there). ZM8 needs a hosted game with a
+second, non-admin player. Debug logging on.
+
+| ID | Steps | Expected |
+|---|---|---|
+| ZM1 | Open the world map, right-click anywhere | "Things In The Dark Zone Manager" is in the menu; it opens a purple-edged window on the map |
+| ZM2 | Pick 2 corners: click one corner, move the mouse, click the opposite corner | A purple rectangle follows the mouse after the first click and stays after the second; the window shows the corners and size |
+| ZM3 | Type a name, purpose "Angel Drop off Zone", Save | "Saved <name> (W x H tiles)"; it appears under Saved. Log: "zone Z… saved by …" |
+| ZM4 | Click the zone on the map (or pick it under Saved), change its name, Pick 2 corners again, Save | The same zone is updated (same ID), not a new one |
+| ZM5 | Make a second zone, then Delete the first | Only the second stays, on the map and in the list |
+| ZM6 | Save and quit, load again, open the Zone Manager | The zones are still there |
+| ZM7 | Make one small drop-off zone (about 10 x 10 on dry land), then let the Angel grab you twice | You land inside that zone both times. Log: "landing picked in drop-off zone" |
+| ZM8 | Hosted game: a non-admin player right-clicks the map | No Zone Manager option |
