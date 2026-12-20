@@ -18,3 +18,7 @@ __pycache__/
 
 # Owner-supplied raw source audio and art (licences forbid shipping them on their own)
 content/
+
+# Workbench marks (copied into docs/TEST-PLAN.md by Claude, then cleared)
+docs/test-results.json
+docs/approvals.json

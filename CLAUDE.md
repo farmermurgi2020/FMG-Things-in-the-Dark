@@ -6,6 +6,13 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 
 - Mod ID: `FMGThingsInTheDark` (prefix for globals, ModData keys, network module). Workshop ID: not uploaded yet.
 - Layout: `FMGThingsInTheDark/` mod folder (mod.info, 42/media/lua/{shared,client,server}, common/media/{sound,scripts}), `docs/` (DESIGN, BUILD-PLAN, TEST-PLAN), `tools/ship.sh` (check JSON, commit + push with a message, mirror to Zomboid\mods), `content/` (owner's raw files, git-ignored).
+- **Workbench** (`tools/workbench.cmd`, http://127.0.0.1:4322; owner, 2026-12-19, laid out like the FMG-RNGesus one). Tabs:
+  **Sounds** (every shipped clip with when it plays, keep / redo + note, to `docs/approvals.json`); **Tests Pending** (open
+  `| ID |` tables of `docs/TEST-PLAN.md`, marks to `docs/test-results.json`); **Test History** (`docs/test-history.json`).
+  The two marks files are git-ignored. When the owner says the tests are updated: copy the marks into the plan's Result
+  lines, add one batch to the history (time of the last mark, section, version, counts, short summary), clear what was
+  copied. Write new tests only as `| ID |` tables with no Result line until the batch closes; don't repeat test tables
+  in replies. `tools/workbench/tests.js` is a copy of RNGesus's: keep it in step.
 - Tested build: none yet (batch 1 written for 42.23).
 - Repo: private, commits with the GitHub noreply address.
 

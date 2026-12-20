@@ -1,0 +1,27 @@
+{
+  "intro": "Every clip the mod ships, cut from your two jumpscare packs (content/Sound FX). Mark keep or redo; a redo note says what to change (start, end, volume, a different part of the pack).",
+  "groups": [
+    {
+      "title": "Weeping Angel cues (played from the Angel, everyone within 60 tiles hears them)",
+      "sounds": [
+        { "id": "FMGTitD_AngelScream", "file": "tid_angel_scream.ogg", "when": "Someone sees the Angelic Gravestone for the first time: the 30 s countdown starts", "source": "Pack 1, 2-9 s (SCREAM)" },
+        { "id": "FMGTitD_AngelLostSoul", "file": "tid_angel_lostsoul.ogg", "when": "Every 5 tiles the Angel moves (picked at random with Duel)", "source": "Pack 1, 10-16 s (LOST SOUL)" },
+        { "id": "FMGTitD_AngelDuel", "file": "tid_angel_duel.ogg", "when": "Every 5 tiles the Angel moves (picked at random with Lost Soul)", "source": "Pack 1, 16-24 s (DUEL)" },
+        { "id": "FMGTitD_AngelSinister", "file": "tid_angel_sinister.ogg", "when": "Each time the Angel comes within 5 tiles of a player", "source": "Pack 1, 24-31 s (SINISTER CHORD)" }
+      ]
+    },
+    {
+      "title": "Grab (only the grabbed player hears these, looped at random for 5 s, then faded out)",
+      "sounds": [
+        { "id": "FMGTitD_GrabGlitch1", "file": "tid_grab_glitch1.ogg", "when": "Grab loop", "source": "Pack 2, 13 s (electronic glitch 1)" },
+        { "id": "FMGTitD_GrabGlitch2", "file": "tid_grab_glitch2.ogg", "when": "Grab loop", "source": "Pack 2, 16 s (electronic glitch 2)" },
+        { "id": "FMGTitD_GrabGlitch3", "file": "tid_grab_glitch3.ogg", "when": "Grab loop", "source": "Pack 2, 19 s (electronic glitch 3)" },
+        { "id": "FMGTitD_GrabGlitch4", "file": "tid_grab_glitch4.ogg", "when": "Grab loop", "source": "Pack 2, 22 s (electronic glitch 4)" },
+        { "id": "FMGTitD_GrabRoar1", "file": "tid_grab_roar1.ogg", "when": "Grab loop", "source": "Pack 2, 25 s (jumpscare roar 1)" },
+        { "id": "FMGTitD_GrabRoar2", "file": "tid_grab_roar2.ogg", "when": "Grab loop", "source": "Pack 2, 28 s (jumpscare roar 2)" },
+        { "id": "FMGTitD_GrabRoar3", "file": "tid_grab_roar3.ogg", "when": "Grab loop", "source": "Pack 2, 30 s (jumpscare roar 3)" },
+        { "id": "FMGTitD_GrabRoar4", "file": "tid_grab_roar4.ogg", "when": "Grab loop", "source": "Pack 2, 33 s (jumpscare roar 4)" }
+      ]
+    }
+  ]
+}

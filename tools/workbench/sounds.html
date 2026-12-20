@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Sounds</title>
+<!-- Things in the Dark Workbench, Sounds tab: hear every shipped clip, mark keep / redo (docs/approvals.json). -->
+<style>
+:root{--bg:#16181b;--card:#1f2226;--ink:#e6e6e3;--mute:#9aa0a7;--line:#33373d;--acc:#f0b429;--keep:#4cc57e;--redo:#ff7468}
+@media (prefers-color-scheme:light){:root{--bg:#f6f6f4;--card:#fff;--ink:#1d1f22;--mute:#6a6f76;--line:#dcdcd8;--acc:#b7791f;--keep:#1f8a4c;--redo:#c53a32}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+main{padding:12px 16px 60px;max-width:1200px;margin:0 auto}p.intro{color:var(--mute);margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:0 0 16px;padding:12px 14px}
+h2{font-size:15px;margin:0 0 8px}.row{display:grid;grid-template-columns:220px 1fr 320px;gap:12px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
+.id{font-weight:700;font-size:13px}.id small{display:block;color:var(--mute);font-weight:400}.when{font-size:13px}.when small{display:block;color:var(--mute)}
+audio{width:100%;height:32px}.btns{display:flex;gap:4px;margin:4px 0}
+button{font:inherit;font-size:12px;padding:3px 9px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:5px;cursor:pointer}
+button.on.keep{background:var(--keep);border-color:var(--keep);color:#fff}button.on.redo{background:var(--redo);border-color:var(--redo);color:#fff}
+.row.keep .id{color:var(--keep)}.row.redo .id{color:var(--redo)}
+textarea{width:100%;min-height:30px;resize:vertical;font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
+.loop{display:flex;gap:10px;align-items:center;margin:0 0 8px;color:var(--mute);font-size:13px}#saved{color:var(--keep);font-size:12px}
+@media (max-width:800px){.row{grid-template-columns:1fr}}
+</style></head><body><main id="main">Loading…</main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let data=null;
+async function save(key,verdict,note){
+  await fetch("/api/approvals",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,verdict,note})});
+  const el=$("#saved");if(el){el.textContent="saved";setTimeout(()=>el.textContent="",1200);}
+}
+// Grab loop preview: as the game plays it (GrabFX.lua): a random glitch / roar after the last one ends, 5 s, then a 3 s fade.
+let loopStop=null;
+function grabLoop(group){
+  if(loopStop){loopStop();return;}
+  const files=group.sounds.map(s=>"/snd/"+s.file);let cur=null,vol=1,stopped=false;const t0=performance.now();
+  const next=()=>{if(stopped)return;cur=new Audio(files[Math.floor(Math.random()*files.length)]);cur.volume=vol;cur.onended=next;cur.play();};
+  const tick=setInterval(()=>{const t=performance.now()-t0;if(t>5000){vol=Math.max(0,1-(t-5000)/3000);if(cur)cur.volume=vol;}if(t>8000)loopStop();},50);
+  loopStop=()=>{stopped=true;clearInterval(tick);if(cur)cur.pause();loopStop=null;$("#loopBtn").textContent="Play the grab loop (5 s + 3 s fade)";};
+  $("#loopBtn").textContent="Stop";next();
+}
+function render(){
+  const main=$("#main");main.innerHTML='<p class="intro">'+esc(data.intro||"")+' <span id="saved"></span></p>';
+  data.groups.forEach((g,gi)=>{
+    const sec=document.createElement("section");sec.innerHTML="<h2>"+esc(g.title)+"</h2>";
+    if(gi===1)sec.insertAdjacentHTML("beforeend",'<div class="loop"><button id="loopBtn">Play the grab loop (5 s + 3 s fade)</button><span>random clips back to back, as in game</span></div>');
+    for(const s of g.sounds){
+      const a=data.approvals[s.id]||{verdict:"",note:""};
+      const row=document.createElement("div");row.className="row "+a.verdict;
+      row.innerHTML='<div class="id">'+esc(s.id)+'<small>'+esc(s.file)+(s.missing?" (missing!)":" · "+Math.round(s.bytes/1024)+" KB")+'</small></div>'+
+        '<div class="when">'+esc(s.when)+'<small>'+esc(s.source)+'</small><audio controls preload="none" src="/snd/'+esc(s.file)+'"></audio></div>'+
+        '<div><div class="btns">'+["keep","redo"].map(v=>'<button class="'+v+(a.verdict===v?" on":"")+'" data-v="'+v+'">'+v+'</button>').join("")+
+        '</div><textarea placeholder="What to change (start, end, volume, another part of the pack)">'+esc(a.note)+'</textarea></div>';
+      const ta=row.querySelector("textarea");let tm;
+      row.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+        const v=(data.approvals[s.id]||{}).verdict===b.dataset.v?"":b.dataset.v;
+        data.approvals[s.id]={verdict:v,note:ta.value};save(s.id,v,ta.value);render();
+      });
+      ta.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{const v=(data.approvals[s.id]||{}).verdict||"";data.approvals[s.id]={verdict:v,note:ta.value};save(s.id,v,ta.value)},500)};
+      sec.appendChild(row);
+    }
+    main.appendChild(sec);
+    if(gi===1)$("#loopBtn").onclick=()=>grabLoop(g);
+  });
+}
+fetch("/api/sounds").then(r=>r.json()).then(d=>{data=d;render();}).catch(e=>{$("#main").textContent="Couldn't load the sounds: "+e.message;});
+</script></body></html>
