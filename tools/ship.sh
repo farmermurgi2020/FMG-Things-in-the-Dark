@@ -32,8 +32,6 @@ fi
 
 echo "== mirror to Zomboid\\mods"
 DEST="$USERPROFILE/Zomboid/mods/$MOD"
-rm -rf "$DEST"
-mkdir -p "$USERPROFILE/Zomboid/mods"
-cp -r "$MOD" "$DEST"
+node tools/mirror.js "$MOD" "$DEST" || echo "   mirror is NOT exact (see above)"
 grep modversion "$DEST/42/mod.info"
 echo "   mirrored to $DEST"
