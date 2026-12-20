@@ -11,6 +11,7 @@ Current version: 0.1.6
 - [ ] RM-7 Angel sound cues and grab screen: scream, 5-tile cues, sinister chord, glitch-to-static (feature) – batch 1 code v0.1.6 (round 2 fixes), testing
 ## Planned
 - [ ] RM-8 Weeping Angel art: statue, menacing statue and empty pedestal models, tiles, zombie look (feature) – BUILD-PLAN §2; ask before any art
+- [ ] RM-10 Things In The Dark Zone Manager: admin map tool to draw named zones with a purpose; first purpose "Angel Drop off Zone" (grab lands there; anywhere on the map when none exist) (feature) – plan awaiting owner's OK
 ## Ideas
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked
 ## Done
