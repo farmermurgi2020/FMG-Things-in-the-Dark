@@ -21,12 +21,15 @@ A.UNSEEN_TO_MOVE_MS = 400   -- nobody sees it this long before it turns zombie a
 A.REPATH_MS = 1000
 A.STUCK_MS = 2000           -- no progress this long while walking: it passes through what blocks it
 A.STUCK_MIN_TILES = 0.3     -- less than this moved in one REPATH_MS counts as no progress
-A.CLIP_TILES = { 1.0, 1.5, 2.0 }   -- tried in this order along the line to its target
+A.CLIP_TILES = { 2.0, 1.5, 1.0 }   -- tried in this order along the line to its target
+A.CLIP_FAR_TILES = { 4.0, 3.0 }     -- tried first when it was stuck again right after passing through
+A.CLIP_RING = 3                     -- nothing free on the line: any free square this close that is nearer its goal
 -- The game loads 13 to 19 chunks of 8 tiles around each player, by screen size (IsoChunkMap.CalcChunkWidth): at
 -- least 48 tiles out in each direction. Beyond 44 (square distance) from every player who counts, its zombie could
 -- unload and the game would save it as a plain zombie (ZombiePopulationManager keeps no mod data), so it waits as a
 -- statue there.
 A.LOADED_TILES = 44
+A.LAND_TILES = 38           -- tracking out of range lands only this close, so it doesn't flip at the edge (test 2026-12-20)
 A.GRAB_TILES = 1.2
 -- Owner, 2026-12-19: at a staircase it doesn't climb step by step; from the foot it goes straight to the landing at the
 -- top, and from the top straight to the foot (one flight at a time, toward its target's floor).
@@ -366,18 +369,45 @@ local function clipThrough(a, r, zed, target, gx, gy)
     local d = T.dist(zx, zy, tx, ty)
     local tries = {}
     if tz ~= zz and d < 1.5 then tries[#tries + 1] = { tx, ty, tz } end
+    -- stuck again soon after passing through (a long fence, a hedge row): take longer steps first
+    local again = r.clipMs and T.now() - r.clipMs < A.STUCK_MS * 2
+    local steps = {}
+    if again then for _, st in ipairs(A.CLIP_FAR_TILES) do steps[#steps + 1] = st end end
+    for _, st in ipairs(A.CLIP_TILES) do steps[#steps + 1] = st end
     if d > 0 then
-        for _, step in ipairs(A.CLIP_TILES) do
+        for _, step in ipairs(steps) do
             if step < d then tries[#tries + 1] = { zx + (tx - zx) / d * step, zy + (ty - zy) / d * step, zz } end
         end
     end
+    local fx, fy = math.floor(zx), math.floor(zy)
     for _, p in ipairs(tries) do
         local sq = square(math.floor(p[1]), math.floor(p[2]), p[3])
-        if sq and sq:isFree(false) then
+        if sq and sq:isFree(false) and not (sq:getX() == fx and sq:getY() == fy and p[3] == zz) then
             placeZombie(zed, math.floor(p[1]) + 0.5, math.floor(p[2]) + 0.5, p[3], tx, ty)
+            r.clipMs = T.now()
             T.dbg("Angel " .. a.id .. " stuck; passed through to " .. sq:getX() .. "," .. sq:getY() .. "," .. p[3])
             return true
         end
+    end
+    -- nothing free on the line (boxed in by railings and a bench, test 2026-12-20): the free square within a few
+    -- tiles that is nearest its goal, if nearer than where it stands
+    local best, bestD = nil, T.dist(zx, zy, tx, ty)
+    for dx = -A.CLIP_RING, A.CLIP_RING do
+        for dy = -A.CLIP_RING, A.CLIP_RING do
+            if dx ~= 0 or dy ~= 0 then
+                local sq = square(fx + dx, fy + dy, zz)
+                if sq and sq:isFree(false) then
+                    local dd = T.dist(fx + dx + 0.5, fy + dy + 0.5, tx, ty)
+                    if dd < bestD - 0.5 then best, bestD = sq, dd end
+                end
+            end
+        end
+    end
+    if best then
+        placeZombie(zed, best:getX() + 0.5, best:getY() + 0.5, zz, tx, ty)
+        r.clipMs = T.now()
+        T.dbg("Angel " .. a.id .. " stuck; passed through (around) to " .. best:getX() .. "," .. best:getY() .. "," .. zz)
+        return true
     end
     T.dbg("Angel " .. a.id .. " stuck and found no square to pass through to")
     return false
@@ -646,9 +676,10 @@ local function tickDormant(a, r, now, seen)
 end
 
 -- Is some player who counts close enough that the Angel's area stays loaded? (square distance, as the game loads)
-local function areaLoaded(x, y)
+local function areaLoaded(x, y, tiles)
+    tiles = tiles or A.LOADED_TILES
     for _, p in ipairs(T.hunters()) do
-        if math.max(math.abs(p:getX() - x), math.abs(p:getY() - y)) <= A.LOADED_TILES then return true end
+        if math.max(math.abs(p:getX() - x), math.abs(p:getY() - y)) <= tiles then return true end
     end
     return false
 end
@@ -726,7 +757,7 @@ local function tickOut(a, r, now, seen)
 
     -- moving where nothing is loaded: on until a player is close enough for its area to load, then land near there
     if r.form == "paper" then
-        if not areaLoaded(x, y) then
+        if not areaLoaded(x, y, A.LAND_TILES) then
             if tracking then trackStep(a, r, target, now) end
             return
         end

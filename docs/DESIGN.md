@@ -86,7 +86,8 @@ the effects.
   closed door, no way up or down) does it pass through what blocks it. Players hear its cues grow as it gets closer.
   Claude: stuck = less than 0.3 tiles moved in 2 s while still away from its target; it then moves 1 / 1.5 / 2 tiles
   along the line to its target (or straight to its target's floor when right under or over it), onto a square a
-  zombie can stand on.
+  zombie can stand on. Claude, 0.2.3: longest step first (2, 1.5, 1 tiles; 4 and 3 first when stuck again right
+  after passing through); with nothing free on that line, the free square within 3 tiles nearest its goal.
 - **Never activated, never there** (owner, 2026-12-19): an Angel nobody has looked at is only its gravestone.
 - **Unloaded area** (owner, 2026-12-19): if its area unloads (everyone left, a player logged off), it stays a
   statue where it was last and moves on once a player within 200 tiles brings the area back. Claude: the game

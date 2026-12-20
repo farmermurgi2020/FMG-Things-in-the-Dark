@@ -35,6 +35,15 @@
       "fail": 1,
       "open": 5,
       "summary": "Passed WA18-WA21 (one-mirror trap, sledgehammer no longer destroys), WA42 sprint, WA43 tracking out of range, WA44 menace same floor. Failed WA32: it heads for the stairs and jumps, but ends on the ground floor under the landing every time."
+    },
+    {
+      "at": "2026-12-20 04:04 EST",
+      "section": "Batch 1: Weeping Angel behaviour (round 5, single player)",
+      "version": "0.2.2",
+      "pass": 1,
+      "fail": 0,
+      "open": 6,
+      "summary": "WA32 passes: it takes the stairs up and down, basement included. Seen: stuck by a bench on a railed deck, and at an upstairs door (a mirror trap, working as meant). Log also showed slow 1-tile passes and flipping at the 44-tile edge (fixed in 0.2.3, WA45-WA46)."
     }
   ]
 }
