@@ -183,7 +183,7 @@ function T.isTrapped(x, y, z, lookX, lookY)
             local faced = flen > 0 and d > 0 and d <= r and (dx * fx + dy * fy) / (d * flen) >= T.MIRROR_COS
             if (near or faced) and squareHasMirror(cell:getGridSquare(x + dx, y + dy, z))
                 and clearLine(cell, x, y, z, x + dx, y + dy) then
-                return true
+                return true, x + dx, y + dy, near
             end
         end
     end

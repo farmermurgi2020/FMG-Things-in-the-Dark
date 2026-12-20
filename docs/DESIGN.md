@@ -102,7 +102,9 @@ the effects.
 - **Stairs** (owner, 2026-12-19): it never climbs step by step. When its target is on another floor and it reaches a
   staircase, it is at the other end of the flight at once (foot to top landing, or top to foot), one flight at a time. With its target on
   another floor it walks to a staircase (the flight whose walk plus distance from its other end to the target is
-  shortest, within 25 tiles), not to the spot under or over the target (owner, 2026-12-20, test WA32).
+  shortest, within 25 tiles), not to the spot under or over the target (owner, 2026-12-20, test WA32). With the
+  target inside a building, only that building's flights count (any flight if it has none in range); a flight it
+  comes back down from twice is skipped for 60 s (0.2.4, it looped at the house next door).
 - **Giving up** (owner, 2026-12-19): when no player who counts is within **200 tiles** (sandbox setting), the
   Angel goes home: its zombie or statue disappears and the gravestone stands whole again. The same happens after a
   grab.

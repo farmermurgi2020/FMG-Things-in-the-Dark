@@ -458,20 +458,37 @@ local function isBottomStep(s)
     return not (below and (north and below:HasStairsNorth() or (not north and below:HasStairsWest())))
 end
 
-local function findStairGoal(zed, target)
+-- Test 2026-12-20: with the target upstairs in another building, it took the nearest building's stairs, found no way
+-- across on that floor, and the path finder walked it straight back down (38 times). So: with the target inside a
+-- building, only that building's flights count (any flight if it has none in range), and a flight it came back down
+-- from twice is skipped for a while.
+local function buildingOf(sq)
+    local ok, b = pcall(function() return sq and sq:getBuilding() end)
+    return ok and b or nil
+end
+
+local function findStairGoal(r, zed, target, now)
     local zx, zy, zz = math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ())
     local tx, ty, tz = target:getX(), target:getY(), math.floor(target:getZ())
+    local wantB = buildingOf(target:getCurrentSquare())
+    local skip = r.stairSkip or {}
+    for k, untilMs in pairs(skip) do if untilMs <= now then skip[k] = nil end end
+    local fallbackBest, fallbackScore
     local R = A.STAIRS_SCAN_TILES
     local best, bestScore
     for x = zx - R, zx + R do
         for y = zy - R, zy + R do
             if tz > zz then
                 local s = square(x, y, zz)
-                if s and s:HasStairs() and isBottomStep(s) then
+                if s and s:HasStairs() and isBottomStep(s) and not skip[x .. "," .. y .. "," .. zz] then
                     local top = landingAbove(s)
                     if top and top:isFree(false) then
                         local score = T.dist(zx, zy, x, y) + T.dist(top:getX(), top:getY(), tx, ty)
-                        if bestScore == nil or score < bestScore then best, bestScore = s, score end
+                        if wantB == nil or buildingOf(top) == wantB then
+                            if bestScore == nil or score < bestScore then best, bestScore = s, score end
+                        elseif fallbackScore == nil or score < fallbackScore then
+                            fallbackBest, fallbackScore = s, score
+                        end
                     end
                 end
             else
@@ -481,15 +498,19 @@ local function findStairGoal(zed, target)
                     local dx, dy = stairStep(north)
                     local landing = square(x + dx, y + dy, zz)
                     local foot = footBelow(t, north)
-                    if landing and foot and foot:isFree(false) then
+                    if landing and foot and foot:isFree(false) and not skip[landing:getX() .. "," .. landing:getY() .. "," .. zz] then
                         local score = T.dist(zx, zy, landing:getX(), landing:getY()) + T.dist(foot:getX(), foot:getY(), tx, ty)
-                        if bestScore == nil or score < bestScore then best, bestScore = landing, score end
+                        if wantB == nil or buildingOf(foot) == wantB then
+                            if bestScore == nil or score < bestScore then best, bestScore = landing, score end
+                        elseif fallbackScore == nil or score < fallbackScore then
+                            fallbackBest, fallbackScore = landing, score
+                        end
                     end
                 end
             end
         end
     end
-    return best
+    return best or fallbackBest
 end
 
 -- Where to walk now: the target, or a staircase while the target is on another floor (kept a few seconds).
@@ -500,7 +521,7 @@ local function walkGoal(a, r, zed, target, now)
         return target:getX(), target:getY(), target:getZ()
     end
     if r.stairGoal == nil or r.stairGoal.z ~= zz or r.stairGoal.tz ~= tz or now - r.stairGoal.ms > A.STAIRS_GOAL_MS then
-        local g = findStairGoal(zed, target)
+        local g = findStairGoal(r, zed, target, now)
         local had = r.stairGoal and r.stairGoal.sq
         r.stairGoal = { sq = g, z = zz, tz = tz, ms = now }
         if g and g ~= had then
@@ -536,7 +557,12 @@ local function takeStairs(a, r, zed, target, now)
     local zx, zy, zz = math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ())
     local tz = math.floor(target:getZ())
     if tz == zz then return false end
+    -- only the flight it chose (target's building, not skipped), once it is next to it
+    local goal = r.stairGoal and r.stairGoal.z == zz and r.stairGoal.sq or nil
+    if goal and T.dist(zed:getX(), zed:getY(), goal:getX() + 0.5, goal:getY() + 0.5) > 1.6 then return false end
+    local fromKey = goal and (goal:getX() .. "," .. goal:getY() .. "," .. goal:getZ()) or nil
     local dest
+    if goal and tz > zz then dest = landingAbove(goal) end
     for dx = -1, 1 do
         for dy = -1, 1 do
             if dest == nil then
@@ -563,7 +589,7 @@ local function takeStairs(a, r, zed, target, now)
     pcall(function() zed:getPathFindBehavior2():reset() end)
     r.pathMs = now
     walkTo(zed, walkGoal(a, r, zed, target, now))
-    r.stairsCheck = { z = dest:getZ(), ms = now }
+    r.stairsCheck = { z = dest:getZ(), ms = now, key = fromKey }
     T.dbg("Angel " .. a.id .. " took the stairs " .. (tz > zz and "up" or "down") .. " to " .. dest:getX() .. "," .. dest:getY() .. "," .. dest:getZ())
     return true
 end
@@ -805,8 +831,14 @@ local function tickOut(a, r, now, seen)
     -- it looks toward its target (or, with none, the way its statue faces)
     local lookX, lookY
     if target then lookX, lookY = target:getX(), target:getY() else lookX, lookY = T.lookPoint(x, y, a.facing) end
-    local trapped = T.isTrapped(x, y, z, lookX, lookY)
-    if trapped and not r.trapped then T.dbg("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y) end
+    local trapped, mx, my, mnear = T.isTrapped(x, y, z, lookX, lookY)
+    if trapped and not r.trapped then
+        local msq = square(mx, my, z)
+        T.dbg("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y .. ": " .. (mnear and "next to it" or "in front of it")
+            .. " at " .. mx .. "," .. my .. "," .. z .. " (" .. describe(msq) .. ")")
+    elseif r.trapped and not trapped then
+        T.dbg("Angel " .. a.id .. " no longer faces a mirror at " .. x .. "," .. y)
+    end
     r.trapped = trapped
     if tracking and not trapped and not areaLoaded(x, y) and now - r.lastSeenMs >= A.UNSEEN_TO_MOVE_MS then
         return startTracking(a, r, target, d, now)
@@ -838,6 +870,18 @@ local function tickOut(a, r, now, seen)
         local zNow = math.floor(zed:getZ() + 0.05)
         if zNow ~= r.stairsCheck.z then
             T.log("Angel " .. a.id .. " fell back to floor " .. zNow .. " after the stairs (expected " .. r.stairsCheck.z .. ")")
+            local key = r.stairsCheck.key
+            if key then
+                r.stairFalls = r.stairFalls or {}
+                r.stairFalls[key] = (r.stairFalls[key] or 0) + 1
+                if r.stairFalls[key] >= 2 then
+                    r.stairFalls[key] = 0
+                    r.stairSkip = r.stairSkip or {}
+                    r.stairSkip[key] = now + 60000
+                    r.stairGoal = nil
+                    T.log("Angel " .. a.id .. " skips the stairs at " .. key .. " for 60 s (no way to its target from the top)")
+                end
+            end
         end
         r.stairsCheck = nil
     end
