@@ -1,6 +1,6 @@
 # Roadmap: FMG Things in the Dark
 Stage: alpha
-Current version: 0.4.0
+Current version: 0.4.1
 
 ## In progress
 - [ ] RM-2 Entity framework: registry, spawn-point finder, wake/sleep swap, brain runner (feature) – batch 1 code v0.2.9 (round 6 fixes), testing

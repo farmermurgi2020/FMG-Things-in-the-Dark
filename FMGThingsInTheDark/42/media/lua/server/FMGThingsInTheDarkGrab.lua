@@ -31,7 +31,9 @@ local function climbing(player)
 end
 
 local function stopActions(player)
-    pcall(function() ISTimedActionQueue.clear(player) end)
+    -- the action queue lives in the player's game (client Lua); a hosted or dedicated server has none (test 2026-12-20:
+    -- "attempted index: clear of non-table", which stops the game in debug mode). The client clears its own on grabLand.
+    if ISTimedActionQueue ~= nil then pcall(function() ISTimedActionQueue.clear(player) end) end
     pcall(function()
         local finder = player:getPathFindBehavior2()
         if finder then finder:cancel() end
@@ -95,7 +97,7 @@ local function teleport(player, g)
         x, y = math.floor(player:getX()), math.floor(player:getY())
     end
     stopActions(player)
-    move(player, x, y, 0)
+    move(player, x, y, 0)   -- single player; in multiplayer the player's own game moves them (client G.land)
     player:setZombiesDontAttack(true)
     T.raiseStat(player, CharacterStat.HUNGER, T.cfg("HungerLevel"))
     T.raiseStat(player, CharacterStat.THIRST, T.cfg("ThirstLevel"))

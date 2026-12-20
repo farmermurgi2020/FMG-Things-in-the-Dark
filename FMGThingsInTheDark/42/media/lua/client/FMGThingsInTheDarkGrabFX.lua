@@ -217,8 +217,25 @@ function G.start()
     showOverlay()
 end
 
+-- In multiplayer only the player's own game can move them: a server teleport doesn't reach it, so the landing square
+-- never loaded and every spot was refused as "not loaded" (hosted test, 2026-12-20: the grab screen never ended).
+-- Move here, the way vanilla's own teleports do (getPlayer():teleportTo, client/DebugUIs/DebugContextMenu.lua).
+local function moveSelf(player, x, y, z)
+    if ISTimedActionQueue ~= nil then pcall(function() ISTimedActionQueue.clear(player) end) end
+    local cx, cy = x + 0.5, y + 0.5
+    player:teleportTo(cx, cy, z)
+    pcall(function()
+        player:setX(cx)
+        player:setY(cy)
+        player:setLastX(cx)
+        player:setLastY(cy)
+    end)
+end
+
 function G.land(args)
     if G.phase == nil then return end
+    local player = getSpecificPlayer(0)
+    if player and isClient() then moveSelf(player, args.x, args.y, args.z or 0) end
     G.target = { x = args.x, y = args.y, z = args.z or 0, try = args.try, last = args.last, t0 = T.now() }
 end
 

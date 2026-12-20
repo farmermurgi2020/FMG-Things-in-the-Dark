@@ -107,6 +107,15 @@
       "fail": 2,
       "open": 1,
       "summary": "Still boxed in among the church pews. Debug log shows the real cause: on a hosted game each zombie near a player is run by that player's game, so the server's path never moves the Angel's walker and its pass-through jumps snap back. Log clean (PW4). Batch 1 two-player tests parked."
+    },
+    {
+      "at": "2026-12-20 13:01 EST",
+      "section": "Batch 4: The Angel finds its way (round 2, hosted)",
+      "version": "0.4.0",
+      "pass": 5,
+      "fail": 0,
+      "open": 1,
+      "summary": "Server route-finding works on a hosted game: round the church pews, through doors, up stairs (PW5-PW7, PW9). Found: the grab screen never ended on a hosted game (server cannot move the player; fixed in 0.4.1), and route searches that cannot reach the player took up to 0.7 s (capped)."
     }
   ]
 }

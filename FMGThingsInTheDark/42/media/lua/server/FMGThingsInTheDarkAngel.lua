@@ -24,8 +24,10 @@ A.UNSEEN_TO_MOVE_MS = 400   -- nobody sees it this long before it moves
 -- the server's walker never took a step and its pass-through jumps snapped back. Doors (open or closed) let it
 -- through; walls, windows, fences, hedges and furniture block it. When no route gets it any closer it passes through.
 A.PATH_BOX = 60             -- the route search looks at most this far from where it stands (square distance)
-A.PATH_MAX_NODES = 3000     -- and at most this many squares; then it heads for the reachable square nearest its goal
-A.PATH_REFRESH_MS = 3000    -- a fresh route this often while it moves
+-- Test PW10 (hosted, 0.4.0): 39 of 44 searches took under 50 ms, but the 5 that hit a 3000-square cap (goal out of
+-- reach) took 0.3-0.7 s each, a server hitch. 800 squares keeps a search to about 0.2 s.
+A.PATH_MAX_NODES = 800      -- and at most this many squares; then it heads for the reachable square nearest its goal
+A.PATH_REFRESH_MS = 3000    -- a fresh route this often while it moves (twice as long after one that fell short)
 A.PATH_MIN_MS = 1000        -- and when its goal moved, at most once a second
 A.GOAL_MOVED_TILES = 1.5    -- its goal moved this far (or a fifth of the way to it, if more) from the route's end
 A.CLIP_PAUSE_MS = 1500      -- after passing through, this long before it may pass through again
@@ -1027,14 +1029,14 @@ local function tickOut(a, r, now, seen)
     local why = nil
     if r.route == nil then why = "first route"
     elseif r.routeI > #r.route then why = "end of route"
-    elseif now - r.searchMs >= A.PATH_REFRESH_MS then why = "refresh"
-    elseif now - r.searchMs >= A.PATH_MIN_MS
+    elseif now - r.searchMs >= A.PATH_REFRESH_MS * (r.routeFound and 1 or 2) then why = "refresh"
+    elseif now - r.searchMs >= A.PATH_MIN_MS * (r.routeFound and 1 or 2)
         and T.dist(gx, gy, r.goalX, r.goalY) > math.max(A.GOAL_MOVED_TILES, td * 0.2) then why = "goal moved" end
     if why and (why ~= "end of route" or now - r.searchMs >= 250) then
         local t0 = T.now()
         local route, found, nodes = findRoute(math.floor(r.gx), math.floor(r.gy), r.gz, math.floor(gx), math.floor(gy))
         r.searchMs, r.goalX, r.goalY = now, gx, gy
-        r.route, r.routeI = route, 1
+        r.route, r.routeI, r.routeFound = route, 1, found
         if T.cfg("DebugLog") then
             T.dbg("Angel " .. a.id .. " route (" .. why .. ") from " .. math.floor(r.gx) .. "," .. math.floor(r.gy) .. "," .. r.gz
                 .. " toward " .. math.floor(gx) .. "," .. math.floor(gy) .. ": "

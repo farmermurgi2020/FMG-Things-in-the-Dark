@@ -148,3 +148,15 @@ either feels wrong.
 | PW8 | Single player: a short hunt (wake, look away, let it come, look back, let it grab you) | Same as before: statue only, it comes for you, freezes when faced, grab works |
 | PW9 | Hosted game: close a door between you and it | It comes through the closed door |
 | PW10 | Check the host log after the session | No "tick error" lines; route lines mostly under 20 ms |
+
+- Progress (owner, 2026-12-20, hosted, v0.4.0): PW5–PW7, PW9, PW10 pass; PW8 (single player) open
+  Notes: the Angel now finds its way round the pews, through doors and up the stairs. The grab screen never ended: on a hosted game the server can't move a player (their own game decides where they stand), so the landing square never loaded and each spot was refused as "not loaded" (5 tries); fixed in 0.4.1, the player's game moves itself. Route searches: 39 of 44 under 50 ms, but 5 that couldn't reach the player hit the 3000-square cap and took 0.3-0.7 s; cap now 800 squares and such searches repeat half as often. Grab start also logged a caught server error (no action queue on a server), fixed.
+- Result: round 2 closed; PW8 moves to round 3.
+
+Round 3 (v0.4.1): the grab on a hosted game. **Debug logging on.**
+
+| ID | Steps | Expected |
+|---|---|---|
+| GR1 | Hosted game: let the Angel grab you (drop-off zones set or not) | Glitch, Angel screen about 5 s, then you land prone in a drop-off zone and the screen ends. Host log: "sent to … (try 1)", no "refused (not loaded)" lines |
+| GR2 | Hosted game: check the host log after a grab | No "attempted index: clear" error at grab start; route lines under about 200 ms |
+| PW8 | Single player: a short hunt (wake, look away, let it come, look back, let it grab you) | Same as before: statue only, it comes for you, freezes when faced, grab works and ends |
