@@ -124,14 +124,29 @@ function T.squareHasPiece(square)
     return false
 end
 
-function T.isMirror(obj)
-    local spr = obj ~= nil and obj.getSprite ~= nil and obj:getSprite() or nil
+local function spriteIsMirror(spr)
     if spr == nil then return false end
     local props = spr:getProperties()
     if props == nil then return false end
     if props:has("IsMirror") then return true end
     local name = props:get("CustomName")
     return name ~= nil and string.find(string.lower(name), "mirror", 1, true) ~= nil
+end
+
+-- A mirror object, or an object carrying one. Wall mirrors (Tall, Large, Small, Wooden Framed: walls_decoration_01,
+-- MoveType WallObject) are pictures attached to the wall tile, not objects of their own (test WA52: a Tall Mirror never
+-- counted). Vanilla checks them the same way (ISInventoryPaneContextMenu, makeup mirror).
+function T.isMirror(obj)
+    if obj == nil or obj.getSprite == nil then return false end
+    if spriteIsMirror(obj:getSprite()) then return true end
+    local attached = obj.getAttachedAnimSprite ~= nil and obj:getAttachedAnimSprite() or nil
+    if attached then
+        for i = 0, attached:size() - 1 do
+            local inst = attached:get(i)
+            if inst and spriteIsMirror(inst:getParentSprite()) then return true end
+        end
+    end
+    return false
 end
 
 function T.squareHasMirror(square)

@@ -75,7 +75,8 @@ the effects.
   the walker was. Each glance back shows it closer. (Owner, 2026-12-19: replaces the 0.1.4 statue that crept one
   square behind the walker, which players could watch move at the edge of the screen.)
 - Every **5 tiles** it moves: the **LOST SOUL** or **DUEL** cue (picked at random).
-- When it gets **within 5 tiles** of its target: the **SINISTER CHORD** cue, every time it closes in
+- When it gets **within 5 tiles** of its target **by moving** (owner, 2026-12-20: not when a player walks up to the
+  statue): the **SINISTER CHORD** cue, every time it closes in
   (it plays again after the Angel has been farther than 5 tiles and comes back).
 - **Can't be killed**: all damage is cancelled.
 - **Who counts** (owner, 2026-12-19): only living players. Animals never count (they are a kind of player in the

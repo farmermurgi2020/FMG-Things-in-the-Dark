@@ -254,7 +254,17 @@ local function describe(sq)
     local objects = sq:getObjects()
     for i = 0, objects:size() - 1 do
         local o = objects:get(i)
-        out[#out + 1] = tostring(T.spriteName(o)) .. (T.isPiece(o) and "(piece " .. tostring(o:getModData().fmgTitDAngel) .. ")" or "")
+        local att = ""
+        local list = o.getAttachedAnimSprite ~= nil and o:getAttachedAnimSprite() or nil
+        if list and list:size() > 0 then
+            local names = {}
+            for j = 0, list:size() - 1 do
+                local ps = list:get(j):getParentSprite()
+                names[#names + 1] = ps and tostring(ps:getName()) or "?"
+            end
+            att = " [on it: " .. table.concat(names, ", ") .. "]"
+        end
+        out[#out + 1] = tostring(T.spriteName(o)) .. att .. (T.isPiece(o) and "(piece " .. tostring(o:getModData().fmgTitDAngel) .. ")" or "")
     end
     return #out > 0 and table.concat(out, ", ") or "nothing"
 end
@@ -781,13 +791,14 @@ local function tickOut(a, r, now, seen)
     end
     local target, d = closestPlayer(x, y)
 
-    -- SINISTER CHORD every time it comes within range (re-armed once it is farther again).
+    -- SINISTER CHORD when it moves into range (re-armed once it is farther again). Owner, 2026-12-20: only when the
+    -- Angel closes in, not when a player walks up to its statue: coming within range while it stands still disarms it.
     if target then
         local close = T.cfg("CloseTiles")
         if d <= close then
             if r.chordArmed then
                 r.chordArmed = false
-                A.cue(CFG.cues.close, x, y, z)
+                if r.form == "zombie" then A.cue(CFG.cues.close, x, y, z) end
             end
         elseif d > close + 0.5 then
             r.chordArmed = true

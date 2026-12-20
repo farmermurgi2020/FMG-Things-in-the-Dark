@@ -54,5 +54,6 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-20: Within 100 tiles (sandbox) of a player who counts, the Angel keeps heading for them even where its area isn't loaded (no zombie or statue there, straight line, lands when the area loads). Why: owner, it lost players who sprinted away.
 - 2026-12-20: Beyond 30 tiles (sandbox) from its target the Angel sprints, within 30 it walks.
 - 2026-12-20: Menacing statue only on the target's own floor.
+- 2026-12-20: SINISTER CHORD only when the Angel moves into 5 tiles of a player, not when a player walks up to its statue.
 - 2026-12-20: With its target on another floor the Angel walks to a staircase, then jumps the flight. Why: test WA32, it stood under the player.
 - 2026-12-20: Things In The Dark Zone Manager (world map, admins; single player too): named rectangles with a purpose; first purpose Angel Drop off Zone, where grabbed players land (anywhere on the map while none exist). Built like FMG Vehicle Zoning (admin role only). It has an X button and closes with the map (owner, 2026-12-20).

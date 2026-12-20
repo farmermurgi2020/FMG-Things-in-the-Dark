@@ -62,6 +62,15 @@
       "fail": 1,
       "open": 7,
       "summary": "Passed WA50 (breaks free after a day) and WA51 (0 = never breaks free). Failed WA52: trapped again by a dresser mirror, not by a Tall Mirror; the log had no line for it, so 0.2.8 logs every nearby mirror with the reason."
+    },
+    {
+      "at": "2026-12-20 06:14 EST",
+      "section": "Batch 1: Weeping Angel behaviour (round 8, single player)",
+      "version": "0.2.8",
+      "pass": 0,
+      "fail": 1,
+      "open": 8,
+      "summary": "WA52 again: a Tall Mirror right next to the statue didn't trap it. The new debug line fired for the dresser mirror but never for the Tall Mirror: wall mirrors are pictures attached to the wall tile. Fixed in 0.2.9. Asked: sinister chord only when the Angel moves in."
     }
   ]
 }
