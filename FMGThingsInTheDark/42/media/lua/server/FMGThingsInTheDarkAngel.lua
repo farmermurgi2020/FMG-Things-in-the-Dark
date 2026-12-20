@@ -22,6 +22,13 @@ A.UNSEEN_TO_MOVE_MS = 400   -- nobody sees it this long before it turns zombie a
 A.REPATH_MS = 1000
 A.STUCK_MS = 2000           -- no progress this long while walking: it passes through what blocks it
 A.STUCK_MIN_TILES = 0.3     -- less than this moved in one REPATH_MS counts as no progress
+-- Test 2026-12-20 (church pews, hosted): asking for a new path every second kept it turning in place among the pews,
+-- and pacing back and forth counted as progress. Like Project A-Life (ALifeMovement): keep the path it has and ask for
+-- a new one only when its goal moved, it stopped, or now and then; never leaving a small circle counts as stuck too.
+A.GOAL_MOVED_TILES = 1.5    -- its goal moved this far from the last path's end: new path
+A.PATH_REFRESH_MS = 4000    -- otherwise a new path this often at most
+A.JITTER_TILES = 1.0        -- never got this far from one spot ...
+A.JITTER_MS = 4000          -- ... for this long while away from its target: stuck, even if it shuffles about
 A.CLIP_TILES = { 2.0, 1.5, 1.0 }   -- tried in this order along the line to its target
 A.CLIP_FAR_TILES = { 4.0, 3.0 }     -- tried first when it was stuck again right after passing through
 A.CLIP_RING = 3                     -- nothing free on the line: any free square this close that is nearer its goal
@@ -245,7 +252,8 @@ local function placeZombie(zed, x, y, z, faceX, faceY)
         end
     end)
     zed:ensureOnTile()
-    if faceX then pcall(function() zed:faceLocationF(faceX, faceY) end) end
+    -- facing its own spot prints "faceLocationF at itself!" with a stack trace in the server log
+    if faceX and T.dist(x, y, faceX, faceY) > 0.1 then pcall(function() zed:faceLocationF(faceX, faceY) end) end
 end
 
 -- What stands on a square (sprite names, our pieces marked), for log lines.
@@ -352,6 +360,8 @@ local function spawnZombie(a, r)
     r.form = "zombie"
     r.lastX, r.lastY = zed:getX(), zed:getY()
     r.checkX, r.checkY, r.stuckMs = zed:getX(), zed:getY(), 0
+    r.anchorX, r.anchorY, r.anchorMs = zed:getX(), zed:getY(), T.now()
+    r.goalX, r.walkMs = nil, nil
     r.pathMs = 0
     r.sprint = nil
     return true
@@ -619,11 +629,14 @@ local function takeStairs(a, r, zed, target, now)
     placeZombie(zed, dest:getX() + 0.5, dest:getY() + 0.5, dest:getZ(), target:getX(), target:getY())
     r.lastX, r.lastY = zed:getX(), zed:getY()
     r.checkX, r.checkY, r.stuckMs = zed:getX(), zed:getY(), 0
+    r.anchorX, r.anchorY, r.anchorMs = zed:getX(), zed:getY(), now
     r.stairGoal = nil
     -- the old path led back down (test 2026-12-20: it walked off the landing and dropped a floor every time)
     pcall(function() zed:getPathFindBehavior2():reset() end)
     r.pathMs = now
-    walkTo(zed, walkGoal(a, r, zed, target, now))
+    local sx, sy, sz = walkGoal(a, r, zed, target, now)
+    walkTo(zed, sx, sy, sz)
+    r.goalX, r.goalY, r.goalZ, r.walkMs = sx, sy, sz, now
     r.stairsCheck = { z = dest:getZ(), ms = now, key = fromKey }
     T.dbg("Angel " .. a.id .. " took the stairs " .. (tz > zz and "up" or "down") .. " to " .. dest:getX() .. "," .. dest:getY() .. "," .. dest:getZ())
     return true
@@ -1009,16 +1022,39 @@ local function tickOut(a, r, now, seen)
         else
             r.stuckMs = 0
         end
+        -- pacing about one spot (between pews, test 2026-12-20) is no progress either
+        if T.dist(zx, zy, r.anchorX or zx, r.anchorY or zy) >= A.JITTER_TILES or not away then
+            r.anchorX, r.anchorY, r.anchorMs = zx, zy, now
+        end
+        local jitter = now - (r.anchorMs or now) >= A.JITTER_MS
         local gx, gy, gz = walkGoal(a, r, zed, target, now)
-        if r.stuckMs >= A.STUCK_MS then
+        local why = nil
+        if r.stuckMs >= A.STUCK_MS or jitter then
+            T.dbg("Angel " .. a.id .. (jitter and " kept pacing within " .. A.JITTER_TILES .. " tile for " .. A.JITTER_MS / 1000 .. " s"
+                or " made no progress for " .. A.STUCK_MS / 1000 .. " s") .. " at " .. math.floor(zx) .. "," .. math.floor(zy))
             r.stuckMs = 0
+            r.anchorX, r.anchorY, r.anchorMs = zx, zy, now
             if clipThrough(a, r, zed, target, gx, gy) then gx, gy, gz = walkGoal(a, r, zed, target, now) end
+            why = "stuck"
+            r.anchorX, r.anchorY = zed:getX(), zed:getY()
         end
         r.checkX, r.checkY = zed:getX(), zed:getY()
-        walkTo(zed, gx, gy, gz)
+        -- keep the path it has unless its goal moved, it stands idle, it was stuck, or it is due a fresh one
+        if why == nil then
+            local idle = false
+            pcall(function() idle = ZombieIdleState ~= nil and zed:getCurrentState() == ZombieIdleState.instance() end)
+            if r.goalX == nil then why = "first path"
+            elseif gz ~= r.goalZ or T.dist(gx, gy, r.goalX, r.goalY) > A.GOAL_MOVED_TILES then why = "goal moved"
+            elseif idle then why = "idle"
+            elseif now - (r.walkMs or 0) >= A.PATH_REFRESH_MS then why = "refresh" end
+        end
+        if why then
+            walkTo(zed, gx, gy, gz)
+            r.goalX, r.goalY, r.goalZ, r.walkMs = gx, gy, gz, now
+        end
         if T.cfg("DebugLog") then
-            T.dbg("Angel " .. a.id .. " walks to " .. T.playerKey(target) .. " (" .. string.format("%.1f", d) .. " tiles, state "
-                .. tostring(zed:getCurrentState()) .. ")")
+            T.dbg("Angel " .. a.id .. (why and " new path (" .. why .. ")" or " keeps its path") .. " to " .. T.playerKey(target)
+                .. " (" .. string.format("%.1f", d) .. " tiles, state " .. tostring(zed:getCurrentState()) .. ")")
         end
     end
 end

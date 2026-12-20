@@ -94,7 +94,7 @@ second, non-admin player. Debug logging on.
 | ZM8 | Hosted game: a non-admin player right-clicks the map | No Zone Manager option |
 | ZM9 | Open the Zone Manager, then press its X (top right); open it again, then close the map and open the map again | X hides the window and the zones; after closing the map, the map opens without the window or zones |
 
-- Progress (owner, 2026-12-20, single player): ZM1–ZM7 pass; ZM8 needs a second player
+- Progress (owner, 2026-12-20, single player and hosted): ZM1–ZM9 pass
   Notes: the zones stayed on the map with no clear way to hide them (ZM9 added).
 
 ## Batch 3: The Angel waits when alone, new grab screen (v0.3.0, RM-12 and RM-11)
@@ -115,5 +115,17 @@ replaces WA21 (it used to go home at once). For a quicker WR4, set **Angel gives
 | HM1 | Hosted game: wake the Angel, look away, then let it hunt you | After the 30 s it moves and comes for you like in single player. The host log has no "its zombie left the world" lines |
 | GS3 | Check the log after a grab | No "grab screen: Angel frame … is missing" and no "grab FX error" lines; the game doesn't stutter when the screen starts |
 
-- Progress (owner, 2026-12-20, single player and hosted, v0.3.0): WR3, WR4, GS1–GS3 pass; WR5 skipped; WR1 and WR2 open again for 0.3.1; HM1 open
+- Progress (owner, 2026-12-20, single player and hosted, v0.3.0 and 0.3.1): WR1–WR5, GS1–GS3, HM1 pass (WR1, WR2, HM1 on 0.3.1); WR6 open
   Notes: WR1 failed on 0.3.0: after a restart the Angel was back home. The 1-day wait worked (log: "waits as a statue"), but loading the save sent every Angel that was out home before the brain ran, and its statue was removed as a leftover (fixed in 0.3.1). Hosted game: the Angel woke and the scream played, then it never moved: the server judged its new walker "left the world" within 0.3 s and made a new one every second (fixed in 0.3.1, now HM1).
+
+## Batch 4: The Angel finds its way around furniture and stairs (v0.3.2)
+
+**Setup**: hosted game, **debug logging on** (the log then shows every path decision). The church with rows of pews
+where it got stuck on 0.3.1 is the test spot; any room full of furniture also works.
+
+| ID | Steps | Expected |
+|---|---|---|
+| PW1 | Wake the Angel in the church, go outside past the pews, look away and let it come for you | It works its way around the pews to you; it doesn't end up boxed in a corner. Log: mostly "keeps its path", "new path (goal moved)" when you move |
+| PW2 | Stand where the pews block its way (behind a pew row, a corner) and keep looking away | If it can't get round within a few seconds it passes through a pew. Log: "kept pacing within 1 tile for 4 s" or "made no progress for 2 s", then "stuck; passed through to …" |
+| PW3 | Go up a staircase and let it follow (inside and outside) | It takes the stairs and comes on up; if it stalls at the foot or top, it passes through within a few seconds. Send me the time if it stalls longer |
+| PW4 | Check the host log after the session | No "faceLocationF at itself!" stack traces |

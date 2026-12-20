@@ -89,6 +89,15 @@
       "fail": 1,
       "open": 4,
       "summary": "Passed WA53 (Batch 1), WR3, WR4 (goes home after a day alone) and GS1-GS3 (new TV-glitch grab screen). WR5 skipped. Failed WR1: loading the save still sent an out Angel home. Hosted: the Angel never moved (its walker counted as gone at once on the server). Both fixed in 0.3.1."
+    },
+    {
+      "at": "2026-12-20 11:39 EST",
+      "section": "Batch 3: The Angel waits when alone (round 2, single player and hosted) + Batch 2 ZM8-ZM9",
+      "version": "0.3.1",
+      "pass": 6,
+      "fail": 0,
+      "open": 1,
+      "summary": "0.3.1 fixes hold: out Angel stays out across a restart in single player and hosted (WR1, WR2), sandbox wait days work (WR5), the Angel hunts on a hosted game (HM1). Zone Manager hidden from non-admins and closes with its X and the map (ZM8, ZM9). Seen on the hosted run: the Angel got stuck among church pews and once at stairs (new Batch 4). WR6 (2 players) open."
     }
   ]
 }
