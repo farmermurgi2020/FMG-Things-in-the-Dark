@@ -166,7 +166,7 @@ Round 3 (v0.4.1): the grab on a hosted game. **Debug logging on.**
 | PW8 | Single player: a short hunt (wake, look away, let it come, look back, let it grab you) | Same as before: statue only, it comes for you, freezes when faced, grab works and ends |
 
 ## Batch 5: The Angel's own tiles, probe (v0.4.2, RM-8)
-The Angel now uses the mod's own tile sheet (`fmg_titd_angel_01`, tiledef 9143), each tile drawn with a 3D model. No
+The Angel now uses the mod's own tile sheet (`fmg_titd_angel_01`, tiledef 8143), each tile drawn with a 3D model. No
 art yet: the models are vanilla stand-ins so each look is easy to spot. **Calm statue = big black radio, menacing
 statue = big red radio, empty pedestal = big bucket.** If a flat grey/red/dark-grey bar shows instead, the model didn't
 load and the game drew the placeholder picture; tell me which. Start a **new world** (a statue saved by 0.4.1 keeps

@@ -12,7 +12,7 @@ Current version: 0.4.2
 - [ ] RM-11 Angel grab screen: black-and-white TV glitch and jitter, semi-transparent, with the owner's Weeping Angel GIF playing behind it (feature) – code v0.3.0 (17 frames as greyscale PNGs, 4 poses about 1 s each), batch 3 GS1-GS3, testing
 - [ ] RM-12 Weeping Angel: logging off or restarting doesn't shake it; it returns to its pedestal only after waiting alone 1 in-game day (sandbox ReturnDays, 1-7) (feature) – code v0.3.1 (0.3.0 still sent it home on load), batch 3 WR1-WR6, testing
 - [ ] RM-10 Things In The Dark Zone Manager: admin map tool to draw named zones with a purpose; first purpose "Angel Drop off Zone" (feature) – code v0.2.1, ZM1-ZM7 pass, testing
-- [ ] RM-8 Weeping Angel art: statue, menacing statue and empty pedestal models, tiles (feature) – BUILD-PLAN §2; batch A tile probe code v0.4.2 (own tile sheet, tiledef 9143, vanilla stand-in models), batch 5 TP1-TP9, testing; then models A1-A3 in the live Blender; ask before the texture (A4)
+- [ ] RM-8 Weeping Angel art: statue, menacing statue and empty pedestal models, tiles (feature) – BUILD-PLAN §2; batch A tile probe code v0.4.2 (own tile sheet, tiledef 8143, vanilla stand-in models), batch 5 TP1-TP9, testing; then models A1-A3 in the live Blender; ask before the texture (A4)
 ## Planned
 ## Ideas
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked

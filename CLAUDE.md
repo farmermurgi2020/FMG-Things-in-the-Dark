@@ -15,7 +15,7 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
   in replies. `workbench.js`, `workbench.cmd`, `workbench/shell.html`, `workbench/tests.js` are the shared copy from the
   pz-b42-modding skill (`scripts/workbench/`): change them there and run its `setup.js` on every mod. This mod's own
   parts: `workbench/config.json` (title, port), `workbench/sounds.js` / `sounds.html` / `sounds.json` (Sounds tab).
-- Tile sheet (RM-8): `tools/make-tiles.js` writes `common/media/FMGThingsInTheDark.tiles` (+ `.tiles.txt`), `texturepacks/FMGThingsInTheDark.pack` and `spriteModels.txt`; tileset `fmg_titd_angel_01` (row 0 statue, 1 menacing, 2 pedestal; columns S, E, N, W). **tiledef number 9143** (subscribed mods use 400-7858). Edit the script, never the outputs. TileZed (Steam PZ Modding Tools) can open them to cross-check.
+- Tile sheet (RM-8): `tools/make-tiles.js` writes `common/media/FMGThingsInTheDark.tiles` (+ `.tiles.txt`), `texturepacks/FMGThingsInTheDark.pack` and `spriteModels.txt`; tileset `fmg_titd_angel_01` (row 0 statue, 1 menacing, 2 pedestal; columns S, E, N, W). **tiledef number 8143** (the game accepts only 100-8189 and drops the mod from the list otherwise; subscribed mods use 400-7858). Edit the script, never the outputs. TileZed (Steam PZ Modding Tools) can open them to cross-check.
 - Tested build: none yet (batch 1 written for 42.23).
 - Repo: private, commits with the GitHub noreply address.
 
