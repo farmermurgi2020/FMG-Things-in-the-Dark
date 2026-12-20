@@ -8,6 +8,24 @@
       "fail": 3,
       "open": 10,
       "summary": "Angel hunts, freezes only when faced, only ever a statue, grab and teleport work. Failed: WA18 (no mirror found), WA20 (sledgehammer destroyed a whole gravestone), WA32 (stuck at stacked stairs). Two-player tests left for later."
+    },
+    {
+      "at": "2026-12-20 01:36 EST",
+      "section": "Batch 1: Weeping Angel behaviour (round 3, single player)",
+      "version": "0.2.0",
+      "pass": 5,
+      "fail": 1,
+      "open": 11,
+      "summary": "Passed WA27, WA31, WA39, WA40, WA41 (one mirror next to it traps it). Failed WA32: it jumps upstairs and drops back down, standing under the player. New asks: sprint beyond 30 tiles, menace only on the same floor, keep tracking within 100 tiles."
+    },
+    {
+      "at": "2026-12-20 01:36 EST",
+      "section": "Batch 2: Zone Manager",
+      "version": "0.2.0",
+      "pass": 7,
+      "fail": 0,
+      "open": 1,
+      "summary": "ZM1-ZM7 pass, landing in the drop-off zone works. Ask: a clear way to hide the zone overlay. ZM8 needs a second player."
     }
   ]
 }

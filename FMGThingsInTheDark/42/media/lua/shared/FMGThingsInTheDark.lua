@@ -65,6 +65,9 @@ local DEFAULTS = {
     HungerLevel = 0.45,   -- "Very Hungry" moodle
     ThirstLevel = 0.70,   -- "Parched": the game's thirst moodle one step below "Dying of Thirst"
     DeactivateTiles = 200, -- nobody who counts within this range: the Angel goes home (owner, 2026-12-19)
+    SprintTiles = 30,      -- farther than this from its target it sprints, closer it walks (owner, 2026-12-20)
+    TrackTiles = 100,      -- a player within this range is followed even where the map isn't loaded (owner, 2026-12-20)
+    TrackSpeed = 4,        -- tiles per second while it moves where the map isn't loaded
     DebugLog = false,
 }
 

@@ -40,6 +40,21 @@ option FMGThingsInTheDark.DeactivateTiles = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.DeactivateTiles,
 }
 
+option FMGThingsInTheDark.SprintTiles = {
+    type = integer, min = 5, max = 1000, default = 30,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.SprintTiles,
+}
+
+option FMGThingsInTheDark.TrackTiles = {
+    type = integer, min = 0, max = 1000, default = 100,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.TrackTiles,
+}
+
+option FMGThingsInTheDark.TrackSpeed = {
+    type = double, min = 0.5, max = 20.0, default = 4.0,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.TrackSpeed,
+}
+
 option FMGThingsInTheDark.DebugLog = {
     type = boolean, default = false,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.DebugLog,

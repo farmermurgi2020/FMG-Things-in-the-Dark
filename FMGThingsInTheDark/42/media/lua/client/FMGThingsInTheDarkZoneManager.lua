@@ -49,6 +49,9 @@ end
 function Panel:createChildren()
     local y = 10
     self:addChild(ISLabel:new(12, y, 20, TITLE, 1, 0.85, 0.85, 1, UIFont.Medium, true))
+    -- owner, 2026-12-20: a clear way to leave the zone view while the map stays open
+    self.xButton = self:button(self.width - 32, 6, 26, "X", Panel.onClose)
+    self.xButton.tooltip = "Close the zone manager and hide the zones"
     y = y + 30
     self:addChild(ISLabel:new(12, y + 4, 20, "Name", 1, 1, 1, 1, UIFont.Small, true))
     self.nameEntry = ISTextEntryBox:new("Drop-off zone", 88, y, 220, 24)
@@ -253,6 +256,7 @@ local function installMapHooks()
     local origPrerender = ISWorldMap.prerender
     local origRightUp = ISWorldMap.onRightMouseUp
     local origContextGet = ISContextMenu.get
+    local origClose = ISWorldMap.close
     local lastMenu
 
     ISContextMenu.get = function(...)
@@ -311,6 +315,11 @@ local function installMapHooks()
     end
 
     -- drawn in prerender: after the map, under the map's own windows (as FMG Vehicle Zoning RM-15)
+    -- closing the map closes the zone manager too, so the next map opens without the zones
+    ISWorldMap.close = function(self, ...)
+        if panel and panel.map == self and panel:isVisible() then panel:onClose() end
+        return origClose(self, ...)
+    end
     ISWorldMap.prerender = function(self)
         origPrerender(self)
         local ok, err = pcall(drawZones, self)

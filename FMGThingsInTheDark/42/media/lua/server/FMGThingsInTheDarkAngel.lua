@@ -31,6 +31,8 @@ A.GRAB_TILES = 1.2
 -- Owner, 2026-12-19: at a staircase it doesn't climb step by step; from the foot it goes straight to the landing at the
 -- top, and from the top straight to the foot (one flight at a time, toward its target's floor).
 A.STAIRS_PAUSE_MS = 1500    -- after one flight, wait this long before the next
+A.STAIRS_SCAN_TILES = 25    -- with its target on another floor it heads for the best staircase this close
+A.STAIRS_GOAL_MS = 3000     -- how long a chosen staircase is kept before looking again
 A.CUE_TILES = 60
 
 S.editing = S.editing or 0
@@ -267,7 +269,9 @@ local function placeStatue(a, r, sq, target)
     local facing, look = a.facing, "calm"
     if target then
         facing = T.facingTowards(sq:getX(), sq:getY(), target:getX(), target:getY())
-        if T.dist(sq:getX(), sq:getY(), target:getX(), target:getY()) <= T.cfg("CloseTiles") then look = "menace" end
+        -- owner, 2026-12-20: menacing only on the target's own floor
+        if math.floor(target:getZ()) == sq:getZ()
+            and T.dist(sq:getX(), sq:getY(), target:getX(), target:getY()) <= T.cfg("CloseTiles") then look = "menace" end
     end
     local sprite = (look == "menace" and CFG.menaceByFacing or CFG.statueByFacing)[facing]
     local old = r.piece
@@ -299,6 +303,7 @@ local function spawnZombie(a, r)
     r.lastX, r.lastY = zed:getX(), zed:getY()
     r.checkX, r.checkY, r.stuckMs = zed:getX(), zed:getY(), 0
     r.pathMs = 0
+    r.sprint = nil
     return true
 end
 
@@ -342,9 +347,10 @@ end
 
 -- Stuck: pass through what blocks it, along the line to its target (or straight up / down to its target's floor
 -- when it stands under or over it). Lands only where a zombie can stand.
-local function clipThrough(a, r, zed, target)
+local function clipThrough(a, r, zed, target, gx, gy)
     local zx, zy, zz = zed:getX(), zed:getY(), math.floor(zed:getZ())
     local tx, ty, tz = target:getX(), target:getY(), math.floor(target:getZ())
+    if gx and tz ~= zz then tx, ty = gx, gy end   -- heading for a staircase: pass through toward it
     local d = T.dist(zx, zy, tx, ty)
     local tries = {}
     if tz ~= zz and d < 1.5 then tries[#tries + 1] = { tx, ty, tz } end
@@ -399,6 +405,89 @@ local function footBelow(top, north)
     return nil
 end
 
+-- Target on another floor: walk to a staircase, not to the spot under or over the target. The game's path finder
+-- didn't climb (test 2026-12-20: the walker stood under the player). Picks the flight with the shortest walk to it plus
+-- the distance from its other end to the target. Up: the bottom step on this floor. Down: the landing on this floor of a
+-- flight whose top step is on the floor below. Returns x, y, z to walk to, or nil.
+local function isBottomStep(s)
+    local north = s:HasStairsNorth()
+    local dx, dy = stairStep(north)
+    local below = square(s:getX() - dx, s:getY() - dy, s:getZ())
+    return not (below and (north and below:HasStairsNorth() or (not north and below:HasStairsWest())))
+end
+
+local function findStairGoal(zed, target)
+    local zx, zy, zz = math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ())
+    local tx, ty, tz = target:getX(), target:getY(), math.floor(target:getZ())
+    local R = A.STAIRS_SCAN_TILES
+    local best, bestScore
+    for x = zx - R, zx + R do
+        for y = zy - R, zy + R do
+            if tz > zz then
+                local s = square(x, y, zz)
+                if s and s:HasStairs() and isBottomStep(s) then
+                    local top = landingAbove(s)
+                    if top and top:isFree(false) then
+                        local score = T.dist(zx, zy, x, y) + T.dist(top:getX(), top:getY(), tx, ty)
+                        if bestScore == nil or score < bestScore then best, bestScore = s, score end
+                    end
+                end
+            else
+                local t = square(x, y, zz - 1)
+                if t and (t:HasStairTopNorth() or t:HasStairTopWest()) then
+                    local north = t:HasStairTopNorth()
+                    local dx, dy = stairStep(north)
+                    local landing = square(x + dx, y + dy, zz)
+                    local foot = footBelow(t, north)
+                    if landing and foot and foot:isFree(false) then
+                        local score = T.dist(zx, zy, landing:getX(), landing:getY()) + T.dist(foot:getX(), foot:getY(), tx, ty)
+                        if bestScore == nil or score < bestScore then best, bestScore = landing, score end
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- Where to walk now: the target, or a staircase while the target is on another floor (kept a few seconds).
+local function walkGoal(a, r, zed, target, now)
+    local zz, tz = math.floor(zed:getZ()), math.floor(target:getZ())
+    if zz == tz then
+        r.stairGoal = nil
+        return target:getX(), target:getY(), target:getZ()
+    end
+    if r.stairGoal == nil or r.stairGoal.z ~= zz or r.stairGoal.tz ~= tz or now - r.stairGoal.ms > A.STAIRS_GOAL_MS then
+        local g = findStairGoal(zed, target)
+        local had = r.stairGoal and r.stairGoal.sq
+        r.stairGoal = { sq = g, z = zz, tz = tz, ms = now }
+        if g and g ~= had then
+            T.dbg("Angel " .. a.id .. " heads for the stairs at " .. g:getX() .. "," .. g:getY() .. "," .. g:getZ() .. " (target on floor " .. tz .. ")")
+        elseif g == nil and had ~= nil then
+            T.dbg("Angel " .. a.id .. " found no staircase within " .. A.STAIRS_SCAN_TILES .. " tiles")
+        end
+    end
+    local g = r.stairGoal.sq
+    if g then return g:getX() + 0.5, g:getY() + 0.5, g:getZ() end
+    return target:getX(), target:getY(), target:getZ()
+end
+
+-- Owner, 2026-12-20: farther than SprintTiles from its target it sprints, closer it walks (the game's own sprinter and
+-- walker speeds: IsoZombie.doSprinter / doFakeShambler).
+local function setSpeed(a, r, zed, sprint)
+    if r.sprint == sprint then return end
+    r.sprint = sprint
+    pcall(function()
+        if sprint then
+            zed:doSprinter()
+        else
+            zed:doFakeShambler(2)
+            zed:setWalkType("1")
+        end
+    end)
+    T.dbg("Angel " .. a.id .. (sprint and " sprints" or " walks"))
+end
+
 -- At a staircase while its target is on another floor: straight to the other end of the flight.
 local function takeStairs(a, r, zed, target, now)
     if now - (r.stairsMs or 0) < A.STAIRS_PAUSE_MS then return false end
@@ -426,7 +515,12 @@ local function takeStairs(a, r, zed, target, now)
     r.stairsMs = now
     placeZombie(zed, dest:getX() + 0.5, dest:getY() + 0.5, dest:getZ(), target:getX(), target:getY())
     r.lastX, r.lastY = zed:getX(), zed:getY()
-    r.checkX, r.checkY, r.stuckMs, r.pathMs = zed:getX(), zed:getY(), 0, 0
+    r.checkX, r.checkY, r.stuckMs = zed:getX(), zed:getY(), 0
+    r.stairGoal = nil
+    -- the old path led back down (test 2026-12-20: it walked off the landing and dropped a floor every time)
+    pcall(function() zed:getPathFindBehavior2():reset() end)
+    r.pathMs = now
+    walkTo(zed, walkGoal(a, r, zed, target, now))
     T.dbg("Angel " .. a.id .. " took the stairs " .. (tz > zz and "up" or "down") .. " to " .. dest:getX() .. "," .. dest:getY() .. "," .. dest:getZ())
     return true
 end
@@ -546,6 +640,54 @@ local function areaLoaded(x, y)
     return false
 end
 
+-- A free square near (x, y): on floor z first, then the ground floor (for landing after moving where nothing was loaded).
+local function freeNear(x, y, z)
+    local floors = { z }
+    if z ~= 0 then floors[2] = 0 end
+    for _, fz in ipairs(floors) do
+        for rad = 0, 6 do
+            for dx = -rad, rad do
+                for dy = -rad, rad do
+                    if math.max(math.abs(dx), math.abs(dy)) == rad then
+                        local sq = square(x + dx, y + dy, fz)
+                        if sq and sq:isFree(false) then return sq end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Owner, 2026-12-20: within TrackTiles of a player it keeps heading for them even where the map isn't loaded (it would
+-- lose them when they ran off). There is no zombie or statue then (nothing can be loaded to hold it): it moves in a
+-- straight line at TrackSpeed and lands on a free square once a player is close enough for its area to load.
+-- (Replaces the 2026-12-19 rule "where its area unloads it stays a statue".)
+local function startTracking(a, r, target, d, now)
+    if r.zombie then removeZombie(r.zombie) r.zombie = nil end
+    if r.piece then
+        local piece = r.piece
+        edit("remove statue", function() removeObject(piece) end)
+        r.piece = nil
+    end
+    r.form, r.paperMs = "paper", now
+    r.fx, r.fy = (a.px or a.hx) + 0.5, (a.py or a.hy) + 0.5
+    T.dbg("Angel " .. a.id .. " tracks " .. T.playerKey(target) .. " out of loaded range (" .. string.format("%.0f", d) .. " tiles)")
+end
+
+local function trackStep(a, r, target, now)
+    local dt = math.min(now - (r.paperMs or now), 2000) / 1000
+    r.paperMs = now
+    local fx, fy = r.fx or (a.px + 0.5), r.fy or (a.py + 0.5)
+    local tx, ty = target:getX(), target:getY()
+    local d = T.dist(fx, fy, tx, ty)
+    local step = math.min(T.cfg("TrackSpeed") * dt, d)
+    if d > 0 then fx, fy = fx + (tx - fx) / d * step, fy + (ty - fy) / d * step end
+    r.fx, r.fy = fx, fy
+    a.px, a.py = math.floor(fx), math.floor(fy)
+    a.pz = math.floor(target:getZ())
+end
+
 local function tickOut(a, r, now, seen)
     if r.form == nil then r.form = "pending" end   -- fresh runtime (after a restart): its statue is picked up on load
     local x, y, z = A.position(a)
@@ -567,15 +709,41 @@ local function tickOut(a, r, now, seen)
         end
     end
 
+    local tracking = target ~= nil and d <= T.cfg("TrackTiles") and not seen
+
+    -- moving where nothing is loaded: on until a player is close enough for its area to load, then land near there
+    if r.form == "paper" then
+        if not areaLoaded(x, y) then
+            if tracking then trackStep(a, r, target, now) end
+            return
+        end
+        local sq = freeNear(x, y, z)
+        if sq == nil then
+            if tracking then trackStep(a, r, target, now) end   -- nothing free to land on yet: keep coming
+            return
+        end
+        a.px, a.py, a.pz = sq:getX(), sq:getY(), sq:getZ()
+        r.form = "pending"
+        T.dbg("Angel " .. a.id .. " back in loaded range at " .. a.px .. "," .. a.py .. "," .. a.pz)
+        x, y, z = a.px, a.py, a.pz
+    end
+
     -- a statue whose square wasn't loaded: pick up the saved one, or put it back, once the square is there
     if r.form == "pending" then
         local sq = square(x, y, z)
-        if sq == nil then return end
+        if sq == nil then
+            if tracking and not areaLoaded(x, y) then startTracking(a, r, target, d, now) end
+            return
+        end
         local saved = findObject(sq, function(o) return T.isPiece(o) and o:getModData().fmgTitDAngel == a.id end)
         if saved then
             r.piece, r.form = saved, "tile"
             T.dbg("Angel " .. a.id .. " statue found at " .. x .. "," .. y)
         else
+            if not sq:isFree(false) then
+                local free = freeNear(x, y, z)
+                if free then a.px, a.py, a.pz = free:getX(), free:getY(), free:getZ() end
+            end
             A.toTile(a, r, nil)
         end
         return
@@ -596,6 +764,9 @@ local function tickOut(a, r, now, seen)
     local trapped = T.isTrapped(x, y, z, lookX, lookY)
     if trapped and not r.trapped then T.dbg("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y) end
     r.trapped = trapped
+    if tracking and not trapped and not areaLoaded(x, y) and now - r.lastSeenMs >= A.UNSEEN_TO_MOVE_MS then
+        return startTracking(a, r, target, d, now)
+    end
     local frozen = seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS or target == nil or trapped
         or not areaLoaded(x, y)
     if frozen then
@@ -618,6 +789,7 @@ local function tickOut(a, r, now, seen)
     setPos(a, r, zx, zy, zed:getZ())
     hideZombie(zed)
 
+    setSpeed(a, r, zed, d > T.cfg("SprintTiles"))
     if takeStairs(a, r, zed, target, now) then return end
 
     if d <= A.GRAB_TILES and math.abs(target:getZ() - zed:getZ()) < 1 then
@@ -637,12 +809,13 @@ local function tickOut(a, r, now, seen)
         else
             r.stuckMs = 0
         end
+        local gx, gy, gz = walkGoal(a, r, zed, target, now)
         if r.stuckMs >= A.STUCK_MS then
             r.stuckMs = 0
-            clipThrough(a, r, zed, target)
+            if clipThrough(a, r, zed, target, gx, gy) then gx, gy, gz = walkGoal(a, r, zed, target, now) end
         end
         r.checkX, r.checkY = zed:getX(), zed:getY()
-        walkTo(zed, target:getX(), target:getY(), target:getZ())
+        walkTo(zed, gx, gy, gz)
         if T.cfg("DebugLog") then
             T.dbg("Angel " .. a.id .. " walks to " .. T.playerKey(target) .. " (" .. string.format("%.1f", d) .. " tiles, state "
                 .. tostring(zed:getCurrentState()) .. ")")

@@ -51,7 +51,7 @@ Round 2 (v0.1.6, after the first try on 2026-12-19): sounds fixed, the Angel wal
 | WA29 | As admin, god mode on (invisible off), look at a gravestone; then, with an Angel out, stand nearest to it in god mode | Doesn't wake; an Angel that is out ignores you (hunts the other player, or waits) |
 | WA30 | Let it catch you | Its zombie disappears and the whole gravestone stands at home again right away. Log: "home asleep … (caught a player)" |
 | WA31 | Optional: a farm animal near a sleeping gravestone, no player looking | Nothing wakes |
-| WA32 | Go upstairs in a building (also try one with a basement flight under the upstairs flight), stand still, back to the stairs | When it reaches the foot of the stairs it is at the top landing at once (no climbing step by step); going down works the same way. Log: "took the stairs up / down to …" |
+| WA32 | Go upstairs in a building (also try one with a basement flight under the upstairs flight), stand still, back to the stairs | It goes to the stairs (not to the spot under you), is at the top landing at once, then keeps coming on your floor; it doesn't drop back down. Going down works the same way. Log: "heads for the stairs at …", then "took the stairs up / down to …" once per flight |
 | WA33 | With an Angel out, run 60+ tiles away (or quit to the menu and load again), then come back | It stands as a statue where it was when you left; once you are near and look away, it moves on. No extra plain zombie where it stood |
 | WA34 | With an Angel out, stand still with your back to it (Keen Hearing helps if you have it) | It keeps coming right up behind you and grabs you. It freezes only when you turn to face it |
 | WA35 | Turn around fast, several times, while it closes in | You only ever see the statue, closer each time; never a zombie, even for a moment. No zombie groans or footsteps from it |
@@ -60,10 +60,13 @@ Round 2 (v0.1.6, after the first try on 2026-12-19): sounds fixed, the Angel wal
 | WA38 | Let it grab you | Glitch and static, then you land somewhere else on the map, prone. No errors in the console (0.1.4 printed a "pickSpot" error every tick) |
 | WA40 | Put a mirror right next to a separated statue (any side, even behind it), look away | It doesn't move |
 | WA41 | Put the mirror on the other side of a wall from the Angel, in its path | It isn't trapped (it can't see the mirror) |
+| WA42 | Run 40+ tiles from a hunting Angel (debug logging on), then let it close in | Beyond 30 tiles it sprints, within 30 it walks again. Log: "Angel … sprints" / "Angel … walks" |
+| WA43 | Sprint 60-90 tiles away from a hunting Angel in a straight line, stop, back to where you came from | It keeps coming even though its area unloaded: a statue turns up on your side soon after (at 4 tiles a second while out of range). Log: "tracks … out of loaded range", then "back in loaded range at …" |
+| WA44 | Stand one floor above (or below) the Angel within 5 tiles, then on the same floor within 5 tiles; look at it each time | Different floor: calm statue. Same floor: menacing statue |
 | WA39 | Let it grab you a few times | No zombie stands within 2 tiles of you when you land. Log: "removed … zombie(s) within 2 tiles of the landing" (only when there were some) |
 
-- Progress (owner, 2026-12-19, single player): WA1, WA2, WA4, WA6–WA9, WA11–WA13, WA15–WA17, WA24–WA26, WA28–WA30, WA33–WA38 pass; WA18, WA20 and WA32 failed and were changed for the next build (mirror names, hooks kept on reload, stairs); tests that need two players are still open
-  Notes: WA15 zombies near the landing should go (now WA39). WA17 it waits the 30 s again after a grab, as wanted. WA18 no standing mirror found. WA20 the sledgehammer still destroyed a whole gravestone. WA19 passed under the 4-mirror rule; rewritten for one mirror (v0.2.0), so it is open again. WA32 stuck at stacked stairs.
+- Progress (owner, 2026-12-19 and 2026-12-20, single player): WA1, WA2, WA4, WA6–WA9, WA11–WA13, WA15–WA17, WA24–WA31, WA33–WA41 pass; WA32 failed again on 0.2.0 and was changed for 0.2.1 (walks to the stairs, keeps its floor after the jump); WA18, WA19, WA20 not tried yet; tests that need two players are still open
+  Notes: WA15 zombies near the landing should go (now WA39). WA17 it waits the 30 s again after a grab, as wanted. WA18 no standing mirror found. WA20 the sledgehammer still destroyed a whole gravestone. WA19 passed under the 4-mirror rule; rewritten for one mirror (v0.2.0), so it is open again. WA32 stuck at stacked stairs; on 0.2.0 it jumped up and dropped back down about 40 times (log), standing under the player. WA40 log showed "trapped by a mirror" twice. WA27 passed through (96 "passed through" lines).
 
 ## Batch 2: Zone Manager (v0.2.0)
 
@@ -80,3 +83,7 @@ second, non-admin player. Debug logging on.
 | ZM6 | Save and quit, load again, open the Zone Manager | The zones are still there |
 | ZM7 | Make one small drop-off zone (about 10 x 10 on dry land), then let the Angel grab you twice | You land inside that zone both times. Log: "landing picked in drop-off zone" |
 | ZM8 | Hosted game: a non-admin player right-clicks the map | No Zone Manager option |
+| ZM9 | Open the Zone Manager, then press its X (top right); open it again, then close the map and open the map again | X hides the window and the zones; after closing the map, the map opens without the window or zones |
+
+- Progress (owner, 2026-12-20, single player): ZM1–ZM7 pass; ZM8 needs a second player
+  Notes: the zones stayed on the map with no clear way to hide them (ZM9 added).

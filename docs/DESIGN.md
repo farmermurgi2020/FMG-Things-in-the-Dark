@@ -60,9 +60,10 @@ the effects.
 - On waking, the **SCREAM** cue plays, then a **30-second countdown**: the gravestone stays whole.
 - After the countdown, the next moment nobody sees it, the figure **separates** from its pedestal: the
   home spot shows the **empty pedestal** and the Angel statue starts hunting.
-- It always hunts the **closest player**, chosen again on every brain tick, at a **walking pace**.
+- It always hunts the **closest player**, chosen again on every brain tick. It **sprints** while more than **30 tiles** from its target and walks within
+  30 (owner, 2026-12-20; sandbox setting).
 - Its look is chosen only when it turns back into a statue after moving unseen: **menacing** if it is
-  then within 5 tiles of its target, calm otherwise. Walking up to a statue you watch never changes it.
+  then within 5 tiles of its target **on the same floor** (owner, 2026-12-20), calm otherwise. Walking up to a statue you watch never changes it.
 - **Frozen while seen**: if any player can see its square, it doesn't move (it holds its pose). When
   no one sees it, it moves toward its target.
 - **Seen only when faced** (owner, 2026-12-19): even with Keen Hearing a player can't see it come up behind them.
@@ -92,8 +93,15 @@ the effects.
   loads 13 to 19 chunks of 8 tiles around each player by screen size, at least 48 tiles out, and saves an unloaded
   zombie as a plain one (no mod data). So the Angel turns into its statue whenever no player is within 44 tiles
   (square distance) and at every game save; it moves only inside that range.
+- **Tracking out of range** (owner, 2026-12-20, replaces the rule above for players within 100 tiles): while a
+  player who counts is within **100 tiles** (sandbox setting), it keeps heading for them even where its area isn't
+  loaded, so sprinting away doesn't shake it. Claude: out there it has no zombie or statue; it moves in a straight
+  line at 4 tiles a second (sandbox setting) and lands on a free square near where it is once its area loads again.
+  Beyond 100 tiles it waits as a statue, as before.
 - **Stairs** (owner, 2026-12-19): it never climbs step by step. When its target is on another floor and it reaches a
-  staircase, it is at the other end of the flight at once (foot to top landing, or top to foot), one flight at a time.
+  staircase, it is at the other end of the flight at once (foot to top landing, or top to foot), one flight at a time. With its target on
+  another floor it walks to a staircase (the flight whose walk plus distance from its other end to the target is
+  shortest, within 25 tiles), not to the spot under or over the target (owner, 2026-12-20, test WA32).
 - **Giving up** (owner, 2026-12-19): when no player who counts is within **200 tiles** (sandbox setting), the
   Angel goes home: its zombie or statue disappears and the gravestone stands whole again. The same happens after a
   grab.

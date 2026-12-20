@@ -16,6 +16,12 @@
     "Sandbox_FMGThingsInTheDark.ThirstLevel_tooltip": "Thirst is raised to this level (0.70 = Parched). Never lowered.",
     "Sandbox_FMGThingsInTheDark.DeactivateTiles": "Angel gives up beyond (tiles)",
     "Sandbox_FMGThingsInTheDark.DeactivateTiles_tooltip": "When no player is within this range, a hunting Angel vanishes and its gravestone stands whole again at home. Invisible, god mode and ghost mode players don't count.",
+    "Sandbox_FMGThingsInTheDark.SprintTiles": "Angel sprints beyond (tiles)",
+    "Sandbox_FMGThingsInTheDark.SprintTiles_tooltip": "Farther than this from the player it hunts, the Angel sprints; closer, it walks.",
+    "Sandbox_FMGThingsInTheDark.TrackTiles": "Angel tracks players within (tiles)",
+    "Sandbox_FMGThingsInTheDark.TrackTiles_tooltip": "A player within this range is followed even where the map isn't loaded around the Angel. 0 = it waits as a statue there instead.",
+    "Sandbox_FMGThingsInTheDark.TrackSpeed": "Angel speed out of sight range (tiles per second)",
+    "Sandbox_FMGThingsInTheDark.TrackSpeed_tooltip": "How fast the Angel closes in where the map around it isn't loaded (more than about 44 tiles from every player).",
     "Sandbox_FMGThingsInTheDark.DebugLog": "Debug logging",
     "Sandbox_FMGThingsInTheDark.DebugLog_tooltip": "Writes detailed lines (cues, form changes) to the console and server log, for testing. Leave off for normal play."
 }
