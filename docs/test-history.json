@@ -98,6 +98,15 @@
       "fail": 0,
       "open": 1,
       "summary": "0.3.1 fixes hold: out Angel stays out across a restart in single player and hosted (WR1, WR2), sandbox wait days work (WR5), the Angel hunts on a hosted game (HM1). Zone Manager hidden from non-admins and closes with its X and the map (ZM8, ZM9). Seen on the hosted run: the Angel got stuck among church pews and once at stairs (new Batch 4). WR6 (2 players) open."
+    },
+    {
+      "at": "2026-12-20 12:09 EST",
+      "section": "Batch 4: The Angel finds its way around furniture and stairs (hosted)",
+      "version": "0.3.2",
+      "pass": 1,
+      "fail": 2,
+      "open": 1,
+      "summary": "Still boxed in among the church pews. Debug log shows the real cause: on a hosted game each zombie near a player is run by that player's game, so the server's path never moves the Angel's walker and its pass-through jumps snap back. Log clean (PW4). Batch 1 two-player tests parked."
     }
   ]
 }
