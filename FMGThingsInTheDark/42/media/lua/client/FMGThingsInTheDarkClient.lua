@@ -6,7 +6,7 @@ local T = FMGThingsInTheDark
 T.Client = T.Client or {}
 local C = T.Client
 
-C.SCAN_MS = 200
+C.SCAN_MS = 0          -- every frame: the statue must be in place the moment a player turns to it
 C.HEARTBEAT_MS = 500
 C.angels = {}          -- id -> { x, y, z } from the server
 local lastScan, lastSentMs, lastSig = 0, 0, ""
@@ -43,13 +43,17 @@ end
 
 -- Owner, 2026-12-19: you see the Angel only when you face it. The game also marks squares close behind a player as
 -- visible (and Keen Hearing widens that), so a square counts only if it's also within 90 degrees of where the player
--- looks (body, twist and head: getLookDirection). The game's own view cone is 144 degrees in good light.
+-- looks (body, twist and head: getLookDirection), plus 10 degrees so it freezes just before it comes into view.
+-- The game's own view cone is 144 degrees in good light.
+C.FACING_DOT = -0.17    -- cos(100 degrees)
 local function facing(player, x, y)
     local dx, dy = x + 0.5 - player:getX(), y + 0.5 - player:getY()
     if dx * dx + dy * dy < 0.5 then return true end
     local ok, lx, ly = pcall(function() return player:getLookDirectionX(), player:getLookDirectionY() end)
     if not ok or lx == nil then return true end
-    return dx * lx + dy * ly >= 0
+    local len = math.sqrt(dx * dx + dy * dy) * math.sqrt(lx * lx + ly * ly)
+    if len == 0 then return true end
+    return (dx * lx + dy * ly) / len >= C.FACING_DOT
 end
 
 -- The walker zombie is invisible and silent on every game: find this game's copy by its online id (single player:
@@ -70,12 +74,16 @@ local function findWalker(cell, id, e)
     return nil
 end
 
+local lastFindMs = 0
 local function updateWalkers(cell)
     local keep = {}
+    local now = T.now()
+    local canSearch = now - lastFindMs >= 250   -- the zombie-list search runs at most 4 times a second
     for id, e in pairs(C.angels) do
         if e.zid ~= nil or not isClient() then
             local z = C.walkers[id]
-            if z == nil or not z:isExistInTheWorld() or (isClient() and z:getOnlineID() ~= e.zid) then
+            if (z == nil or not z:isExistInTheWorld() or (isClient() and z:getOnlineID() ~= e.zid)) and canSearch then
+                lastFindMs = now
                 z = findWalker(cell, id, e)
             end
             keep[id] = z
@@ -102,8 +110,13 @@ local function scan()
     local seen = {}
     local counts = T.counts(player)   -- invisible / god mode / ghost mode: report seeing nothing
     for id, e in pairs(counts and C.angels or {}) do
+        -- the statue, or the invisible walker's square (the statue goes there the moment either one is faced)
         local sq = cell:getGridSquare(e.x, e.y, e.z)
-        if sq ~= nil and sq:isCanSee(pnum) and facing(player, e.x, e.y) then seen[#seen + 1] = id end
+        local wsq = e.wx and cell:getGridSquare(e.wx, e.wy, e.wz) or nil
+        if (sq ~= nil and sq:isCanSee(pnum) and facing(player, e.x, e.y))
+            or (wsq ~= nil and wsq:isCanSee(pnum) and facing(player, e.wx, e.wy)) then
+            seen[#seen + 1] = id
+        end
     end
     table.sort(seen)
     local sig = table.concat(seen, ",")

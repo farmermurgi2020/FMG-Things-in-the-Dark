@@ -42,8 +42,9 @@ end
 -- Random square that exists in the map data (water is checked by the client after it loads).
 local function pickSpot()
     local grid = getWorld():getMetaGrid()
-    local minX, maxX = grid:getMinXCell(), grid:getMaxXCell()
-    local minY, maxY = grid:getMinYCell(), grid:getMaxYCell()
+    -- the map's bounds in cells (IsoMetaGrid getMinX / getMaxX; there is no getMinXCell: test 2026-12-19)
+    local minX, maxX = grid:getMinX(), grid:getMaxX()
+    local minY, maxY = grid:getMinY(), grid:getMaxY()
     for _ = 1, 300 do
         local cx = ZombRand(minX, maxX + 1)
         local cy = ZombRand(minY, maxY + 1)

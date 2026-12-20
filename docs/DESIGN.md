@@ -69,8 +69,10 @@ the effects.
   Claude: a square counts as seen only if the game shows it to the player and it lies within 90 degrees of where
   the player looks (the game's own view cone is 144 degrees and also marks squares close behind a player).
 - **Only a statue** (owner, 2026-12-19): players never see a zombie. While it moves, an invisible, silent zombie
-  walks the path for it and the statue creeps after it, one square behind, so each glance shows the statue a
-  little closer. Seen, the walker goes and the statue stays where it was seen.
+  walks the path for it. The statue never moves on screen: it stays where it was last seen, and the moment a player
+  faces the statue or the walker (within 100 degrees of where they look), the walker goes and the statue stands where
+  the walker was. Each glance back shows it closer. (Owner, 2026-12-19: replaces the 0.1.4 statue that crept one
+  square behind the walker, which players could watch move at the edge of the screen.)
 - Every **5 tiles** it moves: the **LOST SOUL** or **DUEL** cue (picked at random).
 - When it gets **within 5 tiles** of its target: the **SINISTER CHORD** cue, every time it closes in
   (it plays again after the Angel has been farther than 5 tiles and comes back).

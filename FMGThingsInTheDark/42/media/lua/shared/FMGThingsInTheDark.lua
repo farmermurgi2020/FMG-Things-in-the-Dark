@@ -92,7 +92,11 @@ function T.spriteName(obj)
     if obj == nil or obj.getSprite == nil then return nil end
     local spr = obj:getSprite()
     if spr == nil then return nil end
-    return spr:getName()
+    local name = spr:getName()
+    if name ~= nil then return name end
+    -- a nameless copy of a sprite (made by 0.1.4 and earlier): read the name of its picture instead
+    local ok, tex = pcall(function() return spr:getTextureForFrame(0, IsoDirections.N) end)
+    return ok and tex and tex:getName() or nil
 end
 
 function T.isGrave(obj)

@@ -1,7 +1,7 @@
 -- FMG Things in the Dark: the Weeping Angel brain (server side; also runs in single player).
 -- States: dormant (gravestone whole) -> countdown (seen once, 30 s) -> out (separated, hunting) -> home again.
 -- While out players only ever see a statue tile; while nobody sees it an invisible, silent zombie walks for it and the
--- statue creeps one square behind. It walks with the game's path finding and passes through a wall, door or floor only when stuck. Where its area isn't loaded it stays a statue.
+-- statue stays where it was last seen until someone faces it again. It walks with the game's path finding and passes through a wall, door or floor only when stuck. Where its area isn't loaded it stays a statue.
 if isClient() then return end
 
 local T = FMGThingsInTheDark
@@ -56,8 +56,11 @@ local function findObject(sq, pred)
     return nil
 end
 
+-- IsoObject.new(cell, square, name) uses the game's own named sprite. The two-argument new(square, name) used up to
+-- 0.1.4 builds a nameless copy of the sprite: the mod could no longer recognise the gravestone it rebuilt, so the
+-- copy stayed at home when the Angel left (test 2026-12-19).
 local function addTile(sq, sprite, angelId)
-    local obj = IsoObject.new(sq, sprite)
+    local obj = IsoObject.new(getCell(), sq, sprite)
     if angelId then
         local md = obj:getModData()
         md.fmgTitD = "piece"
@@ -133,11 +136,19 @@ function A.position(a)
     return a.hx, a.hy, a.hz
 end
 
+local closestPlayer   -- defined under Cues
+
 function A.markSeen(id, playerKey)
     local a = S.getData().angels[id]
     if a == nil then return end
     local r = runOf(a)
     r.seen[playerKey] = T.now() + A.SEEN_MS
+    -- freeze at once, not on the next brain tick, so the statue is in place the moment a player faces it
+    if a.state == "out" and r.form == "zombie" and r.zombie then
+        local zx, zy = r.zombie:getX(), r.zombie:getY()
+        local ok, err = pcall(A.toTile, a, r, (closestPlayer(zx, zy)))
+        if not ok then T.log("Angel " .. a.id .. ": freeze failed: " .. tostring(err)) end
+    end
 end
 
 local function isSeen(r, now)
@@ -160,7 +171,7 @@ end
 
 -- Closest player who counts (T.counts: no animals, no invisible / god mode / ghost mode admins), not caught in a
 -- grab or under arrival protection.
-local function closestPlayer(x, y)
+function closestPlayer(x, y)
     local best, bestD
     for _, p in ipairs(T.hunters()) do
         if not (S.Grab and S.Grab.busy(T.playerKey(p))) then
@@ -233,8 +244,9 @@ end
 
 -- Form changes ------------------------------------------------------------------------------------
 -- Owner, 2026-12-19: players only ever see the statue. While it moves, an invisible, silent zombie walks the path
--- (setDoRender(false): both renderers skip it; every game hides its own copy, see the client) and the statue tile
--- follows it square by square, so a player who glances back sees the statue a little closer each time.
+-- (setDoRender(false): both renderers skip it; every game hides its own copy, see the client). The statue stays where
+-- it was last seen; the moment a player faces the statue or the walker, the walker goes and the statue stands where
+-- the walker was (owner, 2026-12-19: it must never be seen moving, not even at the edge of the screen).
 -- Forms while out: "zombie" (moving), "tile" (standing still), "pending" (its square isn't loaded, or its saved
 -- statue isn't found yet after a restart: put back or picked up as soon as the square loads).
 local function setPos(a, r, x, y, z)
@@ -284,7 +296,6 @@ local function spawnZombie(a, r)
     r.lastX, r.lastY = zed:getX(), zed:getY()
     r.checkX, r.checkY, r.stuckMs = zed:getX(), zed:getY(), 0
     r.pathMs = 0
-    r.zsq = zed:getCurrentSquare()
     return true
 end
 
@@ -294,8 +305,7 @@ local function statueSquare(r)
     return piece and piece:getSquare() or nil
 end
 
--- Nobody sees it: the invisible walker starts at its spot; the statue stays there and then trails one square behind
--- the walker (tickOut), so it never stands on the square the walker paths from.
+-- Nobody sees it: the invisible walker starts at its spot; the statue stays there until someone faces it again.
 function A.toZombie(a, r)
     if r.zombie then removeZombie(r.zombie) r.zombie = nil end
     if spawnZombie(a, r) then
@@ -303,11 +313,10 @@ function A.toZombie(a, r)
     end
 end
 
--- Seen (or nothing to hunt): the walker goes and the statue stays where it stands, so it never jumps while someone
--- looks at it. With no statue out yet, one goes up on the walker's square.
+-- Seen (or nothing to hunt): the walker goes and the statue stands where the walker was.
 function A.toTile(a, r, target)
     local zed = r.zombie
-    local sq = statueSquare(r) or (zed and zed:getCurrentSquare()) or square(a.px, a.py, a.pz)
+    local sq = (zed and zed:getCurrentSquare()) or statueSquare(r) or square(a.px, a.py, a.pz)
     if zed then
         removeZombie(zed)
         r.zombie = nil
@@ -527,13 +536,6 @@ local function tickOut(a, r, now, seen)
     end
     setPos(a, r, zx, zy, zed:getZ())
     hideZombie(zed)
-    -- the statue creeps after the walker: each time the walker enters a new square, the statue moves onto the one it
-    -- left (calm, or menacing within CloseTiles of its target)
-    local cur = zed:getCurrentSquare()
-    if cur and cur ~= r.zsq then
-        if r.zsq then placeStatue(a, r, r.zsq, target) end
-        r.zsq = cur
-    end
 
     if d <= A.GRAB_TILES and math.abs(target:getZ() - zed:getZ()) < 1 then
         T.log("Angel " .. a.id .. " caught " .. T.playerKey(target))
@@ -584,8 +586,8 @@ function A.tick(now)
     end
 end
 
--- Positions for each player's vision check: angels within 60 tiles. x, y, z is the statue players look for (the
--- walker is invisible); zid is the walker's online id, so each game can hide and silence its copy.
+-- Positions for each player's vision check: angels within 60 tiles. x, y, z is the statue; wx, wy, wz the invisible
+-- walker (facing either one freezes it); zid is the walker's online id, so each game can hide and silence its copy.
 function A.positionsFor(player)
     local list = {}
     local px, py = player:getX(), player:getY()
@@ -600,7 +602,7 @@ function A.positionsFor(player)
                 local zed = r and r.zombie
                 if zed then
                     e.zid = zed:getOnlineID()
-                    e.zx, e.zy = zed:getX(), zed:getY()
+                    e.wx, e.wy, e.wz = math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ())
                 end
                 list[#list + 1] = e
             end
