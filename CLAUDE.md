@@ -15,6 +15,7 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
   in replies. `workbench.js`, `workbench.cmd`, `workbench/shell.html`, `workbench/tests.js` are the shared copy from the
   pz-b42-modding skill (`scripts/workbench/`): change them there and run its `setup.js` on every mod. This mod's own
   parts: `workbench/config.json` (title, port), `workbench/sounds.js` / `sounds.html` / `sounds.json` (Sounds tab).
+- Tile sheet (RM-8): `tools/make-tiles.js` writes `common/media/FMGThingsInTheDark.tiles` (+ `.tiles.txt`), `texturepacks/FMGThingsInTheDark.pack` and `spriteModels.txt`; tileset `fmg_titd_angel_01` (row 0 statue, 1 menacing, 2 pedestal; columns S, E, N, W). **tiledef number 9143** (subscribed mods use 400-7858). Edit the script, never the outputs. TileZed (Steam PZ Modding Tools) can open them to cross-check.
 - Tested build: none yet (batch 1 written for 42.23).
 - Repo: private, commits with the GitHub noreply address.
 
@@ -61,3 +62,6 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-20: The RM-11 grab screen uses the owner's Weeping Angel GIF, a clip from the show. Why: owner's call, non-commercial, copyright strike unlikely; risk accepted.
 - 2026-12-20: Things In The Dark Zone Manager (world map, admins; single player too): named rectangles with a purpose; first purpose Angel Drop off Zone, where grabbed players land (anywhere on the map while none exist). Built like FMG Vehicle Zoning (admin role only). It has an X button and closes with the map (owner, 2026-12-20).
 - 2026-12-20: No walker zombie: the server finds the route itself (square by square, around furniture) and moves the Angel along it at WalkSpeed / SprintSpeed (sandbox, default 1.5 and 4 tiles a second). Doors, open or closed, let it through; walls, windows, fences, hedges and furniture block it; with no route closer it passes through as before. Why: on a hosted or dedicated server every zombie near a player is run by that player's game, so the server's walker never moved and its jumps snapped back (test PW1/PW2). Rejected: sending the route to the owning player's game (Project A-Life's way; the owner changes every 2 s).
+- 2026-12-20: No inventory items or icons for the statue, menacing statue or pedestal (A5 dropped). Why: owner; separated pieces can never be picked up and the whole gravestone stays vanilla.
+- 2026-12-20: The tile sheet is written by a script (tools/make-tiles.js), not by hand in TileZed. Why: owner has TileZed, but it has no command line; the script checks its own output and TileZed can open it.
+- 2026-12-20: RM-8 probe lives in the mod itself (v0.4.2), not FMGProbe. Why: owner; the files are the real ones kept.

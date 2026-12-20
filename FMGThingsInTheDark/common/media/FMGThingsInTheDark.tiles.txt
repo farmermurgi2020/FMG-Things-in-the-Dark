@@ -1,0 +1,175 @@
+version = 1
+tileset
+{
+    file = fmg_titd_angel_01
+    size = 4,3
+    id = 1
+    // fmg_titd_angel_01_0
+    tile
+    {
+        xy = 0,0
+        BlocksPlacement = 
+        CustomName = Weeping Angel
+        Facing = S
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_1
+    tile
+    {
+        xy = 1,0
+        BlocksPlacement = 
+        CustomName = Weeping Angel
+        Facing = E
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_2
+    tile
+    {
+        xy = 2,0
+        BlocksPlacement = 
+        CustomName = Weeping Angel
+        Facing = N
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_3
+    tile
+    {
+        xy = 3,0
+        BlocksPlacement = 
+        CustomName = Weeping Angel
+        Facing = W
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_4
+    tile
+    {
+        xy = 0,1
+        BlocksPlacement = 
+        CustomName = Weeping Angel
+        Facing = S
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_5
+    tile
+    {
+        xy = 1,1
+        BlocksPlacement = 
+        CustomName = Weeping Angel
+        Facing = E
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_6
+    tile
+    {
+        xy = 2,1
+        BlocksPlacement = 
+        CustomName = Weeping Angel
+        Facing = N
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_7
+    tile
+    {
+        xy = 3,1
+        BlocksPlacement = 
+        CustomName = Weeping Angel
+        Facing = W
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_8
+    tile
+    {
+        xy = 0,2
+        BlocksPlacement = 
+        CustomName = Angel Pedestal
+        Facing = S
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_9
+    tile
+    {
+        xy = 1,2
+        BlocksPlacement = 
+        CustomName = Angel Pedestal
+        Facing = E
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_10
+    tile
+    {
+        xy = 2,2
+        BlocksPlacement = 
+        CustomName = Angel Pedestal
+        Facing = N
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+    // fmg_titd_angel_01_11
+    tile
+    {
+        xy = 3,2
+        BlocksPlacement = 
+        CustomName = Angel Pedestal
+        Facing = W
+        Material = Stone
+        Material2 = Stone
+        Material3 = Stone
+        MaterialType = Stone
+        StopCar = 
+        solidtrans = 
+    }
+}

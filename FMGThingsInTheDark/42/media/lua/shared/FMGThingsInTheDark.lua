@@ -18,21 +18,25 @@ T.Angel = {
         N = "location_community_cemetary_01_13",
         W = "location_community_cemetary_01_14",
     },
-    -- Batch 1 stand-ins until the new tiles exist (BUILD-PLAN §3): the calm statue reuses the gravestone,
-    -- the menacing statue is vanilla's Female Statue, and the empty pedestal is an empty square.
+    -- The mod's own tiles (RM-8; tools/make-tiles.js builds the sheet, spriteModels.txt draws each with a 3D model).
     statueByFacing = {
-        S = "location_community_cemetary_01_11",
-        E = "location_community_cemetary_01_12",
-        N = "location_community_cemetary_01_13",
-        W = "location_community_cemetary_01_14",
+        S = "fmg_titd_angel_01_0",
+        E = "fmg_titd_angel_01_1",
+        N = "fmg_titd_angel_01_2",
+        W = "fmg_titd_angel_01_3",
     },
     menaceByFacing = {
-        S = "location_entertainment_gallery_02_52",
-        E = "location_entertainment_gallery_02_52",
-        N = "location_entertainment_gallery_02_52",
-        W = "location_entertainment_gallery_02_52",
+        S = "fmg_titd_angel_01_4",
+        E = "fmg_titd_angel_01_5",
+        N = "fmg_titd_angel_01_6",
+        W = "fmg_titd_angel_01_7",
     },
-    pedestalByFacing = nil,
+    pedestalByFacing = {
+        S = "fmg_titd_angel_01_8",
+        E = "fmg_titd_angel_01_9",
+        N = "fmg_titd_angel_01_10",
+        W = "fmg_titd_angel_01_11",
+    },
     cues = {
         wake = "FMGTitD_AngelScream",
         step = { "FMGTitD_AngelLostSoul", "FMGTitD_AngelDuel" },
@@ -51,7 +55,7 @@ for facing, sprite in pairs(T.Angel.graveByFacing) do
     T.Angel.facingOfGrave[sprite] = facing
 end
 T.Angel.pieceSprites = {}
-for _, list in ipairs({ T.Angel.statueByFacing, T.Angel.menaceByFacing }) do
+for _, list in ipairs({ T.Angel.statueByFacing, T.Angel.menaceByFacing, T.Angel.pedestalByFacing }) do
     for _, sprite in pairs(list) do T.Angel.pieceSprites[sprite] = true end
 end
 
@@ -116,6 +120,11 @@ function T.isPiece(obj)
     if obj == nil or obj.getModData == nil then return false end
     local md = obj:getModData()
     return md ~= nil and md.fmgTitD == "piece"
+end
+
+-- The empty pedestal left at home while the Angel is out (RM-8). Pieces without a kind are statues.
+function T.isPedestal(obj)
+    return T.isPiece(obj) and obj:getModData().fmgTitDKind == "pedestal"
 end
 
 function T.squareHasPiece(square)

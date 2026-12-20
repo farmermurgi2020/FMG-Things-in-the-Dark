@@ -86,12 +86,13 @@ end
 -- IsoObject.new(cell, square, name) uses the game's own named sprite. The two-argument new(square, name) used up to
 -- 0.1.4 builds a nameless copy of the sprite: the mod could no longer recognise the gravestone it rebuilt, so the
 -- copy stayed at home when the Angel left (test 2026-12-19).
-local function addTile(sq, sprite, angelId)
+local function addTile(sq, sprite, angelId, kind)
     local obj = IsoObject.new(getCell(), sq, sprite)
     if angelId then
         local md = obj:getModData()
         md.fmgTitD = "piece"
         md.fmgTitDAngel = angelId
+        md.fmgTitDKind = kind   -- "pedestal", or nil for the statue
     end
     sq:AddTileObject(obj)
     obj:transmitCompleteItemToClients()
@@ -388,14 +389,17 @@ local function describe(sq)
     return #out > 0 and table.concat(out, ", ") or "nothing"
 end
 
--- Every piece of this Angel on a square.
-local function removePieces(sq, id)
+-- Every piece of this Angel on a square; with statuesOnly, its pedestal stays (the statue stands on the home square
+-- right after it separates, RM-8).
+local function removePieces(sq, id, statuesOnly)
     if sq == nil then return 0 end
     local found = {}
     local objects = sq:getObjects()
     for i = 0, objects:size() - 1 do
         local o = objects:get(i)
-        if T.isPiece(o) and o:getModData().fmgTitDAngel == id then found[#found + 1] = o end
+        if T.isPiece(o) and o:getModData().fmgTitDAngel == id and not (statuesOnly and T.isPedestal(o)) then
+            found[#found + 1] = o
+        end
     end
     for _, o in ipairs(found) do removeObject(o) end
     return #found
@@ -432,7 +436,7 @@ local function placeStatue(a, r, sq, target, mirror)
     if old and old:getSquare() == sq and T.spriteName(old) == sprite then return end
     edit("statue", function()
         if old then removeObject(old) end
-        removePieces(sq, a.id)
+        removePieces(sq, a.id, true)
         r.piece = addTile(sq, sprite, a.id)
     end)
     if a.look ~= look then T.dbg("Angel " .. a.id .. " now " .. look .. " at " .. sq:getX() .. "," .. sq:getY()) end
@@ -698,7 +702,9 @@ function A.separate(a, r)
     edit("separate", function()
         if grave then removeObject(grave) end
         removePieces(hs, a.id)
-        if CFG.pedestalByFacing then addTile(hs, CFG.pedestalByFacing[a.facing], a.id) end
+        if hs and CFG.pedestalByFacing then
+            addTile(hs, CFG.pedestalByFacing[a.facing] or CFG.pedestalByFacing.S, a.id, "pedestal")
+        end
     end)
     a.state = "out"
     setPos(a, r, a.hx + 0.5, a.hy + 0.5, a.hz)
@@ -753,6 +759,13 @@ function A.onPieceLoad(obj)
     if sq == nil then return end
     local id = obj:getModData().fmgTitDAngel
     local a = id and S.getData().angels[id] or nil
+    -- the pedestal stays at home while its Angel is out (RM-8); anything else is a leftover
+    if T.isPedestal(obj) then
+        if a and a.state == "out" and a.hx == sq:getX() and a.hy == sq:getY() and a.hz == sq:getZ() then return end
+        edit("leftover pedestal", function() removeObject(obj) end)
+        T.log("removed a leftover Angel pedestal at " .. sq:getX() .. "," .. sq:getY())
+        return
+    end
     if a and a.state == "out" and a.px == sq:getX() and a.py == sq:getY() and a.pz == sq:getZ() then
         local r = runOf(a)
         if r.piece == obj then return end
@@ -925,7 +938,9 @@ local function tickOut(a, r, now, seen)
             if tracking and not areaLoaded(x, y) then startTracking(a, r, target, d, now) end
             return
         end
-        local saved = findObject(sq, function(o) return T.isPiece(o) and o:getModData().fmgTitDAngel == a.id end)
+        local saved = findObject(sq, function(o)
+            return T.isPiece(o) and not T.isPedestal(o) and o:getModData().fmgTitDAngel == a.id
+        end)
         if saved then
             r.piece, r.form = saved, "tile"
             T.dbg("Angel " .. a.id .. " statue found at " .. x .. "," .. y)

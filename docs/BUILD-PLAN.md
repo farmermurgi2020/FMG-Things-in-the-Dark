@@ -11,7 +11,7 @@ behaviour working, and the art takes the longest, so behaviour comes first with 
 | Countdown over, the next moment **nobody looks** | **Empty pedestal** (new tile) | leaves the pedestal | – |
 | Out, **someone is looking** | Empty pedestal | **Angel statue** (new tile) | tile; can't be picked up or destroyed |
 | Out, seen again after moving unseen **within 5 tiles** of its target | Empty pedestal | **Menacing Angel statue** (new tile) | tile; can't be picked up or destroyed |
-| Out, **nobody looking** | Empty pedestal | **Angel zombie** (zombie with the Angel statue model, no walk animation: it glides in its pose) | zombie |
+| Out, **nobody looking** | Empty pedestal | nothing to see: the server moves it along its own route (since v0.4.0) | – |
 | After the grab, or nobody within 40 tiles | Angelic Gravestone again (same facing) | back home | tile |
 
 Why it switches between tile and zombie: a tile looks exactly like a statue; a zombie can find its way round
@@ -24,7 +24,12 @@ it. Only the intact gravestone can be picked up (vanilla shovel); once separated
 statue can be picked up, rotated, disassembled or destroyed. Mirrors on all 4 sides stop it at any stage, the
 whole gravestone included (players can carry a gravestone into a ring of mirrors).
 
-## 2. Art list (batch 2; ask the owner before making any of it)
+## 2. Art list (RM-8; ask the owner before making any of it)
+
+Updated 2026-12-20: no zombie look (the walker is gone), no items or icons (A5 dropped: pieces are never picked up).
+Step A, the probe (v0.4.2): the tile sheet and `spriteModels.txt` with vanilla stand-in models (radio black / red,
+bucket), built by `tools/make-tiles.js`. Step B: A1-A3 in the live Blender, then A4 (ask first), then swap the models in
+the script. Tests: TEST-PLAN batch 5.
 
 One 3D source model of the statue, made in the live Blender from the Angelic Gravestone sprite, split into
 pedestal and statue. B42 can draw a tile with a 3D model (`spriteModels.txt`; each facing is the same model
@@ -32,11 +37,11 @@ rotated), so each model serves as tile, item and zombie look.
 
 | # | Model | Used as |
 |---|---|---|
-| A1 | Angel statue (the figure only, calm pose: hands over the face) | Angel statue tile ×4 facings, its item, the Angel zombie's look |
-| A2 | Menacing Angel statue (reaching, fangs, as in the show) | Menacing tile ×4 facings, its item, the zombie's look within 5 tiles |
-| A3 | Empty pedestal (base and plaque, no figure) | Pedestal tile ×4 facings, its item |
+| A1 | Angel statue (the figure only, calm pose: hands over the face) | Angel statue tile ×4 facings |
+| A2 | Menacing Angel statue (reaching, fangs, as in the show) | Menacing tile ×4 facings |
+| A3 | Empty pedestal (base and plaque, no figure) | Pedestal tile ×4 facings |
 | A4 | Stone texture shared by all three | – |
-| A5 | Inventory icons for the 3 items | – |
+| A5 | ~~Inventory icons~~ dropped 2026-12-20 | – |
 
 Tiles: a mod tile sheet (`tiledef=` line in `42/mod.info`, a `.tiles` file, a texture pack, and
 `spriteModels.txt` pointing the tiles at the models). Copied from mods that already do this: The Sorting Crate

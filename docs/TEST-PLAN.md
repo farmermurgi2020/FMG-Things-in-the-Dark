@@ -164,3 +164,22 @@ Round 3 (v0.4.1): the grab on a hosted game. **Debug logging on.**
 | GR1 | Hosted game: let the Angel grab you (drop-off zones set or not) | Glitch, Angel screen about 5 s, then you land prone in a drop-off zone and the screen ends. Host log: "sent to … (try 1)", no "refused (not loaded)" lines |
 | GR2 | Hosted game: check the host log after a grab | No "attempted index: clear" error at grab start; route lines under about 200 ms |
 | PW8 | Single player: a short hunt (wake, look away, let it come, look back, let it grab you) | Same as before: statue only, it comes for you, freezes when faced, grab works and ends |
+
+## Batch 5: The Angel's own tiles, probe (v0.4.2, RM-8)
+The Angel now uses the mod's own tile sheet (`fmg_titd_angel_01`, tiledef 9143), each tile drawn with a 3D model. No
+art yet: the models are vanilla stand-ins so each look is easy to spot. **Calm statue = big black radio, menacing
+statue = big red radio, empty pedestal = big bucket.** If a flat grey/red/dark-grey bar shows instead, the model didn't
+load and the game drew the placeholder picture; tell me which. Start a **new world** (a statue saved by 0.4.1 keeps
+its old look until it next turns). **Debug logging on.**
+
+| ID | Steps | Expected |
+|---|---|---|
+| TP1 | Load the game with the mod | No error mentioning FMGThingsInTheDark, fmg_titd or spriteModels in console.txt |
+| TP2 | Wake an Angel, wait out the 30 s, look away, look back | A big bucket (the pedestal) stands at home; the Angel is a big black radio where it stopped |
+| TP3 | Let it close within 5 tiles unseen on your floor, look back | It is a big red radio (menacing) |
+| TP4 | Watch it from each side as it turns to face you (north, east, south, west of it) | The radio turns to face you each time; nothing floats, sinks into the floor or sits off its square |
+| TP5 | Right-click the radio and the bucket: pick up, rotate, disassemble; try the destroy tool | None offered or all refused; both stay |
+| TP6 | Walk into the radio and the bucket, drive a car into one | Both block like the gravestone |
+| TP7 | Save and quit while it is out, load again | The bucket is still at home; the radio where it was. Log: no "removed a leftover Angel pedestal" |
+| TP8 | Let it grab you (or go 100+ tiles away and wait out ReturnDays) | The bucket is gone and the whole Angelic Gravestone stands at home again |
+| TP9 | Hosted game, second player watching | The second player sees the same radios and bucket in the same places and facings |
