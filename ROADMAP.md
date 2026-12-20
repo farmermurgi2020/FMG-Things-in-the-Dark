@@ -13,7 +13,7 @@ Current version: 0.2.9
 ## Planned
 - [ ] RM-8 Weeping Angel art: statue, menacing statue and empty pedestal models, tiles, zombie look (feature) – BUILD-PLAN §2; ask before any art
 - [ ] RM-11 Angel grab screen: black-and-white TV glitch and jitter, semi-transparent, with the owner's Weeping Angel GIF (content/Image) playing behind it (feature) – next session with RM-8; GIF frames become PNG textures (the game can't play a GIF); confirm where the GIF comes from before it ships
-- [ ] RM-12 Weeping Angel: logging off or restarting doesn't shake it; it returns to its pedestal only after waiting 1 in-game day (feature) – next session; owner saw it go home on log-off
+- [ ] RM-12 Weeping Angel: logging off or restarting doesn't shake it; it returns to its pedestal only after waiting 1 in-game day (feature) – next session; owner saw it go home on log-off; likely cause (log 00:36): right after loading the brain ticks before the player is in the world, sees nobody within 200 tiles and sends it home ("going home (finishing restore)" lines), so hold that check until players have loaded
 ## Ideas
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked
 ## Done

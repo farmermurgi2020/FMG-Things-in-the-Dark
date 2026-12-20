@@ -71,6 +71,15 @@
       "fail": 1,
       "open": 8,
       "summary": "WA52 again: a Tall Mirror right next to the statue didn't trap it. The new debug line fired for the dresser mirror but never for the Tall Mirror: wall mirrors are pictures attached to the wall tile. Fixed in 0.2.9. Asked: sinister chord only when the Angel moves in."
+    },
+    {
+      "at": "2026-12-20 06:30 EST",
+      "section": "Batch 1: Weeping Angel behaviour (round 9, single player)",
+      "version": "0.2.9",
+      "pass": 1,
+      "fail": 0,
+      "open": 7,
+      "summary": "WA52 passes: a wall-mounted Tall Mirror traps the Angel now. Log-off sending it home is RM-12 for the next session."
     }
   ]
 }
