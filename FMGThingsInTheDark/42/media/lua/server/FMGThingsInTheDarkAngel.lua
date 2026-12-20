@@ -218,6 +218,18 @@ local function placeZombie(zed, x, y, z, faceX, faceY)
     zed:setZ(z)
     zed:setLastX(x)
     zed:setLastY(y)
+    -- The character keeps its cached square (current / last) until it moves on; ensureOnTile only fills an empty one.
+    -- Left on the stair below, the game's stair and fall code put it back on that floor within a frame (test
+    -- 2026-12-20: every jump up ended on the ground floor under the landing). Point both at the new square.
+    local sq = square(math.floor(x), math.floor(y), math.floor(z))
+    pcall(function()
+        zed:setLastZ(z)
+        if sq then
+            zed:setCurrent(sq)
+            zed:setLast(sq)
+            zed:setMovingSquareNow()
+        end
+    end)
     zed:ensureOnTile()
     if faceX then pcall(function() zed:faceLocationF(faceX, faceY) end) end
 end
@@ -521,6 +533,7 @@ local function takeStairs(a, r, zed, target, now)
     pcall(function() zed:getPathFindBehavior2():reset() end)
     r.pathMs = now
     walkTo(zed, walkGoal(a, r, zed, target, now))
+    r.stairsCheck = { z = dest:getZ(), ms = now }
     T.dbg("Angel " .. a.id .. " took the stairs " .. (tz > zz and "up" or "down") .. " to " .. dest:getX() .. "," .. dest:getY() .. "," .. dest:getZ())
     return true
 end
@@ -790,6 +803,13 @@ local function tickOut(a, r, now, seen)
     hideZombie(zed)
 
     setSpeed(a, r, zed, d > T.cfg("SprintTiles"))
+    if r.stairsCheck and now - r.stairsCheck.ms >= 500 then
+        local zNow = math.floor(zed:getZ() + 0.05)
+        if zNow ~= r.stairsCheck.z then
+            T.log("Angel " .. a.id .. " fell back to floor " .. zNow .. " after the stairs (expected " .. r.stairsCheck.z .. ")")
+        end
+        r.stairsCheck = nil
+    end
     if takeStairs(a, r, zed, target, now) then return end
 
     if d <= A.GRAB_TILES and math.abs(target:getZ() - zed:getZ()) < 1 then

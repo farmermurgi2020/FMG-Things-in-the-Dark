@@ -26,6 +26,15 @@
       "fail": 0,
       "open": 1,
       "summary": "ZM1-ZM7 pass, landing in the drop-off zone works. Ask: a clear way to hide the zone overlay. ZM8 needs a second player."
+    },
+    {
+      "at": "2026-12-20 02:58 EST",
+      "section": "Batch 1: Weeping Angel behaviour (round 4, single player)",
+      "version": "0.2.1",
+      "pass": 7,
+      "fail": 1,
+      "open": 5,
+      "summary": "Passed WA18-WA21 (one-mirror trap, sledgehammer no longer destroys), WA42 sprint, WA43 tracking out of range, WA44 menace same floor. Failed WA32: it heads for the stairs and jumps, but ends on the ground floor under the landing every time."
     }
   ]
 }
