@@ -66,7 +66,9 @@ Round 2 (v0.1.6, after the first try on 2026-12-19): sounds fixed, the Angel wal
 | WA45 | Stand so the Angel has to get off a railed deck or porch (bench, railings between it and you), back to it | It gets off within a few seconds. Log: "passed through (around) to …" if the straight line was blocked; never a long run of "found no square" |
 | WA46 | Sprint 50+ tiles away along a street with fences, then stop | It keeps coming at a steady pace: no runs of "passed through" one tile at a time; "tracks … out of loaded range" / "back in loaded range" don't flip every second |
 | WA47 | Lead it near one building, then run upstairs in the building next door | It uses your building's stairs, not the nearest ones. Log: "heads for the stairs at …" in your building; if it ever loops, "skips the stairs at … for 60 s" after 2 tries, never dozens of "fell back to floor" |
-| WA48 | Upstairs in the room with the doorway where it stopped before, let it come to the door | If it stops, the log names the mirror: "trapped by a mirror at …: in front of it at x,y,z (sprite)"; when you leave the room: "no longer faces a mirror". Check that square for a mirror |
+| WA48 | Lead it toward a standing mirror until it stops, then walk out of the room and wait a few in-game hours | It stays frozen, turned to the mirror, even after you leave. Log: "trapped by a mirror at …: in front of it at x,y,z (sprite); held until it is moved, or 24 in-game hours" |
+| WA49 | With it trapped, pick up the mirror | It hunts again. Log: "released: the mirror at … is gone" |
+| WA50 | Trap it, then skip a full in-game day (debug time or sleep) | It breaks free and ignores that mirror after. Log: "broke free after a day facing the mirror at …" |
 | WA39 | Let it grab you a few times | No zombie stands within 2 tiles of you when you land. Log: "removed … zombie(s) within 2 tiles of the landing" (only when there were some) |
 
 - Progress (owner, 2026-12-19 and 2026-12-20, single player): WA1, WA2, WA4, WA6–WA9, WA11–WA13, WA15–WA21, WA24–WA44 pass (WA32 on 0.2.2, after failing on 0.2.0 and 0.2.1); tests that need two players are still open

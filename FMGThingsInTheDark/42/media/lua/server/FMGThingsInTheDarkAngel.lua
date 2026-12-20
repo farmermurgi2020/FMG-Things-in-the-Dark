@@ -29,6 +29,9 @@ A.CLIP_RING = 3                     -- nothing free on the line: any free square
 -- unload and the game would save it as a plain zombie (ZombiePopulationManager keeps no mod data), so it waits as a
 -- statue there.
 A.LOADED_TILES = 44
+-- Owner, 2026-12-20: once a mirror traps it, it stays trapped facing the mirror until someone takes the mirror away or a
+-- full in-game day has passed; then it ignores that mirror until it goes home.
+A.TRAP_HOURS = 24
 A.LAND_TILES = 38           -- tracking out of range lands only this close, so it doesn't flip at the edge (test 2026-12-20)
 A.GRAB_TILES = 1.2
 -- Owner, 2026-12-19: at a staircase it doesn't climb step by step; from the foot it goes straight to the landing at the
@@ -280,9 +283,13 @@ end
 
 -- The statue on square sq, turned toward its target. Menacing within CloseTiles of its target: it gets there only
 -- by moving unseen, so walking up to a statue you watch never changes it (a statue that isn't moving isn't redrawn).
-local function placeStatue(a, r, sq, target)
+local function placeStatue(a, r, sq, target, mirror)
     local facing, look = a.facing, "calm"
-    if target then
+    if mirror then
+        -- trapped: it turns to the mirror and keeps its look
+        facing = T.facingTowards(sq:getX(), sq:getY(), mirror.x, mirror.y)
+        look = a.look or "calm"
+    elseif target then
         facing = T.facingTowards(sq:getX(), sq:getY(), target:getX(), target:getY())
         -- owner, 2026-12-20: menacing only on the target's own floor
         if math.floor(target:getZ()) == sq:getZ()
@@ -337,7 +344,7 @@ function A.toZombie(a, r)
 end
 
 -- Seen (or nothing to hunt): the walker goes and the statue stands where the walker was.
-function A.toTile(a, r, target)
+function A.toTile(a, r, target, mirror)
     local zed = r.zombie
     local sq = (zed and zed:getCurrentSquare()) or statueSquare(r) or square(a.px, a.py, a.pz)
     if zed then
@@ -355,7 +362,7 @@ function A.toTile(a, r, target)
         return
     end
     setPos(a, r, sq:getX(), sq:getY(), sq:getZ())
-    if statueSquare(r) ~= sq then placeStatue(a, r, sq, target) end
+    if statueSquare(r) ~= sq or mirror then placeStatue(a, r, sq, target, mirror) end
     r.form = "tile"
     T.dbg("Angel " .. a.id .. " frozen as " .. tostring(a.look) .. " statue at " .. a.px .. "," .. a.py)
 end
@@ -650,6 +657,7 @@ function A.goHome(a, why)
     end
     a.state = "dormant"
     a.px, a.py, a.pz, a.look = nil, nil, nil, nil
+    a.trap, a.freedFrom = nil, nil
     A.run[a.id] = nil
     T.log("Angel " .. a.id .. " home asleep at " .. a.homeKey .. " (" .. tostring(why) .. ")")
 end
@@ -831,13 +839,37 @@ local function tickOut(a, r, now, seen)
     -- it looks toward its target (or, with none, the way its statue faces)
     local lookX, lookY
     if target then lookX, lookY = target:getX(), target:getY() else lookX, lookY = T.lookPoint(x, y, a.facing) end
-    local trapped, mx, my, mnear = T.isTrapped(x, y, z, lookX, lookY)
-    if trapped and not r.trapped then
-        local msq = square(mx, my, z)
-        T.dbg("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y .. ": " .. (mnear and "next to it" or "in front of it")
-            .. " at " .. mx .. "," .. my .. "," .. z .. " (" .. describe(msq) .. ")")
-    elseif r.trapped and not trapped then
-        T.dbg("Angel " .. a.id .. " no longer faces a mirror at " .. x .. "," .. y)
+    local trapped = false
+    local hours = getGameTime():getWorldAgeHours()
+    if a.trap then
+        local t = a.trap
+        local msq = square(t.x, t.y, t.z)
+        if msq ~= nil and not T.squareHasMirror(msq) then
+            a.trap = nil
+            T.log("Angel " .. a.id .. " released: the mirror at " .. t.x .. "," .. t.y .. "," .. t.z .. " is gone")
+        elseif hours - t.since >= A.TRAP_HOURS then
+            a.trap = nil
+            a.freedFrom = t.x .. "," .. t.y .. "," .. t.z
+            T.log("Angel " .. a.id .. " broke free after a day facing the mirror at " .. a.freedFrom .. " (ignores it from now on)")
+        else
+            trapped = true   -- its mirror square unloaded counts as still there
+        end
+    end
+    if not a.trap then
+        local hit, mx, my, mnear = T.isTrapped(x, y, z, lookX, lookY, a.freedFrom)
+        if hit then
+            trapped = true
+            a.trap = { x = mx, y = my, z = z, since = hours }
+            T.log("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y .. ": " .. (mnear and "next to it" or "in front of it")
+                .. " at " .. mx .. "," .. my .. "," .. z .. " (" .. describe(square(mx, my, z)) .. "); held until it is moved, or "
+                .. A.TRAP_HOURS .. " in-game hours")
+            -- turn the statue to the mirror
+            if r.form == "zombie" then
+                A.toTile(a, r, target, a.trap)
+            elseif r.form == "tile" and statueSquare(r) then
+                placeStatue(a, r, statueSquare(r), target, a.trap)
+            end
+        end
     end
     r.trapped = trapped
     if tracking and not trapped and not areaLoaded(x, y) and now - r.lastSeenMs >= A.UNSEEN_TO_MOVE_MS then
@@ -846,7 +878,7 @@ local function tickOut(a, r, now, seen)
     local frozen = seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS or target == nil or trapped
         or not areaLoaded(x, y)
     if frozen then
-        if r.form == "zombie" then A.toTile(a, r, target) end
+        if r.form == "zombie" then A.toTile(a, r, target, a.trap) end
         return
     end
     if r.form == "tile" then return A.toZombie(a, r) end

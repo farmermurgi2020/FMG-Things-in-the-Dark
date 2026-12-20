@@ -133,7 +133,7 @@ function T.isMirror(obj)
     return name ~= nil and string.find(string.lower(name), "mirror", 1, true) ~= nil
 end
 
-local function squareHasMirror(square)
+function T.squareHasMirror(square)
     if square == nil then return false end
     local objects = square:getObjects()
     for i = 0, objects:size() - 1 do
@@ -167,7 +167,8 @@ local function clearLine(cell, x, y, z, tx, ty)
 end
 
 -- (x, y, z): the Angel's square. (lookX, lookY): the point it looks toward, or nil (then only the 1-tile rule).
-function T.isTrapped(x, y, z, lookX, lookY)
+-- skipKey: "x,y,z" of a mirror to ignore (one that already held this Angel for a full day)
+function T.isTrapped(x, y, z, lookX, lookY, skipKey)
     local cell = getCell()
     if cell == nil then return false end
     local fx, fy, flen = 0, 0, 0
@@ -181,7 +182,8 @@ function T.isTrapped(x, y, z, lookX, lookY)
             local near = math.max(math.abs(dx), math.abs(dy)) <= T.MIRROR_NEAR
             local d = math.sqrt(dx * dx + dy * dy)
             local faced = flen > 0 and d > 0 and d <= r and (dx * fx + dy * fy) / (d * flen) >= T.MIRROR_COS
-            if (near or faced) and squareHasMirror(cell:getGridSquare(x + dx, y + dy, z))
+            if (near or faced) and not (skipKey and skipKey == (x + dx) .. "," .. (y + dy) .. "," .. z)
+                and T.squareHasMirror(cell:getGridSquare(x + dx, y + dy, z))
                 and clearLine(cell, x, y, z, x + dx, y + dy) then
                 return true, x + dx, y + dy, near
             end
