@@ -72,11 +72,18 @@ the effects.
 - **Who counts** (owner, 2026-12-19): only living players. Animals never count (they are a kind of player in the
   game's code). An admin counts only with invisibility, god mode and ghost mode all off. Players who don't count
   never wake it, never freeze it by looking, aren't hunted and don't keep it awake. Everyone still hears the cues.
-- **Range and no clipping** (owner, 2026-12-19): while it is out, it moves toward the closest player who counts
-  within **200 tiles**, in a straight line **through walls**. Players hear its cues grow as it gets closer. Claude:
-  where its square is loaded it is the zombie, pushed along each moment; where it isn't, it moves "on paper" (no
-  object) and appears once the square loads, so its zombie is never saved into the map. Speed 1.7 tiles a second
-  (the game's walking pace; to confirm). It changes floor only next to its target.
+- **Range and pathing** (owner, 2026-12-19): while it is out, it hunts the closest player who counts within
+  **200 tiles** with normal zombie path finding (doors, stairs). Only when it is **stuck** (blocked by a wall, a
+  closed door, no way up or down) does it pass through what blocks it. Players hear its cues grow as it gets closer.
+  Claude: stuck = less than 0.3 tiles moved in 2 s while still away from its target; it then moves 1 / 1.5 / 2 tiles
+  along the line to its target (or straight to its target's floor when right under or over it), onto a square a
+  zombie can stand on.
+- **Never activated, never there** (owner, 2026-12-19): an Angel nobody has looked at is only its gravestone.
+- **Unloaded area** (owner, 2026-12-19): if its area unloads (everyone left, a player logged off), it stays a
+  statue where it was last and moves on once a player within 200 tiles brings the area back. Claude: the game
+  loads 13 to 19 chunks of 8 tiles around each player by screen size, at least 48 tiles out, and saves an unloaded
+  zombie as a plain one (no mod data). So the Angel turns into its statue whenever no player is within 44 tiles
+  (square distance) and at every game save; it moves only inside that range.
 - **Giving up** (owner, 2026-12-19): when no player who counts is within **200 tiles** (sandbox setting), the
   Angel goes home: its zombie or statue disappears and the gravestone stands whole again. The same happens after a
   grab.

@@ -1,7 +1,7 @@
 -- FMG Things in the Dark: the Weeping Angel brain (server side; also runs in single player).
 -- States: dormant (gravestone whole) -> countdown (seen once, 30 s) -> out (separated, hunting) -> home again.
--- While out it is a statue tile when anyone sees it, and a zombie only while nobody does; it moves straight at its
--- target through walls (no clipping), on paper where its square isn't loaded.
+-- While out it is a statue tile when anyone sees it, and a zombie only while nobody does; it walks with the game's
+-- path finding and passes through a wall, door or floor only when stuck. Where its area isn't loaded it stays a statue.
 if isClient() then return end
 
 local T = FMGThingsInTheDark
@@ -14,11 +14,19 @@ local CFG = T.Angel
 A.run = {}                  -- runtime per angel id (not saved): seen, form, zombie, piece, cue counters
 A.SEEN_MS = 1200            -- a "seen" report counts this long
 A.UNSEEN_TO_MOVE_MS = 400   -- nobody sees it this long before it turns zombie and moves
--- Owner, 2026-12-19: while out, it moves toward the closest player who counts within the DeactivateTiles setting
--- (default 200), straight through walls (no clipping). Nobody within that range: it goes home, gravestone whole.
--- Where its square is loaded it moves as a zombie pushed along each tick; where it isn't, it moves "on paper" (no
--- object) and appears when the square loads. So its zombie is never saved into the map.
-A.SPEED = 1.7               -- tiles a second: the game's walking pace (Claude's choice, to confirm)
+-- Owner, 2026-12-19: while out, it hunts the closest player who counts within the DeactivateTiles setting (default
+-- 200) with normal zombie path finding (doors, stairs); only when it is stuck does it pass through the wall, door or
+-- floor in its way. Nobody within that range: it goes home, gravestone whole. Where its area isn't loaded it stays a
+-- statue where it was last, and moves on once a player is close enough to load it.
+A.REPATH_MS = 1000
+A.STUCK_MS = 2000           -- no progress this long while walking: it passes through what blocks it
+A.STUCK_MIN_TILES = 0.3     -- less than this moved in one REPATH_MS counts as no progress
+A.CLIP_TILES = { 1.0, 1.5, 2.0 }   -- tried in this order along the line to its target
+-- The game loads 13 to 19 chunks of 8 tiles around each player, by screen size (IsoChunkMap.CalcChunkWidth): at
+-- least 48 tiles out in each direction. Beyond 44 (square distance) from every player who counts, its zombie could
+-- unload and the game would save it as a plain zombie (ZombiePopulationManager keeps no mod data), so it waits as a
+-- statue there.
+A.LOADED_TILES = 44
 A.GRAB_TILES = 1.2
 A.CUE_TILES = 60
 
@@ -114,12 +122,12 @@ function A.forget(a, why)
     T.log("Angel " .. a.id .. " forgotten (" .. tostring(why) .. ")")
 end
 
--- Where the Angel is right now (whole tiles). While out: its runtime position (decimals in r.fx / r.fy / r.fz),
--- else the last saved one (a.px / a.py / a.pz), else home.
+-- Where the Angel is right now (whole tiles): its zombie while it moves, else its last spot, else home.
 function A.position(a)
     local r = A.run[a.id]
     if a.state == "out" then
-        if r and r.fx then return math.floor(r.fx), math.floor(r.fy), math.floor(r.fz) end
+        local zed = r and r.zombie
+        if zed then return math.floor(zed:getX()), math.floor(zed:getY()), math.floor(zed:getZ()) end
         if a.px then return a.px, a.py, a.pz end
     end
     return a.hx, a.hy, a.hz
@@ -174,7 +182,17 @@ local function deactivateTiles()
     return T.cfg("DeactivateTiles")
 end
 
--- Put the zombie at (x, y, z) directly, through walls: the way the game's teleportTo does it, but with decimals so
+-- Walk towards (x, y, z) with the game's path finding. Setting only the path goal leaves the zombie standing (test
+-- 2026-12-19); start the walk the way Project A-Life does: goal, bPathfind on, PathFindState (ALifeMovement.lua).
+local function walkTo(zed, x, y, z)
+    zed:setUseless(true)
+    pcall(function() zed:setTarget(nil) end)
+    zed:getPathFindBehavior2():pathToLocationF(x, y, z)
+    pcall(function() zed:setVariable("bPathfind", true) end)
+    if PathFindState ~= nil then zed:changeState(PathFindState.instance()) end
+end
+
+-- Put the zombie at (x, y, z) directly, through walls (used only when it is stuck): the way the game's teleportTo does it, but with decimals so
 -- the steps are smooth (IsoGameCharacter.teleportTo: setX/Y/Z, setLastX/Y, ensureOnTile).
 local function placeZombie(zed, x, y, z, faceX, faceY)
     zed:setUseless(true)
@@ -214,10 +232,9 @@ local function removePieces(sq, id)
 end
 
 -- Form changes ------------------------------------------------------------------------------------
--- Forms while out: "zombie" (moving, nobody sees it, square loaded), "tile" (a statue: seen, trapped or no target),
--- "away" (its square isn't loaded: no object at all; it shows up once the square loads).
+-- Forms while out: "zombie" (moving: nobody sees it, its area is loaded), "tile" (a statue), "pending" (a statue
+-- whose square isn't loaded, or not found yet after a restart: put back or picked up as soon as the square loads).
 local function setPos(a, r, x, y, z)
-    r.fx, r.fy, r.fz = x, y, z
     a.px, a.py, a.pz = math.floor(x), math.floor(y), math.floor(z)
 end
 
@@ -233,51 +250,50 @@ local function dropObjects(a, r)
     end
 end
 
-local function spawnZombie(a, r, faceX, faceY)
-    local x, y, z = math.floor(r.fx), math.floor(r.fy), math.floor(r.fz)
-    local list = addZombiesInOutfit(x, y, z, 1, nil, 100)
+local function spawnZombie(a, r)
+    local list = addZombiesInOutfit(a.px, a.py, a.pz, 1, nil, 100)
     local zed = list and list:size() > 0 and list:get(0) or nil
     if zed == nil then
-        T.log("Angel " .. a.id .. ": zombie spawn failed at " .. x .. "," .. y)
+        T.log("Angel " .. a.id .. ": zombie spawn failed at " .. a.px .. "," .. a.py)
         return false
     end
+    zed:setUseless(true)
     zed:setAvoidDamage(true)
     pcall(function() zed:setWalkType("1") end)
+    pcall(function() zed:setTarget(nil) end)
     zed:getModData().fmgTitDAngel = a.id
-    placeZombie(zed, r.fx, r.fy, r.fz, faceX, faceY)
     r.zombie = zed
     r.form = "zombie"
+    r.lastX, r.lastY = zed:getX(), zed:getY()
+    r.checkX, r.checkY, r.stuckMs = zed:getX(), zed:getY(), 0
+    r.pathMs = 0
     return true
 end
 
--- Nobody sees it: from a statue (or from nothing) to the moving zombie at its current position.
-function A.toZombie(a, r, faceX, faceY)
+-- Nobody sees it: from a statue to the moving zombie at its spot.
+function A.toZombie(a, r)
     dropObjects(a, r)
-    if spawnZombie(a, r, faceX, faceY) then
+    if spawnZombie(a, r) then
         T.dbg("Angel " .. a.id .. " moving (zombie) from " .. a.px .. "," .. a.py)
     end
 end
 
--- Its square isn't loaded: no object, it keeps moving on paper.
-function A.toAway(a, r)
-    dropObjects(a, r)
-    r.form = "away"
-    T.dbg("Angel " .. a.id .. " out of the loaded area at " .. a.px .. "," .. a.py .. "; moving on paper")
-end
-
 -- A statue where it stands. Menacing only if it got within range of its target while unseen; walking up to a
--- statue you are watching never changes it (a statue that is already standing keeps its look).
+-- statue you are watching never changes it (a standing statue keeps its look).
 function A.toTile(a, r, target)
-    local sq = square(a.px, a.py, a.pz)
+    local zed = r.zombie
+    local sq = zed and zed:getCurrentSquare() or square(a.px, a.py, a.pz)
+    if sq then setPos(a, r, sq:getX(), sq:getY(), sq:getZ()) end
+    dropObjects(a, r)
     if sq == nil then
-        if r.form ~= "away" then A.toAway(a, r) end
+        r.form = "pending"
+        T.dbg("Angel " .. a.id .. " waits at " .. tostring(a.px) .. "," .. tostring(a.py) .. " (square not loaded)")
         return
     end
-    dropObjects(a, r)
     local facing, look = a.facing, "calm"
     if target then
         facing = T.facingTowards(a.px, a.py, target:getX(), target:getY())
-        if T.dist(r.fx, r.fy, target:getX(), target:getY()) <= T.cfg("CloseTiles") then look = "menace" end
+        if T.dist(a.px, a.py, target:getX(), target:getY()) <= T.cfg("CloseTiles") then look = "menace" end
     end
     local sprite = (look == "menace" and CFG.menaceByFacing or CFG.statueByFacing)[facing]
     edit("statue", function()
@@ -287,6 +303,31 @@ function A.toTile(a, r, target)
     a.look = look
     r.form = "tile"
     T.dbg("Angel " .. a.id .. " frozen as " .. look .. " statue at " .. a.px .. "," .. a.py)
+end
+
+-- Stuck: pass through what blocks it, along the line to its target (or straight up / down to its target's floor
+-- when it stands under or over it). Lands only where a zombie can stand.
+local function clipThrough(a, r, zed, target)
+    local zx, zy, zz = zed:getX(), zed:getY(), math.floor(zed:getZ())
+    local tx, ty, tz = target:getX(), target:getY(), math.floor(target:getZ())
+    local d = T.dist(zx, zy, tx, ty)
+    local tries = {}
+    if tz ~= zz and d < 1.5 then tries[#tries + 1] = { tx, ty, tz } end
+    if d > 0 then
+        for _, step in ipairs(A.CLIP_TILES) do
+            if step < d then tries[#tries + 1] = { zx + (tx - zx) / d * step, zy + (ty - zy) / d * step, zz } end
+        end
+    end
+    for _, p in ipairs(tries) do
+        local sq = square(math.floor(p[1]), math.floor(p[2]), p[3])
+        if sq and sq:isFree(false) then
+            placeZombie(zed, math.floor(p[1]) + 0.5, math.floor(p[2]) + 0.5, p[3], tx, ty)
+            T.dbg("Angel " .. a.id .. " stuck; passed through to " .. sq:getX() .. "," .. sq:getY() .. "," .. p[3])
+            return true
+        end
+    end
+    T.dbg("Angel " .. a.id .. " stuck and found no square to pass through to")
+    return false
 end
 
 -- Countdown over and nobody looking: the figure leaves its pedestal.
@@ -348,18 +389,24 @@ function A.goHome(a, why)
     T.log("Angel " .. a.id .. " home asleep at " .. a.homeKey .. " (" .. tostring(why) .. ")")
 end
 
--- A piece loaded from the save (restart or chunk reload). Keep it only if a live Angel owns it.
+-- A piece loaded from the save (restart or chunk reload). An Angel that is out keeps the statue at its last spot
+-- (owner, 2026-12-19: it stays a statue where it was until a player comes back); anything else is a leftover.
 function A.onPieceLoad(obj)
+    local sq = obj:getSquare()
+    if sq == nil then return end
     local id = obj:getModData().fmgTitDAngel
     local a = id and S.getData().angels[id] or nil
-    local r = a and A.run[a.id] or nil
-    if r and r.form == "tile" and r.piece == nil and a.px == obj:getSquare():getX() and a.py == obj:getSquare():getY() then
-        r.piece = obj
-        return
+    if a and a.state == "out" and a.px == sq:getX() and a.py == sq:getY() and a.pz == sq:getZ() then
+        local r = runOf(a)
+        if r.piece == obj then return end
+        if r.piece == nil and r.form ~= "zombie" then
+            r.piece, r.form = obj, "tile"
+            T.dbg("Angel " .. a.id .. " statue loaded at " .. sq:getX() .. "," .. sq:getY())
+            return
+        end
     end
-    if r and r.piece == obj then return end
     edit("leftover statue", function() removeObject(obj) end)
-    T.log("removed a leftover Angel piece at " .. obj:getSquare():getX() .. "," .. obj:getSquare():getY())
+    T.log("removed a leftover Angel piece at " .. sq:getX() .. "," .. sq:getY())
 end
 
 -- Brain tick -----------------------------------------------------------------------------------------
@@ -383,20 +430,21 @@ local function tickDormant(a, r, now, seen)
     A.separate(a, r)
 end
 
-local function tickOut(a, r, now, seen)
-    local dt = math.min(1000, now - (r.tickMs or now)) / 1000
-    r.tickMs = now
-    if r.fx == nil then
-        -- fresh runtime (separation, or after a restart): start at the saved spot as "away"; the statue is put back
-        -- as soon as its square is loaded (a statue saved there is removed and placed again)
-        setPos(a, r, (a.px or a.hx) + 0.5, (a.py or a.hy) + 0.5, a.pz or a.hz)
-        r.form = r.form or "away"
+-- Is some player who counts close enough that the Angel's area stays loaded? (square distance, as the game loads)
+local function areaLoaded(x, y)
+    for _, p in ipairs(T.hunters()) do
+        if math.max(math.abs(p:getX() - x), math.abs(p:getY() - y)) <= A.LOADED_TILES then return true end
     end
+    return false
+end
+
+local function tickOut(a, r, now, seen)
+    if r.form == nil then r.form = "pending" end   -- fresh runtime (after a restart): its statue is picked up on load
     local x, y, z = A.position(a)
-    if not anyoneNear(r.fx, r.fy, deactivateTiles()) then
+    if not anyoneNear(x, y, deactivateTiles()) then
         return A.goHome(a, "nobody within " .. deactivateTiles() .. " tiles")
     end
-    local target, d = closestPlayer(r.fx, r.fy)
+    local target, d = closestPlayer(x, y)
 
     -- SINISTER CHORD every time it comes within range (re-armed once it is farther again).
     if target then
@@ -411,57 +459,77 @@ local function tickOut(a, r, now, seen)
         end
     end
 
-    -- a zombie unloaded with its chunk: carry on on paper
-    if r.form == "zombie" and (r.zombie == nil or not r.zombie:isExistInTheWorld()) then
-        T.dbg("Angel " .. a.id .. ": its zombie left the loaded area")
-        A.toAway(a, r)
-    end
-
-    -- Seen, just seen, trapped or nobody to hunt: hold still as a statue (placed as soon as its square is loaded).
-    local frozen = seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS or target == nil or T.isTrapped(x, y, z)
-    if frozen then
-        if r.form ~= "tile" then A.toTile(a, r, target) end
+    -- a statue whose square wasn't loaded: pick up the saved one, or put it back, once the square is there
+    if r.form == "pending" then
+        local sq = square(x, y, z)
+        if sq == nil then return end
+        local saved = findObject(sq, function(o) return T.isPiece(o) and o:getModData().fmgTitDAngel == a.id end)
+        if saved then
+            r.piece, r.form = saved, "tile"
+            T.dbg("Angel " .. a.id .. " statue found at " .. x .. "," .. y)
+        else
+            A.toTile(a, r, nil)
+        end
         return
     end
 
-    -- Move straight toward the target at walking pace, through walls.
-    local tx, ty, tz = target:getX(), target:getY(), target:getZ()
-    local step = math.min(A.SPEED * dt, d)
-    local nx, ny = r.fx, r.fy
-    if d > 0 then
-        nx = r.fx + (tx - r.fx) / d * step
-        ny = r.fy + (ty - r.fy) / d * step
+    -- its zombie should never unload (it turns to a statue first), but if it did: wait there as a statue
+    if r.form == "zombie" and (r.zombie == nil or not r.zombie:isExistInTheWorld()) then
+        T.log("Angel " .. a.id .. ": its zombie left the world at " .. tostring(a.px) .. "," .. tostring(a.py) .. "; waits there as a statue")
+        removeZombie(r.zombie)
+        r.zombie, r.form = nil, "pending"
+        return
     end
-    local nz = r.fz
-    if math.floor(tz) ~= math.floor(nz) and T.dist(nx, ny, tx, ty) < 2 then nz = math.floor(tz) end   -- changes floor next to its target
-    setPos(a, r, nx, ny, nz)
-    r.moved = r.moved + step
+
+    -- Hold still as a statue: seen or just seen, trapped, nobody to hunt, or its area could unload.
+    local frozen = seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS or target == nil or T.isTrapped(x, y, z)
+        or not areaLoaded(x, y)
+    if frozen then
+        if r.form == "zombie" then A.toTile(a, r, target) end
+        return
+    end
+    if r.form == "tile" then return A.toZombie(a, r) end
+
+    -- zombie form: walk with the game's path finding
+    local zed = r.zombie
+    local zx, zy = zed:getX(), zed:getY()
+    r.moved = r.moved + T.dist(zx, zy, r.lastX or zx, r.lastY or zy)
+    r.lastX, r.lastY = zx, zy
     local every = T.cfg("StepTiles")
     if r.moved >= every then
         r.moved = r.moved - every
         local list = CFG.cues.step
-        A.cue(list[ZombRand(#list) + 1], a.px, a.py, a.pz)
+        A.cue(list[ZombRand(#list) + 1], math.floor(zx), math.floor(zy), math.floor(zed:getZ()))
     end
+    setPos(a, r, zx, zy, zed:getZ())
 
-    if square(a.px, a.py, a.pz) == nil then
-        if r.form ~= "away" then A.toAway(a, r) end
-    elseif r.form == "zombie" then
-        placeZombie(r.zombie, nx, ny, nz, tx, ty)
-    else
-        A.toZombie(a, r, tx, ty)
-    end
-
-    local left = T.dist(nx, ny, tx, ty)
-    if left <= A.GRAB_TILES and math.abs(tz - nz) < 1 then
+    if d <= A.GRAB_TILES and math.abs(target:getZ() - zed:getZ()) < 1 then
         T.log("Angel " .. a.id .. " caught " .. T.playerKey(target))
         A.goHome(a, "caught a player")
         if S.Grab then S.Grab.start(target, a) end
         return
     end
-    if T.cfg("DebugLog") and now - (r.logMs or 0) >= 2000 then
-        r.logMs = now
-        T.dbg("Angel " .. a.id .. " " .. r.form .. " at " .. a.px .. "," .. a.py .. ", " .. string.format("%.1f", left)
-            .. " tiles from " .. T.playerKey(target))
+
+    if now - (r.pathMs or 0) >= A.REPATH_MS then
+        local elapsed = r.pathMs > 0 and now - r.pathMs or 0
+        r.pathMs = now
+        -- stuck: hardly moved since the last check while still away from its target
+        local away = d > A.GRAB_TILES + 0.5 or math.floor(target:getZ()) ~= math.floor(zed:getZ())
+        if T.dist(zx, zy, r.checkX or zx, r.checkY or zy) < A.STUCK_MIN_TILES and away then
+            r.stuckMs = (r.stuckMs or 0) + elapsed
+        else
+            r.stuckMs = 0
+        end
+        if r.stuckMs >= A.STUCK_MS then
+            r.stuckMs = 0
+            clipThrough(a, r, zed, target)
+        end
+        r.checkX, r.checkY = zed:getX(), zed:getY()
+        walkTo(zed, target:getX(), target:getY(), target:getZ())
+        if T.cfg("DebugLog") then
+            T.dbg("Angel " .. a.id .. " walks to " .. T.playerKey(target) .. " (" .. string.format("%.1f", d) .. " tiles, state "
+                .. tostring(zed:getCurrentState()) .. ")")
+        end
     end
 end
 
@@ -501,7 +569,7 @@ end
 
 -- Map hooks: gravestones found as the map loads, placed or picked up by players --------------------
 local function onGraveLoaded(obj)
-    if T.isPiece(obj) then return A.onPieceLoad(obj) end
+    if T.isPiece(obj) then return S.whenReady(function() A.onPieceLoad(obj) end) end
     local sq = obj:getSquare()
     if sq == nil then return end
     local facing = CFG.facingOfGrave[T.spriteName(obj)]
@@ -534,4 +602,17 @@ Events.OnObjectAboutToBeRemoved.Add(function(obj)
     if sq == nil then return end
     local a = A.byKey(homeKey(sq:getX(), sq:getY(), sq:getZ()))
     if a and a.state == "dormant" then A.forget(a, "gravestone picked up") end
+end)
+
+-- Before the game saves (quitting single player, a server save): a moving Angel becomes a statue where it stands,
+-- so the save holds the statue, never its zombie (the game would keep the zombie as a plain one).
+Events.OnSave.Add(function()
+    if S.data == nil then return end
+    for _, a in pairs(S.getData().angels) do
+        local r = A.run[a.id]
+        if a.state == "out" and r and r.form == "zombie" then
+            local ok, err = pcall(A.toTile, a, r, nil)
+            if not ok then T.log("Angel " .. a.id .. ": statue before save failed: " .. tostring(err)) end
+        end
+    end
 end)

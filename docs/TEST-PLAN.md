@@ -39,15 +39,17 @@
 | WA22 | While it is out, restart the hosted game, come back | Gravestone whole at home; no leftover statue or useless zombie near where it was |
 | WA23 | Check both consoles | No errors that mention the mod |
 
-Round 2 (v0.1.2, after the first try on 2026-12-19): sounds fixed, the Angel moves through walls, new rules. Single player is fine for WA24-WA31; **Debug logging must be on**.
+Round 2 (v0.1.3, after the first try on 2026-12-19): sounds fixed, the Angel walks (passes through only when stuck), new rules. Single player is fine for WA24-WA33; **Debug logging must be on**.
 
 | ID | Steps | Expected |
 |---|---|---|
 | WA24 | Look at a sleeping gravestone for the first time | SCREAM is heard. No "failed to load sound" line in the console |
-| WA25 | After the countdown, look away from the Angel for a few seconds, then look back | It has come closer in a straight line, a statue again. Log: "zombie at … tiles from …" every 2 s while it moves |
+| WA25 | After the countdown, look away from the Angel for a few seconds, then look back | It has come closer along a normal zombie route (around walls, through open doors), a statue again. Log: "walks to … state …PathFindState" |
 | WA26 | Keep looking away and back while walking off | It keeps following at walking pace; LOST SOUL or DUEL every 5 tiles it moves; SINISTER CHORD when it gets within 5 tiles |
-| WA27 | Go inside a building and close the doors, then run 60+ tiles away (not 200) | It walks straight through walls after you and keeps coming even after it leaves your loaded area; its cues get louder as it gets close; it appears as a statue once it is near and seen |
+| WA27 | Go into a building and close every door behind you; stand still with your back to it | It comes to the closed door, stops, and about 2 s later is inside (passed through the door or wall). Log: "stuck; passed through to …" |
 | WA28 | As admin, invisible on (god mode and ghost mode off), look at a sleeping gravestone | Nothing happens (no SCREAM). Invisible off: it wakes |
 | WA29 | As admin, god mode on (invisible off), look at a gravestone; then, with an Angel out, stand nearest to it in god mode | Doesn't wake; an Angel that is out ignores you (hunts the other player, or waits) |
 | WA30 | Let it catch you | Its zombie disappears and the whole gravestone stands at home again right away. Log: "home asleep … (caught a player)" |
 | WA31 | Optional: a farm animal near a sleeping gravestone, no player looking | Nothing wakes |
+| WA32 | Go upstairs in a building whose stairs it can reach | It follows up the stairs (no clipping). Then stand on a floor it can't reach (no stairs): after about 2 s under you it comes up |
+| WA33 | With an Angel out, run 60+ tiles away (or quit to the menu and load again), then come back | It stands as a statue where it was when you left; once you are near and look away, it moves on. No extra plain zombie where it stood |
