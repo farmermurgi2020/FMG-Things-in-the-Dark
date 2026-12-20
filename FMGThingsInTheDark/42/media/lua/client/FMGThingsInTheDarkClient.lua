@@ -41,17 +41,69 @@ function C.playCue(args)
     getSoundManager():PlayWorldSound(args.s, sq, 0, 60, 1.0, false)
 end
 
+-- Owner, 2026-12-19: you see the Angel only when you face it. The game also marks squares close behind a player as
+-- visible (and Keen Hearing widens that), so a square counts only if it's also within 90 degrees of where the player
+-- looks (body, twist and head: getLookDirection). The game's own view cone is 144 degrees in good light.
+local function facing(player, x, y)
+    local dx, dy = x + 0.5 - player:getX(), y + 0.5 - player:getY()
+    if dx * dx + dy * dy < 0.5 then return true end
+    local ok, lx, ly = pcall(function() return player:getLookDirectionX(), player:getLookDirectionY() end)
+    if not ok or lx == nil then return true end
+    return dx * lx + dy * ly >= 0
+end
+
+-- The walker zombie is invisible and silent on every game: find this game's copy by its online id (single player:
+-- the server's own object), then keep it hidden and its voice and steps stopped.
+C.walkers = {}          -- angel id -> zombie
+local function findWalker(cell, id, e)
+    if not isClient() then
+        local S = T.Server
+        local r = S and S.Angel and S.Angel.run[id]
+        return r and r.zombie or nil
+    end
+    if e.zid == nil or e.zid < 0 then return nil end
+    local list = cell:getZombieList()
+    for i = 0, list:size() - 1 do
+        local z = list:get(i)
+        if z:getOnlineID() == e.zid then return z end
+    end
+    return nil
+end
+
+local function updateWalkers(cell)
+    local keep = {}
+    for id, e in pairs(C.angels) do
+        if e.zid ~= nil or not isClient() then
+            local z = C.walkers[id]
+            if z == nil or not z:isExistInTheWorld() or (isClient() and z:getOnlineID() ~= e.zid) then
+                z = findWalker(cell, id, e)
+            end
+            keep[id] = z
+        end
+    end
+    C.walkers = keep
+end
+
+local function hideWalkers()
+    for _, z in pairs(C.walkers) do
+        z:setDoRender(false)
+        local em = z:getEmitter()
+        if em then em:stopAll() end
+    end
+end
+
 local function scan()
     local player = getSpecificPlayer(0)
     if player == nil or player:isDead() then return end
     local pnum = player:getPlayerNum()
     local cell = getCell()
     if cell == nil then return end
+    updateWalkers(cell)
     local seen = {}
     local counts = T.counts(player)   -- invisible / god mode / ghost mode: report seeing nothing
     for id, e in pairs(counts and C.angels or {}) do
         local sq = cell:getGridSquare(e.x, e.y, e.z)
-        if sq ~= nil and sq:isCanSee(pnum) then seen[#seen + 1] = id end
+        if sq ~= nil and sq:isCanSee(pnum) and facing(player, e.x, e.y) then seen[#seen + 1] = id end
     end
     table.sort(seen)
     local sig = table.concat(seen, ",")
@@ -63,6 +115,7 @@ local function scan()
 end
 
 Events.OnTick.Add(function()
+    pcall(hideWalkers)
     local now = T.now()
     if now - lastScan < C.SCAN_MS then return end
     lastScan = now

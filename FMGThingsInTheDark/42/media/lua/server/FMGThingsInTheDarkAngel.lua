@@ -1,7 +1,7 @@
 -- FMG Things in the Dark: the Weeping Angel brain (server side; also runs in single player).
 -- States: dormant (gravestone whole) -> countdown (seen once, 30 s) -> out (separated, hunting) -> home again.
--- While out it is a statue tile when anyone sees it, and a zombie only while nobody does; it walks with the game's
--- path finding and passes through a wall, door or floor only when stuck. Where its area isn't loaded it stays a statue.
+-- While out players only ever see a statue tile; while nobody sees it an invisible, silent zombie walks for it and the
+-- statue creeps one square behind. It walks with the game's path finding and passes through a wall, door or floor only when stuck. Where its area isn't loaded it stays a statue.
 if isClient() then return end
 
 local T = FMGThingsInTheDark
@@ -232,22 +232,38 @@ local function removePieces(sq, id)
 end
 
 -- Form changes ------------------------------------------------------------------------------------
--- Forms while out: "zombie" (moving: nobody sees it, its area is loaded), "tile" (a statue), "pending" (a statue
--- whose square isn't loaded, or not found yet after a restart: put back or picked up as soon as the square loads).
+-- Owner, 2026-12-19: players only ever see the statue. While it moves, an invisible, silent zombie walks the path
+-- (setDoRender(false): both renderers skip it; every game hides its own copy, see the client) and the statue tile
+-- follows it square by square, so a player who glances back sees the statue a little closer each time.
+-- Forms while out: "zombie" (moving), "tile" (standing still), "pending" (its square isn't loaded, or its saved
+-- statue isn't found yet after a restart: put back or picked up as soon as the square loads).
 local function setPos(a, r, x, y, z)
     a.px, a.py, a.pz = math.floor(x), math.floor(y), math.floor(z)
 end
 
-local function dropObjects(a, r)
-    if r.zombie then
-        removeZombie(r.zombie)
-        r.zombie = nil
+local function hideZombie(zed)
+    zed:setDoRender(false)
+    pcall(function() zed:getEmitter():stopAll() end)
+end
+
+-- The statue on square sq, turned toward its target. Menacing within CloseTiles of its target: it gets there only
+-- by moving unseen, so walking up to a statue you watch never changes it (a statue that isn't moving isn't redrawn).
+local function placeStatue(a, r, sq, target)
+    local facing, look = a.facing, "calm"
+    if target then
+        facing = T.facingTowards(sq:getX(), sq:getY(), target:getX(), target:getY())
+        if T.dist(sq:getX(), sq:getY(), target:getX(), target:getY()) <= T.cfg("CloseTiles") then look = "menace" end
     end
-    if r.piece then
-        local piece = r.piece
-        edit("remove statue", function() removeObject(piece) end)
-        r.piece = nil
-    end
+    local sprite = (look == "menace" and CFG.menaceByFacing or CFG.statueByFacing)[facing]
+    local old = r.piece
+    if old and old:getSquare() == sq and T.spriteName(old) == sprite then return end
+    edit("statue", function()
+        if old then removeObject(old) end
+        removePieces(sq, a.id)
+        r.piece = addTile(sq, sprite, a.id)
+    end)
+    if a.look ~= look then T.dbg("Angel " .. a.id .. " now " .. look .. " at " .. sq:getX() .. "," .. sq:getY()) end
+    a.look = look
 end
 
 local function spawnZombie(a, r)
@@ -257,6 +273,7 @@ local function spawnZombie(a, r)
         T.log("Angel " .. a.id .. ": zombie spawn failed at " .. a.px .. "," .. a.py)
         return false
     end
+    hideZombie(zed)
     zed:setUseless(true)
     zed:setAvoidDamage(true)
     pcall(function() zed:setWalkType("1") end)
@@ -267,42 +284,48 @@ local function spawnZombie(a, r)
     r.lastX, r.lastY = zed:getX(), zed:getY()
     r.checkX, r.checkY, r.stuckMs = zed:getX(), zed:getY(), 0
     r.pathMs = 0
+    r.zsq = zed:getCurrentSquare()
     return true
 end
 
--- Nobody sees it: from a statue to the moving zombie at its spot.
+-- Where the statue stands (players look for this square), or nil.
+local function statueSquare(r)
+    local piece = r.piece
+    return piece and piece:getSquare() or nil
+end
+
+-- Nobody sees it: the invisible walker starts at its spot; the statue stays there and then trails one square behind
+-- the walker (tickOut), so it never stands on the square the walker paths from.
 function A.toZombie(a, r)
-    dropObjects(a, r)
+    if r.zombie then removeZombie(r.zombie) r.zombie = nil end
     if spawnZombie(a, r) then
-        T.dbg("Angel " .. a.id .. " moving (zombie) from " .. a.px .. "," .. a.py)
+        T.dbg("Angel " .. a.id .. " moving from " .. a.px .. "," .. a.py)
     end
 end
 
--- A statue where it stands. Menacing only if it got within range of its target while unseen; walking up to a
--- statue you are watching never changes it (a standing statue keeps its look).
+-- Seen (or nothing to hunt): the walker goes and the statue stays where it stands, so it never jumps while someone
+-- looks at it. With no statue out yet, one goes up on the walker's square.
 function A.toTile(a, r, target)
     local zed = r.zombie
-    local sq = zed and zed:getCurrentSquare() or square(a.px, a.py, a.pz)
-    if sq then setPos(a, r, sq:getX(), sq:getY(), sq:getZ()) end
-    dropObjects(a, r)
+    local sq = statueSquare(r) or (zed and zed:getCurrentSquare()) or square(a.px, a.py, a.pz)
+    if zed then
+        removeZombie(zed)
+        r.zombie = nil
+    end
     if sq == nil then
+        if r.piece then
+            local piece = r.piece
+            edit("remove statue", function() removeObject(piece) end)
+            r.piece = nil
+        end
         r.form = "pending"
         T.dbg("Angel " .. a.id .. " waits at " .. tostring(a.px) .. "," .. tostring(a.py) .. " (square not loaded)")
         return
     end
-    local facing, look = a.facing, "calm"
-    if target then
-        facing = T.facingTowards(a.px, a.py, target:getX(), target:getY())
-        if T.dist(a.px, a.py, target:getX(), target:getY()) <= T.cfg("CloseTiles") then look = "menace" end
-    end
-    local sprite = (look == "menace" and CFG.menaceByFacing or CFG.statueByFacing)[facing]
-    edit("statue", function()
-        removePieces(sq, a.id)
-        r.piece = addTile(sq, sprite, a.id)
-    end)
-    a.look = look
+    setPos(a, r, sq:getX(), sq:getY(), sq:getZ())
+    if statueSquare(r) ~= sq then placeStatue(a, r, sq, target) end
     r.form = "tile"
-    T.dbg("Angel " .. a.id .. " frozen as " .. look .. " statue at " .. a.px .. "," .. a.py)
+    T.dbg("Angel " .. a.id .. " frozen as " .. tostring(a.look) .. " statue at " .. a.px .. "," .. a.py)
 end
 
 -- Stuck: pass through what blocks it, along the line to its target (or straight up / down to its target's floor
@@ -347,6 +370,7 @@ function A.separate(a, r)
     a.state = "out"
     setPos(a, r, a.hx + 0.5, a.hy + 0.5, a.hz)
     r.moved, r.chordArmed, r.tickMs = 0, true, nil
+    if hs then placeStatue(a, r, hs, nil) end   -- the statue stands at home until the walker leaves the square
     T.log("Angel " .. a.id .. " separated from its pedestal at " .. a.homeKey)
     A.toZombie(a, r)
 end
@@ -502,6 +526,14 @@ local function tickOut(a, r, now, seen)
         A.cue(list[ZombRand(#list) + 1], math.floor(zx), math.floor(zy), math.floor(zed:getZ()))
     end
     setPos(a, r, zx, zy, zed:getZ())
+    hideZombie(zed)
+    -- the statue creeps after the walker: each time the walker enters a new square, the statue moves onto the one it
+    -- left (calm, or menacing within CloseTiles of its target)
+    local cur = zed:getCurrentSquare()
+    if cur and cur ~= r.zsq then
+        if r.zsq then placeStatue(a, r, r.zsq, target) end
+        r.zsq = cur
+    end
 
     if d <= A.GRAB_TILES and math.abs(target:getZ() - zed:getZ()) < 1 then
         T.log("Angel " .. a.id .. " caught " .. T.playerKey(target))
@@ -552,15 +584,25 @@ function A.tick(now)
     end
 end
 
--- Positions for each player's vision check: angels within 60 tiles.
+-- Positions for each player's vision check: angels within 60 tiles. x, y, z is the statue players look for (the
+-- walker is invisible); zid is the walker's online id, so each game can hide and silence its copy.
 function A.positionsFor(player)
     local list = {}
     local px, py = player:getX(), player:getY()
     for _, a in pairs(S.getData().angels) do
         if a.state == "dormant" or a.state == "out" then
+            local r = A.run[a.id]
             local x, y, z = A.position(a)
+            local sq = r and statueSquare(r)
+            if sq then x, y, z = sq:getX(), sq:getY(), sq:getZ() end
             if T.dist(px, py, x, y) <= A.CUE_TILES then
-                list[#list + 1] = { id = a.id, x = x, y = y, z = z }
+                local e = { id = a.id, x = x, y = y, z = z }
+                local zed = r and r.zombie
+                if zed then
+                    e.zid = zed:getOnlineID()
+                    e.zx, e.zy = zed:getX(), zed:getY()
+                end
+                list[#list + 1] = e
             end
         end
     end

@@ -65,6 +65,12 @@ the effects.
   then within 5 tiles of its target, calm otherwise. Walking up to a statue you watch never changes it.
 - **Frozen while seen**: if any player can see its square, it doesn't move (it holds its pose). When
   no one sees it, it moves toward its target.
+- **Seen only when faced** (owner, 2026-12-19): even with Keen Hearing a player can't see it come up behind them.
+  Claude: a square counts as seen only if the game shows it to the player and it lies within 90 degrees of where
+  the player looks (the game's own view cone is 144 degrees and also marks squares close behind a player).
+- **Only a statue** (owner, 2026-12-19): players never see a zombie. While it moves, an invisible, silent zombie
+  walks the path for it and the statue creeps after it, one square behind, so each glance shows the statue a
+  little closer. Seen, the walker goes and the statue stays where it was seen.
 - Every **5 tiles** it moves: the **LOST SOUL** or **DUEL** cue (picked at random).
 - When it gets **within 5 tiles** of its target: the **SINISTER CHORD** cue, every time it closes in
   (it plays again after the Angel has been farther than 5 tiles and comes back).

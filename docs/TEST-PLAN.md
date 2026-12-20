@@ -39,7 +39,7 @@
 | WA22 | While it is out, restart the hosted game, come back | Gravestone whole at home; no leftover statue or useless zombie near where it was |
 | WA23 | Check both consoles | No errors that mention the mod |
 
-Round 2 (v0.1.3, after the first try on 2026-12-19): sounds fixed, the Angel walks (passes through only when stuck), new rules. Single player is fine for WA24-WA33; **Debug logging must be on**.
+Round 2 (v0.1.4, after the first try on 2026-12-19): sounds fixed, the Angel walks (passes through only when stuck), new rules; v0.1.4: you see it only when you face it, and you only ever see a statue (an invisible, silent zombie walks for it). Single player is fine for WA24-WA33; **Debug logging must be on**.
 
 | ID | Steps | Expected |
 |---|---|---|
@@ -53,3 +53,7 @@ Round 2 (v0.1.3, after the first try on 2026-12-19): sounds fixed, the Angel wal
 | WA31 | Optional: a farm animal near a sleeping gravestone, no player looking | Nothing wakes |
 | WA32 | Go upstairs in a building whose stairs it can reach | It follows up the stairs (no clipping). Then stand on a floor it can't reach (no stairs): after about 2 s under you it comes up |
 | WA33 | With an Angel out, run 60+ tiles away (or quit to the menu and load again), then come back | It stands as a statue where it was when you left; once you are near and look away, it moves on. No extra plain zombie where it stood |
+| WA34 | With an Angel out, stand still with your back to it (Keen Hearing helps if you have it) | It keeps coming right up behind you and grabs you. It freezes only when you turn to face it |
+| WA35 | Turn around fast, several times, while it closes in | You only ever see the statue, a square or so closer each time; never a zombie, even for a moment. No zombie groans or footsteps from it |
+| WA36 | Watch the spot it just left while it moves along a wall you can see past (e.g. glance from the side) | The statue steps square by square (it jumps one tile at a time); it turns menacing once within 5 tiles of you |
+| WA37 | Separate an Angel and look back at home right after | The statue is still on the home square or one square away from it; the gravestone is gone |
