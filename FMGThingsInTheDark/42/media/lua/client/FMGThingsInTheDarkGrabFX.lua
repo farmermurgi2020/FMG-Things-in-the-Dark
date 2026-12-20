@@ -1,5 +1,5 @@
 -- FMG Things in the Dark: what the caught player sees and hears.
--- Glitch (0.8 s) -> full static (at least 5 s, until the landing is good) -> prone at the new spot, sounds
+-- Glitch (0.8 s) -> the Angel GIF on a bad black-and-white TV under see-through static (at least 5 s, until the landing is good) -> prone at the new spot, sounds
 -- fade out. Electronic glitch 1-4 and jumpscare roar 1-4 loop in random order meanwhile. Then zombies
 -- ignore the player while they stand still, and for 5 s after they start moving.
 if isServer() then return end
@@ -31,9 +31,91 @@ end
 
 local GLITCH_COLOURS = { { 1, 0, 0.2 }, { 0, 1, 1 }, { 1, 1, 1 }, { 0, 0, 0 }, { 0.3, 0.3, 1 } }
 
+-- RM-11 (owner, 2026-12-20): the owner's Weeping Angel GIF plays behind the static like a black-and-white TV with a
+-- bad signal: rows jump sideways, tears, vertical slips, scanlines, see-through static on top. The game can't play a
+-- GIF, so its 17 frames ship as greyscale PNGs (media/textures/FMGTitD/angel_00..16.png, 500x300). The GIF holds 4
+-- poses 10 s each with short flicker frames between; the static lasts about 5 s, so each pose is held POSE_MS and the
+-- GIF's own flicker frames lead to the next: weeping -> arms out -> face close -> scream (lands as the screen ends).
+G.TEX_W, G.TEX_H = 500, 300
+G.POSE_MS = 1100
+G.FLICK_MS = 60
+G.ANGEL_ALPHA = 0.85
+local SEQ, SEQ_MS = {}, 0
+local function seq(f, flick)
+    local ms = flick and G.FLICK_MS or G.POSE_MS
+    SEQ[#SEQ + 1] = { f = f, ms = ms, flick = flick }
+    SEQ_MS = SEQ_MS + ms
+end
+seq(0)
+for f = 1, 4 do seq(f, true) end
+seq(5)
+for f = 6, 9 do seq(f, true) end
+seq(10)
+for f = 11, 13 do seq(f, true) end
+seq(14)
+for f = 15, 16 do seq(f, true) end   -- flicker back to the first pose if the static runs long (landing not ready)
+
+local function frameAt(ms)
+    ms = math.max(0, ms) % SEQ_MS
+    for _, e in ipairs(SEQ) do
+        if ms < e.ms then return e end
+        ms = ms - e.ms
+    end
+    return SEQ[1]
+end
+
+G.tex = {}
+local function angelTex(f)
+    local tex = G.tex[f]
+    if tex == nil then
+        tex = getTexture(string.format("media/textures/FMGTitD/angel_%02d.png", f)) or false
+        G.tex[f] = tex
+        if not tex then T.log("grab screen: Angel frame " .. f .. " is missing (media/textures/FMGTitD)") end
+    end
+    return tex or nil
+end
+
+-- Tears (a band of rows shoved sideways) and vertical slips come and go on their own timers.
+local function updateSignal(now)
+    if G.tear and now >= G.tear.untilMs then G.tear = nil end
+    if now >= (G.nextTear or 0) then
+        local y0 = ZombRand(G.TEX_H - 20)
+        G.tear = { y0 = y0, y1 = y0 + ZombRand(10, 80), dx = (ZombRand(2) == 0 and -1 or 1) * ZombRand(15, 90),
+            untilMs = now + ZombRand(60, 180) }
+        G.nextTear = now + ZombRand(250, 900)
+    end
+    if G.slip and now >= G.slip.untilMs then G.slip = nil end
+    if now >= (G.nextSlip or 0) then
+        G.slip = { dy = (ZombRand(2) == 0 and -1 or 1) * ZombRand(20, 70), untilMs = now + ZombRand(80, 150) }
+        G.nextSlip = now + ZombRand(1500, 3000)
+    end
+end
+
+-- One frame, scaled to cover the screen, drawn in strips of rows that each jitter sideways.
+local function drawAngel(self, w, h, e, alpha)
+    local tex = angelTex(e.f)
+    if tex == nil then return end
+    local tw, th = G.TEX_W, G.TEX_H
+    local s = math.max(w / tw, h / th)
+    local dw, dh = tw * s, th * s
+    local ox, oy = (w - dw) / 2, (h - dh) / 2
+    if G.slip then oy = oy + G.slip.dy end
+    local bright = ZombRandFloat(0.8, 1.0)
+    local strip = 6
+    for sy = 0, th - 1, strip do
+        local sh = math.min(strip, th - sy)
+        local dx = (ZombRand(5) - 2) * s * 0.5
+        if G.tear and sy >= G.tear.y0 and sy < G.tear.y1 then dx = dx + G.tear.dx end
+        if e.flick and ZombRand(4) == 0 then dx = dx + ZombRand(121) - 60 end
+        self:drawSubTexture(tex, 0, sy, tw, sh, ox + dx, oy + sy * s, dw, sh * s, alpha, bright, bright, bright)
+    end
+end
+
 function Overlay:render()
     local w, h = self.width, self.height
-    local t = T.now() - (G.t0 or 0)
+    local now = T.now()
+    local t = now - (G.t0 or 0)
+    updateSignal(now)
     if G.phase == "glitch" then
         local k = math.min(1, t / G.GLITCH_MS)
         for _ = 1, math.floor(8 + 50 * k) do
@@ -43,21 +125,30 @@ function Overlay:render()
             local x = ZombRand(-math.floor(w * 0.2), math.floor(w * 0.2))
             self:drawRect(x, y, w, bh, 0.25 + 0.6 * k, c[1], c[2], c[3])
         end
-        if k > 0.5 then self:drawRect(0, 0, w, h, (k - 0.5) * 1.6, 0.06, 0.06, 0.06) end
+        if k > 0.5 then
+            self:drawRect(0, 0, w, h, (k - 0.5) * 1.6, 0.06, 0.06, 0.06)
+            -- the first pose fades up through the glitch
+            drawAngel(self, w, h, { f = 0, flick = true }, (k - 0.5) * 1.2)
+        end
     elseif G.phase == "static" then
-        self:drawRect(0, 0, w, h, 1, 0.07, 0.07, 0.07)
+        self:drawRect(0, 0, w, h, 1, 0, 0, 0)
+        local e = frameAt(t - G.GLITCH_MS)
+        drawAngel(self, w, h, e, G.ANGEL_ALPHA)
+        -- see-through static and scanlines over the picture
         local row = 4
         for y = 0, h, row do
             local g = ZombRandFloat(0.08, 0.55)
-            self:drawRect(0, y, w, row, 1, g, g, g)
+            self:drawRect(0, y, w, row, 0.3, g, g, g)
+            self:drawRect(0, y, w, 1, 0.35, 0, 0, 0)
             for _ = 1, 2 do
                 local b = ZombRandFloat(0.5, 1.0)
-                self:drawRect(ZombRand(w), y, ZombRand(20, 260), row, 1, b, b, b)
+                self:drawRect(ZombRand(w), y, ZombRand(20, 260), row, 0.5, b, b, b)
             end
         end
-        -- a slow rolling band, like a badly tuned set
+        -- a slow rolling band, like a badly tuned set; a faint flash on the flicker frames
         local band = (t / 6) % (h + 120) - 120
-        self:drawRect(0, band, w, 60, 0.25, 1, 1, 1)
+        self:drawRect(0, band, w, 60, 0.2, 1, 1, 1)
+        if e.flick then self:drawRect(0, 0, w, h, 0.12, 1, 1, 1) end
     end
 end
 
@@ -121,6 +212,8 @@ function G.start()
     G.t0, G.phase, G.landed, G.target, G.fadeT0 = T.now(), "glitch", false, nil, nil
     G.soundOn, G.ref = true, nil
     G.protect = nil
+    G.tear, G.slip, G.nextTear, G.nextSlip = nil, nil, nil, nil
+    for f = 0, 16 do angelTex(f) end   -- load every frame now, not mid-screen
     showOverlay()
 end
 

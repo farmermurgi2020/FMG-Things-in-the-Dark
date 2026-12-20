@@ -56,4 +56,7 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-20: Menacing statue only on the target's own floor.
 - 2026-12-20: SINISTER CHORD only when the Angel moves into 5 tiles of a player, not when a player walks up to its statue.
 - 2026-12-20: With its target on another floor the Angel walks to a staircase, then jumps the flight. Why: test WA32, it stood under the player.
+- 2026-12-20: With no player who counts within range (log off, restart, or running 200+ tiles away) the Angel stays a statue where it is and goes home only after ReturnDays (sandbox, 1-7 in-game days, default 1); a player back in range resets the wait (RM-12). Replaces the instant trip home of 2026-12-19.
+- 2026-12-20: RM-8 art drops the zombie look (the walker is invisible); A1-A3 are 3D models drawn as tiles through spriteModels.txt, proven first with a no-art tile probe. RM-11 is planned together with RM-8.
+- 2026-12-20: The RM-11 grab screen uses the owner's Weeping Angel GIF, a clip from the show. Why: owner's call, non-commercial, copyright strike unlikely; risk accepted.
 - 2026-12-20: Things In The Dark Zone Manager (world map, admins; single player too): named rectangles with a purpose; first purpose Angel Drop off Zone, where grabbed players land (anywhere on the map while none exist). Built like FMG Vehicle Zoning (admin role only). It has an X button and closes with the map (owner, 2026-12-20).

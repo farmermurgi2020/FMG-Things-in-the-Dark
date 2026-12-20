@@ -60,6 +60,11 @@ option FMGThingsInTheDark.TrapDays = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.TrapDays,
 }
 
+option FMGThingsInTheDark.ReturnDays = {
+    type = integer, min = 1, max = 7, default = 1,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.ReturnDays,
+}
+
 option FMGThingsInTheDark.DebugLog = {
     type = boolean, default = false,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.DebugLog,

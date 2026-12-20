@@ -16,8 +16,9 @@ A.SEEN_MS = 1200            -- a "seen" report counts this long
 A.UNSEEN_TO_MOVE_MS = 400   -- nobody sees it this long before it turns zombie and moves
 -- Owner, 2026-12-19: while out, it hunts the closest player who counts within the DeactivateTiles setting (default
 -- 200) with normal zombie path finding (doors, stairs); only when it is stuck does it pass through the wall, door or
--- floor in its way. Nobody within that range: it goes home, gravestone whole. Where its area isn't loaded it stays a
--- statue where it was last, and moves on once a player is close enough to load it.
+-- floor in its way. Nobody within that range: it waits as a statue where it is and goes home (gravestone whole) only
+-- after ReturnDays in-game days alone (owner, 2026-12-20, RM-12). Where its area isn't loaded it stays a statue where
+-- it was last, and moves on once a player is close enough to load it.
 A.REPATH_MS = 1000
 A.STUCK_MS = 2000           -- no progress this long while walking: it passes through what blocks it
 A.STUCK_MIN_TILES = 0.3     -- less than this moved in one REPATH_MS counts as no progress
@@ -675,6 +676,7 @@ function A.goHome(a, why)
     a.state = "dormant"
     a.px, a.py, a.pz, a.look = nil, nil, nil, nil
     a.trap, a.freedFrom, a.freedUntil = nil, nil, nil
+    a.aloneSince = nil
     A.run[a.id] = nil
     T.log("Angel " .. a.id .. " home asleep at " .. a.homeKey .. " (" .. tostring(why) .. ")")
 end
@@ -783,11 +785,38 @@ local function trackStep(a, r, target, now)
     a.pz = math.floor(target:getZ())
 end
 
+-- Owner, 2026-12-20 (RM-12): nobody who counts within DeactivateTiles (a log-off, a restart before anyone is back in the
+-- world, or a player who ran far away) no longer sends it home at once. It waits as a statue where it is and goes home
+-- only after ReturnDays in-game days alone. When it started waiting is saved with the Angel (a.aloneSince, in-game
+-- hours), so a restart doesn't reset the wait; a player back in range does.
+local function returnHours()
+    return math.max(1, tonumber(T.cfg("ReturnDays")) or 1) * 24
+end
+
+local function waitAlone(a, r, x, y)
+    local hours = getGameTime():getWorldAgeHours()
+    if a.aloneSince == nil or a.aloneSince > hours then
+        a.aloneSince = hours
+        T.log("Angel " .. a.id .. " waits as a statue at " .. x .. "," .. y .. ": nobody within " .. deactivateTiles()
+            .. " tiles; goes home after " .. T.cfg("ReturnDays") .. " in-game day(s) alone")
+    end
+    if hours - a.aloneSince >= returnHours() then
+        return A.goHome(a, "alone for " .. T.cfg("ReturnDays") .. " in-game day(s)")
+    end
+    -- its walker becomes a statue on the spot; moving where nothing is loaded ("paper") just stops there
+    if r.form == "zombie" then A.toTile(a, r, nil) end
+end
+
 local function tickOut(a, r, now, seen)
     if r.form == nil then r.form = "pending" end   -- fresh runtime (after a restart): its statue is picked up on load
     local x, y, z = A.position(a)
     if not anyoneNear(x, y, deactivateTiles()) then
-        return A.goHome(a, "nobody within " .. deactivateTiles() .. " tiles")
+        return waitAlone(a, r, x, y)
+    end
+    if a.aloneSince then
+        T.log("Angel " .. a.id .. " has a player within " .. deactivateTiles() .. " tiles again after "
+            .. string.format("%.1f", getGameTime():getWorldAgeHours() - a.aloneSince) .. " in-game hours alone; the hunt resumes")
+        a.aloneSince = nil
     end
     local target, d = closestPlayer(x, y)
 

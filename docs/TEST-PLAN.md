@@ -96,3 +96,20 @@ second, non-admin player. Debug logging on.
 
 - Progress (owner, 2026-12-20, single player): ZM1–ZM7 pass; ZM8 needs a second player
   Notes: the zones stayed on the map with no clear way to hide them (ZM9 added).
+
+## Batch 3: The Angel waits when alone, new grab screen (v0.3.0, RM-12 and RM-11)
+
+**Setup**: debug logging on. WR1-WR5 and GS1-GS3 work in single player; WR6 needs a hosted game. The 1-day wait
+replaces WA21 (it used to go home at once). For a quicker WR4, set **Angel gives up beyond** to 50.
+
+| ID | Steps | Expected |
+|---|---|---|
+| WR1 | Single player: let the Angel be out and come close, save and quit, load again | It is a statue where it was and hunts on; it did not go home; no "home asleep" line. If the brain ran before you were in the world, the log shows "waits as a statue at …: nobody within 200 tiles; goes home after 1 in-game day(s) alone", then "has a player within 200 tiles again after 0.0 in-game hours alone; the hunt resumes" |
+| WR2 | Hosted game: let it be out, quit the game (host closes), host again and join | Same as WR1: statue where it was, hunt resumes, no "home asleep" line |
+| WR3 | With it out, run far beyond 200 tiles, wait a few in-game hours, come back | The statue stands where you left it (not back home) and hunts again. Log: "waits as a statue …", then "… again after N in-game hours alone; the hunt resumes" |
+| WR4 | With it out, go beyond 200 tiles and stay away a full in-game day (sleep or debug time), then go back to the cemetery | Whole gravestone back home, no statue left where it was. Log: "home asleep … (alone for 1 in-game day(s))" |
+| WR5 | Sandbox: Angel goes home after = 3. Repeat WR4 with 1 day, then with 3 days | After 1 day it is still out where you left it; after 3 days it is home |
+| WR6 | Hosted game, 2 players: the hunted player logs off near it, the other stays beyond 200 tiles; the first logs back in after a few in-game hours | Statue still where it was, hunts again. Log as WR1 |
+| GS1 | Let it grab you | Colour glitch, then the Angel picture fades up: a black-and-white TV with rows jumping sideways, tears, short vertical slips, scanlines and see-through static on top; glitch and roar sounds as before |
+| GS2 | Watch the full screen | Four poses, each about 1 s with a short flicker between: weeping, arms out, face close, scream; the scream is on screen as it ends and you land |
+| GS3 | Check the log after a grab | No "grab screen: Angel frame … is missing" and no "grab FX error" lines; the game doesn't stutter when the screen starts |
