@@ -53,6 +53,15 @@
       "fail": 0,
       "open": 3,
       "summary": "Passed WA45 (gets off a railed deck), WA46 (steady chase, no edge flicker), WA47 (uses the stairs of the player's building), WA48 (trap holds; log named a dresser mirror, furniture_storage_01_43), WA49 (picking up the mirror releases it). Asked: a freed Angel must be trappable again."
+    },
+    {
+      "at": "2026-12-20 05:50 EST",
+      "section": "Batch 1: Weeping Angel behaviour (round 7, single player)",
+      "version": "0.2.7",
+      "pass": 2,
+      "fail": 1,
+      "open": 7,
+      "summary": "Passed WA50 (breaks free after a day) and WA51 (0 = never breaks free). Failed WA52: trapped again by a dresser mirror, not by a Tall Mirror; the log had no line for it, so 0.2.8 logs every nearby mirror with the reason."
     }
   ]
 }

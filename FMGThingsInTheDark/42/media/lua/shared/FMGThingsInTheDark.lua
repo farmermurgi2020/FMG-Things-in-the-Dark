@@ -167,6 +167,45 @@ local function clearLine(cell, x, y, z, tx, ty)
     return true
 end
 
+-- For the debug log: every mirror within MIRROR_SIGHT of (x, y, z) and why it does or doesn't trap (test WA52: a Tall
+-- Mirror didn't trap and the log said nothing). Returns a list of { x, y, why }.
+function T.mirrorReport(x, y, z, lookX, lookY)
+    local cell = getCell()
+    local out = {}
+    if cell == nil then return out end
+    local fx, fy, flen = 0, 0, 0
+    if lookX then
+        fx, fy = lookX - (x + 0.5), lookY - (y + 0.5)
+        flen = math.sqrt(fx * fx + fy * fy)
+    end
+    local r = T.MIRROR_SIGHT
+    for dx = -r, r do
+        for dy = -r, r do
+            local sq = cell:getGridSquare(x + dx, y + dy, z)
+            if (dx ~= 0 or dy ~= 0) and T.squareHasMirror(sq) then
+                local d = math.sqrt(dx * dx + dy * dy)
+                local near = math.max(math.abs(dx), math.abs(dy)) <= T.MIRROR_NEAR
+                local cos = flen > 0 and (dx * fx + dy * fy) / (d * flen) or -1
+                local angle = math.floor(math.deg(math.acos(math.max(-1, math.min(1, cos)))) + 0.5)
+                local why
+                if not clearLine(cell, x, y, z, x + dx, y + dy) then
+                    why = "blocked (wall or closed door between)"
+                elseif near then
+                    why = "next to it: traps"
+                elseif d > r then
+                    why = string.format("too far (%.1f tiles)", d)
+                elseif cos >= T.MIRROR_COS then
+                    why = angle .. " degrees off its line: traps"
+                else
+                    why = angle .. " degrees off its line (needs 35 or less)"
+                end
+                out[#out + 1] = { x = x + dx, y = y + dy, why = why }
+            end
+        end
+    end
+    return out
+end
+
 -- (x, y, z): the Angel's square. (lookX, lookY): the point it looks toward, or nil (then only the 1-tile rule).
 -- skipKey: "x,y,z" of a mirror to ignore (one that already held this Angel for a full day)
 function T.isTrapped(x, y, z, lookX, lookY, skipKey)

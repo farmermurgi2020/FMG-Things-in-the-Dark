@@ -883,6 +883,18 @@ local function tickOut(a, r, now, seen)
         end
     end
     r.trapped = trapped
+    -- debug: each mirror nearby once per 10 s, with the reason it does or doesn't trap
+    if T.cfg("DebugLog") and not trapped then
+        r.mirrorLogged = r.mirrorLogged or {}
+        for _, m in ipairs(T.mirrorReport(x, y, z, lookX, lookY)) do
+            local key = m.x .. "," .. m.y .. "," .. z
+            if (r.mirrorLogged[key] or 0) <= now then
+                r.mirrorLogged[key] = now + 10000
+                T.dbg("Angel " .. a.id .. " at " .. x .. "," .. y .. " sees mirror at " .. key .. " (" .. describe(square(m.x, m.y, z)) .. "): " .. m.why
+                    .. (a.freedFrom == key and " [ignored for now: it just broke free of it]" or ""))
+            end
+        end
+    end
     if tracking and not trapped and not areaLoaded(x, y) and now - r.lastSeenMs >= A.UNSEEN_TO_MOVE_MS then
         return startTracking(a, r, target, d, now)
     end
