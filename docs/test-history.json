@@ -80,6 +80,15 @@
       "fail": 0,
       "open": 7,
       "summary": "WA52 passes: a wall-mounted Tall Mirror traps the Angel now. Log-off sending it home is RM-12 for the next session."
+    },
+    {
+      "at": "2026-12-20 08:50 EST",
+      "section": "Batch 3: The Angel waits when alone, new grab screen (single player and hosted)",
+      "version": "0.3.0",
+      "pass": 6,
+      "fail": 1,
+      "open": 4,
+      "summary": "Passed WA53 (Batch 1), WR3, WR4 (goes home after a day alone) and GS1-GS3 (new TV-glitch grab screen). WR5 skipped. Failed WR1: loading the save still sent an out Angel home. Hosted: the Angel never moved (its walker counted as gone at once on the server). Both fixed in 0.3.1."
     }
   ]
 }

@@ -294,6 +294,16 @@ local function setPos(a, r, x, y, z)
     a.px, a.py, a.pz = math.floor(x), math.floor(y), math.floor(z)
 end
 
+-- Has its walker left the world (unloaded, removed, dead)? Not isExistInTheWorld(): that reads a square field a hosted
+-- or dedicated server fills in only later, so there a fresh walker counted as gone within 0.3 s and was respawned every
+-- second without ever moving (hosted test, 2026-12-20). The cell's zombie list is the same on both sides.
+local function zombieGone(zed)
+    if zed == nil or zed:isDead() then return true end
+    local cell = getCell()
+    local list = cell and cell:getZombieList()
+    return list ~= nil and not list:contains(zed)
+end
+
 local function hideZombie(zed)
     zed:setDoRender(false)
     pcall(function() zed:getEmitter():stopAll() end)
@@ -875,7 +885,7 @@ local function tickOut(a, r, now, seen)
     end
 
     -- its zombie should never unload (it turns to a statue first), but if it did: wait there as a statue
-    if r.form == "zombie" and (r.zombie == nil or not r.zombie:isExistInTheWorld()) then
+    if r.form == "zombie" and zombieGone(r.zombie) then
         T.log("Angel " .. a.id .. ": its zombie left the world at " .. tostring(a.px) .. "," .. tostring(a.py) .. "; waits there as a statue")
         removeZombie(r.zombie)
         r.zombie, r.form = nil, "pending"

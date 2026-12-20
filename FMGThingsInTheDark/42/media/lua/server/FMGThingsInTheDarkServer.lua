@@ -23,12 +23,11 @@ function S.getData()
     data.nextId = data.nextId or 0
     data.zones = data.zones or {}            -- Zone Manager rectangles (server/FMGThingsInTheDarkZones.lua)
     data.nextZoneId = data.nextZoneId or 0
-    -- Runtime (zombies, statues in motion) isn't saved: anything that was out goes home on load.
+    -- Owner, 2026-12-20 (RM-12): an Angel that was out stays out after a load. Its walker is never saved (OnSave turns
+    -- it into a statue), so it starts again as its saved statue where it last stood ("pending" until that square loads).
+    -- Only an Angel already on its way home ("restore") keeps going home. Until 0.3.0 every "out" Angel was sent home here.
     local count = 0
-    for _, a in pairs(data.angels) do
-        count = count + 1
-        if a.state == "out" or a.state == "restore" then a.state = "restore" end
-    end
+    for _ in pairs(data.angels) do count = count + 1 end
     S.data = data
     T.log("data ready: " .. count .. " Angels known")
     return data
