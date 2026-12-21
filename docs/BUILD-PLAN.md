@@ -10,7 +10,8 @@ behaviour working, and the art takes the longest, so behaviour comes first with 
 | Asleep, and during the 30 s countdown | Angelic Gravestone (vanilla tile, 4 facings) | same thing | tile; shovel pick-up allowed, can't be destroyed |
 | Countdown over, the next moment **nobody looks** | **Empty pedestal** (new tile) | leaves the pedestal | – |
 | Out, **someone is looking** | Empty pedestal | **Angel statue** (new tile) | tile; can't be picked up or destroyed |
-| Out, seen again after moving unseen **within 5 tiles** of its target | Empty pedestal | **Menacing Angel statue** (new tile) | tile; can't be picked up or destroyed |
+| Out, seen again after moving unseen **5-15 tiles** from its target | Empty pedestal | **Reach** statue half the time, calm otherwise (new tiles) | tile; can't be picked up or destroyed |
+| Out, seen again after moving unseen **within 5 tiles** of its target | Empty pedestal | one of 4 **menacing poses** at random (new tiles) | tile; can't be picked up or destroyed |
 | Out, **nobody looking** | Empty pedestal | nothing to see: the server moves it along its own route (since v0.4.0) | – |
 | After the grab, or nobody within 40 tiles | Angelic Gravestone again (same facing) | back home | tile |
 
@@ -25,6 +26,14 @@ statue can be picked up, rotated, disassembled or destroyed. Mirrors on all 4 si
 whole gravestone included (players can carry a gravestone into a ring of mirrors).
 
 ## 2. Art list (RM-8; ask the owner before making any of it)
+
+**Done 2026-12-21 (owner approved every sprite on the workbench Art page):** the iso tiles are 2D sprites made from
+vanilla's Angelic Gravestone sprites in the live Blender (`tools/angel_sprites.py`, `angel_face.py`, `angel_kneel.py`),
+saved to `content/sprites`: calm, reach, lunge, kneel, grab, rising and the pedestal, 4 facings each (28 tiles).
+`tools/make-tiles.js` trims and packs them (sheet 8 wide, 4 rows; no spriteModels). Back views keep vanilla's outline
+exactly; the bare head is painted inside the owner's hood mark (`CAP_N` / `CAP_W` in angel_sprites.py). The 3D
+models below are now only for the Project Viewpoint pack (next batch, waiting on sour_kisel's permission).
+The rest of this section is the original 3D plan, kept for the Viewpoint pack.
 
 Updated 2026-12-20: no zombie look (the walker is gone), no items or icons (A5 dropped: pieces are never picked up).
 Step A, the probe (v0.4.2): the tile sheet and `spriteModels.txt` with vanilla stand-in models (radio black / red,

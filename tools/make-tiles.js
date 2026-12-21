@@ -1,36 +1,35 @@
-// Builds the mod's own tile sheet: the Angel statue, menacing statue and empty pedestal, 4 facings each.
-// Writes (all under FMGThingsInTheDark/common/media/):
+// Builds the mod's own tile sheet: the Weeping Angel's statue looks and the empty pedestal, 4 facings each, as 2D
+// sprites like vanilla's gravestone (owner, 2026-12-20: iso tiles are 2D, no spriteModels).
+// Reads the approved sprites from content/sprites (git-ignored; made in Blender by tools/angel_sprites.py, approved on
+// the workbench Art page), trims each and packs them on one page. Writes (all under FMGThingsInTheDark/common/media/):
 //   FMGThingsInTheDark.tiles          tile definitions (binary "tdef", what TileZed saves)
 //   FMGThingsInTheDark.tiles.txt      the same as text, to read or diff
 //   texturepacks/FMGThingsInTheDark.pack   the tile pictures (PZPK v1, what TileZed's packer writes)
-//   spriteModels.txt                  draws each tile with a 3D model (vanilla format, media/spriteModels.txt)
-// Then reads every binary file back and checks it. Run: node tools/make-tiles.js
-// RM-8 batch A (probe): placeholder pictures and vanilla models; batch B swaps in the Angel models.
+// and removes the probe's spriteModels.txt and model script. Then reads every binary file back and checks it.
+// Run: node tools/make-tiles.js
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const ROOT = path.join(__dirname, '..', 'FMGThingsInTheDark', 'common', 'media');
+const REPO = path.join(__dirname, '..');
+const ROOT = path.join(REPO, 'FMGThingsInTheDark', 'common', 'media');
+const SPRITES = path.join(REPO, 'content', 'sprites');
 const SHEET = 'FMGThingsInTheDark';          // .tiles file name = tiledef name in mod.info
 const PACK = 'FMGThingsInTheDark';           // .pack file name = pack name in mod.info
 const TILESET = 'fmg_titd_angel_01';         // sprite names are fmg_titd_angel_01_<index>
-// The game reads a sheet as 8 tiles wide: spriteModels.txt "xy = x y" means tile y * 8 + x whatever width the .tiles
-// file gives (test TP2/TP3, 2026-12-20: a 4-wide sheet put the menacing model on the pedestal and none on the menacing
-// statue). So the sheet is 8 x 2; tile n sits at xy (n % 8, n / 8). Tiles 0-3 statue, 4-7 menacing, 8-11 pedestal, each
-// S, E, N, W; 12-15 are empty slots.
-const COLS = 8, ROWS = 2, PER_LOOK = 4;
+// 8 tiles a row (the probe's finding, kept). Each look is 4 tiles S, E, N, W at a fixed first index; the first three
+// keep the probe's indexes so statues saved by v0.4.x still load (an old menacing tile, 4-7, now shows "reach").
+const COLS = 8, ROWS = 4;
 const FACINGS = ['S', 'E', 'N', 'W'];
-// Model turn per facing, as vanilla's radios (appliances_radio_01_0..3 face S, E, N, W).
-const ROTATE = { S: '180.0000 0.0000 180.0000', E: '0.0000 -90.0000 0.0000', N: '0.0000 0.0000 0.0000', W: '0.0000 90.0000 0.0000' };
-
-// The mod's own model scripts (written to scripts/FMGThingsInTheDark_models.txt, module Base like the sound scripts).
-// spriteModels.txt "scale" is ignored by the game (TP2, 2026-12-20: scale 3 drew normal-size radios), so size is set
-// here. Batch A probe: vanilla meshes made 3x bigger, easy to tell apart. Batch B: the Angel meshes.
 const LOOKS = [
-  { key: 'statue',   name: 'Weeping Angel',  model: 'FMGTitD_Statue',   mesh: 'WorldItems/Radio',  texture: 'WorldItems/RadioBlack', scale: 1.2,  colour: [150, 150, 150], h: 150 },
-  { key: 'menace',   name: 'Weeping Angel',  model: 'FMGTitD_Menace',   mesh: 'WorldItems/Radio',  texture: 'WorldItems/RadioRed',   scale: 1.2,  colour: [170, 60, 60],   h: 160 },
-  { key: 'pedestal', name: 'Angel Pedestal', model: 'FMGTitD_Pedestal', mesh: 'WorldItems/Bucket', texture: 'WorldItems/BucketFullConcrete_New', scale: 1.05, colour: [110, 110, 110], h: 60 },
+  { key: 'calm',     first: 0,  name: 'Weeping Angel',  file: f => `calm_${f}.png` },
+  { key: 'reach',    first: 4,  name: 'Weeping Angel',  file: f => `pose_reach_${f}.png` },
+  { key: 'pedestal', first: 8,  name: 'Angel Pedestal', file: f => `pedestal_${f}.png` },
+  { key: 'lunge',    first: 12, name: 'Weeping Angel',  file: f => `pose_lunge_${f}.png` },
+  { key: 'kneel',    first: 16, name: 'Weeping Angel',  file: f => `pose_kneel_${f}.png` },
+  { key: 'grab',     first: 20, name: 'Weeping Angel',  file: f => `pose_grab_${f}.png` },
+  { key: 'rising',   first: 24, name: 'Weeping Angel',  file: f => `pose_rising_${f}.png` },
 ];
 
 function tileProps(look, facing) {
@@ -59,35 +58,64 @@ function png(w, h, rgba) {
   return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-// ---- placeholder pictures: one shape per tile, packed side by side on one page --------------------
-// A tile picture is a 128x256 frame; the floor diamond's centre is near (64, 224). Each shape is trimmed to its own
-// box (x, y, w, h on the page) with its offset inside the frame, as TileZed packs do.
-const FRAME_W = 128, FRAME_H = 256, SHAPE_W = 40;
-const entries = [];
-let pageW = 0, pageH = 0;
-LOOKS.forEach((look, row) => FACINGS.forEach((facing, col) => {
-  const index = row * PER_LOOK + col;
-  const w = SHAPE_W, h = look.h;
-  entries.push({ name: `${TILESET}_${index}`, look, facing, x: col * (w + 2), y: 0, w, h, ox: 64 - w / 2, oy: 224 - h, row });
-}));
-// rows of the page: stack the three looks
-let yCursor = 0;
-for (let row = 0; row < ROWS; row++) {
-  const es = entries.filter(e => e.row === row);
-  for (const e of es) { e.y = yCursor; pageW = Math.max(pageW, e.x + e.w); }
-  yCursor += es[0].h + 2;
+function readPng(file) {
+  const buf = fs.readFileSync(file);
+  if (buf.toString('hex', 0, 8) !== '89504e470d0a1a0a') throw new Error(file + ': not a PNG');
+  let o = 8, w = 0, h = 0; const idat = [];
+  while (o < buf.length) {
+    const len = buf.readUInt32BE(o), type = buf.toString('latin1', o + 4, o + 8), data = buf.subarray(o + 8, o + 8 + len);
+    if (type === 'IHDR') {
+      w = data.readUInt32BE(0); h = data.readUInt32BE(4);
+      if (data[8] !== 8 || data[9] !== 6 || data[12] !== 0) throw new Error(file + ': want 8-bit RGBA, not interlaced');
+    } else if (type === 'IDAT') idat.push(data);
+    o += 12 + len;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat)), out = Buffer.alloc(w * h * 4), bpp = 4, stride = w * 4;
+  for (let y = 0; y < h; y++) {
+    const ft = raw[y * (stride + 1)], src = y * (stride + 1) + 1;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? out[y * stride + x - bpp] : 0, b = y ? out[(y - 1) * stride + x] : 0;
+      const c = x >= bpp && y ? out[(y - 1) * stride + x - bpp] : 0, v = raw[src + x];
+      let p;
+      if (ft === 0) p = 0; else if (ft === 1) p = a; else if (ft === 2) p = b; else if (ft === 3) p = (a + b) >> 1;
+      else { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      out[y * stride + x] = (v + p) & 255;
+    }
+  }
+  return { w, h, px: out };
 }
-pageH = yCursor;
-const page = Buffer.alloc(pageW * pageH * 4);
-for (const e of entries) {
-  const [r, g, b] = e.look.colour;
-  for (let y = 0; y < e.h; y++) for (let x = 0; x < e.w; x++) {
-    // a facing mark: a dark stripe on the side the tile faces, so the four pictures differ
-    const edge = { S: y > e.h - 8, N: y < 8, E: x > e.w - 8, W: x < 8 }[e.facing];
-    const o = ((e.y + y) * pageW + (e.x + x)) * 4;
-    page[o] = edge ? 30 : r; page[o + 1] = edge ? 30 : g; page[o + 2] = edge ? 30 : b; page[o + 3] = 255;
+
+// ---- the pictures: each sprite trimmed to its own box and packed on one page ---------------------------
+// A tile picture is a 128x256 frame (floor diamond centre near (64, 224)); the sprites are made in that frame.
+// Each trimmed box (x, y, w, h on the page) keeps its offset inside the frame, as TileZed packs do.
+const FRAME_W = 128, FRAME_H = 256, PAGE_W = 1024, GAP = 1;
+const entries = [];
+for (const look of LOOKS) FACINGS.forEach((facing, col) => {
+  const file = path.join(SPRITES, look.file(facing));
+  if (!fs.existsSync(file)) throw new Error('missing sprite ' + file);
+  const img = readPng(file);
+  if (img.w !== FRAME_W || img.h !== FRAME_H) throw new Error(`${file}: ${img.w}x${img.h}, want ${FRAME_W}x${FRAME_H}`);
+  let x0 = FRAME_W, y0 = FRAME_H, x1 = -1, y1 = -1;
+  for (let y = 0; y < FRAME_H; y++) for (let x = 0; x < FRAME_W; x++) if (img.px[(y * FRAME_W + x) * 4 + 3] > 0) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) throw new Error(file + ': empty');
+  entries.push({ name: `${TILESET}_${look.first + col}`, index: look.first + col, look, facing, img, ox: x0, oy: y0,
+    w: x1 - x0 + 1, h: y1 - y0 + 1, file: path.basename(file) });
+});
+// shelf packing, tallest first
+let pageW = 0, pageH = 0;
+{
+  let cx = 0, cy = 0, shelf = 0;
+  for (const e of [...entries].sort((a, b) => b.h - a.h)) {
+    if (cx + e.w > PAGE_W) { cx = 0; cy += shelf + GAP; shelf = 0; }
+    e.x = cx; e.y = cy; cx += e.w + GAP; shelf = Math.max(shelf, e.h);
+    pageW = Math.max(pageW, e.x + e.w); pageH = Math.max(pageH, e.y + e.h);
   }
 }
+const page = Buffer.alloc(pageW * pageH * 4);
+for (const e of entries) for (let y = 0; y < e.h; y++)
+  e.img.px.copy(page, ((e.y + y) * pageW + e.x) * 4, ((e.oy + y) * FRAME_W + e.ox) * 4, ((e.oy + y) * FRAME_W + e.ox + e.w) * 4);
 const pagePng = png(pageW, pageH, page);
 
 // ---- writers ---------------------------------------------------------------------------------------
@@ -105,8 +133,9 @@ function writePack() {
 function writeTiles() {
   const parts = [Buffer.from('tdef', 'latin1'), i32(1), i32(1), line(TILESET), line(TILESET + '.png'), i32(COLS), i32(ROWS), i32(1), i32(COLS * ROWS)];
   const txt = ['version = 1', 'tileset', '{', `    file = ${TILESET}`, `    size = ${COLS},${ROWS}`, '    id = 1'];
+  const byIndex = {}; for (const e of entries) byIndex[e.index] = e;
   for (let i = 0; i < COLS * ROWS; i++) {
-    const e = entries[i];
+    const e = byIndex[i];
     const props = e ? tileProps(e.look, e.facing) : [];
     parts.push(i32(props.length));
     txt.push(`    // ${TILESET}_${i}${e ? '' : ' (empty)'}`, '    tile', '    {', `        xy = ${i % COLS},${Math.floor(i / COLS)}`);
@@ -115,23 +144,6 @@ function writeTiles() {
   }
   txt.push('}', '');
   return { bin: Buffer.concat(parts), txt: txt.join('\n') };
-}
-
-function writeSpriteModels() {
-  const out = ['spriteModel', '{', '    VERSION = 1,', '', '    tileset', '    {', `        name = ${TILESET},`, ''];
-  entries.forEach((e, i) => {
-    out.push('        tile', '        {', `            xy = ${i % COLS} ${Math.floor(i / COLS)},`, `            modelScript = Base.${e.look.model},`,
-      '            translate = 0.0000 0.0000 0.0000,', `            rotate = ${ROTATE[e.facing]},`, '            scale = 1.0000,', '        }', '');
-  });
-  out.push('    }', '}', '');
-  return out.join('\r\n');
-}
-
-function writeModels() {
-  const out = ['/* FMG Things in the Dark: the models its tiles are drawn with (spriteModels.txt). Written by tools/make-tiles.js. */', 'module Base', '{'];
-  for (const l of LOOKS) out.push(`    model ${l.model}`, '    {', `        mesh = ${l.mesh},`, `        texture = ${l.texture},`, `        scale = ${l.scale},`, '    }', '');
-  out.push('}', '');
-  return out.join('\r\n');
 }
 
 // ---- readers (the check) ----------------------------------------------------------------------------
@@ -171,15 +183,16 @@ const pack = writePack();
 fs.writeFileSync(path.join(ROOT, SHEET + '.tiles'), tiles.bin);
 fs.writeFileSync(path.join(ROOT, SHEET + '.tiles.txt'), tiles.txt);
 fs.writeFileSync(path.join(ROOT, 'texturepacks', PACK + '.pack'), pack);
-fs.writeFileSync(path.join(ROOT, 'spriteModels.txt'), writeSpriteModels());
-fs.mkdirSync(path.join(ROOT, 'scripts'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'scripts', 'FMGThingsInTheDark_models.txt'), writeModels());
+// the probe drew tiles with 3D models; 2D sprites need neither file (owner, 2026-12-20)
+for (const old of [path.join(ROOT, 'spriteModels.txt'), path.join(ROOT, 'scripts', 'FMGThingsInTheDark_models.txt')])
+  if (fs.existsSync(old)) { fs.rmSync(old); console.log('[make-tiles] removed ' + path.relative(REPO, old)); }
 
 const t = readTiles(fs.readFileSync(path.join(ROOT, SHEET + '.tiles')));
 const p = readPack(fs.readFileSync(path.join(ROOT, 'texturepacks', PACK + '.pack')));
 const set = t.sets[0];
 if (t.sets.length !== 1 || set.name !== TILESET || set.tiles.length !== COLS * ROWS) throw new Error('tiles: wrong tileset');
 const packed = new Set(p.pages[0].es.map(e => e.name));
-for (let i = 0; i < entries.length; i++) if (!packed.has(`${TILESET}_${i}`)) throw new Error(`pack: ${TILESET}_${i} missing`);
-console.log(`[make-tiles] ${set.name}: ${set.tiles.length} tiles (${COLS}x${ROWS}), pack page ${p.pages[0].name} ${pageW}x${pageH} px, ${pack.length} bytes; spriteModels.txt ${entries.length} tiles`);
-LOOKS.forEach((l, row) => console.log(`  ${l.key.padEnd(8)} ${FACINGS.map((f, c) => `${f}=${TILESET}_${row * PER_LOOK + c}`).join(' ')}  model Base.${l.model} x${l.scale}`));
+for (const e of entries) if (!packed.has(e.name)) throw new Error(`pack: ${e.name} missing`);
+for (const e of entries) if (!Object.keys(set.tiles[e.index]).length) throw new Error(`tiles: ${e.name} has no properties`);
+console.log(`[make-tiles] ${set.name}: ${set.tiles.length} slots (${COLS}x${ROWS}), ${entries.length} tiles; pack page ${p.pages[0].name} ${pageW}x${pageH} px, ${pack.length} bytes`);
+for (const l of LOOKS) console.log(`  ${l.key.padEnd(8)} ${FACINGS.map((f, c) => `${f}=${TILESET}_${l.first + c}`).join(' ')}`);

@@ -201,3 +201,24 @@ bucket, 3x bigger). Same sprite names, so no Lua change. **New world**, debug lo
 - Progress (owner, 2026-12-20, single player, v0.4.2): TP2, TP3, TP10 pass; TP7 not run (moves to batch B)
   Notes: every look now draws its own model at 3x size (big bucket at home, big black radio, big red radio within 5 tiles). Log clean for this mod: no model, tile or script errors; the Angel registered, woke and separated normally.
 - Result: batch closed; the tile probe works. The reload check (TP7) is repeated with the real models in batch B.
+
+## Batch 6: The Angel's real tiles and looks by distance (v0.5.0, RM-8)
+
+The placeholder radios and bucket are replaced by the approved 2D sprites (28 tiles). The look is picked when the
+Angel stops after moving unseen, by distance to its target on the same floor. **New world**, debug logging on (the
+log says "Angel N now <look> at x,y").
+
+| ID | Steps | Expected |
+|---|---|---|
+| TS1 | Load the game with the mod | No error mentioning FMGThingsInTheDark, fmg_titd or spriteModels in console.txt |
+| TS2 | Wake an Angel, wait out the 30 s, look away, look back | The empty pedestal stands at home, the calm statue (hands over the eyes) where the Angel stopped |
+| TS3 | Walk around the pedestal and a statue (north, east, south, west of each) | Each facing shows its own picture; nothing floats, sinks or sits off its square; it stands on the ground, not on a block |
+| TS4 | Stay 15+ tiles from it, look away and back several times | Always calm |
+| TS5 | Let it stop 5-15 tiles from you unseen, look back; repeat about 10 times | Roughly half the time the reach statue (hood up, one hand reaching), otherwise calm |
+| TS6 | Let it stop within 5 tiles unseen on your floor; repeat until you have seen several | A menacing pose each time (lunge, kneel, grab or rising), picked at random; the sinister chord plays |
+| TS7 | Within 5 tiles but on another floor | Calm or reach, never menacing |
+| TS8 | Watch a statue while you walk up to it | Its look never changes while you watch |
+| TS9 | Sandbox: ReachChance 0, then 100 | 0: always calm between 5 and 15 tiles; 100: always reach there |
+| TS10 | Save and quit while it is out (any look), load again | Pedestal still at home; the statue where it was, same look. Log: no "removed a leftover Angel pedestal" |
+| TS11 | Trap it with a mirror while it shows a menacing pose | It turns to the mirror and keeps its pose |
+| TS12 | Hosted game, second player watching | Both players see the same look, facing and place |

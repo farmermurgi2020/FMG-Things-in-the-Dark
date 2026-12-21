@@ -62,8 +62,11 @@ the effects.
   home spot shows the **empty pedestal** and the Angel statue starts hunting.
 - It always hunts the **closest player**, chosen again on every brain tick. It **sprints** while more than **30 tiles** from its target and walks within
   30 (owner, 2026-12-20; sandbox setting).
-- Its look is chosen only when it turns back into a statue after moving unseen: **menacing** if it is
-  then within 5 tiles of its target **on the same floor** (owner, 2026-12-20), calm otherwise. Walking up to a statue you watch never changes it.
+- Its look is chosen only when it turns back into a statue after moving unseen (owner, 2026-12-21), measured to its
+  target **on the same floor** (owner, 2026-12-20): within **5 tiles** one of the four **menacing poses** (lunge,
+  kneel, grab, rising) at random; within **15 tiles** the **reach** statue half the time (hood up, one hand over the
+  eyes, the other reaching out), calm otherwise; farther, **calm** (hands over the eyes). Sandbox: CloseTiles,
+  ReachTiles, ReachChance. Walking up to a statue you watch never changes it.
 - **Frozen while seen**: if any player can see its square, it doesn't move (it holds its pose). When
   no one sees it, it moves toward its target.
 - **Seen only when faced** (owner, 2026-12-19): even with Keen Hearing a player can't see it come up behind them.

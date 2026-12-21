@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Art</title>
+<!-- Things in the Dark Workbench, Art page: RM-8 sprites and 3D renders beside vanilla, keep / redo (docs/approvals.json). -->
+<style>
+:root{--bg:#16181b;--card:#1f2226;--ink:#e6e6e3;--mute:#9aa0a7;--line:#33373d;--acc:#f0b429;--keep:#4cc57e;--redo:#ff7468}
+@media (prefers-color-scheme:light){:root{--bg:#f6f6f4;--card:#fff;--ink:#1d1f22;--mute:#6a6f76;--line:#dcdcd8;--acc:#b7791f;--keep:#1f8a4c;--redo:#c53a32}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+main{padding:12px 16px 60px;max-width:1500px;margin:0 auto}p.intro{color:var(--mute);margin:0 0 10px}
+.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 12px;font-size:13px;color:var(--mute)}
+.bar button{font:inherit;font-size:12px;padding:3px 9px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:5px;cursor:pointer}
+.bar button.on{border-color:var(--acc);color:var(--acc)}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:0 0 16px;padding:12px 14px}
+h2{font-size:15px;margin:0 0 8px}
+.item{border-top:1px solid var(--line);padding:10px 0}
+.head{display:grid;grid-template-columns:1fr 340px;gap:14px}
+.name{font-weight:700}.status{font-size:12px;color:var(--acc);margin-left:6px;font-weight:400}
+.item.keep .name{color:var(--keep)}.item.redo .name{color:var(--redo)}
+.desc{font-size:13px}.desc small{display:block;color:var(--mute)}
+.btns{display:flex;gap:4px;margin:0 0 4px}
+.btns button{font:inherit;font-size:12px;padding:3px 9px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:5px;cursor:pointer}
+.btns button.on.keep{background:var(--keep);border-color:var(--keep);color:#fff}.btns button.on.redo{background:var(--redo);border-color:var(--redo);color:#fff}
+textarea{width:100%;min-height:44px;resize:vertical;font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
+.facings{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.facing{border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--stage)}
+.facing .lbl{font-size:12px;color:var(--mute);margin:0 0 4px;display:flex;justify-content:space-between;gap:8px}
+.pair{display:flex;gap:6px;align-items:flex-end}
+.pair figure{margin:0;text-align:center}.pair figcaption{font-size:11px;color:var(--mute)}
+img.px{image-rendering:pixelated;display:block}
+.none{color:var(--mute);font-size:13px;font-style:italic;padding:8px 0}
+#saved{color:var(--keep);font-size:12px}
+@media (max-width:900px){.head{grid-template-columns:1fr}}
+</style></head><body><main id="main">Loading…</main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const STAGES={grass:"#3d4a2c",grey:"#5a5a5a",dark:"#111",light:"#d8d8d2"};
+let data=null,zoom=2,stage="grass";
+try{zoom=+localStorage.getItem("wb-art-zoom")||2;stage=localStorage.getItem("wb-art-stage")||"grass"}catch(e){}
+async function save(key,verdict,note){
+  await fetch("/api/approvals",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,verdict,note})});
+  const el=$("#saved");if(el){el.textContent="saved";setTimeout(()=>el.textContent="",1200);}
+}
+const src=f=>"/art-img/"+f.rel+"?t="+f.t;
+function facingCell(it,F){
+  const ours=it.files.images&&it.files.images[F], van=it.files.compare&&it.files.compare[F];
+  const z=it.big?zoom/3:zoom, w=it.big?384:128;
+  let h='<div class="facing"><div class="lbl"><b>'+F+'</b>';
+  if(ours&&!it.big)h+='<span>game size <img class="px" style="display:inline;vertical-align:bottom;width:64px" src="'+src(ours)+'"></span>';
+  h+='</div><div class="pair">';
+  if(ours)h+='<figure><img class="px" style="width:'+(w*z)+'px" src="'+src(ours)+'"><figcaption>ours</figcaption></figure>';
+  else if(it.images)h+='<div class="none">missing</div>';
+  if(van)h+='<figure><img class="px" style="width:'+(128*z)+'px" src="'+src(van)+'"><figcaption>'+esc(it.compare_label||"vanilla")+'</figcaption></figure>';
+  return h+'</div></div>';
+}
+function render(){
+  document.documentElement.style.setProperty("--stage",STAGES[stage]);
+  const main=$("#main");
+  main.innerHTML='<p class="intro">'+esc(data.intro)+' <span id="saved"></span></p><div class="bar">Zoom '+
+    [1,2,3,4].map(z=>'<button data-z="'+z+'" class="'+(z===zoom?"on":"")+'">'+z+'x</button>').join("")+
+    ' &nbsp; Background '+Object.keys(STAGES).map(s=>'<button data-s="'+s+'" class="'+(s===stage?"on":"")+'">'+s+'</button>').join("")+'</div>';
+  main.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{zoom=+b.dataset.z;try{localStorage.setItem("wb-art-zoom",zoom)}catch(e){}render()});
+  main.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{stage=b.dataset.s;try{localStorage.setItem("wb-art-stage",stage)}catch(e){}render()});
+  for(const g of data.groups){
+    const sec=document.createElement("section");sec.innerHTML="<h2>"+esc(g.title)+"</h2>";
+    for(const it of g.items){
+      const a=data.approvals[it.id]||{verdict:"",note:""};
+      const el=document.createElement("div");el.className="item "+a.verdict;
+      el.innerHTML='<div class="head"><div class="desc"><span class="name">'+esc(it.name)+'</span><span class="status">'+esc(it.status)+'</span>'+
+        '<small>Shown: '+esc(it.when)+'</small><small>'+esc(it.how)+'</small></div><div><div class="btns">'+
+        ["keep","redo"].map(v=>'<button class="'+v+(a.verdict===v?" on":"")+'" data-v="'+v+'">'+v+'</button>').join("")+
+        '</div><textarea placeholder="What to change (all notes for this item in one go)">'+esc(a.note)+'</textarea></div></div>'+
+        (it.images?'<div class="facings">'+[...(it.facings||"SENW")].map(F=>facingCell(it,F)).join("")+'</div>':'<div class="none">Nothing to look at yet.</div>');
+      const ta=el.querySelector("textarea");let tm;
+      el.querySelectorAll(".btns button").forEach(b=>b.onclick=()=>{
+        const v=(data.approvals[it.id]||{}).verdict===b.dataset.v?"":b.dataset.v;
+        data.approvals[it.id]={verdict:v,note:ta.value};save(it.id,v,ta.value);render();
+      });
+      ta.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{const v=(data.approvals[it.id]||{}).verdict||"";data.approvals[it.id]={verdict:v,note:ta.value};save(it.id,v,ta.value)},500)};
+      sec.appendChild(el);
+    }
+    main.appendChild(sec);
+  }
+}
+fetch("/api/art").then(r=>r.json()).then(d=>{data=d;render();}).catch(e=>{$("#main").textContent="Couldn't load the art list: "+e.message;});
+</script></body></html>

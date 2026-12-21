@@ -7,15 +7,18 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - Mod ID: `FMGThingsInTheDark` (prefix for globals, ModData keys, network module). Workshop ID: not uploaded yet.
 - Layout: `FMGThingsInTheDark/` mod folder (mod.info, 42/media/lua/{shared,client,server}, common/media/{sound,scripts}), `docs/` (DESIGN, BUILD-PLAN, TEST-PLAN), `tools/ship.sh` (check JSON, commit + push with a message, mirror to Zomboid\mods), `content/` (owner's raw files, git-ignored).
 - **Workbench** (`tools/workbench.cmd`, http://127.0.0.1:4322; owner, 2026-12-19, laid out like the FMG-RNGesus one). Tabs:
-  **Sounds** (every shipped clip with when it plays, keep / redo + note, to `docs/approvals.json`); **Tests Pending** (open
+  **Approvals** with two pages: **Art** (RM-8 sprites and 3D renders beside the vanilla gravestone, per facing, from
+  `content/sprites`; list in `workbench/art.json`) and **Sounds** (every shipped clip with when it plays); keep / redo + note,
+  to `docs/approvals.json`; **Tests Pending** (open
   `| ID |` tables of `docs/TEST-PLAN.md`, marks to `docs/test-results.json`); **Test History** (`docs/test-history.json`).
   The two marks files are git-ignored. When the owner says the tests are updated: copy the marks into the plan's Result
   lines, add one batch to the history (time of the last mark, section, version, counts, short summary), clear what was
   copied. Write new tests only as `| ID |` tables with no Result line until the batch closes; don't repeat test tables
   in replies. `workbench.js`, `workbench.cmd`, `workbench/shell.html`, `workbench/tests.js` are the shared copy from the
   pz-b42-modding skill (`scripts/workbench/`): change them there and run its `setup.js` on every mod. This mod's own
-  parts: `workbench/config.json` (title, port), `workbench/sounds.js` / `sounds.html` / `sounds.json` (Sounds tab).
-- Tile sheet (RM-8): `tools/make-tiles.js` writes `common/media/FMGThingsInTheDark.tiles` (+ `.tiles.txt`), `texturepacks/FMGThingsInTheDark.pack` and `spriteModels.txt`; tileset `fmg_titd_angel_01` (row 0 statue, 1 menacing, 2 pedestal; columns S, E, N, W). **tiledef number 8143** (the game accepts only 100-8189 and drops the mod from the list otherwise; subscribed mods use 400-7858). Edit the script, never the outputs. TileZed (Steam PZ Modding Tools) can open them to cross-check.
+  parts: `workbench/config.json` (title, port), `approvals.js` / `.html` (the two pages), `art.js` / `.html` / `.json`,
+  `sounds.js` / `.html` / `.json`. Sprites and renders: `tools/angel_sprites.py` + `tools/angel_models.py` in the live Blender.
+- Tile sheet (RM-8): `tools/make-tiles.js` writes `common/media/FMGThingsInTheDark.tiles` (+ `.tiles.txt`), `texturepacks/FMGThingsInTheDark.pack` from the approved sprites in `content/sprites` (no spriteModels); tileset `fmg_titd_angel_01`, 8 wide, each look 4 tiles S, E, N, W: calm 0, reach 4, pedestal 8, lunge 12, kneel 16, grab 20, rising 24. **tiledef number 8143** (the game accepts only 100-8189 and drops the mod from the list otherwise; subscribed mods use 400-7858). Edit the script, never the outputs. TileZed (Steam PZ Modding Tools) can open them to cross-check.
 - Tested build: none yet (batch 1 written for 42.23).
 - Repo: private, commits with the GitHub noreply address.
 
@@ -66,3 +69,11 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-20: The tile sheet is written by a script (tools/make-tiles.js), not by hand in TileZed. Why: owner has TileZed, but it has no command line; the script checks its own output and TileZed can open it.
 - 2026-12-20: RM-8 probe lives in the mod itself (v0.4.2), not FMGProbe. Why: owner; the files are the real ones kept.
 - 2026-12-20: The tile probe passed (batch 5): a mod tile drawn by a mod model script works. The sheet must be 8 tiles wide (spriteModels xy is read as 8 a row) and size goes in the model script (spriteModels scale is ignored).
+- 2026-12-20: In iso view the Angel tiles are 2D sprites like vanilla's (calm, menacing, pedestal x 4 facings S/E/N/W), designed from the vanilla Angelic Gravestone's 4 sprites (_11 S, _12 E, _13 N, _14 W); the pedestal comes from those sprites. Replaces drawing the tiles with 3D models through spriteModels.txt. Why: owner; the vanilla gravestone is a 2D sprite, and the 3D reasons (zombie look, items) were dropped.
+- 2026-12-20: The 3D models are still made, for Project Viewpoint (first-person mod, Workshop 3809306528): an optional model pack (.obj + texture + manifest binding our sprite names), registered only when Viewpoint is on, as the Voxel Studio pack (3810302175) does for the vanilla gravestone.
+- 2026-12-20: Calm statue: the vanilla design (hood, robe, folded wings) with hands covering the eyes. Menacing statue: the vanilla design made menacing like the show (owner's reference stills): open fanged mouth, glaring eyes, clawed hands reaching out.
+- 2026-12-20: The statue sprites are vanilla's own figure, cut off its block and standing on the ground (one block height, 52 px, lower), edited in 2D: calm = hands moved over the eyes; menacing = edited towards the owner's show stills. Not rendered from our 3D models. Why: owner, the render didn't look like the vanilla statue.
+- 2026-12-20: The Viewpoint 3D models would start from sour_kisel's Viewpoint gravestone model (3810302175, the look the owner wants): pedestal removed, calm hands over the face, menacing scarier face and grabbing hands. Only with sour_kisel's permission (owner asked them, credit on our page); 3D approvals moved to the next batch. Rejected until then: shipping an edit of their model without permission.
+- 2026-12-20: Statue looks by distance (owner): beyond 10 tiles the calm statue (hands over the eyes); within 10 tiles a "reach" statue (calm hooded face, one hand over the eyes, the other reaching out); within 5 tiles a menacing statue, one of several poses at random. Menacing poses show the hood pushed down and a show-style head (curly hair, wide eyes, screaming fanged mouth); poses: lunge (back arched forward), kneeling and reaching, grab, rising. Replaces the single menacing tile. Code + tile rows follow sprite approval.
+- 2026-12-21: Statue looks by distance (owner; replaces the 10 / 5 tile split): within 5 tiles a random menacing pose (lunge, kneel, grab, rising); 5-15 tiles reach 50% of the time, calm otherwise; beyond 15 calm. Sandbox CloseTiles / ReachTiles / ReachChance. Chosen once each time it lands on a new square.
+- 2026-12-21: Back views (N, W) of every statue keep vanilla's outline exactly; only the hood cap the owner marked shows the bare head; no lean in back views. Why: owner, after many rounds of rebuilt wings.

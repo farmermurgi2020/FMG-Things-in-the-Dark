@@ -1,0 +1,122 @@
+{
+  "intro": "RM-8 art. Each row shows the four facings (S, E, N, W) next to the vanilla Angelic Gravestone they are made from. 'Game size' is how big it is on screen at default zoom; the larger copies are blown up with hard pixels so you can see detail. Mark keep or redo; a redo note says what to change. Pictures come from content/sprites (local only, rebuilt by tools/angel_sprites.py in Blender).",
+  "groups": [
+    {
+      "title": "Menacing face first (close-up, S and E only; goes onto the menacing poses after approval)",
+      "items": [
+        {
+          "id": "art:face-menacing",
+          "name": "Menacing face (hood down), close-up",
+          "status": "approved (now on the menacing poses)",
+          "when": "On every menacing pose (within 5 tiles), once approved.",
+          "how": "Made from your screaming-angel still: tight curls pulled back off a high forehead, heavy brow furrowed down to the nose, wide blank stone eyes with bags, gaunt cheeks, flared nose, a tall screaming mouth with rows of teeth and long fangs top and bottom, long neck. Seen from the game camera angle. Left: large close-up. Right: the same head at the size it really has on the sprite (about 16 x 25 pixels), blown up: at that size only the big shapes read (dark mouth, brow, eye hollows, curls).",
+          "images": "face_big_{F}.png",
+          "compare": "face_px_{F}.png",
+          "compare_label": "game size (blown up)",
+          "big": true,
+          "facings": "SE"
+        }
+      ]
+    },
+    {
+      "title": "Iso tiles (2D sprites, what players see in normal play)",
+      "items": [
+        {
+          "id": "art:sprite-pedestal",
+          "name": "Empty pedestal",
+          "status": "ready for approval",
+          "when": "Stands at the Angel's home while it is out hunting.",
+          "how": "Vanilla's own block (side faces and plaque untouched); only the top was repainted where the figure stood.",
+          "images": "pedestal_{F}.png",
+          "compare": "vanilla_{F}.png"
+        },
+        {
+          "id": "art:sprite-calm",
+          "name": "A1 Calm statue (beyond 10 tiles)",
+          "status": "ready for approval: round 3 (blended into vanilla)",
+          "when": "Where the Angel stopped, every time someone sees it (beyond 5 tiles).",
+          "how": "Vanilla's own figure on the ground; head and hood untouched. S and E: vanilla's clasped hands removed; forearms in the robe's wide sleeves rise in a narrow V to flat hands over the eyes. No outline; lit softly like vanilla, toned to vanilla's own sleeve pixels, and carrying vanilla's fine stone grain from the same spot. N and W (back views): vanilla unchanged.",
+          "images": "calm_{F}.png",
+          "compare": "vanilla_{F}.png"
+        },
+        {
+          "compare": "vanilla_{F}.png",
+          "status": "ready for approval: round 5 (back views: vanilla untouched, the reaching arm drawn behind it)",
+          "id": "art:sprite-reach",
+          "name": "A2 Reaching statue (within 10 tiles)",
+          "when": "Within 10 tiles of its target (beyond 10: the calm statue).",
+          "how": "Calm hooded face kept; one hand over the eyes (like the calm statue), the other arm reaching out at you. Slight lean forward.",
+          "images": "pose_reach_{F}.png"
+        },
+        {
+          "compare": "vanilla_{F}.png",
+          "status": "ready for approval: round 13 (back views: vanilla outline kept exactly, bare head inside your hood mark, no lean)",
+          "id": "art:sprite-menacing-lunge",
+          "name": "A3a Menacing: Lunge",
+          "when": "Within 5 tiles: one of the menacing poses at random.",
+          "how": "Hood pushed down onto the shoulders with the approved show head, 35% bigger (grown up from the neck), face kept crisp, front views (S, E): curls wrap round the side of the head into the neck. Back views (N, W): vanilla's hood (the smooth rounded top over the near wing) removed; the near wing gets its own top back (vanilla's far-wing tip, mirrored); the back of the new head (curls) sits behind both wings, in the V between the wing tops; the arms drawn behind vanilla. Arms in the robe's sleeves with long claws; vanilla's own arms removed. Body arched forward 22 degrees from the hips, both arms thrust forward and spread.",
+          "images": "pose_lunge_{F}.png"
+        },
+        {
+          "compare": "vanilla_{F}.png",
+          "status": "ready for approval: round 13 (back views: vanilla outline kept exactly, bare head inside your hood mark, no lean)",
+          "id": "art:sprite-menacing-kneel",
+          "name": "A3b Menacing: Kneeling",
+          "when": "Within 5 tiles: one of the menacing poses at random.",
+          "how": "Hood pushed down onto the shoulders with the approved show head, 35% bigger (grown up from the neck), face kept crisp, front views (S, E): curls wrap round the side of the head into the neck. Back views (N, W): vanilla's hood (the smooth rounded top over the near wing) removed; the near wing gets its own top back (vanilla's far-wing tip, mirrored); the back of the new head (curls) sits behind both wings, in the V between the wing tops; the arms drawn behind vanilla. Arms in the robe's sleeves with long claws; vanilla's own arms removed. Kneeling like your picture: hips lowered, front knee raised and forward (shorter, slimmer thigh than round 3) with the robe falling straight from it, back knee on the ground with the robe trailing over the leg behind; torso upright, leaning in 10 degrees; both arms reaching straight out. The kneeling robe is rebuilt in 3D but painted with vanilla's own robe pixels.",
+          "images": "pose_kneel_{F}.png"
+        },
+        {
+          "compare": "vanilla_{F}.png",
+          "status": "ready for approval: round 13 (back views: vanilla outline kept exactly, bare head inside your hood mark, no lean)",
+          "id": "art:sprite-menacing-grab",
+          "name": "A3c Menacing: Grab",
+          "when": "Within 5 tiles: one of the menacing poses at random.",
+          "how": "Hood pushed down onto the shoulders with the approved show head, 35% bigger (grown up from the neck), face kept crisp, front views (S, E): curls wrap round the side of the head into the neck. Back views (N, W): vanilla's hood (the smooth rounded top over the near wing) removed; the near wing gets its own top back (vanilla's far-wing tip, mirrored); the back of the new head (curls) sits behind both wings, in the V between the wing tops; the arms drawn behind vanilla. Arms in the robe's sleeves with long claws; vanilla's own arms removed. One arm raised high and out clawing down, the other reaching forward low; slight lean.",
+          "images": "pose_grab_{F}.png"
+        },
+        {
+          "compare": "vanilla_{F}.png",
+          "status": "ready for approval: round 13 (back views: vanilla outline kept exactly, bare head inside your hood mark, no lean)",
+          "id": "art:sprite-menacing-rising",
+          "name": "A3d Menacing: Rising",
+          "when": "Within 5 tiles: one of the menacing poses at random.",
+          "how": "Hood pushed down onto the shoulders with the approved show head, 35% bigger (grown up from the neck), face kept crisp, front views (S, E): curls wrap round the side of the head into the neck. Back views (N, W): vanilla's hood (the smooth rounded top over the near wing) removed; the near wing gets its own top back (vanilla's far-wing tip, mirrored); the back of the new head (curls) sits behind both wings, in the V between the wing tops; the arms drawn behind vanilla. Arms in the robe's sleeves with long claws; vanilla's own arms removed. Standing upright, both clawed arms raised high and wide.",
+          "images": "pose_rising_{F}.png"
+        }
+      ]
+    },
+    {
+      "title": "3D models (Project Viewpoint pack; next batch)",
+      "items": [
+        {
+          "id": "art:3d-calm",
+          "name": "A1 Calm Angel model",
+          "status": "next batch: waiting for sour_kisel's permission to start from their Viewpoint model",
+          "when": "Viewpoint first-person view.",
+          "how": "7,600 triangles. Same model the calm sprite is rendered from.",
+          "images": "3d/calm_{F}.png",
+          "big": true
+        },
+        {
+          "id": "art:3d-menacing",
+          "name": "A2 Menacing Angel model",
+          "status": "next batch: waiting for sour_kisel's permission to start from their Viewpoint model",
+          "when": "Viewpoint first-person view.",
+          "how": "7,950 triangles. Hood not reworked yet; the face, mouth and claws are placeholders.",
+          "images": "3d/menacing_{F}.png",
+          "big": true
+        },
+        {
+          "id": "art:3d-pedestal",
+          "name": "A3 Pedestal model",
+          "status": "blockout",
+          "when": "Viewpoint first-person view.",
+          "how": "60 triangles: plinth, block, cap, plaque. 0.66 tile cube like vanilla.",
+          "images": "3d/pedestal_{F}.png",
+          "big": true
+        }
+      ]
+    }
+  ]
+}

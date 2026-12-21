@@ -417,8 +417,20 @@ local function setPos(a, r, x, y, z)
     a.px, a.py, a.pz = math.floor(x), math.floor(y), math.floor(z)
 end
 
--- The statue on square sq, turned toward its target. Menacing within CloseTiles of its target: it gets there only
--- by moving unseen, so walking up to a statue you watch never changes it (a statue that isn't moving isn't redrawn).
+-- The statue's look on square sq (owner, 2026-12-21): within CloseTiles of its target one of the menacing poses at
+-- random; within ReachTiles the "reach" statue ReachChance % of the time; calm otherwise. Only on the target's own
+-- floor (owner, 2026-12-20); calm with no target.
+local function chooseLook(sq, target)
+    if not target or math.floor(target:getZ()) ~= sq:getZ() then return "calm" end
+    local d = T.dist(sq:getX(), sq:getY(), target:getX(), target:getY())
+    if d <= T.cfg("CloseTiles") then return CFG.menaceLooks[ZombRand(#CFG.menaceLooks) + 1] end
+    if d <= T.cfg("ReachTiles") and ZombRand(100) < T.cfg("ReachChance") then return "reach" end
+    return "calm"
+end
+
+-- The statue on square sq, turned toward its target. The look is chosen once each time it lands on a new square: it
+-- gets there only by moving unseen, so walking up to a statue you watch never changes it (a statue that isn't moving
+-- isn't redrawn).
 local function placeStatue(a, r, sq, target, mirror)
     local facing, look = a.facing, "calm"
     if mirror then
@@ -427,11 +439,12 @@ local function placeStatue(a, r, sq, target, mirror)
         look = a.look or "calm"
     elseif target then
         facing = T.facingTowards(sq:getX(), sq:getY(), target:getX(), target:getY())
-        -- owner, 2026-12-20: menacing only on the target's own floor
-        if math.floor(target:getZ()) == sq:getZ()
-            and T.dist(sq:getX(), sq:getY(), target:getX(), target:getY()) <= T.cfg("CloseTiles") then look = "menace" end
+        look = chooseLook(sq, target)
     end
-    local sprite = (look == "menace" and CFG.menaceByFacing or CFG.statueByFacing)[facing]
+    -- a look saved by v0.4.x ("menace") or an unknown one falls back to a menacing pose / calm
+    if look == "menace" then look = CFG.menaceLooks[1] end
+    if not CFG.lookByFacing[look] then look = "calm" end
+    local sprite = CFG.lookByFacing[look][facing]
     local old = r.piece
     if old and old:getSquare() == sq and T.spriteName(old) == sprite then return end
     edit("statue", function()
@@ -1132,8 +1145,13 @@ end
 
 local graveList, menaceList = {}, {}
 for sprite in pairs(CFG.graveSet) do graveList[#graveList + 1] = sprite end
-for _, sprite in pairs(CFG.menaceByFacing) do
-    if not CFG.graveSet[sprite] then menaceList[#menaceList + 1] = sprite end
+-- every look but calm (as before, when "menace" was the only other look)
+for look, list in pairs(CFG.lookByFacing) do
+    if look ~= "calm" then
+        for _, sprite in pairs(list) do
+            if not CFG.graveSet[sprite] then menaceList[#menaceList + 1] = sprite end
+        end
+    end
 end
 MapObjects.OnLoadWithSprite(graveList, onGraveLoaded, 5)
 MapObjects.OnNewWithSprite(graveList, onGraveLoaded, 5)

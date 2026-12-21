@@ -20,6 +20,16 @@ option FMGThingsInTheDark.CloseTiles = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.CloseTiles,
 }
 
+option FMGThingsInTheDark.ReachTiles = {
+    type = integer, min = 1, max = 100, default = 15,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.ReachTiles,
+}
+
+option FMGThingsInTheDark.ReachChance = {
+    type = integer, min = 0, max = 100, default = 50,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.ReachChance,
+}
+
 option FMGThingsInTheDark.ProtectSeconds = {
     type = integer, min = 0, max = 120, default = 5,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.ProtectSeconds,

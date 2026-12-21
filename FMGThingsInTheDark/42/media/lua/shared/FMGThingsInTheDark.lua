@@ -18,19 +18,18 @@ T.Angel = {
         N = "location_community_cemetary_01_13",
         W = "location_community_cemetary_01_14",
     },
-    -- The mod's own tiles (RM-8; tools/make-tiles.js builds the sheet, spriteModels.txt draws each with a 3D model).
-    statueByFacing = {
-        S = "fmg_titd_angel_01_0",
-        E = "fmg_titd_angel_01_1",
-        N = "fmg_titd_angel_01_2",
-        W = "fmg_titd_angel_01_3",
+    -- The mod's own tiles (RM-8; tools/make-tiles.js builds the sheet from the approved 2D sprites). Statue looks by
+    -- distance to its target (owner, 2026-12-21): calm; "reach" half the time within ReachTiles; one of the menacing
+    -- poses at random within CloseTiles.
+    lookByFacing = {
+        calm   = { S = "fmg_titd_angel_01_0",  E = "fmg_titd_angel_01_1",  N = "fmg_titd_angel_01_2",  W = "fmg_titd_angel_01_3" },
+        reach  = { S = "fmg_titd_angel_01_4",  E = "fmg_titd_angel_01_5",  N = "fmg_titd_angel_01_6",  W = "fmg_titd_angel_01_7" },
+        lunge  = { S = "fmg_titd_angel_01_12", E = "fmg_titd_angel_01_13", N = "fmg_titd_angel_01_14", W = "fmg_titd_angel_01_15" },
+        kneel  = { S = "fmg_titd_angel_01_16", E = "fmg_titd_angel_01_17", N = "fmg_titd_angel_01_18", W = "fmg_titd_angel_01_19" },
+        grab   = { S = "fmg_titd_angel_01_20", E = "fmg_titd_angel_01_21", N = "fmg_titd_angel_01_22", W = "fmg_titd_angel_01_23" },
+        rising = { S = "fmg_titd_angel_01_24", E = "fmg_titd_angel_01_25", N = "fmg_titd_angel_01_26", W = "fmg_titd_angel_01_27" },
     },
-    menaceByFacing = {
-        S = "fmg_titd_angel_01_4",
-        E = "fmg_titd_angel_01_5",
-        N = "fmg_titd_angel_01_6",
-        W = "fmg_titd_angel_01_7",
-    },
+    menaceLooks = { "lunge", "kneel", "grab", "rising" },
     pedestalByFacing = {
         S = "fmg_titd_angel_01_8",
         E = "fmg_titd_angel_01_9",
@@ -55,16 +54,20 @@ for facing, sprite in pairs(T.Angel.graveByFacing) do
     T.Angel.facingOfGrave[sprite] = facing
 end
 T.Angel.pieceSprites = {}
-for _, list in ipairs({ T.Angel.statueByFacing, T.Angel.menaceByFacing, T.Angel.pedestalByFacing }) do
+T.Angel.statueByFacing = T.Angel.lookByFacing.calm
+for _, list in pairs(T.Angel.lookByFacing) do
     for _, sprite in pairs(list) do T.Angel.pieceSprites[sprite] = true end
 end
+for _, sprite in pairs(T.Angel.pedestalByFacing) do T.Angel.pieceSprites[sprite] = true end
 
 -- Settings (sandbox, with defaults) ---------------------------------------------------------------
 local DEFAULTS = {
     Enabled = true,
     GraceSeconds = 30,
     StepTiles = 5,
-    CloseTiles = 5,
+    CloseTiles = 5,        -- within this range: the sinister chord, and a menacing pose at random (owner, 2026-12-21)
+    ReachTiles = 15,       -- within this range (beyond CloseTiles): the "reach" statue ReachChance % of the time
+    ReachChance = 50,
     ProtectSeconds = 5,
     HungerLevel = 0.45,   -- "Very Hungry" moodle
     ThirstLevel = 0.70,   -- "Parched": the game's thirst moodle one step below "Dying of Thirst"
