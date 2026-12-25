@@ -119,6 +119,8 @@ replaces WA21 (it used to go home at once). For a quicker WR4, set **Angel gives
 - Progress (owner, 2026-12-20, single player and hosted, v0.3.0 and 0.3.1): WR1–WR5, GS1–GS3, HM1 pass (WR1, WR2, HM1 on 0.3.1); WR6 open
   Notes: WR1 failed on 0.3.0: after a restart the Angel was back home. The 1-day wait worked (log: "waits as a statue"), but loading the save sent every Angel that was out home before the brain ran, and its statue was removed as a leftover (fixed in 0.3.1). Hosted game: the Angel woke and the scream played, then it never moved: the server judged its new walker "left the world" within 0.3 s and made a new one every second (fixed in 0.3.1, now HM1).
 
+- Result: WR6 (two players) moved to batch 11 as DS11.
+
 ## Batch 4: The Angel finds its way around furniture and stairs (v0.3.2)
 
 **Setup**: hosted game, **debug logging on** (the log then shows every path decision). The church with rows of pews
@@ -320,3 +322,24 @@ Hosted game, **debug logging on**. First turn "Angels trap each other" back on. 
 - Progress (owner, 2026-12-25, hosted, v0.5.7 on 42.23.0): AP15 pass
 
 - Result: batch closed. AP15: three pairs held at 12:43 and 12:44 all came free together at 12:54:22, a full in-game day after the setting went back to 1.
+
+## Batch 11: Dedicated server with two or more players (first Workshop upload)
+
+Dedicated server, both players subscribed, **debug logging on**. P1 is the admin with invisible, god and ghost mode **off**, P2 a normal player.
+Replaces the parked tests WA3, WA5, WA10, WA14, WA22, WA23, WR6, ZM8, TP9 and TS12.
+
+| ID | Steps | Expected |
+|---|---|---|
+| DS1 | Start the server and join with both players | No errors mentioning FMGThingsInTheDark; I read the server log |
+| DS2 | Both look at an Angelic Gravestone, wait 30 s, then both look away | It leaves its pedestal and starts to hunt |
+| DS3 | P1 watches the Angel, P2 looks away; then swap | It stays still both times |
+| DS4 | Both look at the same statue from different sides | Same pose, same way it faces, same tile for both |
+| DS5 | P2 stands nearer to it than P1, both look away | It goes for P2 |
+| DS6 | Two Angels out, one closer to P1 and one closer to P2, both look away | Each hears the Angel that hunts them, not the other one |
+| DS7 | Let it catch P2 | Only P2 sees the static and hears the grab; P2 lands far away or in the drop-off zone |
+| DS8 | P2 stands still after landing near zombies, then walks | Zombies ignore P2 while still and for 5 s after moving |
+| DS9 | P2 comes back to the Angels after DS7 | They hunt P2 again |
+| DS10 | P2 right-clicks the world map, then P1 | P2 has no Zone Manager option, P1 has it and saved zones show |
+| DS11 | P1 is hunted and logs off near the Angel, P2 stays 200+ tiles away; P1 logs back in | Statue still where it was, hunts again |
+| DS12 | Trap one Angel with a mirror and a pair with each other, restart the server | All still trapped, same places and poses |
+| DS13 | Both run about with several Angels out for 5 minutes | No hitches; I read the server log for the numbers |

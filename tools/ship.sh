@@ -38,3 +38,10 @@ DEST="$USERPROFILE/Zomboid/mods/$MOD"
 node tools/mirror.js "$MOD" "$DEST" || echo "   mirror is NOT exact (see above)"
 grep modversion "$DEST/42/mod.info"
 echo "   mirrored to $DEST"
+
+# Once the Workshop upload folder exists the game loads that copy first, so it has to match too.
+WS="$USERPROFILE/Zomboid/Workshop/FMG Things in the Dark/Contents/mods/$MOD"
+if [ -d "$WS" ]; then
+  echo "== mirror to the Workshop upload folder"
+  node tools/mirror.js "$MOD" "$WS" || echo "   mirror is NOT exact (see above)"
+fi

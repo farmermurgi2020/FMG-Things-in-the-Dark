@@ -20,7 +20,7 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
   `sounds.js` / `.html` / `.json`. Sprites and renders: `tools/angel_sprites.py` + `tools/angel_models.py` in the live Blender.
 - Tile sheet (RM-8): `tools/make-tiles.js` writes `common/media/FMGThingsInTheDark.tiles` (+ `.tiles.txt`), `texturepacks/FMGThingsInTheDark.pack` from the approved sprites in `content/sprites` (no spriteModels); tileset `fmg_titd_angel_01`, 8 wide, each look 4 tiles S, E, N, W: calm 0, reach 4, pedestal 8, lunge 12, kneel 16, grab 20, rising 24. **tiledef number 8143** (the game accepts only 100-8189 and drops the mod from the list otherwise; subscribed mods use 400-7858). Edit the script, never the outputs. TileZed (Steam PZ Modding Tools) can open them to cross-check.
 - Checks without the game: `tools/sim/run.sh` compiles every Lua file with the game's own Lua engine and runs the Angel brain on a pretend map (`tools/sim/sim.lua`: sharing tiles, doorways, unloading, who hears what). `ship.sh` runs it and stops on a failure. Add a check there for each brain bug.
-- Two-player tests still parked: WA3, WA5, WA10, WA14, WA22, WA23, ZM8, TP9, TS12, plus who hears which Angel with two players (0.5.1).
+- Two-player tests: batch 11 (DS1-DS13), on the dedicated server after the first Workshop upload (owner, 2026-12-25).
 - Tested build: 42.23.0, hosted, v0.5.7 (2026-12-25). Not tested yet: two players, dedicated server.
 - Repo: private, commits with the GitHub noreply address.
 
@@ -86,3 +86,4 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-25: A trapped Angel (mirror or pair) never goes home while trapped, however long nobody is around; ReturnDays counts only once it is free, and the hold time runs on meanwhile. Why: test AP5, pairs set to "never" went home after a day.
 - 2026-12-25: While a hold time is 0 (never) its clock stands still; changing it to N days gives N full days from then. Why: test AP14, pairs came free at once.
 - 2026-12-25: Route searches are spread over server ticks (10 ms a tick for all Angels together). Why: one search froze the server up to 356 ms (RM-15).
+- 2026-12-25: Two-player tests run on the dedicated server, so the mod goes to the Workshop first. Thumbnail: FMG badge, horror title, steel fence at night, the lunging Angel plus dark silhouettes with red question marks (more creatures to come, no text saying so); prompt in workshop/thumbnail-prompt.md.
