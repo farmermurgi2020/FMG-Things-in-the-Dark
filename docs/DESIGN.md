@@ -115,6 +115,13 @@ the effects.
   Angel goes home: its zombie or statue disappears and the gravestone stands whole again. The same happens after a
   grab. A trapped Angel never does this: it stays put until it is free, and its wait starts then (2026-12-25).
 
+### Fear (owner, 2026-12-25)
+- An awake Angel within **5 tiles** of a player puts them in **full panic** at once and builds up their **stress** the whole
+  time. Farther away the game calms them down at its usual pace. Sandbox: FearTiles (0 = off), FearStress (percent of
+  the stress bar per real minute, default 50).
+- Claude: counts from waking on (countdown, hunting, frozen, trapped), same floor only, only players who count. A gravestone nobody
+  has looked at frightens nobody. Desensitized characters get stress only (the game keeps their panic at zero).
+
 ### The grab
 Sequence on the caught player's screen:
 1. A screen glitch effect, turning into **full static**.

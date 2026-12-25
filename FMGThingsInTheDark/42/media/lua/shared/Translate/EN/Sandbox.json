@@ -38,6 +38,10 @@
     "Sandbox_FMGThingsInTheDark.AngelTrap_tooltip": "Two Angels in menacing or reaching poses that face each other within 5 tiles hold each other in place. Turn off to disable; pairs already held come free.",
     "Sandbox_FMGThingsInTheDark.AngelTrapDays": "Angels hold each other for (in-game days)",
     "Sandbox_FMGThingsInTheDark.AngelTrapDays_tooltip": "Two Angels that trapped each other break free after this many in-game days (1 to 7), then ignore each other for 1 in-game hour. 0 = never.",
+    "Sandbox_FMGThingsInTheDark.FearTiles": "Fear range (tiles)",
+    "Sandbox_FMGThingsInTheDark.FearTiles_tooltip": "A player with an awake Angel within this range is in full panic and their stress builds up. Farther away they calm down as usual. 0 = off.",
+    "Sandbox_FMGThingsInTheDark.FearStress": "Stress near an Angel (percent per minute)",
+    "Sandbox_FMGThingsInTheDark.FearStress_tooltip": "How much stress a player gains per real minute within the fear range. 50 = from calm to the maximum in 2 minutes. 0 = panic only.",
     "Sandbox_FMGThingsInTheDark.DebugLog": "Debug logging",
     "Sandbox_FMGThingsInTheDark.DebugLog_tooltip": "Writes detailed lines (cues, form changes) to the console and server log, for testing. Leave off for normal play."
 }

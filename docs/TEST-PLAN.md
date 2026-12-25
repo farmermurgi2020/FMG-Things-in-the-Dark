@@ -343,3 +343,16 @@ Replaces the parked tests WA3, WA5, WA10, WA14, WA22, WA23, WR6, ZM8, TP9 and TS
 | DS11 | P1 is hunted and logs off near the Angel, P2 stays 200+ tiles away; P1 logs back in | Statue still where it was, hunts again |
 | DS12 | Trap one Angel with a mirror and a pair with each other, restart the server | All still trapped, same places and poses |
 | DS13 | Both run about with several Angels out for 5 minutes | No hitches; I read the server log for the numbers |
+
+## Batch 12: Fear (v0.5.8, RM-23)
+
+Hosted game or single player, debug logging on, god mode, invisible and ghost mode **off**, not a Veteran (Desensitized).
+
+| ID | Steps | Expected |
+|---|---|---|
+| FE1 | Walk up to a gravestone without waking it (keep your back to it), stand within 5 tiles | No panic from it |
+| FE2 | Look at it from within 5 tiles so it wakes | Panic moodle jumps to its highest level at once |
+| FE3 | Stay within 5 tiles for 2 minutes, watching it | Panic stays at the top; stress moodle appears after about 30 s and reaches its highest level in about 2 minutes |
+| FE4 | Get more than 5 tiles away and stay away | Panic fades over about a minute; stress stops rising and fades slowly |
+| FE5 | Look away and let a hunting Angel come up behind you | Panic jumps to the top as it comes within 5 tiles |
+| FE6 | Stand one floor above or below an Angel | No panic from it |

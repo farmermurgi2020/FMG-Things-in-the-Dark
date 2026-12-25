@@ -1,6 +1,6 @@
 # Roadmap: FMG Things in the Dark
 Stage: alpha
-Current version: 0.5.7
+Current version: 0.5.8
 
 ## In progress
 - [ ] RM-2 Entity framework: registry, spawn-point finder, wake/sleep swap, brain runner (feature) – batch 1 code v0.2.9 (round 6 fixes), testing
@@ -21,6 +21,7 @@ Current version: 0.5.7
 - [ ] RM-18 Hosted: after a grab no Angel ever hunts that player again, and the Zone Manager list stays empty until a change (bug) – found 2026-12-25 on v0.5.3; the game sends messages without data as nothing and the server threw them away; code v0.5.4, batch 8 GB1-GB3 pass (hosted)
 - [ ] RM-19 Mirror checks cost the server up to 0.69 s with eight Angels out (bug) – came in with v0.5.2; code v0.5.4, batch 8 LG6 pass (average 0.6-3.9 ms); pauses up to 862 ms remain in the first 40 s after joining, measured on v0.5.5: while joining it is mostly other mods; in hunts the Angel tick pauses up to 554 ms now and then; v0.5.6 log (batch 9 LG8 pass): a different step each time, only in the first 5 minutes after joining, longest 129 ms after that; the test PC was nearly out of memory, so likely not the mod; on v0.5.7 with a freshly started game only the first 40 s after joining (longest 459 ms)
 - [ ] RM-20 First Workshop release (public) and dedicated-server test with two or more players (chore) – thumbnail, workshop.txt and README drafted 2026-12-25; batch 11 DS1-DS13
+- [ ] RM-23 Fear: an awake Angel within 5 tiles puts a player in full panic and builds up stress; both fade once it is farther away (feature) – owner, 2026-12-25; code v0.5.8, batch 12 FE1-FE6, testing
 ## Planned
 ## Ideas
 - [ ] RM-21 Entity 002: the Death Angel, from A Quiet Place (feature) – owner, 2026-12-25; silhouette on the thumbnail, not named on the Workshop page yet

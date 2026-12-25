@@ -81,6 +81,8 @@ local DEFAULTS = {
     TrapDays = 1,          -- a mirror-trapped Angel breaks free after this many in-game days; 0 = never (owner, 2026-12-20)
     AngelTrap = true,      -- two menacing or reaching Angels face to face hold each other (owner, 2026-12-25, RM-17)
     AngelTrapDays = 1,     -- they break free after this many in-game days; 0 = never
+    FearTiles = 5,         -- an awake Angel within this range: full panic, and stress builds up; 0 = off (owner, 2026-12-25, RM-23)
+    FearStress = 50,       -- percent of the stress bar per real minute near it
     DebugLog = false,
 }
 

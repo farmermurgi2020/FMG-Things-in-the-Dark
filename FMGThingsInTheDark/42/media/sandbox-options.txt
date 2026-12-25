@@ -95,6 +95,16 @@ option FMGThingsInTheDark.ReturnDays = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.ReturnDays,
 }
 
+option FMGThingsInTheDark.FearTiles = {
+    type = integer, min = 0, max = 50, default = 5,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.FearTiles,
+}
+
+option FMGThingsInTheDark.FearStress = {
+    type = integer, min = 0, max = 1000, default = 50,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.FearStress,
+}
+
 option FMGThingsInTheDark.DebugLog = {
     type = boolean, default = false,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.DebugLog,

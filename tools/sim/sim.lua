@@ -23,6 +23,8 @@ local seed = 7
 ZombRand = function(n) seed = (seed * 1103 + 12345) % 65536 return seed % n end
 instanceof = function() return false end
 IsoDirections = { N = 0 }
+CharacterTrait = { DESENSITIZED = "desensitized" }
+CharacterStat = { PANIC = { getMaximumValue = function() return 100 end }, STRESS = { getMaximumValue = function() return 1 end } }
 SandboxVars = { FMGThingsInTheDark = { DebugLog = true } }
 local MD = {}
 ModData = { getOrCreate = function(k) MD[k] = MD[k] or {} return MD[k] end }
@@ -102,6 +104,7 @@ getCell = function() return cell end
 runFile("shared/FMGThingsInTheDark.lua")
 runFile("shared/FMGThingsInTheDarkTiming.lua")
 runFile("server/FMGThingsInTheDarkAngel.lua")
+runFile("server/FMGThingsInTheDarkFear.lua")
 runFile("server/FMGThingsInTheDarkServer.lua")
 local T = FMGThingsInTheDark
 local S, A = T.Server, T.Server.Angel
@@ -117,6 +120,12 @@ local function player(name, x, y)
     function p:isInvisible() return false end
     function p:isGodMod() return false end
     function p:getUsername() return self.name end
+    function p:hasTrait(t) return self.trait == t end
+    p.stats = {}
+    function p.stats:get(s) return self[s] or 0 end
+    function p.stats:set(s, v) self[s] = math.max(0, math.min(v, s:getMaximumValue())) end
+    function p.stats:add(s, v) self:set(s, self:get(s) + v) end
+    function p:getStats() return self.stats end
     function p:getPlayerNum() return 0 end
     function p:getCurrentSquare() return cell:getGridSquare(math.floor(self.x), math.floor(self.y), 0) end
     players[#players + 1] = p
@@ -505,7 +514,37 @@ do
     check(most < 400, "mirror checks stay small")
 end
 
-section("13. player side: vision, sound and lag timing run without errors")
+section("13. fear: an awake Angel within 5 tiles gives full panic and growing stress")
+do
+    local PANIC, STRESS = CharacterStat.PANIC, CharacterStat.STRESS
+    local function held(dx, setup)     -- a trapped Angel (stays put) and a player dx tiles away, for 60 s
+        reset() local q = player("P1", 50.5 + dx, 40.5)
+        local a = out(50, 40, "lunge")
+        cell:getGridSquare(50, 44, 0):AddTileObject(IsoObject.new(cell, nil, "mirror"))
+        a.trap = { x = 50, y = 44, z = 0, since = HOURS }
+        if setup then setup(q, a) end
+        step(600)
+        return q
+    end
+    local q = held(5)
+    check(q.stats:get(PANIC) == 100, "5 tiles away: full panic")
+    check(math.abs(q.stats:get(STRESS) - 0.5) < 0.02, "5 tiles away: half the stress bar after a minute, got " .. q.stats:get(STRESS))
+    q.x, q.stats[PANIC] = 56.6, 40
+    local s = q.stats:get(STRESS)
+    step(50)
+    check(q.stats:get(PANIC) == 40 and q.stats:get(STRESS) == s, "stepping beyond 5 tiles: left to the game to calm down")
+    q = held(6) check(q.stats:get(PANIC) == 0 and q.stats:get(STRESS) == 0, "6 tiles away: nothing")
+    q = held(3, function(p) p.getZ = function() return 1 end end) check(q.stats:get(PANIC) == 0, "another floor: nothing")
+    q = held(3, function(p) p.isGodMod = function() return true end end) check(q.stats:get(PANIC) == 0, "god mode: nothing")
+    q = held(3, function(p) p.trait = CharacterTrait.DESENSITIZED end)
+    check(q.stats:get(PANIC) == 0 and q.stats:get(STRESS) > 0.4, "Desensitized: stress only")
+    q = held(3, function() SandboxVars.FMGThingsInTheDark.FearTiles = 0 end) check(q.stats:get(PANIC) == 0 and q.stats:get(STRESS) == 0, "range 0: off")
+    reset() q = player("P1", 52.5, 40.5) A.ensure(50, 40, 0, "S", "sim")
+    step(50) check(q.stats:get(PANIC) == 0, "a gravestone nobody looked at: nothing")
+    see({ 1 }) step(20) check(q.stats:get(PANIC) == 100, "once it woke: full panic")
+end
+
+section("14. player side: vision, sound and lag timing run without errors")
 isServer = function() return false end
 isClient = function() return true end
 cbs.OnTick = {}
