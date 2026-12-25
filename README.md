@@ -2,7 +2,7 @@
 
 A Project Zomboid Build 42 mod that adds horror creatures from pop culture. First creature: the Weeping Angels. Alpha.
 
-## Weeping Angels
+## Weeping Angels (contains spoilers)
 - Angelic Gravestones in the cemeteries wake when a player looks at them. After 30 seconds the Angel leaves its pedestal.
 - It moves only while nobody looks at it, hunts the closest player and can't be killed.
 - A caught player lands somewhere else on the map, very hungry and very thirsty. Zombies ignore them until 5 seconds after they move.
