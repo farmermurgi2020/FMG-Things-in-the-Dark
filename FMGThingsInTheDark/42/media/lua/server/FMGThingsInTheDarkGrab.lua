@@ -11,7 +11,7 @@ local G = {}
 S.Grab = G
 
 G.active = {}          -- playerKey -> { phase, startMs, sentMs, tries, x, y }
-G.protected = {}       -- playerKey -> true while zombies ignore them after landing
+G.protected = {}       -- playerKey -> { x, y, t0, near, movedMs } while zombies (and Angels) ignore them after landing
 G.TELEPORT_AFTER_MS = 800
 G.ANSWER_TIMEOUT_MS = 8000
 G.MAX_TRIES = 10
@@ -106,7 +106,29 @@ local function teleport(player, g)
     T.log("grab: " .. T.playerKey(player) .. " sent to " .. x .. "," .. y .. " (try " .. g.tries .. ")")
 end
 
+-- The player's game says when protection is over (it sees each step); this is the safety net, in case that message never
+-- comes: a few seconds after the server itself saw them move off the landing spot, or once they left the game.
+G.PROTECT_LATE_MS = 3000
+local function protectionTick(now)
+    for key, p in pairs(G.protected) do
+        local player = T.findPlayer(key)
+        if player == nil or player:isDead() then
+            G.protected[key] = nil
+            T.log("grab: protection ended for " .. key .. " (left the game or died)")
+        else
+            local d = T.dist(player:getX(), player:getY(), p.x + 0.5, p.y + 0.5)
+            -- where the server has them can lag behind the landing for a moment
+            if d <= 2 or now - p.t0 > 10000 then p.near = true end
+            if p.near and d > 2 and p.movedMs == nil then p.movedMs = now end
+            if p.movedMs and now - p.movedMs >= T.cfg("ProtectSeconds") * 1000 + G.PROTECT_LATE_MS then
+                G.endProtection(player, key, "the server's own check")
+            end
+        end
+    end
+end
+
 function G.tick(now)
+    protectionTick(now)
     for key, g in pairs(G.active) do
         local player = T.findPlayer(key)
         if player == nil or player:isDead() then
@@ -151,8 +173,9 @@ end
 function G.finish(player, key)
     local n = clearZombiesAround(player)
     if n > 0 then T.log("grab: removed " .. n .. " zombie(s) within " .. G.CLEAR_TILES .. " tiles of the landing") end
+    local g = G.active[key]
     G.active[key] = nil
-    G.protected[key] = true
+    G.protected[key] = { x = g and g.x or player:getX(), y = g and g.y or player:getY(), t0 = T.now() }
     T.log("grab: " .. key .. " landed; zombies ignore them until they have moved for " .. T.cfg("ProtectSeconds") .. " s")
 end
 
@@ -169,10 +192,13 @@ function G.onResult(player, args)
     end
 end
 
-function G.onProtectEnd(player)
-    local key = T.playerKey(player)
-    if not G.protected[key] then return end
+function G.endProtection(player, key, how)
     G.protected[key] = nil
     player:setZombiesDontAttack(false)
-    T.log("grab: protection ended for " .. key)
+    T.log("grab: protection ended for " .. key .. " (" .. how .. "); Angels hunt them again")
+end
+
+function G.onProtectEnd(player)
+    local key = T.playerKey(player)
+    if G.protected[key] then G.endProtection(player, key, "moved for " .. T.cfg("ProtectSeconds") .. " s") end
 end

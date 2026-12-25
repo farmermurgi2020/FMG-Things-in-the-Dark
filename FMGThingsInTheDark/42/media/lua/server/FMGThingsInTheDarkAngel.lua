@@ -1283,7 +1283,10 @@ local function tickOut(a, r, now, seen)
     local trapped = a.trap ~= nil and stillTrapped(a, r, x, y, hours)
     if a.freedFrom and hours >= (a.freedUntil or 0) then a.freedFrom, a.freedUntil = nil, nil end
     if a.freedAngel and hours >= (a.freedAngelUntil or 0) then a.freedAngel, a.freedAngelUntil = nil, nil end
-    if not a.trap then
+    -- a statue that hasn't moved is checked once a second, a moving Angel every time
+    local spot = x .. "," .. y .. "," .. z
+    if not a.trap and (r.form ~= "tile" or r.trapSpot ~= spot or now - (r.trapMs or 0) >= 1000) then
+        r.trapSpot, r.trapMs = spot, now
         local hit, mx, my, how, mfacing = T.isTrapped(x, y, z, lookX, lookY, a.freedFrom)
         if hit then
             a.freedFrom, a.freedUntil = nil, nil
@@ -1313,9 +1316,9 @@ local function tickOut(a, r, now, seen)
     end
     r.trapped = trapped
     -- debug: each mirror nearby once per 10 s, with the reason it does or doesn't trap
-    -- (looked for every 2 s only: it checks 121 squares)
-    if T.cfg("DebugLog") and not trapped and now - (r.mirrorScanMs or 0) >= 2000 then
-        r.mirrorScanMs = now
+    -- (each Angel every 2 s only, and one Angel per tick: it checks 121 squares)
+    if T.cfg("DebugLog") and not trapped and now - (r.mirrorScanMs or 0) >= 2000 and A.reportTick ~= now then
+        r.mirrorScanMs, A.reportTick = now, now
         r.mirrorLogged = r.mirrorLogged or {}
         for _, m in ipairs(T.mirrorReport(x, y, z, lookX, lookY)) do
             local key = m.x .. "," .. m.y .. "," .. z

@@ -165,24 +165,60 @@ local function eachSprite(obj, fn)
     end
 end
 
--- The mirrors on a square: { facing = "N"/"E"/"S"/"W" or nil, wall = true when it hangs on the wall behind it }, or nil.
--- Every vanilla mirror tile carries Facing, the way its glass looks (all 54 in 42.23).
+-- What a picture is as a mirror: { facing = "N"/"E"/"S"/"W" or nil, wall = true when it hangs on the wall behind it }, or
+-- false. Every vanilla mirror tile carries Facing, the way its glass looks (all 54 in 42.23). Worked out once per name.
+local mirrorBySprite = {}
+local function mirrorInfo(spr)
+    if spr == nil then return false end
+    local name = spr:getName()
+    local info = name and mirrorBySprite[name]
+    if info == nil then
+        info = false
+        if spriteIsMirror(spr) then
+            local props = spr:getProperties()
+            local facing = props:has("Facing") and props:get("Facing") or nil
+            if facing ~= "N" and facing ~= "E" and facing ~= "S" and facing ~= "W" then facing = nil end
+            info = { facing = facing, wall = facing ~= nil and props:get("MoveType") == "WallObject" }
+        end
+        if name then mirrorBySprite[name] = info end
+    end
+    return info
+end
+
+-- The mirrors on a square (list of mirrorInfo), or nil.
 function T.squareMirrors(square)
     if square == nil then return nil end
     local list = nil
     local objects = square:getObjects()
     for i = 0, objects:size() - 1 do
         eachSprite(objects:get(i), function(spr)
-            if spriteIsMirror(spr) then
-                local props = spr:getProperties()
-                local facing = props:has("Facing") and props:get("Facing") or nil
-                if facing ~= "N" and facing ~= "E" and facing ~= "S" and facing ~= "W" then facing = nil end
+            local m = mirrorInfo(spr)
+            if m then
                 list = list or {}
-                list[#list + 1] = { facing = facing, wall = facing ~= nil and props:get("MoveType") == "WallObject" }
+                list[#list + 1] = m
             end
         end)
     end
     return list
+end
+
+-- The same by position, remembered for a second or two and shared by all Angels: reading the squares round each of them
+-- on every brain tick cost up to 0.69 s with eight at the church (0.5.3). Entries run out at different times.
+T.MIRROR_KEEP_MS = 1500
+local near, nearCount = {}, 0
+function T.forgetMirrors() near, nearCount = {}, 0 end
+local function mirrorsAt(cell, x, y, z, now)
+    local k = ((z + 40) * 100000 + x) * 100000 + y
+    local e = near[k]
+    if e == nil or now >= e.untilMs then
+        if e == nil then
+            nearCount = nearCount + 1
+            if nearCount > 20000 then near, nearCount = {}, 1 end
+        end
+        e = { list = T.squareMirrors(cell:getGridSquare(x, y, z)) or false, untilMs = now + T.MIRROR_KEEP_MS + (x * 7 + y * 13) % 10 * 100 }
+        near[k] = e
+    end
+    return e.list
 end
 
 function T.squareHasMirror(square)
@@ -221,15 +257,19 @@ function T.mirrorHolds(m, dx, dy, fx, fy)
     return true, ahead .. " in front, " .. side .. " to the side"
 end
 
--- The same for every mirror on a square: does one of them hold an Angel at (x, y)? Also the facing of that mirror.
-function T.mirrorCovers(square, x, y, fx, fy)
+-- The same for a list of mirrors on square (mx, my): does one of them hold an Angel at (x, y)? Also which.
+local function covers(list, mx, my, x, y, fx, fy)
     local why = nil
-    for _, m in ipairs(T.squareMirrors(square) or {}) do
-        local ok, text = T.mirrorHolds(m, x - square:getX(), y - square:getY(), fx, fy)
+    for _, m in ipairs(list or {}) do
+        local ok, text = T.mirrorHolds(m, x - mx, y - my, fx, fy)
         if ok then return true, text, m end
         why = why or text
     end
     return false, why
+end
+
+function T.mirrorCovers(square, x, y, fx, fy)
+    return covers(T.squareMirrors(square), square:getX(), square:getY(), x, y, fx, fy)
 end
 
 function T.clearLine(cell, x, y, z, tx, ty)
@@ -261,12 +301,12 @@ function T.mirrorReport(x, y, z, lookX, lookY)
     local out = {}
     if cell == nil then return out end
     local fx, fy = lookVector(x, y, lookX, lookY)
-    local r = T.MIRROR_SIGHT
+    local r, now = T.MIRROR_SIGHT, T.now()
     for dx = -r, r do
         for dy = -r, r do
-            local sq = cell:getGridSquare(x + dx, y + dy, z)
-            local ok, why = T.mirrorCovers(sq, x, y, fx, fy)
-            if why then
+            local list = mirrorsAt(cell, x + dx, y + dy, z, now)
+            if list then
+                local ok, why = covers(list, x + dx, y + dy, x, y, fx, fy)
                 if not T.clearLine(cell, x, y, z, x + dx, y + dy) then why = "blocked (wall or closed door between)"
                 elseif ok then why = why .. ": traps" end
                 out[#out + 1] = { x = x + dx, y = y + dy, why = why }
@@ -283,11 +323,14 @@ function T.isTrapped(x, y, z, lookX, lookY, skipKey)
     local cell = getCell()
     if cell == nil then return false end
     local fx, fy = lookVector(x, y, lookX, lookY)
-    local r = T.MIRROR_SIGHT
+    local r, now = T.MIRROR_SIGHT, T.now()
+    local flen = fx and math.sqrt(fx * fx + fy * fy) or 0
     for dx = -r, r do
         for dy = -r, r do
-            if not (skipKey and skipKey == (x + dx) .. "," .. (y + dy) .. "," .. z) then
-                local ok, why, m = T.mirrorCovers(cell:getGridSquare(x + dx, y + dy, z), x, y, fx, fy)
+            -- tiles behind its back can't matter (a wall mirror hangs half a tile further, hence the margin)
+            local list = (fx == nil or dx * fx + dy * fy > -0.75 * flen) and mirrorsAt(cell, x + dx, y + dy, z, now) or nil
+            if list and not (skipKey and skipKey == (x + dx) .. "," .. (y + dy) .. "," .. z) then
+                local ok, why, m = covers(list, x + dx, y + dy, x, y, fx, fy)
                 if ok and T.clearLine(cell, x, y, z, x + dx, y + dy) then
                     return true, x + dx, y + dy, why, m.facing
                 end

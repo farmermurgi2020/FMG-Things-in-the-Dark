@@ -73,7 +73,9 @@ end
 Events.OnClientCommand.Add(function(module, command, player, args)
     if module ~= T.MODULE then return end
     local pt = T.Timing.start()
-    S.onCommand(player, command, args)
+    -- the game sends an empty table as nothing at all (GameClient.sendClientCommand): "protectEnd" and "zoneList" were
+    -- thrown away on every hosted server, so arrival protection never ended and no Angel hunted that player again
+    S.onCommand(player, command, args or {})
     T.Timing.stop("messages", pt)
 end)
 

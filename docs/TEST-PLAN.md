@@ -258,7 +258,7 @@ Do the lag tests (LT) in a fresh game start each time: only the first sight and 
 
 - Result: batch closed. LG1 was marked pass, but no log shows a lunge pose (3 kneel, 2 rising), so it is checked again in the next batch. Lag: seen with the Viewpoint view on (LT3), not with it off (LT1); numbers in ROADMAP RM-15.
 
-## Batch 8: Mirrors only from in front, Angels trap each other, smoother searches (v0.5.3, RM-15, RM-16, RM-17)
+## Batch 8: Mirrors only from in front, Angels trap each other, smoother searches (v0.5.4, RM-15, RM-16, RM-17)
 
 Hosted game, **debug logging on**, admin with invisible / god / ghost mode off while an Angel should notice you.
 Sandbox settings used here: "Angels trap each other" and "Angels hold each other for (in-game days)".
@@ -279,6 +279,10 @@ Sandbox settings used here: "Angels trap each other" and "Angels hold each other
 | AP8 | Get one menacing Angel right in front of another (1 tile ahead, or diagonally ahead), facing sideways to it | They hold each other, and neither statue turns |
 | AP9 | Two menacing Angels one behind the other, both facing the same way | Not trapped |
 | AP7 | Look at both new settings in the sandbox screen | Names and tooltips read well |
+| GB1 | Get grabbed while other Angels are out, teleport back to them and walk around for 10 s | They hunt you again. Log: "protection ended for <you> ...; Angels hunt them again" |
+| GB2 | Church again: two Angels held by the mirror, pick the mirror up, turn your back | Both start hunting. Log: "released: the mirror ... is gone" |
+| GB3 | Hosted: open the Zone Manager right after joining, before changing anything | Zones saved earlier show at once |
+| LG6 | Stand with 6 or more frozen Angels in view for a minute | No hitches; I read the server log for the numbers |
 | LG2 | Have three or more Angels chase you round buildings and fences for a few minutes | No hitches from the hunt; they don't stand still longer than about 2 s when nobody looks |
 | LG3 | Run about 40 tiles from an Angel, with buildings between you, and wait there | It reaches you; it doesn't stay stuck at one spot |
 | LG4 | Let Angels stop within 5 tiles of you four times | All four menacing poses show once, the lunge (back arched forward) included |

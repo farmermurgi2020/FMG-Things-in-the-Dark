@@ -65,7 +65,8 @@ SM.__index = SM
 function SM:getX() return self.x end
 function SM:getY() return self.y end
 function SM:getZ() return self.z end
-function SM:getObjects() local o = self.objs return { size = function() return #o end, get = function(_, i) return o[i + 1] end } end
+local reads = 0     -- how often a square's objects are read
+function SM:getObjects() reads = reads + 1 local o = self.objs return { size = function() return #o end, get = function(_, i) return o[i + 1] end } end
 function SM:AddTileObject(o) o.sq = self table.insert(self.objs, o) end
 function SM:transmitRemoveItemFromSquare(o)
     if not (o.md and o.md.fmgTitD == "piece") and not string.find(tostring(o.name), "cemetary") then check(false, "removed a foreign object: " .. tostring(o.name)) end
@@ -124,6 +125,7 @@ end
 local function reset()
     map, solid, unloaded, players, sent, logs = {}, {}, {}, {}, {}, {}
     walls, A.grid, COST = {}, {}, 0
+    if T.forgetMirrors then T.forgetMirrors() end
     SandboxVars.FMGThingsInTheDark = { DebugLog = true }
     MD = {} S.data = nil A.run = {} A.wakes, A.hush = {}, {} grabs = 0
     fire("OnInitGlobalModData")
@@ -454,7 +456,39 @@ for _, l in ipairs(logs) do if string.find(l, "out of loaded range") then loops 
 realPrint("  left the loaded area " .. loops .. " times; reached the player after " .. n / 10 .. " s")
 check(grabs == 1 and loops == 0, "it comes through instead of going round and round")
 
-section("12. player side: vision, sound and lag timing run without errors")
+section("12. after a grab, and what the mirror check costs")
+do
+    local stub = S.Grab
+    runFile("server/FMGThingsInTheDarkGrab.lua")
+    local G = S.Grab
+    local function landed(how)
+        reset() G.protected = {}
+        local pl = player("P1", 50.5, 60.5)
+        pl.setZombiesDontAttack = function(_, v) pl.safe = v end
+        local a = out(50, 20)
+        G.protected.P1 = { x = 50, y = 60, t0 = NOW }
+        step(50) check(where(a) == "50,20,0", how .. ": while protected no Angel comes")
+        return pl, a
+    end
+    local pl, a = landed("message")
+    fire("OnClientCommand", T.MODULE, "protectEnd", pl, nil)      -- an empty table arrives as nothing
+    check(not G.busy("P1") and pl.safe == false, "the player's own message (without data) ends protection")
+    step(50) check(where(a) ~= "50,20,0", "and the Angel hunts again")
+    pl, a = landed("no message") pl.y = 70.5
+    step(60) check(G.busy("P1"), "no message: still protected 6 s after moving off")
+    step(80) check(not G.busy("P1") and where(a) ~= "50,20,0", "no message: the server ends it itself and the Angel comes")
+    pl, a = landed("log off") players = {} step(5) check(not G.busy("P1"), "logging off ends it")
+    S.Grab = stub
+    reset() player("P1", 50.5, 60.5)
+    for i = 1, 8 do out(40 + i * 2, 50) end
+    step(10, function() see({ 1, 2, 3, 4, 5, 6, 7, 8 }) end)
+    local most = 0 reads = 0
+    step(100, function() see({ 1, 2, 3, 4, 5, 6, 7, 8 }) most = math.max(most, reads) reads = 0 end)
+    realPrint("  eight still Angels: at most " .. most .. " square reads in a tick")
+    check(most < 400, "mirror checks stay small")
+end
+
+section("13. player side: vision, sound and lag timing run without errors")
 isServer = function() return false end
 isClient = function() return true end
 cbs.OnTick = {}
