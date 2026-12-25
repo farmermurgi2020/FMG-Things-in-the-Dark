@@ -4,7 +4,7 @@ Project Zomboid Build 42 mod: pop-culture horror entities (first: Weeping Angels
 Design: [docs/DESIGN.md](docs/DESIGN.md). Roadmap: [ROADMAP.md](ROADMAP.md).
 Follow the `pz-b42-modding` skill for conventions and workflow.
 
-- Mod ID: `FMGThingsInTheDark` (prefix for globals, ModData keys, network module). Workshop ID: not uploaded yet.
+- Mod ID: `FMGThingsInTheDark` (prefix for globals, ModData keys, network module). Workshop ID: 3863087270 (first upload 0.5.7, 2026-12-25, public). The game adds the Workshop ID / Mod ID lines to the page itself on upload: never put them in workshop.txt.
 - Layout: `FMGThingsInTheDark/` mod folder (mod.info, 42/media/lua/{shared,client,server}, common/media/{sound,scripts}), `docs/` (DESIGN, BUILD-PLAN, TEST-PLAN), `tools/ship.sh` (check JSON, commit + push with a message, mirror to Zomboid\mods), `content/` (owner's raw files, git-ignored).
 - **Workbench** (`tools/workbench.cmd`, http://127.0.0.1:4322; owner, 2026-12-19, laid out like the FMG-RNGesus one). Tabs:
   **Approvals** with two pages: **Art** (RM-8 sprites and 3D renders beside the vanilla gravestone, per facing, from
