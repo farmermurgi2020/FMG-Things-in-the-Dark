@@ -161,6 +161,15 @@
       "fail": 0,
       "open": 1,
       "summary": "Trapped and waiting statues survive leaving and restarting (LR1-LR6), Angels keep to their own tiles and queue through doorways (MA1-MA5), one voice and one scream (MA6, MA7), no errors from this mod (LT4). LG1 marked pass, but the logs show no lunge pose, so it is repeated. Lag: the scream is ruled out (9 ms at most); the server stalls up to 1.1 s, mostly while map areas load, and our own route searches take up to 0.36 s when they cannot reach the player. Found in the logs: an Angel about 41 tiles away repeated the same few steps at the edge of the loaded area."
+    },
+    {
+      "at": "2026-12-25 10:28 EST",
+      "section": "Batch 8: Mirrors only from in front, Angels trap each other, smoother searches (first part)",
+      "version": "0.5.4",
+      "pass": 14,
+      "fail": 0,
+      "open": 11,
+      "summary": "Mirrors trap only from in front (MR1-MR4), pairs hold each other and survive a restart (AP1-AP3, AP8, AP9; the log shows only pairs 1 tile apart), Angels hunt again after a grab and after a mirror is taken (GB1, GB2), all four poses seen (LG4). MR5 skipped, seen in the log. Our server code averages 0.6-3.9 ms, with pauses up to 862 ms in the first 40 s after joining. Ask: let reaching statues trap each other too."
     }
   ]
 }

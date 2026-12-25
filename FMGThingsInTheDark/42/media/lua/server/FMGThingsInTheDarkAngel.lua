@@ -55,7 +55,7 @@ local function holdHours(option)
     if days <= 0 then return nil end
     return days * 24
 end
--- Owner, 2026-12-25 (RM-17): two Angels in menacing poses hold each other when one has the other in front of it, up to 1
+-- Owner, 2026-12-25 (RM-17): two Angels in menacing or reach poses hold each other when one has the other in front of it, up to 1
 -- tile off to either side, on the same floor with no wall between: right in front of it (1 tile ahead) the other may face
 -- any way but the same way; 2 to PAIR_TILES ahead the other must face back. They keep the way they face (sandbox AngelTrap) for AngelTrapDays in-game days (0 = never free). Then
 -- they ignore each other for A.FREED_HOURS.
@@ -1162,18 +1162,19 @@ local function stillTrapped(a, r, x, y, hours)
     return a.trap ~= nil      -- a mirror whose square is unloaded counts as still there
 end
 
-local MENACING = {}
-for _, look in ipairs(CFG.menaceLooks) do MENACING[look] = true end
+-- The looks that can hold each other: the menacing poses and reach, not calm (it covers its eyes). Reach: owner, 2026-12-25.
+local PAIR_LOOKS = { reach = true }
+for _, look in ipairs(CFG.menaceLooks) do PAIR_LOOKS[look] = true end
 
--- Another menacing statue in front of it that holds it, and it that one (rule at A.PAIR_TILES; the nearest), or nil; with debug logging, why a close one isn't.
+-- Another menacing or reaching statue in front of it that holds it, and it that one (rule at A.PAIR_TILES; the nearest), or nil; with debug logging, why a close one isn't.
 local function faceToFace(a, r, now)
-    if not T.cfg("AngelTrap") or a.trap or r.form ~= "tile" or not MENACING[a.look] then return nil end
+    if not T.cfg("AngelTrap") or a.trap or r.form ~= "tile" or not PAIR_LOOKS[a.look] then return nil end
     local s = T.FACING_STEP[a.sf]
     if s == nil then return nil end
     local best, bestD
     for _, b in pairs(S.getData().angels) do
         local rb = A.run[b.id]
-        if b.id ~= a.id and b.state == "out" and not b.trap and rb and rb.form == "tile" and MENACING[b.look] and b.pz == a.pz then
+        if b.id ~= a.id and b.state == "out" and not b.trap and rb and rb.form == "tile" and PAIR_LOOKS[b.look] and b.pz == a.pz then
             local dx, dy = b.px - a.px, b.py - a.py
             if math.max(math.abs(dx), math.abs(dy)) <= A.PAIR_TILES then
                 local ahead = dx * s[1] + dy * s[2]

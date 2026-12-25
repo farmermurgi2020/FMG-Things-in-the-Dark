@@ -79,7 +79,7 @@ local DEFAULTS = {
     TrackTiles = 100,      -- a player within this range is followed even where the map isn't loaded (owner, 2026-12-20)
     TrackSpeed = 4,        -- tiles per second while it moves where the map isn't loaded
     TrapDays = 1,          -- a mirror-trapped Angel breaks free after this many in-game days; 0 = never (owner, 2026-12-20)
-    AngelTrap = true,      -- two menacing Angels face to face hold each other (owner, 2026-12-25, RM-17)
+    AngelTrap = true,      -- two menacing or reaching Angels face to face hold each other (owner, 2026-12-25, RM-17)
     AngelTrapDays = 1,     -- they break free after this many in-game days; 0 = never
     DebugLog = false,
 }

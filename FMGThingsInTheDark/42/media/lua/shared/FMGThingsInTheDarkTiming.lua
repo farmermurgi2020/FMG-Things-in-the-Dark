@@ -11,12 +11,14 @@ P.WINDOW_MS = 5000
 P.BEFORE_MS = 2000
 P.MAX_LINES = 25        -- per window
 -- a server ticks about 10 times a second (100 ms apart), a player's game much faster
+P.OWN_MS = 60           -- outside a window: log a server frame when our own Lua took this long (at most one line a second)
 local function slowMs() return isServer() and 180 or 50 end
 local function side() return isServer() and "server" or "game" end
 
 local parts, chunks = {}, 0       -- this frame: our Lua by name (ms), chunks loaded
 local lastTick = nil
 local recent = {}                 -- slow frames of the last seconds: { t, text }
+local ownLogMs = 0
 local window = nil                -- { t0, label, frames, total, worst, lines }
 
 local function on() return T.cfg("DebugLog") == true end
@@ -69,6 +71,10 @@ local function onTick()
             local text = "frame " .. gap .. " ms: our Lua " .. own .. " ms" .. (#list > 0 and " (" .. table.concat(list, ", ") .. ")" or "")
                 .. ", " .. chunks .. " chunks loaded"
             recent[#recent + 1] = { t = now, text = text }
+            if window == nil and isServer() and own >= P.OWN_MS and now - ownLogMs >= 1000 then
+                ownLogMs = now
+                T.log("[timing server] slow " .. text)
+            end
             if #recent > 12 then table.remove(recent, 1) end
             if window then
                 window.lines = window.lines + 1

@@ -258,7 +258,7 @@ Do the lag tests (LT) in a fresh game start each time: only the first sight and 
 
 - Result: batch closed. LG1 was marked pass, but no log shows a lunge pose (3 kneel, 2 rising), so it is checked again in the next batch. Lag: seen with the Viewpoint view on (LT3), not with it off (LT1); numbers in ROADMAP RM-15.
 
-## Batch 8: Mirrors only from in front, Angels trap each other, smoother searches (v0.5.4, RM-15, RM-16, RM-17)
+## Batch 8: Mirrors only from in front, Angels trap each other, smoother searches (v0.5.5, RM-15, RM-16, RM-17)
 
 Hosted game, **debug logging on**, admin with invisible / god / ghost mode off while an Angel should notice you.
 Sandbox settings used here: "Angels trap each other" and "Angels hold each other for (in-game days)".
@@ -287,3 +287,10 @@ Sandbox settings used here: "Angels trap each other" and "Angels hold each other
 | LG3 | Run about 40 tiles from an Angel, with buildings between you, and wait there | It reaches you; it doesn't stay stuck at one spot |
 | LG4 | Let Angels stop within 5 tiles of you four times | All four menacing poses show once, the lunge (back arched forward) included |
 | LG5 | Load the game with the mod | No errors mentioning FMGThingsInTheDark in console.txt or coop-console.txt |
+| AP10 | Stand between two Angels 2 to 5 tiles apart, facing each other, at least one in the reach pose (hand out) | They hold each other |
+| AP11 | Same, both in menacing poses, 2 to 5 tiles apart | They hold each other |
+| AP12 | Same, one of them calm (both hands over the eyes) | Not trapped |
+| LG7 | Join with 6 or more Angels out near you, and play for a minute | I read the log: what is slow in the first 40 s |
+
+- Progress (owner, 2026-12-25, hosted, v0.5.4 on 42.23.0): MR1–MR5, AP1–AP3, AP8, AP9, GB1, GB2, LG4–LG6 pass
+  Notes: MR5 was skipped by the owner; the release was seen in the 09:49 log. MR4 has no log line of its own. The log shows AP1 only for pairs 1 tile apart (kneel + lunge, grab + kneel), so AP11 repeats it farther apart. LG6: average 0.6 to 3.9 ms, but pauses up to 862 ms in the first 40 s after joining, while other mods stalled too (LG7).
