@@ -1,6 +1,6 @@
 # Roadmap: FMG Things in the Dark
 Stage: alpha
-Current version: 0.5.6
+Current version: 0.5.7
 
 ## In progress
 - [ ] RM-2 Entity framework: registry, spawn-point finder, wake/sleep swap, brain runner (feature) – batch 1 code v0.2.9 (round 6 fixes), testing
@@ -17,9 +17,9 @@ Current version: 0.5.6
 - [ ] RM-14 Several Angels stand on the same tile; each should take its own path, and only the closest one chasing a player is heard (bug) – found 2026-12-25 on v0.5.0; code v0.5.1, batch 7 MA1-MA7 pass (hosted); two-player check parked
 - [ ] RM-15 Big lag spike when an Angel is first seen or wakes: measure first, then fix (bug) – found 2026-12-25 on v0.5.0; measured in v0.5.1 (batch 7): sound at most 9 ms; server stalls up to 1.1 s, mostly map areas loading; our route searches up to 356 ms when they cannot reach the player (86 of 89 such searches took 50 ms or more); searches spread over ticks in v0.5.2, batch 8 LG2, LG3, testing. The map-loading stalls are the game's own
 - [ ] RM-16 Mirrors trap only from in front: within 1 tile beside the mirror, wider the farther away, up to 5 tiles (owner drawing, 2026-12-25) (feature) – code v0.5.2, batch 8 MR1-MR4 pass, MR5 seen in the log
-- [ ] RM-17 Two menacing Angels facing each other within 5 tiles trap each other (owner, 2026-12-25) (feature) – code v0.5.3 (1 tile to the side allowed), v0.5.5 (reach poses too); batch 8 AP1-AP3, AP8, AP9 pass at 1 tile apart, AP6, AP7, AP10-AP12 pass; AP5 fail (held pairs went home after 1 day with nobody around), fixed in v0.5.6 for mirrors too; batch 9 AP13, AP14, testing
+- [ ] RM-17 Two menacing Angels facing each other within 5 tiles trap each other (owner, 2026-12-25) (feature) – code v0.5.3 (1 tile to the side allowed), v0.5.5 (reach poses too); batch 8 AP1-AP3, AP8, AP9 pass at 1 tile apart, AP6, AP7, AP10-AP12 pass; AP5 fail (held pairs went home after 1 day with nobody around), fixed in v0.5.6 for mirrors too; AP13 pass; v0.5.7 starts the hold time when the setting changes from never to a number of days, batch 10 AP15, testing
 - [ ] RM-18 Hosted: after a grab no Angel ever hunts that player again, and the Zone Manager list stays empty until a change (bug) – found 2026-12-25 on v0.5.3; the game sends messages without data as nothing and the server threw them away; code v0.5.4, batch 8 GB1-GB3 pass (hosted)
-- [ ] RM-19 Mirror checks cost the server up to 0.69 s with eight Angels out (bug) – came in with v0.5.2; code v0.5.4, batch 8 LG6 pass (average 0.6-3.9 ms); pauses up to 862 ms remain in the first 40 s after joining, measured on v0.5.5: while joining it is mostly other mods; in hunts the Angel tick pauses up to 554 ms now and then; v0.5.6 logs which step, batch 9 LG8
+- [ ] RM-19 Mirror checks cost the server up to 0.69 s with eight Angels out (bug) – came in with v0.5.2; code v0.5.4, batch 8 LG6 pass (average 0.6-3.9 ms); pauses up to 862 ms remain in the first 40 s after joining, measured on v0.5.5: while joining it is mostly other mods; in hunts the Angel tick pauses up to 554 ms now and then; v0.5.6 log (batch 9 LG8 pass): a different step each time, only in the first 5 minutes after joining, longest 129 ms after that; the test PC was nearly out of memory, so likely not the mod
 ## Planned
 ## Ideas
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked

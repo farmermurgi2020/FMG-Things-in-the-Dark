@@ -179,6 +179,15 @@
       "fail": 1,
       "open": 1,
       "summary": "Reaching statues trap each other too (AP10-AP12), switching the setting off frees pairs (AP6), zones show on joining (GB3), hunts and long routes work (LG2, LG3). Failed AP5: held pairs went home after 1 day when nobody who counts was around (god mode on). AP4 marked pass, but the same rule sent the Angels home before the hold time freed them, so it is repeated. Occasional pauses up to 554 ms in the Angel tick during hunts, cause still open."
+    },
+    {
+      "at": "2026-12-25 12:22 EST",
+      "section": "Batch 9: Trapped Angels stay put, finding the last pauses",
+      "version": "0.5.6",
+      "pass": 2,
+      "fail": 1,
+      "open": 0,
+      "summary": "Held pairs stay put with nobody around (AP13). Failed AP14: changing never to 1 day freed pairs at once, because the time already held counted; a pair trapped with the setting at 1 did come free after a day. Pauses only in the first 5 minutes after joining, in a different step each time; the PC was nearly out of memory."
     }
   ]
 }

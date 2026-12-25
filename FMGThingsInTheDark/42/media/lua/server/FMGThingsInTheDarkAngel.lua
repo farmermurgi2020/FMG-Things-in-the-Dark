@@ -1126,6 +1126,8 @@ end
 -- Is it still held by what trapped it?
 local function stillTrapped(a, r, x, y, hours)
     local t = a.trap
+    -- set to never: the clock stands still, so changing never to N days gives N full days from then (test AP14, 2026-12-25)
+    if holdHours(t.angel and "AngelTrapDays" or "TrapDays") == nil then t.since = hours end
     if t.angel then
         local b = S.getData().angels[t.angel]
         if b == nil or b.state ~= "out" or b.trap == nil or b.trap.angel ~= a.id then

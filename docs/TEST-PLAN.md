@@ -307,3 +307,12 @@ Hosted game, **debug logging on**. First turn "Angels trap each other" back on. 
 | AP13 | "Angels hold each other for" at 0: trap a pair, let 2 in-game days pass | Still held. Angels that aren't trapped go home after 1 day if you had god mode on |
 | AP14 | Set it to 1 with a pair held (or trap a new one), let just over 24 in-game hours pass, then god mode off | Both let go and hunt again. Log: "no longer hold each other (after 1 in-game day(s)" |
 | LG8 | Let 6 or more Angels hunt you for 3 minutes, running about | Note any hitch you feel; I read the log for which step is slow |
+- Progress (owner, 2026-12-25, hosted, v0.5.6 on 42.23.0): AP13, LG8 pass; AP14 fail
+
+- Result: batch closed. AP14: four pairs held on "never" for over a day came free the moment the setting went to 1, because the time already held counted. Changed in v0.5.7: the clock stands still on "never". The hold time itself works: Angels 6 and 8, held at 12:15 with the setting at 1, came free after a day at 12:19. LG8: all long pauses in the first 5 minutes after joining, in a different step each time; after that the longest was 129 ms, chases included. The PC had 1.1 of 16 GB memory free and most of the hosted server's memory was swapped to disk.
+
+## Batch 10: Changing "never" to a number of days (v0.5.7, RM-17)
+
+| ID | Steps | Expected |
+|---|---|---|
+| AP15 | Pair held with the setting at 0 for over a day, then change it to 1 | Still held right after the change; free one in-game day later |

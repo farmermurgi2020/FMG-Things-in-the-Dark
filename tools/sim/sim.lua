@@ -417,6 +417,9 @@ HOURS = HOURS + 24.1 step(5) check(a.state == "dormant" and b.state == "dormant"
 reset() pl = player("P1", 50.5, 90.5) mirrorAt(50, 50, "mirrorS") a = out(50, 53, "reach") a.trap = { x = 50, y = 50, z = 0, facing = "S", since = HOURS }
 SandboxVars.FMGThingsInTheDark.TrapDays = 0 pl.isGodMod = function() return true end step(5) HOURS = HOURS + 60 step(5)
 check(a.trap ~= nil and a.state == "out", "a mirror set to never: held too with nobody around")
+a, b = pair({ set = { AngelTrapDays = 0 } }) HOURS = HOURS + 60 step(5) SandboxVars.FMGThingsInTheDark.AngelTrapDays = 1 step(5)
+check(held(a, b), "never changed to 1 day after 60 hours: still held") HOURS = HOURS + 23 step(5) check(held(a, b), "23 hours after the change: held")
+HOURS = HOURS + 1.1 step(5) check(a.trap == nil and b.trap == nil, "24 hours after the change: free")
 a, b = pair({ set = { AngelTrapDays = 3 } }) HOURS = HOURS + 71 step(5) check(held(a, b), "3 days: held after 71 hours")
 HOURS = HOURS + 2 step(5) check(a.trap == nil, "3 days: free after 73")
 a, b = pair({}) A.goHome(b, "sim") step(5) check(a.trap == nil, "the other one gone: free")

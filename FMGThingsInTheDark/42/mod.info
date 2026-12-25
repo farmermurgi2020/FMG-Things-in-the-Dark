@@ -1,6 +1,6 @@
 name=FMG Things in the Dark
 id=FMGThingsInTheDark
 description=Horror entities from pop culture walk the world. First: the Weeping Angels. Don't blink.
-modversion=0.5.6
+modversion=0.5.7
 pack=FMGThingsInTheDark
 tiledef=FMGThingsInTheDark 8143
