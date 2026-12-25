@@ -74,8 +74,9 @@ local function timingMarks(seen, now)
         local e = C.angels[id]
         if not C.sawAngel[id] then
             C.sawAngel[id] = true
-            local mods = getActivatedMods()
-            local vp = mods and (mods:contains("Viewpoint") or mods:contains("\\Viewpoint"))
+            -- is its 3D view on right now? (Not in getActivatedMods() on a server that doesn't list it, test LT3)
+            local loot = Viewpoint and Viewpoint.Loot
+            local vp = loot ~= nil and loot.viewOn ~= nil and loot.viewOn()
             T.Timing.mark("Angel " .. id .. " first in sight (Viewpoint " .. (vp and "on" or "off") .. ")")
         end
         if e and now >= (C.nextLook[id] or 0) then

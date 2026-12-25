@@ -131,16 +131,21 @@ Rules:
 - The Angel then returns to its home as a statue, asleep.
 
 ### Mirror trap
-- **One mirror** is enough (owner, 2026-12-20; replaces "mirrors on all 4 sides"). The Angel is frozen while it
-  sees a mirror and either faces it within **5 tiles** or is within **1 tile** of it. Any vanilla mirror counts
-  (Small, Small Wide, Large, Tall, Wooden Framed, wall mirrors).
-- Facing: the mirror lies within 35 degrees of where it looks: toward the player it hunts, or (a sleeping
-  gravestone) the way the gravestone faces. So an Angel following a player straight toward a mirror stops 4 to 5
-  tiles from it.
+- **One mirror** is enough (owner, 2026-12-20). Any vanilla mirror counts (wall mirrors, medicine cabinets, dressers with
+  a mirror). It traps an Angel that stands where it could see itself (owner's drawing, 2026-12-25): in front of the glass,
+  1 tile to each side at 1-2 tiles, 2 at 3-4 tiles, 3 at 5 tiles. Never from beside or behind.
+- The mirror must be in front of the Angel: it looks toward the player it hunts, or (a sleeping gravestone) the way the
+  gravestone faces.
 - Seeing: no wall or closed door between them (glass windows don't block).
 - It stays frozen **as long as the mirror stays**. Move the mirror (or lead its target off to the side) and it's free.
 - Mirrors work at **any stage**, the whole gravestone included: a gravestone facing a mirror never wakes or
   separates (players can carry one there).
+
+### Angel against Angel (owner, 2026-12-25)
+- Two statues in menacing poses that face each other in a straight line within 5 tiles, on the same floor with no wall or
+  closed door between, hold each other. Angels turn to the player they hunt, so a player does it by standing between two.
+- Sandbox: on / off, and how long it holds (1 to 7 in-game days, default 1; 0 = never free). Once free they ignore each
+  other for 1 in-game hour.
 
 ### Zone Manager (owner, 2026-12-20)
 - Admins (single player: the player) right-click the world map: **Things In The Dark Zone Manager**. They draw

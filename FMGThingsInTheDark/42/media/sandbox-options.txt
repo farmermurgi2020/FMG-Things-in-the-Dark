@@ -80,6 +80,16 @@ option FMGThingsInTheDark.TrapDays = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.TrapDays,
 }
 
+option FMGThingsInTheDark.AngelTrap = {
+    type = boolean, default = true,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.AngelTrap,
+}
+
+option FMGThingsInTheDark.AngelTrapDays = {
+    type = integer, min = 0, max = 7, default = 1,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.AngelTrapDays,
+}
+
 option FMGThingsInTheDark.ReturnDays = {
     type = integer, min = 1, max = 7, default = 1,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.ReturnDays,

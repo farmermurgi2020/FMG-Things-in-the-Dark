@@ -152,6 +152,15 @@
       "fail": 0,
       "open": 1,
       "summary": "The 2D sprites, the look by distance, ReachChance, reload and mirror trap all work (TS1-TS11), on 42.23.0. The lunge pose never came up in the logs, so it is checked again in the next batch. TS12 parked with the two-player tests. Found while testing: trapped statues vanish after leaving and coming back, Angels overlap on one tile, lag spike at first sight or wake."
+    },
+    {
+      "at": "2026-12-25 09:22 EST",
+      "section": "Batch 7: Statues stay, Angels keep apart, one voice, lag timing (hosted)",
+      "version": "0.5.1",
+      "pass": 17,
+      "fail": 0,
+      "open": 1,
+      "summary": "Trapped and waiting statues survive leaving and restarting (LR1-LR6), Angels keep to their own tiles and queue through doorways (MA1-MA5), one voice and one scream (MA6, MA7), no errors from this mod (LT4). LG1 marked pass, but the logs show no lunge pose, so it is repeated. Lag: the scream is ruled out (9 ms at most); the server stalls up to 1.1 s, mostly while map areas load, and our own route searches take up to 0.36 s when they cannot reach the player. Found in the logs: an Angel about 41 tiles away repeated the same few steps at the edge of the loaded area."
     }
   ]
 }

@@ -85,11 +85,15 @@ local function onTick()
         lastTick = now
         local pt = T.Timing.start()
         local ok, err = pcall(S.Angel.tick, now)
-        T.Timing.stop("Angel tick (with searches)", pt)
+        T.Timing.stop("Angel tick", pt)
         if not ok then T.log("angel tick error: " .. tostring(err)) end
         ok, err = pcall(S.Grab.tick, now)
         if not ok then T.log("grab tick error: " .. tostring(err)) end
     end
+    local pt = T.Timing.start()
+    local ok, err = pcall(S.Angel.runSearches)
+    T.Timing.stop("route search", pt)
+    if not ok then T.log("route search error: " .. tostring(err)) end
     if now - lastPush >= S.PUSH_MS then
         lastPush = now
         for _, p in ipairs(T.players()) do

@@ -25,8 +25,15 @@ A.UNSEEN_TO_MOVE_MS = 400   -- nobody sees it this long before it moves
 -- through; walls, windows, fences, hedges and furniture block it. When no route gets it any closer it passes through.
 A.PATH_BOX = 60             -- the route search looks at most this far from where it stands (square distance)
 -- Test PW10 (hosted, 0.4.0): 39 of 44 searches took under 50 ms, but the 5 that hit a 3000-square cap (goal out of
--- reach) took 0.3-0.7 s each, a server hitch. 800 squares keeps a search to about 0.2 s.
+-- reach) took 0.3-0.7 s each, a server hitch. 800 squares kept a search to 0.1-0.36 s, still a hitch (batch 7, RM-15), so
+-- since 0.5.2 a search is spread over several ticks: all searches together get SEARCH_MS per tick.
 A.PATH_MAX_NODES = 800      -- and at most this many squares; then it heads for the reachable square nearest its goal
+A.SEARCH_MS = 10            -- per server tick (about 10 a second)
+A.SEARCH_MS_SP = 3          -- per frame in single player
+A.SEARCH_AHEAD_S = 1        -- a new route starts from the tile it reaches this many seconds on, so it walks on meanwhile
+A.SEARCH_LATE_MS = 2000     -- a search waiting longer than this (a slow or busy server): twice the time per tick,
+A.SEARCH_GIVE_UP_MS = 3500  -- and after this it makes do with the best way found so far (once it looked at 300 squares)
+A.GRID_MS = 4000            -- which steps are open is remembered this long, for all searches together
 A.PATH_REFRESH_MS = 3000    -- a fresh route this often while it moves (twice as long after one that fell short)
 A.PATH_MIN_MS = 1000        -- and when its goal moved, at most once a second
 A.GOAL_MOVED_TILES = 1.5    -- its goal moved this far (or a fifth of the way to it, if more) from the route's end
@@ -43,11 +50,16 @@ A.LOADED_TILES = 44
 -- (owner, 2026-12-20: otherwise a player could never escape it); it only ignores the mirror that held it for
 -- A.FREED_HOURS, so it can leave that mirror's line instead of being caught by it again at once.
 A.FREED_HOURS = 1
-local function trapHours()
-    local days = tonumber(T.cfg("TrapDays")) or 1
+local function holdHours(option)
+    local days = tonumber(T.cfg(option)) or 1
     if days <= 0 then return nil end
     return days * 24
 end
+-- Owner, 2026-12-25 (RM-17): two Angels in menacing poses that face each other in a straight line, on the same floor
+-- with nothing between them, hold each other (sandbox AngelTrap) for AngelTrapDays in-game days (0 = never free). Then
+-- they ignore each other for A.FREED_HOURS.
+A.PAIR_TILES = 5
+A.PAIR_SIDE = 0             -- how far off the straight line the other may stand
 A.LAND_TILES = 38           -- tracking out of range lands only this close, so it doesn't flip at the edge (test 2026-12-20)
 A.GRAB_TILES = 1.2
 -- Owner, 2026-12-19: at a staircase it doesn't climb step by step; from the foot it goes straight to the landing at the
@@ -405,63 +417,83 @@ end
 local DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
 local KEY = 100000   -- map coordinates stay below this
 
+-- What the searches know about the map, shared by all of them for GRID_MS: squares and which steps are open.
+A.grid = {}
+local function gridFor(z)
+    local g, now = A.grid[z], T.now()
+    if g == nil or now - g.t >= A.GRID_MS then
+        g = { t = now, sq = {}, open = {} }
+        A.grid[z] = g
+    end
+    return g
+end
+
+local function gridOpen(g, z, x, y, dx, dy)
+    local k = (x * KEY + y) * 4 + (dx == 1 and 0 or dx == -1 and 1 or dy == 1 and 2 or 3)
+    local v = g.open[k]
+    if v == nil then
+        local k1, k2 = x * KEY + y, (x + dx) * KEY + y + dy
+        local s, n = g.sq[k1], g.sq[k2]
+        if s == nil then s = square(x, y, z) or false g.sq[k1] = s end
+        if n == nil then n = square(x + dx, y + dy, z) or false g.sq[k2] = n end
+        v = s ~= false and n ~= false and stepOpen(s, n, dx, dy)
+        g.open[k] = v
+    end
+    return v
+end
+
 -- Route on floor z from (sx, sy) toward (tx, ty), A* over squares, diagonal steps only where both straight ways round
--- are open (no cutting corners past a wall end or a pew). Returns the list of squares to walk ({ x, y }, its own
--- square left out), whether it reaches the goal, and how many squares it looked at. With the goal out of reach (or
--- beyond the search box) the route ends at the reachable square nearest the goal; nil when no square is nearer than
--- where it stands.
--- soft: extra cost per tile (othersAt); hard: tiles to stay off altogether, or nil.
-local function findRoute(sx, sy, z, tx, ty, soft, hard)
-    local sqCache = {}
-    local function sqAt(x, y)
-        local k = x * KEY + y
-        local s = sqCache[k]
-        if s == nil then
-            s = square(x, y, z) or false
-            sqCache[k] = s
-        end
-        return s or nil
-    end
-    local openCache = {}
-    local function open(x, y, dx, dy)
-        local k = (x * KEY + y) * 4 + (dx == 1 and 0 or dx == -1 and 1 or dy == 1 and 2 or 3)
-        local v = openCache[k]
-        if v == nil then
-            local s, n = sqAt(x, y), sqAt(x + dx, y + dy)
-            v = s ~= nil and n ~= nil and stepOpen(s, n, dx, dy)
-            openCache[k] = v
-        end
-        return v
-    end
-    local function h(x, y)
-        local ax, ay = math.abs(x - tx), math.abs(y - ty)
-        return math.max(ax, ay) + 0.41 * math.min(ax, ay)
-    end
-    local start = sx * KEY + sy
+-- are open (no cutting corners past a wall end or a pew). newSearch sets it up; runSearch works on it until untilMs and
+-- returns true when it is done: s.route is the list of squares to walk ({ x, y }, its own square left out), s.found
+-- whether it reaches the goal, s.nodes how many squares it looked at. With the goal out of reach (or beyond the search
+-- box) the route ends at the reachable square nearest the goal; nil when no square is nearer than where it stands.
+-- soft: extra cost per tile (othersAt); hard: tiles to stay off altogether, or nil. near: { x, y, tiles }: squares farther
+-- than that from the player are left out: a detour that leaves the loaded area never works (batch 7: an Angel 41 tiles off
+-- set out on one, dropped out of the loaded area, came back at the same spot, and so on).
+local function newSearch(sx, sy, z, tx, ty, soft, hard, near)
+    local s = { sx = sx, sy = sy, z = z, tx = tx, ty = ty, soft = soft, hard = hard, near = near,
+        g = { [sx * KEY + sy] = 0 }, parent = {}, closed = {}, heap = {}, nodes = 0, found = false, ticks = 0, ms = 0 }
+    s.best = sx * KEY + sy
+    local ax, ay = math.abs(sx - tx), math.abs(sy - ty)
+    s.bestH = math.max(ax, ay) + 0.41 * math.min(ax, ay)
+    heapPush(s.heap, s.bestH, s.best)
+    return s
+end
+
+local function runSearch(s, untilMs)
+    local z, tx, ty, soft, hard, near = s.z, s.tx, s.ty, s.soft, s.hard, s.near
+    local g, parent, closed, heap = s.g, s.parent, s.closed, s.heap
     local goal = tx * KEY + ty
-    local g, parent, closed = { [start] = 0 }, {}, {}
-    local heap = {}
-    heapPush(heap, h(sx, sy), start)
-    local best, bestH = start, h(sx, sy)
-    local nodes, found = 0, false
-    while #heap > 0 and nodes < A.PATH_MAX_NODES do
+    local grid = gridFor(z)
+    local t0 = T.now()
+    s.ticks = s.ticks + 1
+    local count = 0
+    while #heap > 0 and s.nodes < s.enough do
+        count = count + 1
+        if count % 2 == 0 and T.now() >= untilMs then
+            s.ms = s.ms + (T.now() - t0)
+            return false
+        end
         local k = heapPop(heap)[2]
         if not closed[k] then
             closed[k] = true
-            nodes = nodes + 1
-            if k == goal then best, found = k, true break end
+            s.nodes = s.nodes + 1
             local x, y = math.floor(k / KEY), k % KEY
-            local hk = h(x, y)
-            if hk < bestH then best, bestH = k, hk end
+            if k == goal then s.best, s.found = k, true break end
+            local ax, ay = math.abs(x - tx), math.abs(y - ty)
+            local hk = math.max(ax, ay) + 0.41 * math.min(ax, ay)
+            if hk < s.bestH then s.best, s.bestH = k, hk end
             for _, d in ipairs(DIRS) do
                 local dx, dy = d[1], d[2]
                 local nx, ny = x + dx, y + dy
-                if math.abs(nx - sx) <= A.PATH_BOX and math.abs(ny - sy) <= A.PATH_BOX then
+                if math.abs(nx - s.sx) <= A.PATH_BOX and math.abs(ny - s.sy) <= A.PATH_BOX
+                    and math.abs(nx - near.x) <= near.tiles and math.abs(ny - near.y) <= near.tiles then
                     local ok
                     if dx == 0 or dy == 0 then
-                        ok = open(x, y, dx, dy)
+                        ok = gridOpen(grid, z, x, y, dx, dy)
                     else
-                        ok = open(x, y, dx, 0) and open(x + dx, y, 0, dy) and open(x, y, 0, dy) and open(x, y + dy, dx, 0)
+                        ok = gridOpen(grid, z, x, y, dx, 0) and gridOpen(grid, z, x + dx, y, 0, dy)
+                            and gridOpen(grid, z, x, y, 0, dy) and gridOpen(grid, z, x, y + dy, dx, 0)
                     end
                     local tk = tileKey(nx, ny, z)
                     if ok and not (hard and hard[tk]) then
@@ -469,37 +501,48 @@ local function findRoute(sx, sy, z, tx, ty, soft, hard)
                         local ng = g[k] + ((dx == 0 or dy == 0) and 1 or 1.41) + (soft and soft[tk] or 0)
                         if not closed[nk] and (g[nk] == nil or ng < g[nk]) then
                             g[nk], parent[nk] = ng, k
-                            heapPush(heap, ng + h(nx, ny), nk)
+                            local bx, by = math.abs(nx - tx), math.abs(ny - ty)
+                            heapPush(heap, ng + math.max(bx, by) + 0.41 * math.min(bx, by), nk)
                         end
                     end
                 end
             end
         end
     end
-    if best == start then return nil, false, nodes end
-    local route = {}
-    local k = best
-    while k ~= start do
-        table.insert(route, 1, { math.floor(k / KEY), k % KEY })
-        k = parent[k]
+    s.ms = s.ms + (T.now() - t0)
+    local start = s.sx * KEY + s.sy
+    if s.best ~= start then
+        local back, k = {}, s.best
+        while k ~= start do
+            back[#back + 1] = { math.floor(k / KEY), k % KEY }
+            k = parent[k]
+        end
+        s.route = {}
+        for i = #back, 1, -1 do s.route[#s.route + 1] = back[i] end
     end
-    return route, found, nodes
+    return true
+end
+
+-- The walk is over or starts somewhere else: no route, no search under way.
+local function clearRoute(r)
+    r.route, r.routeI, r.claim, r.blockedMs, r.search, r.needClip = nil, nil, nil, nil, nil, nil
 end
 
 -- Its moving spot ("ghost"): r.gx, r.gy (tile decimals), r.gz (floor). Put it somewhere directly (stairs, passing
 -- through): the old route no longer fits.
 local function setGhost(r, x, y, z)
     r.gx, r.gy, r.gz = x, y, z
-    r.route, r.routeI = nil, nil
-    r.claim, r.blockedMs = nil, nil
+    clearRoute(r)
 end
 
 -- Walk the route at `speed` tiles a second for dt seconds; returns how far it went, and true when another Angel has the
--- next tile (it waits on its own tile then). It claims each tile before stepping toward it.
+-- next tile (it waits on its own tile then). It claims each tile before stepping toward it. While a new route is being
+-- searched from a tile further along (search.from), it walks no farther than that tile.
 local function ghostStep(a, r, speed, dt)
     local budget, went = speed * dt, 0
     local taken = othersAt(a)
     while budget > 0 and r.route and r.routeI <= #r.route do
+        if r.search and r.search.from and r.routeI > r.search.from then break end
         local n = r.route[r.routeI]
         if taken[tileKey(n[1], n[2], r.gz)] then
             r.claim = nil
@@ -570,13 +613,23 @@ local function setPos(a, r, x, y, z)
     a.px, a.py, a.pz = math.floor(x), math.floor(y), math.floor(z)
 end
 
+-- The menacing poses are dealt like a shuffled pack, so each one comes up once in every four (the plain random pick showed
+-- no lunge in 11 poses, tests LG1).
+A.poses = {}
+local function nextPose()
+    if #A.poses == 0 then
+        for _, look in ipairs(CFG.menaceLooks) do table.insert(A.poses, ZombRand(#A.poses + 1) + 1, look) end
+    end
+    return table.remove(A.poses)
+end
+
 -- The statue's look on square sq (owner, 2026-12-21): within CloseTiles of its target one of the menacing poses at
 -- random; within ReachTiles the "reach" statue ReachChance % of the time; calm otherwise. Only on the target's own
 -- floor (owner, 2026-12-20); calm with no target.
 local function chooseLook(sq, target)
     if not target or math.floor(target:getZ()) ~= sq:getZ() then return "calm" end
     local d = T.dist(sq:getX(), sq:getY(), target:getX(), target:getY())
-    if d <= T.cfg("CloseTiles") then return CFG.menaceLooks[ZombRand(#CFG.menaceLooks) + 1] end
+    if d <= T.cfg("CloseTiles") then return nextPose() end
     if d <= T.cfg("ReachTiles") and ZombRand(100) < T.cfg("ReachChance") then return "reach" end
     return "calm"
 end
@@ -590,8 +643,10 @@ local function placeStatue(a, r, sq, target, mirror, keep)
     if keep and not mirror then
         facing, look = a.sf or a.facing, a.look or "calm"
     elseif mirror then
-        -- trapped: it turns to the mirror and keeps its look
+        -- trapped: it turns to the mirror (or the other Angel) and keeps its look
         facing = T.facingTowards(sq:getX(), sq:getY(), mirror.x, mirror.y)
+        -- on the mirror's own tile (it hangs on the wall behind that tile)
+        if mirror.facing and mirror.x == sq:getX() and mirror.y == sq:getY() then facing = T.OPPOSITE[mirror.facing] end
         look = a.look or "calm"
     elseif target then
         facing = T.facingTowards(sq:getX(), sq:getY(), target:getX(), target:getY())
@@ -638,7 +693,7 @@ function A.toTile(a, r, target, mirror, keep)
         if sq and othersAt(a)[tileKey(fx, fy, r.gz)] then sq = freeNear(a, fx, fy, r.gz) or sq end
     end
     sq = sq or statueSquare(a, r) or square(a.px, a.py, a.pz)
-    r.route, r.routeI, r.claim, r.blockedMs = nil, nil, nil, nil
+    clearRoute(r)
     if sq == nil then
         dropStatue(a, r)
         r.form = "pending"
@@ -917,6 +972,7 @@ function A.goHome(a, why)
     a.px, a.py, a.pz, a.look = nil, nil, nil, nil
     a.sf, a.sx, a.sy, a.sz = nil, nil, nil, nil
     a.trap, a.freedFrom, a.freedUntil = nil, nil, nil
+    a.freedAngel, a.freedAngelUntil = nil, nil
     a.aloneSince = nil
     A.run[a.id] = nil
     T.log("Angel " .. a.id .. " home asleep at " .. a.homeKey .. " (" .. tostring(why) .. ")")
@@ -1014,7 +1070,7 @@ end
 -- straight line at TrackSpeed and lands on a free square once a player is close enough for its area to load.
 -- (Replaces the 2026-12-19 rule "where its area unloads it stays a statue".)
 local function startTracking(a, r, target, d, now)
-    r.route, r.routeI, r.claim, r.blockedMs = nil, nil, nil, nil
+    clearRoute(r)
     dropStatue(a, r)
     r.form, r.paperMs = "paper", now
     r.fx, r.fy = (a.px or a.hx) + 0.5, (a.py or a.hy) + 0.5
@@ -1054,6 +1110,89 @@ local function waitAlone(a, r, x, y)
     end
     -- a moving Angel becomes a statue on the spot; moving where nothing is loaded ("paper") just stops there
     if r.form == "ghost" then A.toTile(a, r, nil) end
+end
+
+-- Trapped: by a mirror (a.trap.x, y, z) or by another Angel (a.trap.angel, with x, y, z where that one stands) ---------
+local function freePair(a, b, hours, why)
+    for _, m in ipairs({ { a, b }, { b, a } }) do
+        local one, other = m[1], m[2]
+        one.trap = nil
+        if hours then one.freedAngel, one.freedAngelUntil = other.id, hours + A.FREED_HOURS end
+    end
+    T.log("Angels " .. a.id .. " and " .. b.id .. " no longer hold each other (" .. why .. ")")
+end
+
+-- Is it still held by what trapped it?
+local function stillTrapped(a, r, x, y, hours)
+    local t = a.trap
+    if t.angel then
+        local b = S.getData().angels[t.angel]
+        if b == nil or b.state ~= "out" or b.trap == nil or b.trap.angel ~= a.id then
+            a.trap = nil
+            T.log("Angel " .. a.id .. " released: Angel " .. t.angel .. " no longer faces it")
+        elseif not T.cfg("AngelTrap") then
+            freePair(a, b, nil, "switched off in the sandbox settings")
+        elseif holdHours("AngelTrapDays") and hours - t.since >= holdHours("AngelTrapDays") then
+            freePair(a, b, hours, "after " .. T.cfg("AngelTrapDays") .. " in-game day(s); they ignore each other for "
+                .. A.FREED_HOURS .. " in-game hour")
+        end
+        return a.trap ~= nil
+    end
+    local msq = square(t.x, t.y, t.z)
+    if msq ~= nil and not T.squareHasMirror(msq) then
+        a.trap = nil
+        T.log("Angel " .. a.id .. " released: the mirror at " .. t.x .. "," .. t.y .. "," .. t.z .. " is gone")
+    elseif holdHours("TrapDays") and hours - t.since >= holdHours("TrapDays") then
+        a.trap = nil
+        a.freedFrom = t.x .. "," .. t.y .. "," .. t.z
+        a.freedUntil = hours + A.FREED_HOURS
+        T.log("Angel " .. a.id .. " broke free after " .. T.cfg("TrapDays") .. " in-game day(s) facing the mirror at " .. a.freedFrom
+            .. " (ignores that mirror for " .. A.FREED_HOURS .. " in-game hour, then any mirror traps it again)")
+    elseif msq ~= nil and not r.trapChecked then
+        -- once after a load: a save from before 0.5.2 may hold Angels trapped from beside or behind the mirror
+        r.trapChecked = true
+        local ok, why = T.mirrorCovers(msq, x, y)
+        if not ok then
+            a.trap = nil
+            T.log("Angel " .. a.id .. " released: it can't see itself in the mirror at " .. t.x .. "," .. t.y .. " from " .. x .. "," .. y
+                .. " (" .. tostring(why) .. ")")
+        end
+    end
+    return a.trap ~= nil      -- a mirror whose square is unloaded counts as still there
+end
+
+local MENACING = {}
+for _, look in ipairs(CFG.menaceLooks) do MENACING[look] = true end
+
+-- Another menacing statue it stands face to face with (the nearest), or nil; with debug logging, why a close one isn't.
+local function faceToFace(a, r, now)
+    if not T.cfg("AngelTrap") or a.trap or r.form ~= "tile" or not MENACING[a.look] then return nil end
+    local s = T.FACING_STEP[a.sf]
+    if s == nil then return nil end
+    local best, bestD
+    for _, b in pairs(S.getData().angels) do
+        local rb = A.run[b.id]
+        if b.id ~= a.id and b.state == "out" and not b.trap and rb and rb.form == "tile" and MENACING[b.look] and b.pz == a.pz then
+            local dx, dy = b.px - a.px, b.py - a.py
+            if math.max(math.abs(dx), math.abs(dy)) <= A.PAIR_TILES then
+                local ahead = dx * s[1] + dy * s[2]
+                local side = math.abs(dx * s[2]) + math.abs(dy * s[1])
+                local why = nil
+                if ahead < 1 or side > A.PAIR_SIDE then why = "not straight in front of it (" .. ahead .. " ahead, " .. side .. " to the side)"
+                elseif b.sf ~= T.OPPOSITE[a.sf] then why = "not facing back (they face " .. a.sf .. " and " .. tostring(b.sf) .. ")"
+                elseif a.freedAngel == b.id or b.freedAngel == a.id then why = "they just broke free of each other"
+                elseif not T.clearLine(getCell(), a.px, a.py, a.pz, b.px, b.py) then why = "wall or closed door between" end
+                if why == nil then
+                    if bestD == nil or ahead < bestD then best, bestD = b, ahead end
+                elseif T.cfg("DebugLog") and now >= (r.pairLogMs or 0) then
+                    r.pairLogMs = now + 5000
+                    T.dbg("Angel " .. a.id .. " at " .. a.px .. "," .. a.py .. " and Angel " .. b.id .. " at " .. b.px .. "," .. b.py
+                        .. " don't hold each other: " .. why)
+                end
+            end
+        end
+    end
+    return best, bestD
 end
 
 local function tickOut(a, r, now, seen)
@@ -1138,35 +1277,20 @@ local function tickOut(a, r, now, seen)
     -- it looks toward its target (or, with none, the way its statue faces)
     local lookX, lookY
     if target then lookX, lookY = target:getX(), target:getY() else lookX, lookY = T.lookPoint(x, y, a.facing) end
-    local trapped = false
     local hours = getGameTime():getWorldAgeHours()
-    if a.trap then
-        local t = a.trap
-        local msq = square(t.x, t.y, t.z)
-        if msq ~= nil and not T.squareHasMirror(msq) then
-            a.trap = nil
-            T.log("Angel " .. a.id .. " released: the mirror at " .. t.x .. "," .. t.y .. "," .. t.z .. " is gone")
-        elseif trapHours() and hours - t.since >= trapHours() then
-            a.trap = nil
-            a.freedFrom = t.x .. "," .. t.y .. "," .. t.z
-            a.freedUntil = hours + A.FREED_HOURS
-            T.log("Angel " .. a.id .. " broke free after " .. T.cfg("TrapDays") .. " in-game day(s) facing the mirror at " .. a.freedFrom
-                .. " (ignores that mirror for " .. A.FREED_HOURS .. " in-game hour, then any mirror traps it again)")
-        else
-            trapped = true   -- its mirror square unloaded counts as still there
-        end
-    end
+    local trapped = a.trap ~= nil and stillTrapped(a, r, x, y, hours)
     if a.freedFrom and hours >= (a.freedUntil or 0) then a.freedFrom, a.freedUntil = nil, nil end
+    if a.freedAngel and hours >= (a.freedAngelUntil or 0) then a.freedAngel, a.freedAngelUntil = nil, nil end
     if not a.trap then
-        local hit, mx, my, mnear = T.isTrapped(x, y, z, lookX, lookY, a.freedFrom)
+        local hit, mx, my, how, mfacing = T.isTrapped(x, y, z, lookX, lookY, a.freedFrom)
         if hit then
             a.freedFrom, a.freedUntil = nil, nil
-            trapped = true
+            trapped, r.trapChecked = true, true
             r.hunting = nil
-            a.trap = { x = mx, y = my, z = z, since = hours }
-            T.log("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y .. ": " .. (mnear and "next to it" or "in front of it")
-                .. " at " .. mx .. "," .. my .. "," .. z .. " (" .. describe(square(mx, my, z)) .. "); held until it is moved"
-                .. (trapHours() and (" or for " .. T.cfg("TrapDays") .. " in-game day(s)") or " (never breaks free)"))
+            a.trap = { x = mx, y = my, z = z, since = hours, facing = mfacing }
+            T.log("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y .. ": " .. how
+                .. " of " .. mx .. "," .. my .. "," .. z .. " (" .. describe(square(mx, my, z)) .. "); held until it is moved"
+                .. (holdHours("TrapDays") and (" or for " .. T.cfg("TrapDays") .. " in-game day(s)") or " (never breaks free)"))
             -- turn the statue to the mirror
             if r.form == "ghost" then
                 A.toTile(a, r, target, a.trap)
@@ -1174,6 +1298,16 @@ local function tickOut(a, r, now, seen)
                 placeStatue(a, r, statueSquare(a, r), target, a.trap)
             end
         end
+    end
+    local other, apart = faceToFace(a, r, now)
+    if other then
+        a.trap = { angel = other.id, x = other.px, y = other.py, z = other.pz, since = hours }
+        other.trap = { angel = a.id, x = a.px, y = a.py, z = a.pz, since = hours }
+        trapped = true
+        r.hunting, runOf(other).hunting = nil, nil
+        T.log("Angels " .. a.id .. " (" .. a.look .. " at " .. a.px .. "," .. a.py .. ") and " .. other.id .. " (" .. other.look .. " at "
+            .. other.px .. "," .. other.py .. ") face each other " .. apart .. " tile(s) apart and hold each other"
+            .. (holdHours("AngelTrapDays") and (" for " .. T.cfg("AngelTrapDays") .. " in-game day(s)") or " (never break free)"))
     end
     r.trapped = trapped
     -- debug: each mirror nearby once per 10 s, with the reason it does or doesn't trap
@@ -1224,12 +1358,7 @@ local function tickOut(a, r, now, seen)
     end
 
     local gx, gy = walkGoal(a, r, target, now)
-    local why = nil
-    if r.route == nil then why = "first route"
-    elseif r.routeI > #r.route then why = "end of route"
-    elseif now - r.searchMs >= A.PATH_REFRESH_MS * (r.routeFound and 1 or 2) then why = "refresh"
-    elseif now - r.searchMs >= A.PATH_MIN_MS * (r.routeFound and 1 or 2)
-        and T.dist(gx, gy, r.goalX, r.goalY) > math.max(A.GOAL_MOVED_TILES, td * 0.2) then why = "goal moved" end
+    local speed = sprint and T.cfg("SprintSpeed") or T.cfg("WalkSpeed")
     -- another Angel has had the next tile for a while: a way round it, else pass through to a free tile beyond it
     local held = r.blockedMs and now - r.blockedMs or 0
     if held >= A.BLOCKED_CLIP_MS and now - (r.clipMs or 0) >= A.CLIP_PAUSE_MS then
@@ -1237,39 +1366,32 @@ local function tickOut(a, r, now, seen)
         clipThrough(a, r, target, gx, gy)
         setPos(a, r, r.gx, r.gy, r.gz)
         return
-    elseif held >= A.BLOCKED_SEARCH_MS and why ~= "first route" then
-        why = now - r.searchMs >= A.PATH_MIN_MS and "round another Angel" or nil
     end
-    if why and (why ~= "end of route" or now - r.searchMs >= 250) then
-        local t0 = T.now()
-        local taken, soft = othersAt(a)
-        local round = why == "round another Angel"
-        local pt = P.start()
-        -- (a search that ran into its limit goes without the spreading costs next time: they make it look further)
-        local route, found, nodes = findRoute(math.floor(r.gx), math.floor(r.gy), r.gz, math.floor(gx), math.floor(gy),
-            not r.noSpread and soft or nil, round and taken or nil)
-        P.stop("route search", pt)
-        r.noSpread = not found and nodes >= A.PATH_MAX_NODES and not r.noSpread or nil
-        r.searchMs = now
-        -- no way round the other Angel: keep the route and go on waiting in line
-        if not round or found then
-            r.goalX, r.goalY = gx, gy
-            r.route, r.routeI, r.routeFound = route, 1, found
+    -- the last search found nothing nearer than where it stands
+    if r.needClip then
+        if now - (r.clipMs or 0) < A.CLIP_PAUSE_MS then return end
+        r.needClip = nil
+        clipThrough(a, r, target, gx, gy)
+        setPos(a, r, r.gx, r.gy, r.gz)
+    end
+    if r.search == nil then
+        local why = nil
+        if r.route == nil then why = "first route"
+        elseif r.routeI > #r.route then why = "end of route"
+        elseif now - r.searchMs >= A.PATH_REFRESH_MS * (r.routeFound and 1 or 2) then why = "refresh"
+        elseif now - r.searchMs >= A.PATH_MIN_MS * (r.routeFound and 1 or 2)
+            and T.dist(gx, gy, r.goalX, r.goalY) > math.max(A.GOAL_MOVED_TILES, td * 0.2) then why = "goal moved" end
+        if held >= A.BLOCKED_SEARCH_MS and why ~= "first route" then
+            why = now - r.searchMs >= A.PATH_MIN_MS and "round another Angel" or nil
         end
-        if T.cfg("DebugLog") then
-            T.dbg("Angel " .. a.id .. " route (" .. why .. ") from " .. math.floor(r.gx) .. "," .. math.floor(r.gy) .. "," .. r.gz
-                .. " toward " .. math.floor(gx) .. "," .. math.floor(gy) .. ": "
-                .. (route == nil and "no square nearer" or (#route .. " squares" .. (found and "" or ", ends short of it")))
-                .. " (looked at " .. nodes .. " squares in " .. (T.now() - t0) .. " ms; " .. string.format("%.1f", td) .. " tiles to "
-                .. T.playerKey(target) .. ")")
-        end
-        if route == nil and not round and now - (r.clipMs or 0) >= A.CLIP_PAUSE_MS then
-            clipThrough(a, r, target, gx, gy)
+        if why and (why ~= "end of route" or now - r.searchMs >= 250) then
+            A.startSearch(a, r, target, gx, gy, speed, why)
         end
     end
 
-    local went, blocked = ghostStep(a, r, sprint and T.cfg("SprintSpeed") or T.cfg("WalkSpeed"), dt)
+    local went, blocked = ghostStep(a, r, speed, dt)
     setPos(a, r, r.gx, r.gy, r.gz)
+    if r.search and r.search.round and went > 0 then r.search = nil end   -- the way is free again
     if not blocked or went > 0 then r.blockedMs = nil end
     if blocked and r.blockedMs == nil then r.blockedMs = now end
     r.moved = (r.moved or 0) + went
@@ -1278,6 +1400,77 @@ local function tickOut(a, r, now, seen)
         r.moved = r.moved - every
         local list = CFG.cues.step
         A.cue(a, list[ZombRand(#list) + 1], math.floor(r.gx), math.floor(r.gy), r.gz)
+    end
+end
+
+-- Set up a route search; A.runSearches does the work a little each tick. With a route under way the new one starts at the
+-- tile it will be on in a second and joins on there, so it keeps walking.
+function A.startSearch(a, r, target, gx, gy, speed, why)
+    local taken, soft = othersAt(a)
+    local round = why == "round another Angel"
+    local sx, sy, from = math.floor(r.gx), math.floor(r.gy), nil
+    if not round and r.route and r.routeI <= #r.route then
+        from = math.min(#r.route, r.routeI + math.ceil(speed * A.SEARCH_AHEAD_S) - 1)
+        sx, sy = r.route[from][1], r.route[from][2]
+    end
+    local px, py = target:getX(), target:getY()
+    local near = { x = px, y = py, tiles = math.max(A.LOADED_TILES - 2, math.abs(sx - px) + 1, math.abs(sy - py) + 1) }
+    local s = newSearch(sx, sy, r.gz, math.floor(gx), math.floor(gy), not r.noSpread and soft or nil, round and taken or nil, near)
+    A.searchSeq = (A.searchSeq or 0) + 1
+    s.seq, s.from, s.round, s.why, s.gx, s.gy, s.t0 = A.searchSeq, from, round, why, gx, gy, T.now()
+    r.search = s
+end
+
+local function finishSearch(a, r, s)
+    r.search = nil
+    r.searchMs = T.now()
+    -- (a search that ran into its limit goes without the spreading costs next time: they make it look further)
+    r.noSpread = not s.found and s.nodes >= A.PATH_MAX_NODES and not r.noSpread or nil
+    -- no way round the other Angel: keep the route and go on waiting in line
+    if not s.round or s.found then
+        r.goalX, r.goalY = s.gx, s.gy
+        if s.from then
+            local joined = {}
+            for i = r.routeI, s.from do joined[#joined + 1] = r.route[i] end
+            for _, n in ipairs(s.route or {}) do joined[#joined + 1] = n end
+            r.route, r.routeI, r.routeFound = joined, 1, s.found
+        else
+            r.route, r.routeI, r.routeFound = s.route, 1, s.found
+            r.needClip = s.route == nil or nil
+        end
+    end
+    if T.cfg("DebugLog") then
+        T.dbg("Angel " .. a.id .. " route (" .. s.why .. ") from " .. s.sx .. "," .. s.sy .. "," .. s.z .. " toward " .. s.tx .. "," .. s.ty .. ": "
+            .. (s.route == nil and "no square nearer" or (#s.route .. " squares" .. (s.found and "" or ", ends short of it")))
+            .. " (looked at " .. s.nodes .. " squares in " .. s.ms .. " ms over " .. s.ticks .. " tick(s), ready after " .. (T.now() - s.t0) .. " ms)")
+    end
+end
+
+-- Every server tick: work on the searches under way, at most SEARCH_MS in all. Angels standing still without a route
+-- come first, then in the order they asked.
+function A.runSearches()
+    local list = {}
+    for _, a in pairs(S.getData().angels) do
+        local r = A.run[a.id]
+        if r and r.search then
+            if a.state == "out" and r.form == "ghost" then list[#list + 1] = { a, r, r.search } else r.search = nil end
+        end
+    end
+    if #list == 0 then return end
+    table.sort(list, function(p, q)
+        local pf, qf = p[3].from and 1 or 0, q[3].from and 1 or 0
+        if pf ~= qf then return pf < qf end
+        return p[3].seq < q[3].seq
+    end)
+    local now = T.now()
+    local late = false
+    for _, e in ipairs(list) do late = late or now - e[3].t0 > A.SEARCH_LATE_MS end
+    local untilMs = now + (isServer() and A.SEARCH_MS or A.SEARCH_MS_SP) * (late and 2 or 1)
+    for _, e in ipairs(list) do
+        local s = e[3]
+        s.enough = now - s.t0 > A.SEARCH_GIVE_UP_MS and 300 or A.PATH_MAX_NODES
+        if runSearch(s, untilMs) then finishSearch(e[1], e[2], e[3]) end
+        if T.now() >= untilMs then return end
     end
 end
 

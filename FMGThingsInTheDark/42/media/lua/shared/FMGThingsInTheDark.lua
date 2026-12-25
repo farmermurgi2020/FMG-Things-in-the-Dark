@@ -79,6 +79,8 @@ local DEFAULTS = {
     TrackTiles = 100,      -- a player within this range is followed even where the map isn't loaded (owner, 2026-12-20)
     TrackSpeed = 4,        -- tiles per second while it moves where the map isn't loaded
     TrapDays = 1,          -- a mirror-trapped Angel breaks free after this many in-game days; 0 = never (owner, 2026-12-20)
+    AngelTrap = true,      -- two menacing Angels face to face hold each other (owner, 2026-12-25, RM-17)
+    AngelTrapDays = 1,     -- they break free after this many in-game days; 0 = never
     DebugLog = false,
 }
 
@@ -148,41 +150,89 @@ local function spriteIsMirror(spr)
     return name ~= nil and string.find(string.lower(name), "mirror", 1, true) ~= nil
 end
 
--- A mirror object, or an object carrying one. Wall mirrors (Tall, Large, Small, Wooden Framed: walls_decoration_01,
--- MoveType WallObject) are pictures attached to the wall tile, not objects of their own (test WA52: a Tall Mirror never
--- counted). Vanilla checks them the same way (ISInventoryPaneContextMenu, makeup mirror).
-function T.isMirror(obj)
-    if obj == nil or obj.getSprite == nil then return false end
-    if spriteIsMirror(obj:getSprite()) then return true end
+-- Calls fn(sprite) for a tile's own picture and every picture attached to it. Wall mirrors (Tall, Large, Small, Wooden
+-- Framed: walls_decoration_01, MoveType WallObject) are pictures attached to the wall tile, not objects of their own
+-- (test WA52: a Tall Mirror never counted). Vanilla checks them the same way (ISInventoryPaneContextMenu, makeup mirror).
+local function eachSprite(obj, fn)
+    if obj == nil or obj.getSprite == nil then return end
+    fn(obj:getSprite())
     local attached = obj.getAttachedAnimSprite ~= nil and obj:getAttachedAnimSprite() or nil
     if attached then
         for i = 0, attached:size() - 1 do
             local inst = attached:get(i)
-            if inst and spriteIsMirror(inst:getParentSprite()) then return true end
+            if inst then fn(inst:getParentSprite()) end
         end
     end
-    return false
+end
+
+-- The mirrors on a square: { facing = "N"/"E"/"S"/"W" or nil, wall = true when it hangs on the wall behind it }, or nil.
+-- Every vanilla mirror tile carries Facing, the way its glass looks (all 54 in 42.23).
+function T.squareMirrors(square)
+    if square == nil then return nil end
+    local list = nil
+    local objects = square:getObjects()
+    for i = 0, objects:size() - 1 do
+        eachSprite(objects:get(i), function(spr)
+            if spriteIsMirror(spr) then
+                local props = spr:getProperties()
+                local facing = props:has("Facing") and props:get("Facing") or nil
+                if facing ~= "N" and facing ~= "E" and facing ~= "S" and facing ~= "W" then facing = nil end
+                list = list or {}
+                list[#list + 1] = { facing = facing, wall = facing ~= nil and props:get("MoveType") == "WallObject" }
+            end
+        end)
+    end
+    return list
 end
 
 function T.squareHasMirror(square)
-    if square == nil then return false end
-    local objects = square:getObjects()
-    for i = 0, objects:size() - 1 do
-        if T.isMirror(objects:get(i)) then return true end
-    end
-    return false
+    return T.squareMirrors(square) ~= nil
 end
 
--- Trapped (owner, 2026-12-20; replaces "a mirror on all 4 sides"): one mirror is enough when the Angel
---   * is within 1 tile of it, or
---   * faces it within 5 tiles: the mirror lies within 35 degrees of the way it looks (towards its target, or the way
---     the gravestone faces), so an Angel following a player straight toward a mirror stops 4 to 5 tiles from it.
--- Either way it must see the mirror: no wall or closed door between them (glass windows don't block).
-T.MIRROR_NEAR = 1
+-- Trapped by a mirror (owner's drawing, 2026-12-25, RM-16; replaces "within 1 tile, or within 35 degrees of its line up
+-- to 5 tiles", which also caught an Angel standing exactly beside a mirror): the Angel must stand where it could see
+-- itself, in front of the glass, in an area that widens with the distance:
+--   1-2 tiles in front: 1 tile to each side; 3-4 tiles: 2; 5 tiles: 3.
+-- Never from behind, and the mirror must be in front of the Angel (not behind its back). No wall or closed door between
+-- them (glass windows don't block).
 T.MIRROR_SIGHT = 5
-T.MIRROR_COS = 0.82     -- cos(35 degrees)
+T.FACING_STEP = { N = { 0, -1 }, S = { 0, 1 }, E = { 1, 0 }, W = { -1, 0 } }
+T.OPPOSITE = { N = "S", S = "N", E = "W", W = "E" }
 
-local function clearLine(cell, x, y, z, tx, ty)
+-- An Angel (dx, dy) tiles from mirror m, looking along (fx, fy) (nil: any way). Returns whether it is held, and why.
+function T.mirrorHolds(m, dx, dy, fx, fy)
+    local facing = m.facing
+    if facing == nil then       -- a mirror that doesn't say (another mod's): it shows itself to every side
+        facing = math.abs(dx) > math.abs(dy) and (dx > 0 and "E" or "W") or (dy > 0 and "S" or "N")
+    end
+    local s = T.FACING_STEP[facing]
+    -- a wall mirror hangs on the far edge of its own tile, so standing on that tile is already 1 tile in front of it
+    local ahead = dx * s[1] + dy * s[2] + (m.wall and 1 or 0)
+    local side = math.abs(dx * s[2]) + math.abs(dy * s[1])
+    if ahead < 1 then return false, "behind or level with it (it faces " .. facing .. ")" end
+    if ahead > T.MIRROR_SIGHT then return false, "too far (" .. ahead .. " tiles in front)" end
+    local wide = math.floor((ahead + 1) / 2)
+    if side > wide then return false, ahead .. " in front, " .. side .. " to the side (at most " .. wide .. ")" end
+    if fx then
+        local mx, my = -dx, -dy
+        if m.wall then mx, my = mx - s[1] * 0.5, my - s[2] * 0.5 end
+        if mx * fx + my * fy <= 0 then return false, "the Angel has its back to it" end
+    end
+    return true, ahead .. " in front, " .. side .. " to the side"
+end
+
+-- The same for every mirror on a square: does one of them hold an Angel at (x, y)? Also the facing of that mirror.
+function T.mirrorCovers(square, x, y, fx, fy)
+    local why = nil
+    for _, m in ipairs(T.squareMirrors(square) or {}) do
+        local ok, text = T.mirrorHolds(m, x - square:getX(), y - square:getY(), fx, fy)
+        if ok then return true, text, m end
+        why = why or text
+    end
+    return false, why
+end
+
+function T.clearLine(cell, x, y, z, tx, ty)
     local steps = math.max(math.abs(tx - x), math.abs(ty - y))
     local prev = cell:getGridSquare(x, y, z)
     if prev == nil then return false end
@@ -197,38 +247,28 @@ local function clearLine(cell, x, y, z, tx, ty)
     return true
 end
 
+local function lookVector(x, y, lookX, lookY)
+    if lookX == nil then return nil end
+    local fx, fy = lookX - (x + 0.5), lookY - (y + 0.5)
+    if fx == 0 and fy == 0 then return nil end
+    return fx, fy
+end
+
 -- For the debug log: every mirror within MIRROR_SIGHT of (x, y, z) and why it does or doesn't trap (test WA52: a Tall
 -- Mirror didn't trap and the log said nothing). Returns a list of { x, y, why }.
 function T.mirrorReport(x, y, z, lookX, lookY)
     local cell = getCell()
     local out = {}
     if cell == nil then return out end
-    local fx, fy, flen = 0, 0, 0
-    if lookX then
-        fx, fy = lookX - (x + 0.5), lookY - (y + 0.5)
-        flen = math.sqrt(fx * fx + fy * fy)
-    end
+    local fx, fy = lookVector(x, y, lookX, lookY)
     local r = T.MIRROR_SIGHT
     for dx = -r, r do
         for dy = -r, r do
             local sq = cell:getGridSquare(x + dx, y + dy, z)
-            if (dx ~= 0 or dy ~= 0) and T.squareHasMirror(sq) then
-                local d = math.sqrt(dx * dx + dy * dy)
-                local near = math.max(math.abs(dx), math.abs(dy)) <= T.MIRROR_NEAR
-                local cos = flen > 0 and (dx * fx + dy * fy) / (d * flen) or -1
-                local angle = math.floor(math.deg(math.acos(math.max(-1, math.min(1, cos)))) + 0.5)
-                local why
-                if not clearLine(cell, x, y, z, x + dx, y + dy) then
-                    why = "blocked (wall or closed door between)"
-                elseif near then
-                    why = "next to it: traps"
-                elseif d > r then
-                    why = string.format("too far (%.1f tiles)", d)
-                elseif cos >= T.MIRROR_COS then
-                    why = angle .. " degrees off its line: traps"
-                else
-                    why = angle .. " degrees off its line (needs 35 or less)"
-                end
+            local ok, why = T.mirrorCovers(sq, x, y, fx, fy)
+            if why then
+                if not T.clearLine(cell, x, y, z, x + dx, y + dy) then why = "blocked (wall or closed door between)"
+                elseif ok then why = why .. ": traps" end
                 out[#out + 1] = { x = x + dx, y = y + dy, why = why }
             end
         end
@@ -236,26 +276,21 @@ function T.mirrorReport(x, y, z, lookX, lookY)
     return out
 end
 
--- (x, y, z): the Angel's square. (lookX, lookY): the point it looks toward, or nil (then only the 1-tile rule).
--- skipKey: "x,y,z" of a mirror to ignore (one that already held this Angel for a full day)
+-- (x, y, z): the Angel's square. (lookX, lookY): the point it looks toward, or nil (then any way).
+-- skipKey: "x,y,z" of a mirror to ignore (one that already held this Angel for its full time).
+-- Returns true, the mirror's square, where it stands to it (text), and the way that mirror faces.
 function T.isTrapped(x, y, z, lookX, lookY, skipKey)
     local cell = getCell()
     if cell == nil then return false end
-    local fx, fy, flen = 0, 0, 0
-    if lookX then
-        fx, fy = lookX - (x + 0.5), lookY - (y + 0.5)
-        flen = math.sqrt(fx * fx + fy * fy)
-    end
+    local fx, fy = lookVector(x, y, lookX, lookY)
     local r = T.MIRROR_SIGHT
     for dx = -r, r do
         for dy = -r, r do
-            local near = math.max(math.abs(dx), math.abs(dy)) <= T.MIRROR_NEAR
-            local d = math.sqrt(dx * dx + dy * dy)
-            local faced = flen > 0 and d > 0 and d <= r and (dx * fx + dy * fy) / (d * flen) >= T.MIRROR_COS
-            if (near or faced) and not (skipKey and skipKey == (x + dx) .. "," .. (y + dy) .. "," .. z)
-                and T.squareHasMirror(cell:getGridSquare(x + dx, y + dy, z))
-                and clearLine(cell, x, y, z, x + dx, y + dy) then
-                return true, x + dx, y + dy, near
+            if not (skipKey and skipKey == (x + dx) .. "," .. (y + dy) .. "," .. z) then
+                local ok, why, m = T.mirrorCovers(cell:getGridSquare(x + dx, y + dy, z), x, y, fx, fy)
+                if ok and T.clearLine(cell, x, y, z, x + dx, y + dy) then
+                    return true, x + dx, y + dy, why, m.facing
+                end
             end
         end
     end
@@ -274,9 +309,8 @@ function T.zonePurpose(id)
 end
 
 -- The point a sleeping gravestone looks toward (its facing), for T.isTrapped.
-local FACING_STEP = { N = { 0, -1 }, S = { 0, 1 }, E = { 1, 0 }, W = { -1, 0 } }
 function T.lookPoint(x, y, facing)
-    local s = FACING_STEP[facing or "S"] or FACING_STEP.S
+    local s = T.FACING_STEP[facing or "S"] or T.FACING_STEP.S
     return x + 0.5 + s[1] * 3, y + 0.5 + s[2] * 3
 end
 

@@ -36,8 +36,16 @@ MapObjects = { OnLoadWithSprite = function(list, f) for _, s in ipairs(list) do 
 local map, walls, solid, mirrors, unloaded = {}, {}, {}, {}, {}
 local function K(x, y, z) return x .. "," .. y .. "," .. z end
 local function sprite(name)
+    -- "mirror": one that doesn't say which way it faces; "mirrorS" and so on: a wall mirror; "dresserS": a standing one
+    local kind, face = string.match(name, "^(mirror)([NESW]?)$")
+    if not kind then kind, face = string.match(name, "^(dresser)([NESW])$") end
     return { getName = function() return name end, getProperties = function()
-        return { has = function(_, k) return k == "IsMirror" and name == "mirror" end, get = function() return nil end } end }
+        return { has = function(_, k) return kind ~= nil and (k == "IsMirror" or (k == "Facing" and face ~= "")) end,
+            get = function(_, k)
+                if k == "Facing" and kind and face ~= "" then return face end
+                if k == "MoveType" and kind == "mirror" then return "WallObject" end
+                return nil
+            end } end }
 end
 local OM = {}
 OM.__index = OM
@@ -63,9 +71,11 @@ function SM:transmitRemoveItemFromSquare(o)
     if not (o.md and o.md.fmgTitD == "piece") and not string.find(tostring(o.name), "cemetary") then check(false, "removed a foreign object: " .. tostring(o.name)) end
     for i, q in ipairs(self.objs) do if q == o then table.remove(self.objs, i) return end end
 end
+local COST = 0      -- pretend milliseconds each look at a square takes
 function SM:isFree()
+    NOW = NOW + COST
     if solid[K(self.x, self.y, self.z)] then return false end
-    for _, o in ipairs(self.objs) do if o.name ~= "mirror" then return false end end
+    for _, o in ipairs(self.objs) do if string.sub(o.name, 1, 6) ~= "mirror" then return false end end
     return true
 end
 function SM:HasStairs() return false end
@@ -73,7 +83,7 @@ function SM:HasStairTopNorth() return false end
 function SM:HasStairTopWest() return false end
 function SM:isDoorTo() return false end
 function SM:isDoorBlockedTo() return false end
-function SM:isWallTo() return false end
+function SM:isWallTo(n) return walls[K(self.x, self.y, 0) .. ">" .. K(n.x, n.y, 0)] == true end
 function SM:isWindowTo() return false end
 function SM:testCollideAdjacent() return false end
 function SM:getBuilding() return nil end
@@ -113,6 +123,8 @@ local function player(name, x, y)
 end
 local function reset()
     map, solid, unloaded, players, sent, logs = {}, {}, {}, {}, {}, {}
+    walls, A.grid, COST = {}, {}, 0
+    SandboxVars.FMGThingsInTheDark = { DebugLog = true }
     MD = {} S.data = nil A.run = {} A.wakes, A.hush = {}, {} grabs = 0
     fire("OnInitGlobalModData")
 end
@@ -300,14 +312,139 @@ check(n == 1, "three wake at once: one scream (" .. n .. ")")
 step(330, function() noShare("after waking") end)
 check(S.data.angels[1].state == "out" or grabs > 0, "they separate after the countdown")
 
-section("7. player side: vision, sound and lag timing run without errors")
+section("7. where a mirror holds an Angel (owner's drawing)")
+local function mirrorAt(x, y, name) cell:getGridSquare(x, y, 0):AddTileObject(IsoObject.new(cell, nil, name)) end
+for _, f in ipairs({ "S", "E", "N", "W" }) do
+    reset() mirrorAt(50, 50, "mirror" .. f)
+    local s, n, rows = T.FACING_STEP[f], 0, {}
+    for x = 40, 60 do for y = 40, 60 do
+        if T.isTrapped(x, y, 0) then
+            n = n + 1
+            local ahead = (x - 50) * s[1] + (y - 50) * s[2] + 1
+            rows[ahead] = (rows[ahead] or 0) + 1
+        end
+    end end
+    check(n == 23 and rows[1] == 3 and rows[2] == 3 and rows[3] == 5 and rows[4] == 5 and rows[5] == 7,
+        f .. ": rows of 3, 3, 5, 5, 7 tiles (" .. n .. ")")
+end
+reset() mirrorAt(50, 50, "mirrorS")
+check(not T.isTrapped(55, 50, 0), "5 tiles straight beside it (the church, 2026-12-25): free")
+check(not T.isTrapped(50, 49, 0), "behind it: free")
+check(T.isTrapped(50, 53, 0, 50.5, 40.5) and not T.isTrapped(50, 53, 0, 50.5, 90.5), "looking its way: held; its back to it: free")
+walls["50,53,0>50,52,0"] = true
+check(not T.isTrapped(50, 53, 0), "a wall between: free")
+reset() mirrorAt(50, 50, "dresserS")
+check(T.isTrapped(50, 55, 0) and not T.isTrapped(50, 56, 0) and T.isTrapped(51, 51, 0) and not T.isTrapped(52, 51, 0), "a standing mirror: 5 tiles from the furniture")
+-- an Angel walking past the side of a mirror gets by; one walking at it is held and turns to it
+reset() player("P1", 70.5, 60.5) mirrorAt(56, 60, "mirrorS")
+local a = out(40, 60)
+step(400)
+check(a.trap ~= nil and where(a) == "55,60,0" and a.sf == "E", "walking along the wall it is held next to the mirror (" .. where(a) .. " " .. tostring(a.sf) .. ")")
+reset() player("P1", 50.5, 50.5) mirrorAt(50, 50, "mirrorS")
+players[1].y = 40.5 a = out(50, 50, "calm") a.trap = { x = 50, y = 50, z = 0, facing = "S", since = HOURS } step(5)
+check(a.sf == "N" and a.trap ~= nil, "on the mirror's own tile it faces the wall")
+reset() player("P1", 50.5, 90.5) mirrorAt(50, 50, "mirrorS")
+a = out(55, 50, "reach") a.trap = { x = 50, y = 50, z = 0, since = HOURS } step(5)
+check(a.trap == nil, "trapped from beside it in a v0.5.1 save: released")
+
+section("8. two menacing Angels face to face")
+local function pair(o)
+    reset()
+    for k, v in pairs(o.set or {}) do SandboxVars.FMGThingsInTheDark[k] = v end
+    player("P1", 50.5, 60.5)
+    local a, b = out(48, 60, o.a or "grab"), out(48 + (o.dx or 4), 60 + (o.dy or 0), o.b or "kneel")
+    a.sf, b.sf = o.af or "E", o.bf or "W"
+    if o.wall then walls["50,60,0>51,60,0"], walls["51,60,0>50,60,0"] = true, true end
+    if o.first then o.first(a, b) end
+    step(12, function() see({ 1, 2 }) end)
+    return a, b
+end
+local function held(a, b) return a.trap ~= nil and a.trap.angel == b.id and b.trap ~= nil and b.trap.angel == a.id end
+for d = 1, 5 do if d ~= 2 then local a, b = pair({ dx = d }) check(held(a, b), d .. " tiles apart: held") end end
+local b
+a, b = pair({ dx = 6 }) check(not held(a, b), "6 tiles apart: free")
+a, b = pair({ dy = 1 }) check(not held(a, b), "a tile off the line: free")
+a, b = pair({ bf = "E" }) check(not held(a, b), "facing the same way: free")
+a, b = pair({ af = "W", bf = "E" }) check(not held(a, b), "back to back: free")
+a, b = pair({ b = "reach" }) check(not held(a, b), "one not menacing: free")
+a, b = pair({ wall = true }) check(not held(a, b), "a wall between: free")
+a, b = pair({ set = { AngelTrap = false } }) check(not held(a, b), "switched off: free")
+a, b = pair({}) step(100)
+check(held(a, b) and where(a) == "48,60,0" and where(b) == "52,60,0" and grabs == 0, "nobody looking: they stay")
+check(statues(1) == 1 and statues(2) == 1, "one statue each")
+local pl = players[1]
+pl.x, pl.y = 5000, 5000 step(5) unload(32, 48, 63, 71) step(30) pl.x, pl.y = 50.5, 63.5 step(3) reload() A.run = {} step(30)
+local _, s1 = statues(1) local _, s2 = statues(2)
+check(held(a, b) and statues(1) == 1 and statues(2) == 1 and s1.name == T.Angel.lookByFacing.grab.E and s2.name == T.Angel.lookByFacing.kneel.W,
+    "leaving, coming back and a restart: same pair, looks and facings")
+HOURS = HOURS + 23 step(5) check(held(a, b), "23 hours: still held")
+HOURS = HOURS + 1.1 step(12, function() see({ 1, 2 }) end)
+check(a.trap == nil and b.trap == nil, "a day: both free, and not held again at once")
+HOURS = HOURS + 1.1 step(12, function() see({ 1, 2 }) end)
+check(held(a, b), "an hour later the same two can hold each other again")
+SandboxVars.FMGThingsInTheDark.AngelTrap = false step(5) check(a.trap == nil and b.trap == nil, "switching it off frees them")
+a, b = pair({ set = { AngelTrapDays = 0 } }) HOURS = HOURS + 500 step(5) check(held(a, b), "0 days: never free")
+a, b = pair({ set = { AngelTrapDays = 3 } }) HOURS = HOURS + 71 step(5) check(held(a, b), "3 days: held after 71 hours")
+HOURS = HOURS + 2 step(5) check(a.trap == nil, "3 days: free after 73")
+a, b = pair({}) A.goHome(b, "sim") step(5) check(a.trap == nil, "the other one gone: free")
+
+section("9. every menacing pose comes up")
+reset() pl = player("P1", 50.5, 60.5) a = out(50, 20)
+A.poses = {}
+local seenPose = {}
+for i = 1, 4 do
+    pl.y = 60.5 step(4)
+    A.run[1].form, A.run[1].gx, A.run[1].gy, A.run[1].gz = "ghost", 48.5 + i, 57.5, 0
+    A.toTile(a, A.run[1], pl)
+    seenPose[a.look] = true
+end
+check(seenPose.lunge and seenPose.kneel and seenPose.grab and seenPose.rising, "four landings close by: all four poses")
+
+section("10. route searches: a little each tick, still walking meanwhile")
+reset() player("P1", 50.5, 60.5)
+for x = 0, 120 do for y = 56, 58 do solid[K(x, y, 0)] = true end end     -- no way to the player at all
+for i = 1, 4 do out(46 + i, 25) end
+COST = 0.04       -- 800 squares then take about 135 ms, as measured on the hosted server
+local worst, spread = 0, 0
+for i = 1, 400 do
+    local t = NOW + 100
+    step(1)
+    if NOW - t > worst then worst = NOW - t end
+end
+COST = 0
+for _, l in ipairs(logs) do local n = string.match(l, "over (%d+) tick") if n and tonumber(n) > spread then spread = tonumber(n) end end
+realPrint("  worst tick " .. string.format("%.1f", worst) .. " ms; longest search spread over " .. spread .. " ticks; players caught: " .. grabs)
+check(worst < 16, "no tick over 16 ms")
+check(spread > 1, "long searches are split")
+check(grabs == 4, "they all still get to the player")
+reset() player("P1", 50.5, 60.5)
+for x = 0, 120 do for y = 56, 58 do solid[K(x, y, 0)] = true end end
+for i = 1, 4 do out(46 + i, 25) end
+COST = 0.12 step(500) COST = 0
+realPrint("  a server three times slower: players caught " .. grabs)
+check(grabs >= 3, "a slow server: they still get to the player")
+
+section("11. a detour that leaves the loaded area (batch 7 bug)")
+reset() player("P1", 50.5, 60.5)
+-- in a pocket whose only way out leads away from the player, past the loaded area
+for x = 44, 56 do solid[K(x, 25, 0)] = true end
+for y = 10, 25 do solid[K(44, y, 0)], solid[K(56, y, 0)] = true, true end
+a = out(50, 21)
+local n = 0
+step(900, function() if grabs > 0 then return end n = n + 1 end)
+local loops = 0
+for _, l in ipairs(logs) do if string.find(l, "out of loaded range") then loops = loops + 1 end end
+realPrint("  left the loaded area " .. loops .. " times; reached the player after " .. n / 10 .. " s")
+check(grabs == 1 and loops == 0, "it comes through instead of going round and round")
+
+section("12. player side: vision, sound and lag timing run without errors")
 isServer = function() return false end
 isClient = function() return true end
 cbs.OnTick = {}
 local played = {}
 getSpecificPlayer = function() return players[1] end
 getSoundManager = function() return { PlayWorldSoundImpl = function(_, n) played[#played + 1] = n NOW = NOW + 70 end } end
-getActivatedMods = function() return { contains = function(_, m) return m == "\\Viewpoint" end } end
+Viewpoint = { Loot = { viewOn = function() return true end } }
 local seenSent = 0
 sendClientCommand = function(_, _, c) if c == "seen" then seenSent = seenSent + 1 end end
 function SM:isCanSee() return true end
