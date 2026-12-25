@@ -1,6 +1,6 @@
 # Roadmap: FMG Things in the Dark
 Stage: alpha
-Current version: 0.5.2
+Current version: 0.5.3
 
 ## In progress
 - [ ] RM-2 Entity framework: registry, spawn-point finder, wake/sleep swap, brain runner (feature) – batch 1 code v0.2.9 (round 6 fixes), testing
@@ -17,7 +17,7 @@ Current version: 0.5.2
 - [ ] RM-14 Several Angels stand on the same tile; each should take its own path, and only the closest one chasing a player is heard (bug) – found 2026-12-25 on v0.5.0; code v0.5.1, batch 7 MA1-MA7 pass (hosted); two-player check parked
 - [ ] RM-15 Big lag spike when an Angel is first seen or wakes: measure first, then fix (bug) – found 2026-12-25 on v0.5.0; measured in v0.5.1 (batch 7): sound at most 9 ms; server stalls up to 1.1 s, mostly map areas loading; our route searches up to 356 ms when they cannot reach the player (86 of 89 such searches took 50 ms or more); searches spread over ticks in v0.5.2, batch 8 LG2, LG3, testing. The map-loading stalls are the game's own
 - [ ] RM-16 Mirrors trap only from in front: within 1 tile beside the mirror, wider the farther away, up to 5 tiles (owner drawing, 2026-12-25) (feature) – code v0.5.2, batch 8 MR1-MR5, testing
-- [ ] RM-17 Two menacing Angels facing each other within 5 tiles trap each other (owner, 2026-12-25) (feature) – code v0.5.2, batch 8 AP1-AP7, testing
+- [ ] RM-17 Two menacing Angels facing each other within 5 tiles trap each other (owner, 2026-12-25) (feature) – code v0.5.3 (1 tile to the side allowed), batch 8 AP1-AP9, testing
 ## Planned
 ## Ideas
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked

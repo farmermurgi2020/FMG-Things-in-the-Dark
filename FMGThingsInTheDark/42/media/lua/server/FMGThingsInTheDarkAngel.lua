@@ -55,11 +55,12 @@ local function holdHours(option)
     if days <= 0 then return nil end
     return days * 24
 end
--- Owner, 2026-12-25 (RM-17): two Angels in menacing poses that face each other in a straight line, on the same floor
--- with nothing between them, hold each other (sandbox AngelTrap) for AngelTrapDays in-game days (0 = never free). Then
+-- Owner, 2026-12-25 (RM-17): two Angels in menacing poses hold each other when one has the other in front of it, up to 1
+-- tile off to either side, on the same floor with no wall between: right in front of it (1 tile ahead) the other may face
+-- any way but the same way; 2 to PAIR_TILES ahead the other must face back. They keep the way they face (sandbox AngelTrap) for AngelTrapDays in-game days (0 = never free). Then
 -- they ignore each other for A.FREED_HOURS.
 A.PAIR_TILES = 5
-A.PAIR_SIDE = 0             -- how far off the straight line the other may stand
+A.PAIR_SIDE = 1             -- how far off the straight line the other may stand
 A.LAND_TILES = 38           -- tracking out of range lands only this close, so it doesn't flip at the edge (test 2026-12-20)
 A.GRAB_TILES = 1.2
 -- Owner, 2026-12-19: at a staircase it doesn't climb step by step; from the foot it goes straight to the landing at the
@@ -640,10 +641,10 @@ end
 -- `keep`: put a missing statue back as it was (same look and facing).
 local function placeStatue(a, r, sq, target, mirror, keep)
     local facing, look = a.facing, "calm"
-    if keep and not mirror then
+    if (keep and not mirror) or (mirror and mirror.angel) then   -- held by another Angel: it keeps look and facing
         facing, look = a.sf or a.facing, a.look or "calm"
     elseif mirror then
-        -- trapped: it turns to the mirror (or the other Angel) and keeps its look
+        -- trapped: it turns to the mirror and keeps its look
         facing = T.facingTowards(sq:getX(), sq:getY(), mirror.x, mirror.y)
         -- on the mirror's own tile (it hangs on the wall behind that tile)
         if mirror.facing and mirror.x == sq:getX() and mirror.y == sq:getY() then facing = T.OPPOSITE[mirror.facing] end
@@ -1164,7 +1165,7 @@ end
 local MENACING = {}
 for _, look in ipairs(CFG.menaceLooks) do MENACING[look] = true end
 
--- Another menacing statue it stands face to face with (the nearest), or nil; with debug logging, why a close one isn't.
+-- Another menacing statue in front of it that holds it, and it that one (rule at A.PAIR_TILES; the nearest), or nil; with debug logging, why a close one isn't.
 local function faceToFace(a, r, now)
     if not T.cfg("AngelTrap") or a.trap or r.form ~= "tile" or not MENACING[a.look] then return nil end
     local s = T.FACING_STEP[a.sf]
@@ -1178,8 +1179,9 @@ local function faceToFace(a, r, now)
                 local ahead = dx * s[1] + dy * s[2]
                 local side = math.abs(dx * s[2]) + math.abs(dy * s[1])
                 local why = nil
-                if ahead < 1 or side > A.PAIR_SIDE then why = "not straight in front of it (" .. ahead .. " ahead, " .. side .. " to the side)"
-                elseif b.sf ~= T.OPPOSITE[a.sf] then why = "not facing back (they face " .. a.sf .. " and " .. tostring(b.sf) .. ")"
+                if ahead < 1 or side > A.PAIR_SIDE then why = "not in front of it (" .. ahead .. " ahead, " .. side .. " to the side)"
+                elseif b.sf == a.sf then why = "both face " .. a.sf
+                elseif ahead > 1 and b.sf ~= T.OPPOSITE[a.sf] then why = "not facing back (they face " .. a.sf .. " and " .. tostring(b.sf) .. ")"
                 elseif a.freedAngel == b.id or b.freedAngel == a.id then why = "they just broke free of each other"
                 elseif not T.clearLine(getCell(), a.px, a.py, a.pz, b.px, b.py) then why = "wall or closed door between" end
                 if why == nil then
@@ -1306,7 +1308,7 @@ local function tickOut(a, r, now, seen)
         trapped = true
         r.hunting, runOf(other).hunting = nil, nil
         T.log("Angels " .. a.id .. " (" .. a.look .. " at " .. a.px .. "," .. a.py .. ") and " .. other.id .. " (" .. other.look .. " at "
-            .. other.px .. "," .. other.py .. ") face each other " .. apart .. " tile(s) apart and hold each other"
+            .. other.px .. "," .. other.py .. ") face each other (" .. a.sf .. " and " .. other.sf .. ") " .. apart .. " tile(s) apart and hold each other"
             .. (holdHours("AngelTrapDays") and (" for " .. T.cfg("AngelTrapDays") .. " in-game day(s)") or " (never break free)"))
     end
     r.trapped = trapped

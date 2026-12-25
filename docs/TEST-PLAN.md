@@ -258,7 +258,7 @@ Do the lag tests (LT) in a fresh game start each time: only the first sight and 
 
 - Result: batch closed. LG1 was marked pass, but no log shows a lunge pose (3 kneel, 2 rising), so it is checked again in the next batch. Lag: seen with the Viewpoint view on (LT3), not with it off (LT1); numbers in ROADMAP RM-15.
 
-## Batch 8: Mirrors only from in front, Angels trap each other, smoother searches (v0.5.2, RM-15, RM-16, RM-17)
+## Batch 8: Mirrors only from in front, Angels trap each other, smoother searches (v0.5.3, RM-15, RM-16, RM-17)
 
 Hosted game, **debug logging on**, admin with invisible / god / ghost mode off while an Angel should notice you.
 Sandbox settings used here: "Angels trap each other" and "Angels hold each other for (in-game days)".
@@ -270,12 +270,14 @@ Sandbox settings used here: "Angels trap each other" and "Angels hold each other
 | MR3 | Let an Angel pass within 1 tile of the mirror, on its glass side | Trapped |
 | MR4 | Lead an Angel past the other side of the mirror's wall | Not trapped |
 | MR5 | Load a world where an Angel was trapped from beside a mirror in v0.5.1 (skip if you have none) | It is released. Log: "it can't see itself in the mirror" |
-| AP1 | Stand between two Angels, both within 5 tiles of each other and in one straight line with you, and look from one to the other until both show a menacing pose | They hold each other: walk off and neither moves. Log: "face each other ... and hold each other" |
+| AP1 | Stand between two Angels, within 5 tiles of each other and at most 1 tile off a straight line, and look from one to the other until both show a menacing pose | They hold each other: walk off and neither moves. Log: "face each other ... and hold each other" |
 | AP2 | Two menacing Angels side by side, both facing you | Not trapped, they keep coming |
 | AP3 | With a pair held, go 300+ tiles away and come back; then quit and host again | Same two statues, same poses, still held |
 | AP4 | Hold time 1 day: let 24 in-game hours pass near them (speed time up as admin) | Both go free and hunt again; for 1 in-game hour they don't hold each other |
 | AP5 | Set the hold time to 0 and trap a pair, let more than a day pass | They stay held |
 | AP6 | Turn "Angels trap each other" off while a pair is held | They go free, and no new pair forms |
+| AP8 | Get one menacing Angel right in front of another (1 tile ahead, or diagonally ahead), facing sideways to it | They hold each other, and neither statue turns |
+| AP9 | Two menacing Angels one behind the other, both facing the same way | Not trapped |
 | AP7 | Look at both new settings in the sandbox screen | Names and tooltips read well |
 | LG2 | Have three or more Angels chase you round buildings and fences for a few minutes | No hitches from the hunt; they don't stand still longer than about 2 s when nobody looks |
 | LG3 | Run about 40 tiles from an Angel, with buildings between you, and wait there | It reaches you; it doesn't stay stuck at one spot |

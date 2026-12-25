@@ -35,7 +35,7 @@
     "Sandbox_FMGThingsInTheDark.TrapDays": "Mirror trap holds for (in-game days)",
     "Sandbox_FMGThingsInTheDark.TrapDays_tooltip": "A mirror-trapped Angel breaks free after this many in-game days (1 to 7), then ignores that mirror. 0 = never: only taking the mirror away frees it.",
     "Sandbox_FMGThingsInTheDark.AngelTrap": "Angels trap each other",
-    "Sandbox_FMGThingsInTheDark.AngelTrap_tooltip": "Two Angels in menacing poses that face each other in a straight line within 5 tiles hold each other in place. Turn off to disable; pairs already held come free.",
+    "Sandbox_FMGThingsInTheDark.AngelTrap_tooltip": "Two Angels in menacing poses that face each other within 5 tiles hold each other in place. Turn off to disable; pairs already held come free.",
     "Sandbox_FMGThingsInTheDark.AngelTrapDays": "Angels hold each other for (in-game days)",
     "Sandbox_FMGThingsInTheDark.AngelTrapDays_tooltip": "Two Angels that trapped each other break free after this many in-game days (1 to 7), then ignore each other for 1 in-game hour. 0 = never.",
     "Sandbox_FMGThingsInTheDark.DebugLog": "Debug logging",

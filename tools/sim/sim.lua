@@ -348,6 +348,7 @@ a = out(55, 50, "reach") a.trap = { x = 50, y = 50, z = 0, since = HOURS } step(
 check(a.trap == nil, "trapped from beside it in a v0.5.1 save: released")
 
 section("8. two menacing Angels face to face")
+local pl
 local function pair(o)
     reset()
     for k, v in pairs(o.set or {}) do SandboxVars.FMGThingsInTheDark[k] = v end
@@ -363,7 +364,23 @@ local function held(a, b) return a.trap ~= nil and a.trap.angel == b.id and b.tr
 for d = 1, 5 do if d ~= 2 then local a, b = pair({ dx = d }) check(held(a, b), d .. " tiles apart: held") end end
 local b
 a, b = pair({ dx = 6 }) check(not held(a, b), "6 tiles apart: free")
-a, b = pair({ dy = 1 }) check(not held(a, b), "a tile off the line: free")
+for _, dy in ipairs({ -1, 1 }) do for d = 1, 5 do
+    a, b = pair({ dx = d, dy = dy }) check(held(a, b), d .. " ahead, a tile to the side, facing back: held")
+end end
+a, b = pair({ dy = 2 }) check(not held(a, b), "two tiles off the line: free")
+a, b = pair({ dx = 0, dy = 1 }) check(not held(a, b), "beside each other: free")
+for _, f in ipairs({ "N", "S", "W" }) do for dy = -1, 1 do
+    a, b = pair({ dx = 1, dy = dy, bf = f }) check(held(a, b), "right in front, " .. dy .. " to the side, facing " .. f .. ": held")
+    check(a.sf == "E" and b.sf == f, "and both keep the way they face")
+end end
+for dy = -1, 1 do a, b = pair({ dx = 1, dy = dy, bf = "E" }) check(not held(a, b), "right in front but facing the same way: free") end
+a, b = pair({ dx = 2, bf = "S" }) check(not held(a, b), "2 ahead, facing across: free")
+a, b = pair({ dx = 1, dy = 1, bf = "S" }) b.look = "kneel" pl = players[1]
+pl.x, pl.y = 5000, 5000 step(5) unload(32, 48, 63, 71) step(30) pl.x, pl.y = 50.5, 63.5 step(3) reload() A.run = {} step(30)
+local _, q1 = statues(1) local _, q2 = statues(2)
+check(held(a, b) and q1.name == T.Angel.lookByFacing.grab.E and q2.name == T.Angel.lookByFacing.kneel.S, "facing across, leave and come back: same facings")
+q2.sq.objs = {} step(5) _, q2 = statues(2)
+check(q2 ~= nil and q2.name == T.Angel.lookByFacing.kneel.S, "a missing statue is put back facing the same way")
 a, b = pair({ bf = "E" }) check(not held(a, b), "facing the same way: free")
 a, b = pair({ af = "W", bf = "E" }) check(not held(a, b), "back to back: free")
 a, b = pair({ b = "reach" }) check(not held(a, b), "one not menacing: free")
@@ -372,7 +389,7 @@ a, b = pair({ set = { AngelTrap = false } }) check(not held(a, b), "switched off
 a, b = pair({}) step(100)
 check(held(a, b) and where(a) == "48,60,0" and where(b) == "52,60,0" and grabs == 0, "nobody looking: they stay")
 check(statues(1) == 1 and statues(2) == 1, "one statue each")
-local pl = players[1]
+pl = players[1]
 pl.x, pl.y = 5000, 5000 step(5) unload(32, 48, 63, 71) step(30) pl.x, pl.y = 50.5, 63.5 step(3) reload() A.run = {} step(30)
 local _, s1 = statues(1) local _, s2 = statues(2)
 check(held(a, b) and statues(1) == 1 and statues(2) == 1 and s1.name == T.Angel.lookByFacing.grab.E and s2.name == T.Angel.lookByFacing.kneel.W,

@@ -142,8 +142,7 @@ Rules:
   separates (players can carry one there).
 
 ### Angel against Angel (owner, 2026-12-25)
-- Two statues in menacing poses that face each other in a straight line within 5 tiles, on the same floor with no wall or
-  closed door between, hold each other. Angels turn to the player they hunt, so a player does it by standing between two.
+- Two statues in menacing poses hold each other when one has the other in front of it (up to 1 tile off to either side, same floor, no wall between): 1 tile ahead the other may face any way but the same way; 2 to 5 tiles ahead it must face back. Angels turn to the player they hunt, so a player does it by standing between two.
 - Sandbox: on / off, and how long it holds (1 to 7 in-game days, default 1; 0 = never free). Once free they ignore each
   other for 1 in-game hour.
 
