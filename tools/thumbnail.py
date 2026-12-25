@@ -200,4 +200,5 @@ def main():
     bg.resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, "thumbnail_512.png"))
 
 
-main()
+if __name__ == "__main__":
+    main()
