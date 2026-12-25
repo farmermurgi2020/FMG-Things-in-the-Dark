@@ -17,8 +17,9 @@ OUT = os.path.join(VID, "FMG_ThingsInTheDark_Entity_001_YouTube.mp4")
 CUT_IN, CUT_OUT = 3.5, 949.6        # part of the recording used (first word at 5.7)
 TALK, TRAP = 5.7, 583.0             # recording times: first word; "everything from this point onward is spoiler"
 FIRST, LOUD, BED = -8.0, -15.0, -37.0            # music level in the (quiet) opening bars, alone, and under the voice (LUFS); the voice is about -20
+USE = {3: 138}                      # seconds used of a track: number 3 has a big finish at 2:16, then a soft second piece
 # swear words in the recording (start, end), covered with a short burst of static
-SWEARS = ((172.31, 172.67), (336.72, 337.02), (338.55, 339.03), (397.25, 397.53), (398.57, 398.98), (456.82, 457.25),
+SWEARS = ((172.31, 172.67), (336.72, 337.02), (338.50, 339.08), (397.25, 397.53), (398.57, 398.98), (456.82, 457.25),
           (465.40, 465.77), (678.35, 678.73))
 at = lambda t: t - CUT_IN + INTRO   # recording time -> video time
 MAIN_END = at(CUT_OUT)
@@ -41,7 +42,7 @@ def music(n):
     f = sorted(glob.glob(os.path.join(VID, "music", f"{n}_*")))
     if not f:
         return None
-    a = load(f[0])
+    a = load(f[0])[:USE.get(n, 9999) * SR]
     loud = np.where(np.abs(a).max(axis=1) > 0.01)[0]
     print(f"music {n}: {os.path.basename(f[0])}, {(loud[-1] - loud[0]) / SR:.1f} s used, {lufs(f[0])} LUFS")
     return a[loud[0]:loud[-1]] * 10 ** (-lufs(f[0]) / 20)
