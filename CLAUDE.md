@@ -19,7 +19,9 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
   parts: `workbench/config.json` (title, port), `approvals.js` / `.html` (the two pages), `art.js` / `.html` / `.json`,
   `sounds.js` / `.html` / `.json`. Sprites and renders: `tools/angel_sprites.py` + `tools/angel_models.py` in the live Blender.
 - Tile sheet (RM-8): `tools/make-tiles.js` writes `common/media/FMGThingsInTheDark.tiles` (+ `.tiles.txt`), `texturepacks/FMGThingsInTheDark.pack` from the approved sprites in `content/sprites` (no spriteModels); tileset `fmg_titd_angel_01`, 8 wide, each look 4 tiles S, E, N, W: calm 0, reach 4, pedestal 8, lunge 12, kneel 16, grab 20, rising 24. **tiledef number 8143** (the game accepts only 100-8189 and drops the mod from the list otherwise; subscribed mods use 400-7858). Edit the script, never the outputs. TileZed (Steam PZ Modding Tools) can open them to cross-check.
-- Tested build: none yet (batch 1 written for 42.23).
+- Checks without the game: `tools/sim/run.sh` compiles every Lua file with the game's own Lua engine and runs the Angel brain on a pretend map (`tools/sim/sim.lua`: sharing tiles, doorways, unloading, who hears what). `ship.sh` runs it and stops on a failure. Add a check there for each brain bug.
+- Two-player tests still parked: WA3, WA5, WA10, WA14, WA22, WA23, ZM8, TP9, TS12, plus who hears which Angel with two players (0.5.1).
+- Tested build: 42.23.0, hosted, v0.5.0 (2026-12-25). Not tested yet: two players, dedicated server.
 - Repo: private, commits with the GitHub noreply address.
 
 ## Decisions
@@ -38,7 +40,7 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-19: Mirror trap needs mirrors on all 4 sides; it stays frozen as long as all 4 stay in place. (replaced 2026-12-20)
 - 2026-12-19: Statue can't be destroyed but can be picked up; placing it elsewhere wakes it at once and moves its home there.
 - 2026-12-19: Sound: ominous loop + faint screams, louder as it nears; prefer vanilla horror music if usable. (replaced 2026-12-19)
-- 2026-12-19: The Angel is the sound source; every nearby player hears its cues, not only the hunted player. LOST SOUL / DUEL picked at random; SINISTER CHORD every time it closes within 5 tiles.
+- 2026-12-19: The Angel is the sound source; every nearby player hears its cues, not only the hunted player (replaced 2026-12-25). LOST SOUL / DUEL picked at random; SINISTER CHORD every time it closes within 5 tiles.
 - 2026-12-19: Sound is jumpscare FX (99Sounds pack + a second free pack), no vanilla music. Raw files stay in content/ (git-ignored).
 - 2026-12-19: Repo is private.
 - 2026-12-19: Hammer pick-up for the pedestal and statues. (replaced 2026-12-19)
@@ -77,3 +79,5 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-20: Statue looks by distance (owner): beyond 10 tiles the calm statue (hands over the eyes); within 10 tiles a "reach" statue (calm hooded face, one hand over the eyes, the other reaching out); within 5 tiles a menacing statue, one of several poses at random. Menacing poses show the hood pushed down and a show-style head (curly hair, wide eyes, screaming fanged mouth); poses: lunge (back arched forward), kneeling and reaching, grab, rising. Replaces the single menacing tile. Code + tile rows follow sprite approval.
 - 2026-12-21: Statue looks by distance (owner; replaces the 10 / 5 tile split): within 5 tiles a random menacing pose (lunge, kneel, grab, rising); 5-15 tiles reach 50% of the time, calm otherwise; beyond 15 calm. Sandbox CloseTiles / ReachTiles / ReachChance. Chosen once each time it lands on a new square.
 - 2026-12-21: Back views (N, W) of every statue keep vanilla's outline exactly; only the hood cap the owner marked shows the bare head; no lean in back views. Why: owner, after many rounds of rebuilt wings.
+- 2026-12-25: No two Angels ever share a tile (moving, frozen, trapped, landing); each takes its own path where there is room, they queue in doorways, and one held up for 2 s passes through to a free tile beyond. Why: owner, they stood on top of each other.
+- 2026-12-25: Only one Angel is heard per player: the closest moving one chasing them; a player nobody chases hears the closest moving one. Frozen and trapped ones are silent. Several waking together: one scream, from the closest. Why: owner.

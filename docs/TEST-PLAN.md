@@ -222,3 +222,34 @@ log says "Angel N now <look> at x,y").
 | TS10 | Save and quit while it is out (any look), load again | Pedestal still at home; the statue where it was, same look. Log: no "removed a leftover Angel pedestal" |
 | TS11 | Trap it with a mirror while it shows a menacing pose | It turns to the mirror and keeps its pose |
 | TS12 | Hosted game, second player watching | Both players see the same look, facing and place |
+
+- Progress (owner, 2026-12-25, hosted, v0.5.0 on 42.23.0): TS1–TS11 pass; TS12 parked (two-player tests)
+  Notes: the logs show calm, reach, kneel, grab and rising, but never "now lunge": a quick lunge check goes in the next batch. Found while testing: trapped statues vanish after leaving and coming back (RM-13), several Angels stand on one tile (RM-14), a big lag spike at first sight or wake (RM-15).
+- Result: batch closed. TS12 comes back with the other two-player tests.
+
+## Batch 7: Statues stay, Angels keep apart, one voice, lag timing (v0.5.1, RM-13, RM-14, RM-15)
+
+Hosted game, **debug logging on**, admin with invisible / god / ghost mode off while an Angel should notice you. Start with
+your world from the last session (LR1), then a cemetery with three gravestones side by side (homes 12771 to 12773,1392).
+Do the lag tests (LT) in a fresh game start each time: only the first sight and first sound after a start count.
+
+| ID | Steps | Expected |
+|---|---|---|
+| LR1 | Load last session's world and go to the church where the trapped statues vanished (about 12767,1423) | The missing statues stand there again, facing the mirror, each on its own tile |
+| LR2 | Trap an Angel that shows a reach or menacing statue, teleport far away (300+ tiles), wait 10 s, come back | Same statue, tile, look and facing, still trapped. Log: "statue loaded at ... (still trapped)", no "removed a leftover Angel piece" there |
+| LR3 | The same with a calm statue, then take the mirror away and let it move | Same calm statue on return; after it moves there is only one statue of it |
+| LR4 | Quit and host again while one is trapped, and first stand about 80 tiles away for a minute | It is still at its mirror when you walk up |
+| LR5 | Leave an Angel that isn't trapped, come back within a few minutes | One statue, no second copy left where it stood before |
+| LR6 | Look at the empty pedestals after LR2 to LR5 | Pedestal still at home while its Angel is out |
+| MA1 | Wake three or more, let them chase you over open ground, look back often | Never two on one tile; they come side by side on their own paths |
+| MA2 | Run through a doorway or narrow corridor with all of them behind you | They come through one after the other; none stays stuck behind |
+| MA3 | Keep one in view while it stands in a doorway, for about 20 s | The others get past it (they may appear just beyond it) |
+| MA4 | Go upstairs with three behind you | They arrive on tiles of their own next to the stairs |
+| MA5 | Trap two or three with the same mirror | Each on its own tile |
+| MA6 | Two or more chase you: listen, then check the log | Only the closest moving one makes the step sounds and the chord. Log: "heard by <you>" for one, "silent" for the others |
+| MA7 | See three gravestones at once for the first time | One scream, from the closest |
+| LG1 | Let Angels stop within 5 tiles of you until you have seen the lunge pose (back arched forward) | The lunge shows. Log: "now lunge" |
+| LT1 | Fresh start: **walk** up to a sleeping gravestone from 60+ tiles, stay 40 s, look away and back. Note the time of any lag | No result needed from you beyond "lag / no lag" and the time; I read both logs |
+| LT2 | Fresh start: **teleport** next to sleeping gravestones | As LT1 |
+| LT3 | As LT1 with the Viewpoint mod off | As LT1 |
+| LT4 | Load the game with the mod | No errors mentioning FMGThingsInTheDark in console.txt or coop-console.txt |

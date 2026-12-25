@@ -17,6 +17,9 @@ for f in $(find "$MOD" -path '*Translate*' -name '*.json'); do
 done
 echo "   ok"
 
+echo "== Lua syntax + movement simulation"
+bash tools/sim/run.sh | grep -v "syntax ok"
+
 if [ "${1:-}" != "" ]; then
   echo "== commit + push"
   git add -A
@@ -24,7 +27,7 @@ if [ "${1:-}" != "" ]; then
   git commit -q -F - <<EOF
 $1
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 EOF
   git push -q
   git log --oneline -1

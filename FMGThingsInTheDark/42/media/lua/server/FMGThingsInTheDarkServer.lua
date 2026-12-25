@@ -72,7 +72,9 @@ end
 
 Events.OnClientCommand.Add(function(module, command, player, args)
     if module ~= T.MODULE then return end
+    local pt = T.Timing.start()
     S.onCommand(player, command, args)
+    T.Timing.stop("messages", pt)
 end)
 
 -- Tick ---------------------------------------------------------------------------------------------
@@ -81,7 +83,9 @@ local function onTick()
     local now = T.now()
     if now - lastTick >= S.TICK_MS then
         lastTick = now
+        local pt = T.Timing.start()
         local ok, err = pcall(S.Angel.tick, now)
+        T.Timing.stop("Angel tick (with searches)", pt)
         if not ok then T.log("angel tick error: " .. tostring(err)) end
         ok, err = pcall(S.Grab.tick, now)
         if not ok then T.log("grab tick error: " .. tostring(err)) end

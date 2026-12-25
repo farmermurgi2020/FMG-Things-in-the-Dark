@@ -143,6 +143,15 @@
       "fail": 0,
       "open": 1,
       "summary": "With the sheet 8 tiles wide and the mod's own model scripts, every look draws the right model at 3x size: big bucket pedestal at home, big black radio statue (TP2), big red radio when close (TP3). No errors from this mod or its model files (TP10). The tile probe works; TP7 (reload) moves to the batch B tests with the real models."
+    },
+    {
+      "at": "2026-12-25 07:02 EST",
+      "section": "Batch 6: The Angel's real tiles and looks by distance (hosted)",
+      "version": "0.5.0",
+      "pass": 11,
+      "fail": 0,
+      "open": 1,
+      "summary": "The 2D sprites, the look by distance, ReachChance, reload and mirror trap all work (TS1-TS11), on 42.23.0. The lunge pose never came up in the logs, so it is checked again in the next batch. TS12 parked with the two-player tests. Found while testing: trapped statues vanish after leaving and coming back, Angels overlap on one tile, lag spike at first sight or wake."
     }
   ]
 }

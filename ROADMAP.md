@@ -1,6 +1,6 @@
 # Roadmap: FMG Things in the Dark
 Stage: alpha
-Current version: 0.4.2
+Current version: 0.5.1
 
 ## In progress
 - [ ] RM-2 Entity framework: registry, spawn-point finder, wake/sleep swap, brain runner (feature) – batch 1 code v0.2.9 (round 6 fixes), testing
@@ -12,7 +12,10 @@ Current version: 0.4.2
 - [ ] RM-11 Angel grab screen: black-and-white TV glitch and jitter, semi-transparent, with the owner's Weeping Angel GIF playing behind it (feature) – code v0.3.0 (17 frames as greyscale PNGs, 4 poses about 1 s each), batch 3 GS1-GS3, testing
 - [ ] RM-12 Weeping Angel: logging off or restarting doesn't shake it; it returns to its pedestal only after waiting alone 1 in-game day (sandbox ReturnDays, 1-7) (feature) – code v0.3.1 (0.3.0 still sent it home on load), batch 3 WR1-WR6, testing
 - [ ] RM-10 Things In The Dark Zone Manager: admin map tool to draw named zones with a purpose; first purpose "Angel Drop off Zone" (feature) – code v0.2.1, ZM1-ZM7 pass, testing
-- [ ] RM-8 Weeping Angel art: statue, menacing statue and empty pedestal models, tiles (feature) – BUILD-PLAN §2; batch A tile probe passed v0.4.2 (own tile sheet 8 wide, tiledef 8143, own model scripts; batch 5 closed 2026-12-20); plan changed 2026-12-20: iso tiles are 2D sprites designed from the vanilla gravestone sprites, 3D models kept for a Project Viewpoint pack; sprites approved 2026-12-21 (calm, reach, 4 menacing poses, pedestal; 28 tiles); v0.5.0 puts them in the sheet with the look-by-distance code (TEST-PLAN batch 6); next: the Viewpoint pack
+- [ ] RM-8 Weeping Angel art: statue, menacing statue and empty pedestal models, tiles (feature) – BUILD-PLAN §2; batch A tile probe passed v0.4.2 (own tile sheet 8 wide, tiledef 8143, own model scripts; batch 5 closed 2026-12-20); plan changed 2026-12-20: iso tiles are 2D sprites designed from the vanilla gravestone sprites, 3D models kept for a Project Viewpoint pack; sprites approved 2026-12-21 (calm, reach, 4 menacing poses, pedestal; 28 tiles); v0.5.0 puts them in the sheet with the look-by-distance code (TEST-PLAN batch 6, TS1-TS11 pass 2026-12-25 hosted); next: the Viewpoint pack, on hold until sour_kisel gives permission
+- [ ] RM-13 Trapped or waiting statues vanish after a player leaves and comes back (bug) – found 2026-12-25 on v0.5.0; code v0.5.1, batch 7 LR1-LR6, testing
+- [ ] RM-14 Several Angels stand on the same tile; each should take its own path, and only the closest one chasing a player is heard (bug) – found 2026-12-25 on v0.5.0; code v0.5.1, batch 7 MA1-MA7, testing
+- [ ] RM-15 Big lag spike when an Angel is first seen or wakes: measure first, then fix (bug) – found 2026-12-25 on v0.5.0; timing in v0.5.1, batch 7 LT1-LT4; the fix follows the numbers
 ## Planned
 ## Ideas
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked

@@ -40,7 +40,16 @@ function C.playCue(args)
     local cell = getCell()
     local sq = cell and cell:getGridSquare(args.x, args.y, args.z) or nil
     if sq == nil then return end
-    getSoundManager():PlayWorldSound(args.s, sq, 0, 60, 1.0, false)
+    -- the ...Impl call plays it in this game only. PlayWorldSound also has the server pass it on to every other player,
+    -- who gets the cue from us already, so with two players each heard it twice (owner, 2026-12-25).
+    local pt = T.Timing.start()
+    getSoundManager():PlayWorldSoundImpl(args.s, false, args.x, args.y, args.z, 0, 60, 1.0, false)
+    T.Timing.stop("sound", pt)
+    if pt then
+        C.played = C.played or {}
+        T.Timing.mark("sound " .. args.s .. (C.played[args.s] and "" or " (first time)") .. ", " .. (T.now() - pt) .. " ms to start")
+        C.played[args.s] = true
+    end
 end
 
 -- Owner, 2026-12-19: you see the Angel only when you face it. The game also marks squares close behind a player as
@@ -56,6 +65,32 @@ local function facing(player, x, y)
     local len = math.sqrt(dx * dx + dy * dy) * math.sqrt(lx * lx + ly * ly)
     if len == 0 then return true end
     return (dx * lx + dy * ly) / len >= C.FACING_DOT
+end
+
+-- Lag timing (RM-15, debug logging only): mark the first time each Angel is seen and each of our pictures is on screen.
+C.sawAngel, C.sawSprite, C.nextLook = {}, {}, {}
+local function timingMarks(seen, now)
+    for _, id in ipairs(seen) do
+        local e = C.angels[id]
+        if not C.sawAngel[id] then
+            C.sawAngel[id] = true
+            local mods = getActivatedMods()
+            local vp = mods and (mods:contains("Viewpoint") or mods:contains("\\Viewpoint"))
+            T.Timing.mark("Angel " .. id .. " first in sight (Viewpoint " .. (vp and "on" or "off") .. ")")
+        end
+        if e and now >= (C.nextLook[id] or 0) then
+            C.nextLook[id] = now + 200
+            local sq = getCell():getGridSquare(e.x, e.y, e.z)
+            local objects = sq and sq:getObjects() or nil
+            for i = 0, (objects and objects:size() or 0) - 1 do
+                local name = T.spriteName(objects:get(i))
+                if name and T.Angel.pieceSprites[name] and not C.sawSprite[name] then
+                    C.sawSprite[name] = true
+                    T.Timing.mark("first draw of " .. name .. " (Angel " .. id .. ")")
+                end
+            end
+        end
+    end
 end
 
 local function scan()
@@ -76,6 +111,7 @@ local function scan()
         end
     end
     table.sort(seen)
+    if #seen > 0 and T.cfg("DebugLog") then timingMarks(seen, T.now()) end
     local sig = table.concat(seen, ",")
     local now = T.now()
     if sig ~= lastSig or (#seen > 0 and now - lastSentMs >= C.HEARTBEAT_MS) then
@@ -88,6 +124,8 @@ Events.OnTick.Add(function()
     local now = T.now()
     if now - lastScan < C.SCAN_MS then return end
     lastScan = now
+    local pt = T.Timing.start()
     local ok, err = pcall(scan)
+    T.Timing.stop("vision scan", pt)
     if not ok then T.log("vision scan error: " .. tostring(err)) end
 end)

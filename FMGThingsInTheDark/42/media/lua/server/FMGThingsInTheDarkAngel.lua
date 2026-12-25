@@ -56,6 +56,14 @@ A.STAIRS_PAUSE_MS = 1500    -- after one flight, wait this long before the next
 A.STAIRS_SCAN_TILES = 25    -- with its target on another floor it heads for the best staircase this close
 A.STAIRS_GOAL_MS = 3000     -- how long a chosen staircase is kept before looking again
 A.CUE_TILES = 60
+-- Owner, 2026-12-25 (RM-14): no two Angels ever share a tile, and each takes its own path where there is room.
+A.SPREAD_ROUTE = 0.5        -- extra route cost of a tile on another Angel's route (only its next SPREAD_AHEAD tiles)
+A.SPREAD_AHEAD = 10
+A.SPREAD_HERE = 2           -- extra route cost of a tile another moving Angel is on
+A.BLOCKED_SEARCH_MS = 1000  -- held up by another Angel this long: look for a way round it
+A.BLOCKED_CLIP_MS = 2000    -- and this long: pass through to a free tile beyond it
+A.WAKE_HUSH_MS = 3000       -- one scream per player, however many Angels wake at about the same time
+local P = T.Timing
 
 S.editing = S.editing or 0
 
@@ -115,6 +123,27 @@ local function runOf(a)
         A.run[a.id] = r
     end
     return r
+end
+
+-- The statue object this Angel has on the map, and its square; nil when it isn't there any more. Always ask this, never
+-- use r.piece directly: when its area unloads, the game wipes the object and hands it out again as some other tile
+-- (IsoChunk.doReuseGridsquares), so an old reference can point at anything (RM-13, test 2026-12-25).
+local function liveStatue(a, r)
+    local obj = r and r.piece
+    if obj == nil then return nil end
+    local sq = obj:getSquare()
+    if sq ~= nil and obj:hasModData() and T.isPiece(obj) and not T.isPedestal(obj) and obj:getModData().fmgTitDAngel == a.id
+        and square(sq:getX(), sq:getY(), sq:getZ()) == sq and obj:getObjectIndex() ~= -1 then
+        return obj, sq
+    end
+    r.piece = nil
+    return nil
+end
+
+local function dropStatue(a, r)
+    local obj = liveStatue(a, r)
+    if obj then edit("remove statue", function() removeObject(obj) end) end
+    if r then r.piece = nil end
 end
 
 -- Registry ---------------------------------------------------------------------------------------
@@ -178,13 +207,58 @@ local function isSeen(r, now)
 end
 
 -- Cues ---------------------------------------------------------------------------------------------
-function A.cue(name, x, y, z)
-    for _, p in ipairs(T.players()) do
-        if T.dist(p:getX(), p:getY(), x, y) <= A.CUE_TILES then
-            T.toClient(p, "cue", { s = name, x = x, y = y, z = z })
+-- Owner, 2026-12-25: with several Angels around, each player hears only one. A player who is being chased hears the
+-- closest moving Angel that is chasing them; anyone else hears the closest moving Angel. Frozen and trapped ones make no
+-- sound, so they don't silence one that is still coming.
+local function voiceFor(p)
+    local key = T.playerKey(p)
+    local hunted, mine, mineD, any, anyD = false, nil, nil, nil, nil
+    for _, b in pairs(S.getData().angels) do
+        local r = A.run[b.id]
+        if b.state == "out" and r then
+            local his = r.hunting == key
+            if his then hunted = true end
+            if r.form == "ghost" then
+                local d = T.dist(p:getX(), p:getY(), r.gx, r.gy)
+                if his and (mineD == nil or d < mineD) then mine, mineD = b.id, d end
+                if anyD == nil or d < anyD then any, anyD = b.id, d end
+            end
         end
     end
-    T.dbg("cue " .. name .. " at " .. x .. "," .. y)
+    if hunted then return mine end
+    return any
+end
+
+function A.cue(a, name, x, y, z)
+    local heard = {}
+    for _, p in ipairs(T.players()) do
+        if T.dist(p:getX(), p:getY(), x, y) <= A.CUE_TILES and voiceFor(p) == a.id then
+            T.toClient(p, "cue", { s = name, x = x, y = y, z = z })
+            heard[#heard + 1] = T.playerKey(p)
+        end
+    end
+    T.dbg("Angel " .. a.id .. " cue " .. name .. " at " .. x .. "," .. y .. ": "
+        .. (#heard > 0 and ("heard by " .. table.concat(heard, ", ")) or "silent (a closer Angel makes the sound)"))
+end
+
+-- Wake screams are collected during a tick, then each player gets the closest one only.
+A.wakes, A.hush = {}, {}
+function A.flushWakes(now)
+    if #A.wakes == 0 then return end
+    for _, p in ipairs(T.players()) do
+        local best, bestD
+        for _, a in ipairs(A.wakes) do
+            local d = T.dist(p:getX(), p:getY(), a.hx, a.hy)
+            if d <= A.CUE_TILES and (bestD == nil or d < bestD) then best, bestD = a, d end
+        end
+        local key = T.playerKey(p)
+        if best and now >= (A.hush[key] or 0) then
+            A.hush[key] = now + A.WAKE_HUSH_MS
+            T.toClient(p, "cue", { s = CFG.cues.wake, x = best.hx, y = best.hy, z = best.hz })
+            T.dbg("Angel " .. best.id .. " cue " .. CFG.cues.wake .. " heard by " .. key)
+        end
+    end
+    A.wakes = {}
 end
 
 -- Closest player who counts (T.counts: no animals, no invisible / god mode / ghost mode admins), not caught in a
@@ -259,6 +333,75 @@ local function heapPop(h)
     return top
 end
 
+-- Tiles taken by the other Angels (owner, 2026-12-25): where each stands or moves, the next tile a moving one has
+-- claimed, and the statue it left behind. Keys from tileKey. `soft`: extra route costs that keep Angels on paths of
+-- their own (their next route tiles, and where moving ones are right now).
+local function tileKey(x, y, z)
+    return ((z + 40) * 100000 + x) * 100000 + y
+end
+
+local function othersAt(a)
+    local taken, soft = {}, {}
+    for _, b in pairs(S.getData().angels) do
+        if b.id ~= a.id and b.state == "out" then
+            local r = A.run[b.id]
+            if r and r.form == "ghost" then
+                local k = tileKey(math.floor(r.gx), math.floor(r.gy), r.gz)
+                taken[k], soft[k] = true, A.SPREAD_HERE
+                if r.claim then taken[tileKey(r.claim[1], r.claim[2], r.gz)] = true end
+                if r.route then
+                    for i = r.routeI, math.min(#r.route, r.routeI + A.SPREAD_AHEAD - 1) do
+                        local rk = tileKey(r.route[i][1], r.route[i][2], r.gz)
+                        if soft[rk] == nil then soft[rk] = A.SPREAD_ROUTE end
+                    end
+                end
+            elseif b.px and not (r and r.form == "paper") then
+                taken[tileKey(b.px, b.py, b.pz)] = true
+            end
+            local _, ssq = liveStatue(b, r)
+            if ssq then taken[tileKey(ssq:getX(), ssq:getY(), ssq:getZ())] = true end
+        end
+    end
+    return taken, soft
+end
+
+-- A free square near (x, y) that no other Angel has: on floor z first, then the ground floor.
+local function freeNear(a, x, y, z)
+    local taken = othersAt(a)
+    local floors = { z }
+    if z ~= 0 then floors[2] = 0 end
+    for _, fz in ipairs(floors) do
+        for rad = 0, 6 do
+            for dx = -rad, rad do
+                for dy = -rad, rad do
+                    if math.max(math.abs(dx), math.abs(dy)) == rad and not taken[tileKey(x + dx, y + dy, fz)] then
+                        local sq = square(x + dx, y + dy, fz)
+                        if sq and sq:isFree(false) then return sq end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Where to come out at the end of a staircase: that square, or one right next to it when an Angel is standing there.
+local function landingSpot(a, dest)
+    if dest == nil then return nil end
+    local taken = othersAt(a)
+    local x, y, z = dest:getX(), dest:getY(), dest:getZ()
+    if not taken[tileKey(x, y, z)] then
+        return dest:isFree(false) and dest or nil
+    end
+    for dx = -1, 1 do
+        for dy = -1, 1 do
+            local sq = (dx ~= 0 or dy ~= 0) and square(x + dx, y + dy, z) or nil
+            if sq and not taken[tileKey(x + dx, y + dy, z)] and standable(sq) and not dest:isWallTo(sq) then return sq end
+        end
+    end
+    return nil
+end
+
 local DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
 local KEY = 100000   -- map coordinates stay below this
 
@@ -267,7 +410,8 @@ local KEY = 100000   -- map coordinates stay below this
 -- square left out), whether it reaches the goal, and how many squares it looked at. With the goal out of reach (or
 -- beyond the search box) the route ends at the reachable square nearest the goal; nil when no square is nearer than
 -- where it stands.
-local function findRoute(sx, sy, z, tx, ty)
+-- soft: extra cost per tile (othersAt); hard: tiles to stay off altogether, or nil.
+local function findRoute(sx, sy, z, tx, ty, soft, hard)
     local sqCache = {}
     local function sqAt(x, y)
         local k = x * KEY + y
@@ -319,9 +463,10 @@ local function findRoute(sx, sy, z, tx, ty)
                     else
                         ok = open(x, y, dx, 0) and open(x + dx, y, 0, dy) and open(x, y, 0, dy) and open(x, y + dy, dx, 0)
                     end
-                    if ok then
+                    local tk = tileKey(nx, ny, z)
+                    if ok and not (hard and hard[tk]) then
                         local nk = nx * KEY + ny
-                        local ng = g[k] + ((dx == 0 or dy == 0) and 1 or 1.41)
+                        local ng = g[k] + ((dx == 0 or dy == 0) and 1 or 1.41) + (soft and soft[tk] or 0)
                         if not closed[nk] and (g[nk] == nil or ng < g[nk]) then
                             g[nk], parent[nk] = ng, k
                             heapPush(heap, ng + h(nx, ny), nk)
@@ -346,13 +491,21 @@ end
 local function setGhost(r, x, y, z)
     r.gx, r.gy, r.gz = x, y, z
     r.route, r.routeI = nil, nil
+    r.claim, r.blockedMs = nil, nil
 end
 
--- Walk the route at `speed` tiles a second for dt seconds; returns how far it went.
-local function ghostStep(r, speed, dt)
+-- Walk the route at `speed` tiles a second for dt seconds; returns how far it went, and true when another Angel has the
+-- next tile (it waits on its own tile then). It claims each tile before stepping toward it.
+local function ghostStep(a, r, speed, dt)
     local budget, went = speed * dt, 0
+    local taken = othersAt(a)
     while budget > 0 and r.route and r.routeI <= #r.route do
         local n = r.route[r.routeI]
+        if taken[tileKey(n[1], n[2], r.gz)] then
+            r.claim = nil
+            return went, true
+        end
+        r.claim = n
         local nx, ny = n[1] + 0.5, n[2] + 0.5
         local dd = T.dist(r.gx, r.gy, nx, ny)
         if dd <= budget then
@@ -364,7 +517,7 @@ local function ghostStep(r, speed, dt)
             went, budget = went + budget, 0
         end
     end
-    return went
+    return went, false
 end
 
 -- What stands on a square (sprite names, our pieces marked), for log lines.
@@ -431,9 +584,12 @@ end
 -- The statue on square sq, turned toward its target. The look is chosen once each time it lands on a new square: it
 -- gets there only by moving unseen, so walking up to a statue you watch never changes it (a statue that isn't moving
 -- isn't redrawn).
-local function placeStatue(a, r, sq, target, mirror)
+-- `keep`: put a missing statue back as it was (same look and facing).
+local function placeStatue(a, r, sq, target, mirror, keep)
     local facing, look = a.facing, "calm"
-    if mirror then
+    if keep and not mirror then
+        facing, look = a.sf or a.facing, a.look or "calm"
+    elseif mirror then
         -- trapped: it turns to the mirror and keeps its look
         facing = T.facingTowards(sq:getX(), sq:getY(), mirror.x, mirror.y)
         look = a.look or "calm"
@@ -445,8 +601,10 @@ local function placeStatue(a, r, sq, target, mirror)
     if look == "menace" then look = CFG.menaceLooks[1] end
     if not CFG.lookByFacing[look] then look = "calm" end
     local sprite = CFG.lookByFacing[look][facing]
-    local old = r.piece
-    if old and old:getSquare() == sq and T.spriteName(old) == sprite then return end
+    a.sf = facing                                              -- saved: which way the statue faces
+    a.sx, a.sy, a.sz = sq:getX(), sq:getY(), sq:getZ()         -- saved: where the statue stands
+    local old, oldSq = liveStatue(a, r)
+    if old and oldSq == sq and T.spriteName(old) == sprite then return end
     edit("statue", function()
         if old then removeObject(old) end
         removePieces(sq, a.id, true)
@@ -457,9 +615,9 @@ local function placeStatue(a, r, sq, target, mirror)
 end
 
 -- Where the statue stands (players look for this square), or nil.
-local function statueSquare(r)
-    local piece = r.piece
-    return piece and piece:getSquare() or nil
+local function statueSquare(a, r)
+    local _, sq = liveStatue(a, r)
+    return sq
 end
 
 -- Nobody sees it: it starts moving from its spot; the statue stays there until someone faces it again.
@@ -471,23 +629,24 @@ function A.toGhost(a, r)
 end
 
 -- Seen (or nothing to hunt): the statue stands where its moving spot was.
-function A.toTile(a, r, target, mirror)
+function A.toTile(a, r, target, mirror, keep)
     local sq
-    if r.form == "ghost" then sq = square(math.floor(r.gx), math.floor(r.gy), r.gz) end
-    sq = sq or statueSquare(r) or square(a.px, a.py, a.pz)
-    r.route, r.routeI = nil, nil
+    if r.form == "ghost" then
+        local fx, fy = math.floor(r.gx), math.floor(r.gy)
+        sq = square(fx, fy, r.gz)
+        -- last guard: it crossed the corner of a tile another Angel has
+        if sq and othersAt(a)[tileKey(fx, fy, r.gz)] then sq = freeNear(a, fx, fy, r.gz) or sq end
+    end
+    sq = sq or statueSquare(a, r) or square(a.px, a.py, a.pz)
+    r.route, r.routeI, r.claim, r.blockedMs = nil, nil, nil, nil
     if sq == nil then
-        if r.piece then
-            local piece = r.piece
-            edit("remove statue", function() removeObject(piece) end)
-            r.piece = nil
-        end
+        dropStatue(a, r)
         r.form = "pending"
         T.dbg("Angel " .. a.id .. " waits at " .. tostring(a.px) .. "," .. tostring(a.py) .. " (square not loaded)")
         return
     end
     setPos(a, r, sq:getX(), sq:getY(), sq:getZ())
-    if statueSquare(r) ~= sq or mirror then placeStatue(a, r, sq, target, mirror) end
+    if statueSquare(a, r) ~= sq or mirror then placeStatue(a, r, sq, target, mirror, keep) end
     r.form = "tile"
     T.dbg("Angel " .. a.id .. " frozen as " .. tostring(a.look) .. " statue at " .. a.px .. "," .. a.py)
 end
@@ -512,9 +671,10 @@ local function clipThrough(a, r, target, gx, gy)
         end
     end
     local fx, fy = math.floor(zx), math.floor(zy)
+    local taken = othersAt(a)
     for _, p in ipairs(tries) do
         local sq = square(math.floor(p[1]), math.floor(p[2]), p[3])
-        if sq and sq:isFree(false) and not (sq:getX() == fx and sq:getY() == fy and p[3] == zz) then
+        if sq and sq:isFree(false) and not taken[tileKey(sq:getX(), sq:getY(), p[3])] and not (sq:getX() == fx and sq:getY() == fy and p[3] == zz) then
             setGhost(r, math.floor(p[1]) + 0.5, math.floor(p[2]) + 0.5, p[3])
             r.clipMs = T.now()
             T.dbg("Angel " .. a.id .. " no way round; passed through to " .. sq:getX() .. "," .. sq:getY() .. "," .. p[3])
@@ -528,7 +688,7 @@ local function clipThrough(a, r, target, gx, gy)
         for dy = -A.CLIP_RING, A.CLIP_RING do
             if dx ~= 0 or dy ~= 0 then
                 local sq = square(fx + dx, fy + dy, zz)
-                if sq and sq:isFree(false) then
+                if sq and sq:isFree(false) and not taken[tileKey(fx + dx, fy + dy, zz)] then
                     local dd = T.dist(fx + dx + 0.5, fy + dy + 0.5, tx, ty)
                     if dd < bestD - 0.5 then best, bestD = sq, dd end
                 end
@@ -600,7 +760,7 @@ local function buildingOf(sq)
     return ok and b or nil
 end
 
-local function findStairGoal(r, target, now)
+local function findStairGoal(a, r, target, now)
     local zx, zy, zz = math.floor(r.gx), math.floor(r.gy), r.gz
     local tx, ty, tz = target:getX(), target:getY(), math.floor(target:getZ())
     local wantB = buildingOf(target:getCurrentSquare())
@@ -615,7 +775,7 @@ local function findStairGoal(r, target, now)
                 local s = square(x, y, zz)
                 if s and s:HasStairs() and isBottomStep(s) and not skip[x .. "," .. y .. "," .. zz] then
                     local top = landingAbove(s)
-                    if top and top:isFree(false) then
+                    if landingSpot(a, top) then
                         local score = T.dist(zx, zy, x, y) + T.dist(top:getX(), top:getY(), tx, ty)
                         if wantB == nil or buildingOf(top) == wantB then
                             if bestScore == nil or score < bestScore then best, bestScore = s, score end
@@ -631,7 +791,7 @@ local function findStairGoal(r, target, now)
                     local dx, dy = stairStep(north)
                     local landing = square(x + dx, y + dy, zz)
                     local foot = footBelow(t, north)
-                    if landing and foot and foot:isFree(false) and not skip[landing:getX() .. "," .. landing:getY() .. "," .. zz] then
+                    if landing and landingSpot(a, foot) and not skip[landing:getX() .. "," .. landing:getY() .. "," .. zz] then
                         local score = T.dist(zx, zy, landing:getX(), landing:getY()) + T.dist(foot:getX(), foot:getY(), tx, ty)
                         if wantB == nil or buildingOf(foot) == wantB then
                             if bestScore == nil or score < bestScore then best, bestScore = landing, score end
@@ -654,7 +814,7 @@ local function walkGoal(a, r, target, now)
         return target:getX(), target:getY(), target:getZ()
     end
     if r.stairGoal == nil or r.stairGoal.z ~= zz or r.stairGoal.tz ~= tz or now - r.stairGoal.ms > A.STAIRS_GOAL_MS then
-        local g = findStairGoal(r, target, now)
+        local g = findStairGoal(a, r, target, now)
         local had = r.stairGoal and r.stairGoal.sq
         r.stairGoal = { sq = g, z = zz, tz = tz, ms = now }
         if g and g ~= had then
@@ -695,7 +855,8 @@ local function takeStairs(a, r, target, now)
             end
         end
     end
-    if dest == nil or not dest:isFree(false) then return false end
+    dest = landingSpot(a, dest)
+    if dest == nil then return false end
     r.stairsMs = now
     setGhost(r, dest:getX() + 0.5, dest:getY() + 0.5, dest:getZ())   -- a fresh route is searched on the new floor
     r.stairGoal = nil
@@ -724,19 +885,14 @@ function A.separate(a, r)
     r.moved, r.chordArmed, r.tickMs = 0, true, nil
     if hs then placeStatue(a, r, hs, nil) end   -- the statue stands at home until someone faces its moving spot
     T.log("Angel " .. a.id .. " separated from its pedestal at " .. a.homeKey)
+    P.mark("Angel " .. a.id .. " separated")
     A.toGhost(a, r)
 end
 
 -- Back to a whole gravestone at home. If home isn't loaded, finish later (state "restore").
 function A.goHome(a, why)
     local r = A.run[a.id]
-    if r then
-        if r.piece then
-            local piece = r.piece
-            edit("remove statue", function() removeObject(piece) end)
-            r.piece = nil
-        end
-    end
+    if r then dropStatue(a, r) end
     if a.px then
         local ps = square(a.px, a.py, a.pz)
         edit("remove statue", function() removePieces(ps, a.id) end)
@@ -759,6 +915,7 @@ function A.goHome(a, why)
     end
     a.state = "dormant"
     a.px, a.py, a.pz, a.look = nil, nil, nil, nil
+    a.sf, a.sx, a.sy, a.sz = nil, nil, nil, nil
     a.trap, a.freedFrom, a.freedUntil = nil, nil, nil
     a.aloneSince = nil
     A.run[a.id] = nil
@@ -779,13 +936,19 @@ function A.onPieceLoad(obj)
         T.log("removed a leftover Angel pedestal at " .. sq:getX() .. "," .. sq:getY())
         return
     end
-    if a and a.state == "out" and a.px == sq:getX() and a.py == sq:getY() and a.pz == sq:getZ() then
+    if a and a.state == "out" then
         local r = runOf(a)
-        if r.piece == obj then return end
-        if r.piece == nil and r.form ~= "ghost" then
-            r.piece, r.form = obj, "tile"
-            T.dbg("Angel " .. a.id .. " statue loaded at " .. sq:getX() .. "," .. sq:getY())
-            return
+        local x, y, z = sq:getX(), sq:getY(), sq:getZ()
+        local live = liveStatue(a, r)
+        if live == nil or live == obj then
+            if r.form == "ghost" then
+                -- it is moving: this is the statue it left where it was last seen
+                if a.sx == x and a.sy == y and a.sz == z then r.piece = obj return end
+            elseif r.form ~= "paper" and a.px == x and a.py == y and a.pz == z then
+                r.piece, r.form = obj, "tile"
+                T.dbg("Angel " .. a.id .. " statue loaded at " .. x .. "," .. y .. (a.trap and " (still trapped)" or ""))
+                return
+            end
         end
     end
     edit("leftover statue", function() removeObject(obj) end)
@@ -803,7 +966,8 @@ local function tickDormant(a, r, now, seen)
     if r.countdownMs == nil then
         if seen and not homeTrapped(a) then
             r.countdownMs = now
-            A.cue(CFG.cues.wake, a.hx, a.hy, a.hz)
+            A.wakes[#A.wakes + 1] = a
+            P.mark("Angel " .. a.id .. " first seen, wakes")
             T.log("Angel " .. a.id .. " woke at " .. a.homeKey .. "; " .. T.cfg("GraceSeconds") .. " s countdown")
         end
         return
@@ -828,23 +992,21 @@ local function areaLoaded(x, y, tiles)
     return false
 end
 
--- A free square near (x, y): on floor z first, then the ground floor (for landing after moving where nothing was loaded).
-local function freeNear(x, y, z)
-    local floors = { z }
-    if z ~= 0 then floors[2] = 0 end
-    for _, fz in ipairs(floors) do
-        for rad = 0, 6 do
-            for dx = -rad, rad do
-                for dy = -rad, rad do
-                    if math.max(math.abs(dx), math.abs(dy)) == rad then
-                        local sq = square(x + dx, y + dy, fz)
-                        if sq and sq:isFree(false) then return sq end
-                    end
-                end
-            end
+-- Two statues on one tile (a save from v0.5.0 or earlier, or both landed there from the save): the one with the higher
+-- number moves to the nearest free tile, only while nobody sees it. It keeps its look and stays trapped if it was.
+local function unstack(a, r)
+    for _, b in pairs(S.getData().angels) do
+        local rb = A.run[b.id]
+        if b.id < a.id and b.state == "out" and b.px == a.px and b.py == a.py and b.pz == a.pz
+            and not (rb and (rb.form == "ghost" or rb.form == "paper")) then
+            local sq = freeNear(a, a.px, a.py, a.pz)
+            if sq == nil then return end
+            T.log("Angel " .. a.id .. " shared " .. a.px .. "," .. a.py .. " with Angel " .. b.id .. "; moved to " .. sq:getX() .. "," .. sq:getY())
+            setPos(a, r, sq:getX(), sq:getY(), sq:getZ())
+            placeStatue(a, r, sq, nil, a.trap, true)
+            return
         end
     end
-    return nil
 end
 
 -- Owner, 2026-12-20: within TrackTiles of a player it keeps heading for them even where the map isn't loaded (it would
@@ -852,12 +1014,8 @@ end
 -- straight line at TrackSpeed and lands on a free square once a player is close enough for its area to load.
 -- (Replaces the 2026-12-19 rule "where its area unloads it stays a statue".)
 local function startTracking(a, r, target, d, now)
-    r.route, r.routeI = nil, nil
-    if r.piece then
-        local piece = r.piece
-        edit("remove statue", function() removeObject(piece) end)
-        r.piece = nil
-    end
+    r.route, r.routeI, r.claim, r.blockedMs = nil, nil, nil, nil
+    dropStatue(a, r)
     r.form, r.paperMs = "paper", now
     r.fx, r.fy = (a.px or a.hx) + 0.5, (a.py or a.hy) + 0.5
     T.dbg("Angel " .. a.id .. " tracks " .. T.playerKey(target) .. " out of loaded range (" .. string.format("%.0f", d) .. " tiles)")
@@ -900,8 +1058,11 @@ end
 
 local function tickOut(a, r, now, seen)
     if r.form == nil then r.form = "pending" end   -- fresh runtime (after a restart): its statue is picked up on load
+    -- its area unloaded, or the statue is gone: pick it up again, or put it back, once the square is loaded
+    if r.form == "tile" and liveStatue(a, r) == nil then r.form = "pending" end
     local x, y, z = A.position(a)
     if not anyoneNear(x, y, deactivateTiles()) then
+        r.hunting = nil
         return waitAlone(a, r, x, y)
     end
     if a.aloneSince then
@@ -910,6 +1071,7 @@ local function tickOut(a, r, now, seen)
         a.aloneSince = nil
     end
     local target, d = closestPlayer(x, y)
+    r.hunting = target and not a.trap and T.playerKey(target) or nil   -- whose cues it makes (voiceFor)
 
     -- SINISTER CHORD when it moves into range (re-armed once it is farther again). Owner, 2026-12-20: only when the
     -- Angel closes in, not when a player walks up to its statue: coming within range while it stands still disarms it.
@@ -918,14 +1080,14 @@ local function tickOut(a, r, now, seen)
         if d <= close then
             if r.chordArmed then
                 r.chordArmed = false
-                if r.form == "ghost" then A.cue(CFG.cues.close, x, y, z) end
+                if r.form == "ghost" then A.cue(a, CFG.cues.close, x, y, z) end
             end
         elseif d > close + 0.5 then
             r.chordArmed = true
         end
     end
 
-    local tracking = target ~= nil and d <= T.cfg("TrackTiles") and not seen
+    local tracking = target ~= nil and d <= T.cfg("TrackTiles") and not seen and not a.trap
 
     -- moving where nothing is loaded: on until a player is close enough for its area to load, then land near there
     if r.form == "paper" then
@@ -933,7 +1095,7 @@ local function tickOut(a, r, now, seen)
             if tracking then trackStep(a, r, target, now) end
             return
         end
-        local sq = freeNear(x, y, z)
+        local sq = freeNear(a, x, y, z)
         if sq == nil then
             if tracking then trackStep(a, r, target, now) end   -- nothing free to land on yet: keep coming
             return
@@ -959,12 +1121,17 @@ local function tickOut(a, r, now, seen)
             T.dbg("Angel " .. a.id .. " statue found at " .. x .. "," .. y)
         else
             if not sq:isFree(false) then
-                local free = freeNear(x, y, z)
+                local free = freeNear(a, x, y, z)
                 if free then a.px, a.py, a.pz = free:getX(), free:getY(), free:getZ() end
             end
-            A.toTile(a, r, nil)
+            T.dbg("Angel " .. a.id .. " puts its statue back at " .. a.px .. "," .. a.py .. (a.trap and " (still trapped)" or ""))
+            A.toTile(a, r, nil, a.trap, true)
         end
         return
+    end
+    if r.form == "tile" and not seen then
+        unstack(a, r)
+        x, y, z = A.position(a)
     end
 
     -- Hold still as a statue: seen or just seen, trapped, nobody to hunt, or its area could unload.
@@ -995,6 +1162,7 @@ local function tickOut(a, r, now, seen)
         if hit then
             a.freedFrom, a.freedUntil = nil, nil
             trapped = true
+            r.hunting = nil
             a.trap = { x = mx, y = my, z = z, since = hours }
             T.log("Angel " .. a.id .. " trapped by a mirror at " .. x .. "," .. y .. ": " .. (mnear and "next to it" or "in front of it")
                 .. " at " .. mx .. "," .. my .. "," .. z .. " (" .. describe(square(mx, my, z)) .. "); held until it is moved"
@@ -1002,14 +1170,16 @@ local function tickOut(a, r, now, seen)
             -- turn the statue to the mirror
             if r.form == "ghost" then
                 A.toTile(a, r, target, a.trap)
-            elseif r.form == "tile" and statueSquare(r) then
-                placeStatue(a, r, statueSquare(r), target, a.trap)
+            elseif r.form == "tile" and statueSquare(a, r) then
+                placeStatue(a, r, statueSquare(a, r), target, a.trap)
             end
         end
     end
     r.trapped = trapped
     -- debug: each mirror nearby once per 10 s, with the reason it does or doesn't trap
-    if T.cfg("DebugLog") and not trapped then
+    -- (looked for every 2 s only: it checks 121 squares)
+    if T.cfg("DebugLog") and not trapped and now - (r.mirrorScanMs or 0) >= 2000 then
+        r.mirrorScanMs = now
         r.mirrorLogged = r.mirrorLogged or {}
         for _, m in ipairs(T.mirrorReport(x, y, z, lookX, lookY)) do
             local key = m.x .. "," .. m.y .. "," .. z
@@ -1060,11 +1230,32 @@ local function tickOut(a, r, now, seen)
     elseif now - r.searchMs >= A.PATH_REFRESH_MS * (r.routeFound and 1 or 2) then why = "refresh"
     elseif now - r.searchMs >= A.PATH_MIN_MS * (r.routeFound and 1 or 2)
         and T.dist(gx, gy, r.goalX, r.goalY) > math.max(A.GOAL_MOVED_TILES, td * 0.2) then why = "goal moved" end
+    -- another Angel has had the next tile for a while: a way round it, else pass through to a free tile beyond it
+    local held = r.blockedMs and now - r.blockedMs or 0
+    if held >= A.BLOCKED_CLIP_MS and now - (r.clipMs or 0) >= A.CLIP_PAUSE_MS then
+        T.dbg("Angel " .. a.id .. " held up by another Angel for " .. held .. " ms")
+        clipThrough(a, r, target, gx, gy)
+        setPos(a, r, r.gx, r.gy, r.gz)
+        return
+    elseif held >= A.BLOCKED_SEARCH_MS and why ~= "first route" then
+        why = now - r.searchMs >= A.PATH_MIN_MS and "round another Angel" or nil
+    end
     if why and (why ~= "end of route" or now - r.searchMs >= 250) then
         local t0 = T.now()
-        local route, found, nodes = findRoute(math.floor(r.gx), math.floor(r.gy), r.gz, math.floor(gx), math.floor(gy))
-        r.searchMs, r.goalX, r.goalY = now, gx, gy
-        r.route, r.routeI, r.routeFound = route, 1, found
+        local taken, soft = othersAt(a)
+        local round = why == "round another Angel"
+        local pt = P.start()
+        -- (a search that ran into its limit goes without the spreading costs next time: they make it look further)
+        local route, found, nodes = findRoute(math.floor(r.gx), math.floor(r.gy), r.gz, math.floor(gx), math.floor(gy),
+            not r.noSpread and soft or nil, round and taken or nil)
+        P.stop("route search", pt)
+        r.noSpread = not found and nodes >= A.PATH_MAX_NODES and not r.noSpread or nil
+        r.searchMs = now
+        -- no way round the other Angel: keep the route and go on waiting in line
+        if not round or found then
+            r.goalX, r.goalY = gx, gy
+            r.route, r.routeI, r.routeFound = route, 1, found
+        end
         if T.cfg("DebugLog") then
             T.dbg("Angel " .. a.id .. " route (" .. why .. ") from " .. math.floor(r.gx) .. "," .. math.floor(r.gy) .. "," .. r.gz
                 .. " toward " .. math.floor(gx) .. "," .. math.floor(gy) .. ": "
@@ -1072,19 +1263,21 @@ local function tickOut(a, r, now, seen)
                 .. " (looked at " .. nodes .. " squares in " .. (T.now() - t0) .. " ms; " .. string.format("%.1f", td) .. " tiles to "
                 .. T.playerKey(target) .. ")")
         end
-        if route == nil and now - (r.clipMs or 0) >= A.CLIP_PAUSE_MS then
+        if route == nil and not round and now - (r.clipMs or 0) >= A.CLIP_PAUSE_MS then
             clipThrough(a, r, target, gx, gy)
         end
     end
 
-    local went = ghostStep(r, sprint and T.cfg("SprintSpeed") or T.cfg("WalkSpeed"), dt)
+    local went, blocked = ghostStep(a, r, sprint and T.cfg("SprintSpeed") or T.cfg("WalkSpeed"), dt)
     setPos(a, r, r.gx, r.gy, r.gz)
-    r.moved = r.moved + went
+    if not blocked or went > 0 then r.blockedMs = nil end
+    if blocked and r.blockedMs == nil then r.blockedMs = now end
+    r.moved = (r.moved or 0) + went
     local every = T.cfg("StepTiles")
     if r.moved >= every then
         r.moved = r.moved - every
         local list = CFG.cues.step
-        A.cue(list[ZombRand(#list) + 1], math.floor(r.gx), math.floor(r.gy), r.gz)
+        A.cue(a, list[ZombRand(#list) + 1], math.floor(r.gx), math.floor(r.gy), r.gz)
     end
 end
 
@@ -1105,6 +1298,7 @@ function A.tick(now)
             end
         end
     end
+    A.flushWakes(now)
 end
 
 -- Positions for each player's vision check: angels within 60 tiles. x, y, z is the statue; wx, wy, wz its moving spot
@@ -1116,7 +1310,7 @@ function A.positionsFor(player)
         if a.state == "dormant" or a.state == "out" then
             local r = A.run[a.id]
             local x, y, z = A.position(a)
-            local sq = r and statueSquare(r)
+            local sq = r and statueSquare(a, r)
             if sq then x, y, z = sq:getX(), sq:getY(), sq:getZ() end
             if T.dist(px, py, x, y) <= A.CUE_TILES then
                 local e = { id = a.id, x = x, y = y, z = z }
@@ -1143,19 +1337,16 @@ local function onPieceSpriteLoaded(obj)
     if T.isPiece(obj) then S.whenReady(function() A.onPieceLoad(obj) end) end
 end
 
-local graveList, menaceList = {}, {}
+local graveList, pieceList = {}, {}
 for sprite in pairs(CFG.graveSet) do graveList[#graveList + 1] = sprite end
--- every look but calm (as before, when "menace" was the only other look)
-for look, list in pairs(CFG.lookByFacing) do
-    if look ~= "calm" then
-        for _, sprite in pairs(list) do
-            if not CFG.graveSet[sprite] then menaceList[#menaceList + 1] = sprite end
-        end
-    end
+-- every tile of our own: all looks and the pedestal (until 0.5.0 calm and the pedestal were left out, so a calm statue
+-- was lost track of after its area reloaded and stayed behind as a second one, RM-13)
+for sprite in pairs(CFG.pieceSprites) do
+    if not CFG.graveSet[sprite] then pieceList[#pieceList + 1] = sprite end
 end
 MapObjects.OnLoadWithSprite(graveList, onGraveLoaded, 5)
 MapObjects.OnNewWithSprite(graveList, onGraveLoaded, 5)
-if #menaceList > 0 then MapObjects.OnLoadWithSprite(menaceList, onPieceSpriteLoaded, 5) end
+if #pieceList > 0 then MapObjects.OnLoadWithSprite(pieceList, onPieceSpriteLoaded, 5) end
 
 Events.OnObjectAdded.Add(function(obj)
     if S.data == nil or S.editing > 0 or not T.isGrave(obj) then return end
