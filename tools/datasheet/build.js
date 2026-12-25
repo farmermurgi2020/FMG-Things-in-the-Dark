@@ -13,7 +13,7 @@ const ENTITIES = [{
   id: "weeping_angel", no: "001", name: "Weeping Angel", origin: "Doctor Who (BBC)",
   gif: "Weeping Angel GIF.gif", gifTime: null, gifFrame: 14,
   sprites: ["calm_S", "pose_reach_S", "pose_lunge_E"],
-  purpose: "Feeds on the life its victim will never get to live. One touch, and the victim is left stranded far from home.",
+  purpose: "Hunts the closest survivor to drain their life force. One touch, and the victim is left stranded far from home, starving and parched.",
   behaviour: "Exists in a quantum-locked state. While anyone is looking at it, it is nothing but stone. The moment nobody is, it moves.",
   contain: "Cannot be killed. Suggested method: <b>trap it</b>.",
   hint: "They can't move when they are being looked at.",
