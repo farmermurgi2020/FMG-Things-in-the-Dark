@@ -294,3 +294,16 @@ Sandbox settings used here: "Angels trap each other" and "Angels hold each other
 
 - Progress (owner, 2026-12-25, hosted, v0.5.4 on 42.23.0): MR1–MR5, AP1–AP3, AP8, AP9, GB1, GB2, LG4–LG6 pass
   Notes: MR5 was skipped by the owner; the release was seen in the 09:49 log. MR4 has no log line of its own. The log shows AP1 only for pairs 1 tile apart (kneel + lunge, grab + kneel), so AP11 repeats it farther apart. LG6: average 0.6 to 3.9 ms, but pauses up to 862 ms in the first 40 s after joining, while other mods stalled too (LG7).
+- Progress (owner, 2026-12-25, hosted, v0.5.5 on 42.23.0): AP6, AP7, AP10–AP12, GB3, LG2, LG3, LG7 pass; AP5 fail; AP4 marked pass but the log disagrees
+
+- Result: batch closed. AP5: with nobody who counts around (god mode on), trapped pairs followed the "goes home after 1 day alone" rule. AP4: the same rule sent all nine Angels home at 11:06; no pair was ever freed by the hold time. Both fixed in v0.5.6 and repeated in batch 9. AP10-AP12: logged pairs 2, 3 and 4 tiles apart (kneel + reach, reach + lunge, reach + reach); none with two menacing poses more than 1 tile apart. LG7: while joining, other mods stalled up to 4.5 s, ours 207 ms; during hunts the Angel tick still paused now and then, up to 554 ms.
+
+## Batch 9: Trapped Angels stay put, finding the last pauses (v0.5.6, RM-15, RM-17)
+
+Hosted game, **debug logging on**. First turn "Angels trap each other" back on. God mode is fine while waiting; speed time up with /setTimeSpeed 30.
+
+| ID | Steps | Expected |
+|---|---|---|
+| AP13 | "Angels hold each other for" at 0: trap a pair, let 2 in-game days pass | Still held. Angels that aren't trapped go home after 1 day if you had god mode on |
+| AP14 | Set it to 1 with a pair held (or trap a new one), let just over 24 in-game hours pass, then god mode off | Both let go and hunt again. Log: "no longer hold each other (after 1 in-game day(s)" |
+| LG8 | Let 6 or more Angels hunt you for 3 minutes, running about | Note any hitch you feel; I read the log for which step is slow |

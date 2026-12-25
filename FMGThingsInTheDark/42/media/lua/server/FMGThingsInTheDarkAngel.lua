@@ -1198,6 +1198,14 @@ local function faceToFace(a, r, now)
     return best, bestD
 end
 
+-- Run fn and note its time by name, for the lag log (FMGThingsInTheDarkTiming).
+local function timed(name, fn, ...)
+    local t0 = T.Timing.start()
+    local v1, v2, v3, v4, v5 = fn(...)
+    T.Timing.detail(name, t0)
+    return v1, v2, v3, v4, v5
+end
+
 local function tickOut(a, r, now, seen)
     if r.form == nil then r.form = "pending" end   -- fresh runtime (after a restart): its statue is picked up on load
     -- its area unloaded, or the statue is gone: pick it up again, or put it back, once the square is loaded
@@ -1205,6 +1213,13 @@ local function tickOut(a, r, now, seen)
     local x, y, z = A.position(a)
     if not anyoneNear(x, y, deactivateTiles()) then
         r.hunting = nil
+        -- a trapped Angel stays put however long nobody counts (away, or god mode on); its wait to go home starts only once
+        -- it is free (owner, 2026-12-25: with the hold time at 0 = never, pairs still went home after a day)
+        if a.trap and stillTrapped(a, r, x, y, getGameTime():getWorldAgeHours()) then
+            a.aloneSince, r.trapped = nil, true
+            return
+        end
+        r.trapped = false
         return waitAlone(a, r, x, y)
     end
     if a.aloneSince then
@@ -1288,7 +1303,7 @@ local function tickOut(a, r, now, seen)
     local spot = x .. "," .. y .. "," .. z
     if not a.trap and (r.form ~= "tile" or r.trapSpot ~= spot or now - (r.trapMs or 0) >= 1000) then
         r.trapSpot, r.trapMs = spot, now
-        local hit, mx, my, how, mfacing = T.isTrapped(x, y, z, lookX, lookY, a.freedFrom)
+        local hit, mx, my, how, mfacing = timed("mirror check", T.isTrapped, x, y, z, lookX, lookY, a.freedFrom)
         if hit then
             a.freedFrom, a.freedUntil = nil, nil
             trapped, r.trapChecked = true, true
@@ -1305,7 +1320,7 @@ local function tickOut(a, r, now, seen)
             end
         end
     end
-    local other, apart = faceToFace(a, r, now)
+    local other, apart = timed("pair check", faceToFace, a, r, now)
     if other then
         a.trap = { angel = other.id, x = other.px, y = other.py, z = other.pz, since = hours }
         other.trap = { angel = a.id, x = a.px, y = a.py, z = a.pz, since = hours }
@@ -1321,7 +1336,7 @@ local function tickOut(a, r, now, seen)
     if T.cfg("DebugLog") and not trapped and now - (r.mirrorScanMs or 0) >= 2000 and A.reportTick ~= now then
         r.mirrorScanMs, A.reportTick = now, now
         r.mirrorLogged = r.mirrorLogged or {}
-        for _, m in ipairs(T.mirrorReport(x, y, z, lookX, lookY)) do
+        for _, m in ipairs(timed("mirror log", T.mirrorReport, x, y, z, lookX, lookY)) do
             local key = m.x .. "," .. m.y .. "," .. z
             if (r.mirrorLogged[key] or 0) <= now then
                 r.mirrorLogged[key] = now + 10000
@@ -1336,10 +1351,10 @@ local function tickOut(a, r, now, seen)
     local frozen = seen or now - r.lastSeenMs < A.UNSEEN_TO_MOVE_MS or target == nil or trapped
         or not areaLoaded(x, y)
     if frozen then
-        if r.form == "ghost" then A.toTile(a, r, target, a.trap) end
+        if r.form == "ghost" then timed("statue", A.toTile, a, r, target, a.trap) end
         return
     end
-    if r.form == "tile" then return A.toGhost(a, r) end
+    if r.form == "tile" then return timed("start moving", A.toGhost, a, r) end
 
     -- moving: along the server's own route (owner, 2026-12-20)
     local dt = math.min(now - (r.moveMs or now), 1000) / 1000
@@ -1350,7 +1365,7 @@ local function tickOut(a, r, now, seen)
         r.sprint = sprint
         T.dbg("Angel " .. a.id .. (sprint and " sprints" or " walks"))
     end
-    if takeStairs(a, r, target, now) then
+    if timed("stairs", takeStairs, a, r, target, now) then
         setPos(a, r, r.gx, r.gy, r.gz)
         return
     end
@@ -1363,7 +1378,7 @@ local function tickOut(a, r, now, seen)
         return
     end
 
-    local gx, gy = walkGoal(a, r, target, now)
+    local gx, gy = timed("goal", walkGoal, a, r, target, now)
     local speed = sprint and T.cfg("SprintSpeed") or T.cfg("WalkSpeed")
     -- another Angel has had the next tile for a while: a way round it, else pass through to a free tile beyond it
     local held = r.blockedMs and now - r.blockedMs or 0
@@ -1391,11 +1406,11 @@ local function tickOut(a, r, now, seen)
             why = now - r.searchMs >= A.PATH_MIN_MS and "round another Angel" or nil
         end
         if why and (why ~= "end of route" or now - r.searchMs >= 250) then
-            A.startSearch(a, r, target, gx, gy, speed, why)
+            timed("search set-up", A.startSearch, a, r, target, gx, gy, speed, why)
         end
     end
 
-    local went, blocked = ghostStep(a, r, speed, dt)
+    local went, blocked = timed("step", ghostStep, a, r, speed, dt)
     setPos(a, r, r.gx, r.gy, r.gz)
     if r.search and r.search.round and went > 0 then r.search = nil end   -- the way is free again
     if not blocked or went > 0 then r.blockedMs = nil end
@@ -1484,9 +1499,11 @@ function A.tick(now)
     local data = S.getData()
     for _, a in pairs(data.angels) do
         if a.state == "restore" then
-            A.goHome(a, "finishing restore")
+            -- only once its home is loaded (until v0.5.5 it tried, and logged a line, ten times a second for each one)
+            if square(a.hx, a.hy, a.hz) then A.goHome(a, "finishing restore") end
         else
             local r = runOf(a)
+            local t0 = T.Timing.start()
             local seen = isSeen(r, now)
             if seen then r.lastSeenMs = now end
             if a.state == "dormant" then
@@ -1495,6 +1512,7 @@ function A.tick(now)
                 local ok, err = pcall(tickOut, a, r, now, seen)
                 if not ok then T.log("Angel " .. a.id .. " tick error: " .. tostring(err)) end
             end
+            T.Timing.slowest("Angel " .. a.id, t0)
         end
     end
     A.flushWakes(now)

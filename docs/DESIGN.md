@@ -113,7 +113,7 @@ the effects.
   comes back down from twice is skipped for 60 s (0.2.4, it looped at the house next door).
 - **Giving up** (owner, 2026-12-19): when no player who counts is within **200 tiles** (sandbox setting), the
   Angel goes home: its zombie or statue disappears and the gravestone stands whole again. The same happens after a
-  grab.
+  grab. A trapped Angel never does this: it stays put until it is free, and its wait starts then (2026-12-25).
 
 ### The grab
 Sequence on the caught player's screen:

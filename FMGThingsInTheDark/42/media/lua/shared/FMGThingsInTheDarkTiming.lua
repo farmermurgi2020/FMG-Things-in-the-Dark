@@ -32,6 +32,27 @@ function P.stop(name, t0)
     if t0 then parts[name] = (parts[name] or 0) + (T.now() - t0) end
 end
 
+-- Where the time inside a part went: P.detail adds up by name, P.slowest keeps the single longest one. Both only show in
+-- the slow-frame lines and don't count towards "our Lua" (the part around them does).
+local details, slowName, slowMsMax = {}, nil, 0
+
+function P.detail(name, t0)
+    if t0 then details[name] = (details[name] or 0) + (T.now() - t0) end
+end
+
+function P.slowest(name, t0)
+    if t0 and T.now() - t0 > slowMsMax then slowName, slowMsMax = name, T.now() - t0 end
+end
+
+local function detailText()
+    local list = {}
+    for name, ms in pairs(details) do
+        if ms >= 3 then list[#list + 1] = name .. " " .. ms end
+    end
+    if slowName and slowMsMax >= 3 then list[#list + 1] = "slowest " .. slowName .. " " .. slowMsMax end
+    return #list > 0 and " [" .. table.concat(list, ", ") .. "]" or ""
+end
+
 function P.mark(label)
     if not on() then return end
     local now = T.now()
@@ -69,7 +90,7 @@ local function onTick()
                 if ms > 0 then list[#list + 1] = name .. " " .. ms end
             end
             local text = "frame " .. gap .. " ms: our Lua " .. own .. " ms" .. (#list > 0 and " (" .. table.concat(list, ", ") .. ")" or "")
-                .. ", " .. chunks .. " chunks loaded"
+                .. ", " .. chunks .. " chunks loaded" .. detailText()
             recent[#recent + 1] = { t = now, text = text }
             if window == nil and isServer() and own >= P.OWN_MS and now - ownLogMs >= 1000 then
                 ownLogMs = now
@@ -89,6 +110,8 @@ local function onTick()
         end
     end
     for name in pairs(parts) do parts[name] = 0 end
+    for name in pairs(details) do details[name] = 0 end
+    slowName, slowMsMax = nil, 0
     chunks = 0
     lastTick = now
     if window and now - window.t0 >= P.WINDOW_MS then closeWindow() end

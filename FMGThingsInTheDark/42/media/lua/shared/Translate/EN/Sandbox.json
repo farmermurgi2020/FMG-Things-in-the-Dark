@@ -21,7 +21,7 @@
     "Sandbox_FMGThingsInTheDark.DeactivateTiles": "Angel gives up beyond (tiles)",
     "Sandbox_FMGThingsInTheDark.DeactivateTiles_tooltip": "When no player is within this range (logged off, server restart, or ran away), a hunting Angel waits as a statue where it is; see 'Angel goes home after'. Invisible, god mode and ghost mode players don't count.",
     "Sandbox_FMGThingsInTheDark.ReturnDays": "Angel goes home after (in-game days alone)",
-    "Sandbox_FMGThingsInTheDark.ReturnDays_tooltip": "A hunting Angel with no player in range waits where it is this many in-game days (1 to 7), then its gravestone stands whole again at home. A player coming back in range resets the wait.",
+    "Sandbox_FMGThingsInTheDark.ReturnDays_tooltip": "A hunting Angel with no player in range waits where it is this many in-game days (1 to 7), then its gravestone stands whole again at home. A player coming back in range resets the wait. A trapped Angel stays put; its wait starts once it is free.",
     "Sandbox_FMGThingsInTheDark.SprintTiles": "Angel sprints beyond (tiles)",
     "Sandbox_FMGThingsInTheDark.SprintTiles_tooltip": "Farther than this from the player it hunts, the Angel sprints; closer, it walks.",
     "Sandbox_FMGThingsInTheDark.WalkSpeed": "Angel walking speed (tiles per second)",

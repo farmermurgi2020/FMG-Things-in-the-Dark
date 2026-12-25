@@ -170,6 +170,15 @@
       "fail": 0,
       "open": 11,
       "summary": "Mirrors trap only from in front (MR1-MR4), pairs hold each other and survive a restart (AP1-AP3, AP8, AP9; the log shows only pairs 1 tile apart), Angels hunt again after a grab and after a mirror is taken (GB1, GB2), all four poses seen (LG4). MR5 skipped, seen in the log. Our server code averages 0.6-3.9 ms, with pauses up to 862 ms in the first 40 s after joining. Ask: let reaching statues trap each other too."
+    },
+    {
+      "at": "2026-12-25 11:45 EST",
+      "section": "Batch 8: Mirrors only from in front, Angels trap each other, smoother searches (second part)",
+      "version": "0.5.5",
+      "pass": 9,
+      "fail": 1,
+      "open": 1,
+      "summary": "Reaching statues trap each other too (AP10-AP12), switching the setting off frees pairs (AP6), zones show on joining (GB3), hunts and long routes work (LG2, LG3). Failed AP5: held pairs went home after 1 day when nobody who counts was around (god mode on). AP4 marked pass, but the same rule sent the Angels home before the hold time freed them, so it is repeated. Occasional pauses up to 554 ms in the Angel tick during hunts, cause still open."
     }
   ]
 }
