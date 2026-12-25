@@ -161,7 +161,8 @@ def lids(t, at):
     return max(0.0, 1 - max(0, d - 0.04) / 0.13)
 
 
-DISCORD = ""              # e.g. "discord.gg/abc"; empty = point to the description
+OTHER_MODS = ("FMG-RNGesus", "FMG Vehicle Zoning", "FMG Soft Reset Tool",       # folders in Zomboid/Workshop
+              "FMG Server Management Tool", "FMG Server Management - Discord", "FMG PZ2Blender Area Export")
 
 
 def text_block():
@@ -172,15 +173,38 @@ def text_block():
         d.text((350, y), s, font=f, fill=fill, anchor="mm", stroke_width=5, stroke_fill=(6, 7, 12, 255))
     line(44, "THANK YOU FOR WATCHING", font("Anton-Regular", 62), (238, 232, 214, 255))
     d.rectangle([170, 92, 530, 95], fill=(170, 26, 30, 255))
-    y = 134
-    for head, body in (("GET THE MOD", "Steam Workshop: FMG Things in the Dark"),
-                       ("JOIN THE DISCORD", DISCORD or "Invite link in the description"),
-                       ("SUPPORT ME", "ko-fi.com/farmermurgi")):
-        line(y, head, font("Oswald-Bold", 24), (226, 58, 60, 255))
-        line(y + 36, body, font("Inter-Bold", 30), (236, 240, 246, 255))
-        y += 88
-    line(y - 2, "Links in the description", font("Inter-SemiBold", 20), (160, 176, 200, 255))
+    y = 130
+    for head in ("GET THE MOD", "JOIN THE DISCORD", "SEE MY OTHER MODS", "SUPPORT ME"):
+        line(y, head, font("Oswald-Bold", 32), (236, 240, 246, 255))
+        y += 44
+    line(y + 12, "Check the links in the description below", font("Inter-Bold", 30), (226, 58, 60, 255))
     return im
+
+
+def mod_cards():
+    """The other mods' Workshop pictures, framed."""
+    out = []
+    for m in OTHER_MODS:
+        im = Image.open(os.path.join(os.path.expanduser("~"), "Zomboid", "Workshop", m, "preview.png")).convert("RGBA")
+        card = Image.new("RGBA", (158, 158), (6, 7, 12, 255))
+        card.paste(im.resize((152, 152), Image.LANCZOS), (3, 3))
+        out.append(card)
+    return out
+
+
+def more_mods(base, L, t):
+    """Top right: the other mods, popping in one after the other."""
+    a = ease(t, 1.4, 0.5)
+    if a <= 0:
+        return
+    im = Image.new("RGBA", (548, 400))
+    d = ImageDraw.Draw(im)
+    d.text((274, 20), "MORE FMG MODS", font=font("Anton-Regular", 32), fill=(238, 232, 214, 255), anchor="mm",
+           stroke_width=4, stroke_fill=(6, 7, 12, 255))
+    paste(base, im, 1262, 220, 1, a)
+    for i, card in enumerate(L["mods"]):
+        p = ease(t, 1.7 + 0.18 * i, 0.35)
+        paste(base, card, 1262 + (i % 3 - 1) * 164, 142 + i // 3 * 164, 0.7 + 0.3 * p, p)
 
 
 def frame(L, name, t):
@@ -230,6 +254,9 @@ def frame(L, name, t):
         tx, ty = L["title_at"]
         paste(base, L["title"], 768, ty + (356 - ty) * go, s)
         paste(base, L["text"], 768, 646 + 26 * (1 - ease(t, 0.8, 0.7)), 1, ease(t, 0.8, 0.7))
+        arrow = Image.new("RGBA", (60, 44))
+        ImageDraw.Draw(arrow).polygon([(4, 4), (56, 4), (30, 40)], fill=(226, 58, 60, 255), outline=(6, 7, 12, 255), width=4)
+        paste(base, arrow, 768, 808 + 6 * np.sin(t * 5), 1, ease(t, 1.6, 0.5))
     else:
         bx, by = L["badge_at"]
         paste(base, L["badge"], bx, by - 60 * (1 - ease(t, 0.15, 0.6)), 1, ease(t, 0.15, 0.5))
@@ -238,6 +265,8 @@ def frame(L, name, t):
             p = min(1, (t - SLAM + 0.16) / 0.16)
             paste(base, L["title"], tx, ty, 1 + 1.3 * (1 - p) ** 2, p)
     base.alpha_composite(L["vignette"])
+    if end:
+        more_mods(base, L, t)
 
     # blink, slow push-in, shake on the slam
     shut = max(lids(t, b) for b in blinks)
@@ -290,6 +319,7 @@ def start():
     global LAYERS
     LAYERS = build()
     LAYERS["text"] = text_block()
+    LAYERS["mods"] = mod_cards()
 
 
 def job(x):

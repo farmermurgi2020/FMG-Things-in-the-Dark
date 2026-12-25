@@ -17,6 +17,9 @@ OUT = os.path.join(VID, "FMG_ThingsInTheDark_Entity_001_YouTube.mp4")
 CUT_IN, CUT_OUT = 3.5, 949.6        # part of the recording used (first word at 5.7)
 TALK, TRAP = 5.7, 583.0             # recording times: first word; "everything from this point onward is spoiler"
 FIRST, LOUD, BED = -8.0, -15.0, -37.0            # music level in the (quiet) opening bars, alone, and under the voice (LUFS); the voice is about -20
+# swear words in the recording (start, end), covered with a short burst of static
+SWEARS = ((172.31, 172.67), (336.72, 337.02), (338.55, 339.03), (397.25, 397.53), (398.57, 398.98), (456.82, 457.25),
+          (465.40, 465.77), (678.35, 678.73))
 at = lambda t: t - CUT_IN + INTRO   # recording time -> video time
 MAIN_END = at(CUT_OUT)
 TOTAL = MAIN_END + END
@@ -61,6 +64,18 @@ def add(mix, a, t, fade_in, fade_out, until=None):
     mix[i:i + len(a)] += a
 
 
+def censor(voice):
+    rng = np.random.default_rng(1)
+    for t0, t1 in SWEARS:
+        i, j = int((t0 - CUT_IN) * SR), int((t1 - CUT_IN) * SR)
+        n, e = j - i, int(0.008 * SR)
+        edge = np.minimum(1, np.minimum(np.arange(n), np.arange(n)[::-1]) / e)
+        hiss = rng.normal(0, 1, n + 8)
+        hiss = np.convolve(hiss, [-0.25, 0.75, -0.25], "same")[:n]              # thinner, like a badly tuned TV
+        crackle = 0.65 + 0.35 * rng.random(n // 480 + 1).repeat(480)[:n]
+        voice[i:j] = voice[i:j] * (1 - edge)[:, None] + (hiss * crackle * edge * 0.12)[:, None]
+
+
 def sound():
     n = int(TOTAL * SR)
     one, two, three = music(1), music(2), music(3)
@@ -88,6 +103,7 @@ def sound():
     bed *= (10 ** (db / 20))[:, None].astype("f4")
 
     voice = load(SRC, "-ss", str(CUT_IN), "-t", str(CUT_OUT - CUT_IN))
+    censor(voice)
     add(bed, voice, INTRO, 0.05, 0.3)
     snd = os.path.join(ROOT, "FMGThingsInTheDark", "common", "media", "sound")
     glitch = load(os.path.join(snd, "tid_grab_glitch1.ogg"))[:int(1.1 * SR)] * 0.3
@@ -109,7 +125,7 @@ def join():
     p = lambda name: os.path.join(WORK, name)
     subprocess.run(["ffmpeg", "-hide_banner", "-v", "warning", "-stats", "-stats_period", "20", "-y", "-i", p("intro.mp4"), "-i", SRC, "-i", p("end.mp4"),
                     "-i", p("mix.wav"), "-filter_complex", f, "-map", "[v]", "-map", "3:a", "-c:v", "h264_nvenc", "-preset", "p5",
-                    "-rc", "vbr", "-cq", "20", "-maxrate", "20M", "-bufsize", "40M", "-g", "120", "-colorspace", "bt709",
+                    "-rc", "vbr", "-cq", "20", "-maxrate", "20M", "-bufsize", "40M", "-g", "120", "-force_key_frames", f"{INTRO},{MAIN_END}", "-colorspace", "bt709",
                     "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", OUT], check=True)
     print("written", OUT)
 
