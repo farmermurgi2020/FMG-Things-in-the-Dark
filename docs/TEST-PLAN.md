@@ -316,3 +316,7 @@ Hosted game, **debug logging on**. First turn "Angels trap each other" back on. 
 | ID | Steps | Expected |
 |---|---|---|
 | AP15 | Pair held with the setting at 0 for over a day, then change it to 1 | Still held right after the change; free one in-game day later |
+
+- Progress (owner, 2026-12-25, hosted, v0.5.7 on 42.23.0): AP15 pass
+
+- Result: batch closed. AP15: three pairs held at 12:43 and 12:44 all came free together at 12:54:22, a full in-game day after the setting went back to 1.

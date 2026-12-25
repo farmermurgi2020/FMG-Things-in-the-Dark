@@ -188,6 +188,15 @@
       "fail": 1,
       "open": 0,
       "summary": "Held pairs stay put with nobody around (AP13). Failed AP14: changing never to 1 day freed pairs at once, because the time already held counted; a pair trapped with the setting at 1 did come free after a day. Pauses only in the first 5 minutes after joining, in a different step each time; the PC was nearly out of memory."
+    },
+    {
+      "at": "2026-12-25 12:54 EST",
+      "section": "Batch 10: Changing \"never\" to a number of days",
+      "version": "0.5.7",
+      "pass": 1,
+      "fail": 0,
+      "open": 0,
+      "summary": "Pairs held on never stay held when the setting goes to 1 and come free a full in-game day later (AP15). With a freshly started game our code only paused in the first 40 s after joining (longest 459 ms)."
     }
   ]
 }

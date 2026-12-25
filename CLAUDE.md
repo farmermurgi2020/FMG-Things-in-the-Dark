@@ -21,7 +21,7 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - Tile sheet (RM-8): `tools/make-tiles.js` writes `common/media/FMGThingsInTheDark.tiles` (+ `.tiles.txt`), `texturepacks/FMGThingsInTheDark.pack` from the approved sprites in `content/sprites` (no spriteModels); tileset `fmg_titd_angel_01`, 8 wide, each look 4 tiles S, E, N, W: calm 0, reach 4, pedestal 8, lunge 12, kneel 16, grab 20, rising 24. **tiledef number 8143** (the game accepts only 100-8189 and drops the mod from the list otherwise; subscribed mods use 400-7858). Edit the script, never the outputs. TileZed (Steam PZ Modding Tools) can open them to cross-check.
 - Checks without the game: `tools/sim/run.sh` compiles every Lua file with the game's own Lua engine and runs the Angel brain on a pretend map (`tools/sim/sim.lua`: sharing tiles, doorways, unloading, who hears what). `ship.sh` runs it and stops on a failure. Add a check there for each brain bug.
 - Two-player tests still parked: WA3, WA5, WA10, WA14, WA22, WA23, ZM8, TP9, TS12, plus who hears which Angel with two players (0.5.1).
-- Tested build: 42.23.0, hosted, v0.5.1 (2026-12-25). Not tested yet: two players, dedicated server.
+- Tested build: 42.23.0, hosted, v0.5.7 (2026-12-25). Not tested yet: two players, dedicated server.
 - Repo: private, commits with the GitHub noreply address.
 
 ## Decisions
