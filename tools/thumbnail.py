@@ -76,7 +76,7 @@ def mask_mimic():
     return fill_holes(largest(m), 2200)
 
 
-def silhouette(mask, height, flip=False):
+def silhouette(mask, height, flip=False, edge=(128, 152, 186)):
     """Dark cut-out in the background's pixel size with a pale moonlit rim. height in screen pixels."""
     ys, xs = np.where(mask)
     m = Image.fromarray((mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1] * 255).astype("uint8"))
@@ -93,7 +93,7 @@ def silhouette(mask, height, flip=False):
     a[g] = (6, 7, 12, 255)
     top = g & ~np.roll(g, 1, 0)
     a[top] = (30, 38, 56, 255)
-    a[rim] = (128, 152, 186, 255)
+    a[rim] = edge + (255,)
     return Image.fromarray(a).resize((g.shape[1] * PX, g.shape[0] * PX), Image.NEAREST)
 
 
@@ -137,19 +137,61 @@ def angel(scale, pose="E"):
     return Image.fromarray(a)
 
 
+def grow(m, n):
+    return np.array(Image.fromarray((m * 255).astype("uint8")).filter(ImageFilter.MaxFilter(2 * n + 1))) > 0
+
+
+def in_front(bg):
+    """Everything on the background that stands in front of something behind the fence: bars, grass, badge, title."""
+    a = np.array(bg.convert("RGB")).astype(int)
+    r, g, b, v = a[..., 0], a[..., 1], a[..., 2], a.sum(axis=2) // 3
+    yy, xx = np.mgrid[0:1024, 0:1024]
+    m = np.zeros(v.shape, bool)
+    # bars: their dark left edges in a clear strip under the title
+    strip = np.median(v[815:834], axis=0)
+    ref = np.array([np.percentile(strip[max(46, x - 30):max(76, min(978, x + 30))], 70) for x in range(978)])
+    dark = [x for x in range(50, 976) if strip[x] < 0.68 * ref[x]]
+    lefts = [x for i, x in enumerate(dark) if i == 0 or x - dark[i - 1] > 10]
+    print(len(lefts), "bars at", lefts)
+    # spear tips: one shape for all, what most of the tips clear of badge and trees differ from the sky by
+    tips = []
+    for x in lefts:
+        m[548:850, x:x + 14] = True
+        if 700 < x < 940:
+            sky = np.median(v[486:548, x - 14:x - 8], axis=1)[:, None]
+            tips.append(abs(v[486:548, x - 7:x + 21] - sky) > 7)
+    tip = fill_holes(largest(np.mean(tips, axis=0) >= 0.5), 60)
+    for x in lefts:
+        if x < 950:
+            m[486:548, x - 7:x + 21] |= tip
+    for y0, y1 in ((546, 563), (586, 603), (798, 812)):
+        m[y0:y1, 44:980] = True
+    m |= (yy > 815) & (g > b + 4)
+    m |= yy > 846
+    # badge: its brown outline against the blue night, with everything inside it
+    badge = largest((r > b + 4) & (yy > 50) & (yy < 545) & (xx > 255) & (xx < 745))
+    m |= fill_holes(badge, 400000)
+    # title: pale and red letters plus their black outline
+    title = (yy > 545) & (yy < 795) & (xx > 225) & (xx < 800) & ((v > 125) & (r > b + 8) | (r > b + 40))
+    return m | title | grow(title, 9) & (v < 34) | grow(title, 3)
+
+
 def main():
     bg = Image.open(os.path.join(IMG, "FMG_ThingsInTheDark_Logo_Background.jpeg")).convert("RGBA")
     mimic, death = mask_mimic(), mask_death_angel()
     for name, m in (("mimic", mimic), ("death", death)):
         Image.fromarray((m * 255).astype("uint8")).save(os.path.join(OUT, f"mask_{name}.png"))
+    # the Death Angel is the biggest: behind the fence, its head over the bars on the left
+    front = bg.copy()
+    front.putalpha(Image.fromarray((in_front(bg) * 255).astype("uint8")))
+    s = silhouette(death, 600, edge=(98, 118, 150))
+    put(bg, s, 454, 852)
+    bg.alpha_composite(front)
+    put(bg, question(8), 160, 398)
     s = silhouette(mimic, 420)
     shadow(bg, 878, 896, 150)
     put(bg, s, 878, 900)
     put(bg, question(6), 868, 592)
-    s = silhouette(death, 168)
-    shadow(bg, 560, 944, 210)
-    put(bg, s, 560, 950)
-    put(bg, question(5), 560, 866)
     s = angel(2.5)
     shadow(bg, 160, 908, 190)
     put(bg, s, 172, 916)
