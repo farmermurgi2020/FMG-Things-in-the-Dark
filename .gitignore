@@ -33,3 +33,5 @@ FMGThingsInTheDark/common/media/anims_X/fmg_titd_mimicprobe/
 FMGThingsInTheDark/common/media/anims_X/fmg_titd_mimicprobe_moves/
 FMGThingsInTheDark/common/media/models_X/Skinned/fmg_titd_mimicprobe_head/
 FMGThingsInTheDark/common/media/textures/fmg_titd_mimicprobe_head/
+# cut from the owner's file by tools/make-mimic-probe-sounds.js
+FMGThingsInTheDark/common/media/sound/tid_mimicprobe_*.ogg

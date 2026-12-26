@@ -33,6 +33,9 @@ EOF
   git log --oneline -1
 fi
 
+if tasklist 2>/dev/null | grep -qi "ProjectZomboid"; then
+  echo "!! The game is running: it may read files while they are being copied. Quit to desktop before testing."
+fi
 echo "== mirror to Zomboid\\mods"
 DEST="$USERPROFILE/Zomboid/mods/$MOD"
 node tools/mirror.js "$MOD" "$DEST" || echo "   mirror is NOT exact (see above)"
@@ -50,5 +53,5 @@ fi
 PROBE=$(find "$MOD" \( -ipath '*mimicprobe*' -o -name fileGuidTable.xml \) -type f | wc -l)
 if [ "$PROBE" != 0 ]; then
   echo "!! NOT FOR UPLOAD: $PROBE Mimic test files are in the mod, and in the Workshop upload folder too."
-  echo "!! Before an upload: node tools/make-mimic-probe-anims.js --remove; node tools/make-mimic-probe-moves.js --remove; node tools/make-mimic-probe-body.js --remove; node tools/make-mimic-probe-struggle.js --remove; delete FMGThingsInTheDarkMimicProbe*.lua; ship again."
+  echo "!! Before an upload: node tools/make-mimic-probe-anims.js --remove; node tools/make-mimic-probe-moves.js --remove; node tools/make-mimic-probe-body.js --remove; node tools/make-mimic-probe-struggle.js --remove; node tools/make-mimic-probe-sounds.js --remove; delete FMGThingsInTheDarkMimicProbe*.lua; ship again."
 fi

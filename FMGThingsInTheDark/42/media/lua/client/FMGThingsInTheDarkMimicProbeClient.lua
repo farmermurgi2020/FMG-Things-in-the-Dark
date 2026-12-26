@@ -120,6 +120,7 @@ function P.onClient(command, args)
         if args.t then getSpecificPlayer(0):Say(args.t) end
     elseif command == "note" then
         P.log(args.t)
+        if args.hurt then P.hurtSound() end
         local z = findZed()
         if z then z:addLineChatElement(args.t, 1, args.bad and 0.3 or 0.9, args.bad and 0.3 or 0.5) end
     elseif command == "pose" then
@@ -410,6 +411,7 @@ local function flee(now, ms, me, v)
         scene.gone = true
         P.log(string.format("out of your sight after %.1f s, %.0f tiles away", (now - scene.t) / 1000, len))
         P.toServer("vanish", {})
+        if scene == nil then return end      -- in single player it is gone at once
     end
     if scene.way == nil or (scene.way[1] == nil and now - scene.planned > 500) then
         local corner
@@ -597,6 +599,7 @@ local function tick()
     if S.dying then
         zed:setVariable("fmgTitDMimicProbe", true)
         playAnim(zed, "true_death", now)
+        P.voice("true_death", zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim())
         return
     end
     watchFire(now, victim)
@@ -623,10 +626,12 @@ local function tick()
         P.log("in its hands: " .. (want == "" and "your own items" or want))
     end
     if pose == nil then
-        playAnim(zed, S.form == "true" and "mv_stand" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon")), now)
-        return
+        local k = S.form == "true" and "mv_stand" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon"))
+        playAnim(zed, k, now)
+        return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim())
     end
     playAnim(zed, pose.k, now)
+    P.voice(pose.k, pose.x, pose.y, pose.z or zed:getZ(), now, iAmVictim())
     if pose.dx ~= 0 or pose.dy ~= 0 then zed:setTargetAndCurrentDirection(pose.dx, pose.dy) end
     if mine then
         zed:setX(pose.x) zed:setY(pose.y)

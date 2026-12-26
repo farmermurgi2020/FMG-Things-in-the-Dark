@@ -2,7 +2,8 @@
 -- tables with just the methods the mod calls. Unloading wipes and reuses objects as the game does.
 local VERBOSE = false
 local realPrint, logs = print, {}
-print = function(s) logs[#logs + 1] = s if VERBOSE then realPrint(s) end end
+local errors = {}        -- kept when the log starts over
+print = function(s) logs[#logs + 1] = s if string.find(tostring(s), "mimic probe: error") then errors[#errors + 1] = s end if VERBOSE then realPrint(s) end end
 local NOW, HOURS, fails, checks = 1000000, 100, 0, 0
 local function check(ok, what)
     checks = checks + 1
@@ -567,7 +568,7 @@ isServer = function() return false end
 isClient = function() return true end
 cbs.OnTick = {}
 local played = {}
-getSpecificPlayer = function() return players[1] end
+getSpecificPlayer = function(i) if (i or 0) == 0 then return players[1] end return nil end
 getSoundManager = function() return { PlayWorldSoundImpl = function(_, n) played[#played + 1] = n NOW = NOW + 70 end } end
 Viewpoint = { Loot = { viewOn = function() return true end } }
 local seenSent = 0
@@ -670,6 +671,20 @@ do
     runFile("client/FMGThingsInTheDarkMimicProbeClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeHuskClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient2.lua")
+    -- its voice: every sound that plays, by name
+    local playing, everPlayed, muted = {}, {}, 0
+    local oldWorld = getWorld
+    getWorld = function() return { getFreeEmitter = function(_, x, y)
+        local e = { x = x, y = y }
+        function e:playSoundImpl(name) self.name, self.ref = string.gsub(name, "FMGTitDMimicProbe_", ""), 5 playing[self] = true everPlayed[self.name] = (everPlayed[self.name] or 0) + 1 return 5 end
+        function e:setVolume(_, v) self.vol = v end function e:setPos(a, b) self.x, self.y = a, b end
+        function e:isPlaying() return playing[self] == true end function e:stopSoundLocal() playing[self] = nil muted = muted + 1 end
+        return e
+    end } end
+    local function heard(name) local n, one = 0, nil for e in pairs(playing) do if e.name == name then n, one = n + 1, e end end return n, one end
+    MainScreen = { instance = { isReallyVisible = function() return false end } }
+    ISPostDeathUI = { onRespawn = function() end, onExit = function() end }
+    runFile("client/FMGThingsInTheDarkMimicProbeSound.lua")
     local P = T.MimicProbe
     local gun = body({ kind = "HandWeapon" })
     function gun:isRanged() return true end function gun:getMaxRange() return 15 end function gun:getMaxDamage() return 1.6 end function gun:getSwingSound() return "Shot" end
@@ -806,7 +821,9 @@ do
     fresh() run(5) P.toServer("set", { form = "true" }) run(3)
     check(P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "mv_stand" and rawget(zed, "hand") == nil, "true form: its body item only, empty hands")
     local y0 = zed.y P.toServer("set", { mode = "walk" }) run(50) check(near(zed.y - y0, 3.0) and zed.vars.fmgTitDMimicAnim == "true_walk", "walks at me: " .. zed.y - y0)
-    P.toServer("set", { mode = "run" }) run(200) check(near(me.y - zed.y, 1.5) and zed.vars.fmgTitDMimicAnim == "mv_stand", "runs up to me and stops: " .. me.y - zed.y)
+    check(heard("Idle") == 1, "its idle sound goes round") local _, idle = heard("Idle") check(near(idle.x, zed.x) and near(idle.y, zed.y) and idle.vol == 1, "from where it is")
+    P.toServer("set", { mode = "run" }) run(16) check(heard("Run") == 1 and heard("Idle") == 0, "runs: the running sound instead") playing = {} run(2) check(heard("Run") == 1, "a loop the game let end starts again") run(170) check(near(me.y - zed.y, 1.5) and zed.vars.fmgTitDMimicAnim == "mv_stand", "runs up to me and stops: " .. me.y - zed.y)
+    everPlayed = {} hit() run(1) check(everPlayed.Hurt == 1, "a hit hurts it, heard once: " .. tostring(everPlayed.Hurt))
     P.toServer("set", { form = "copy" }) run(3) check(not P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "idle_handgun" and zed.hand == gun, "and back into me")
 
     doing("OpenCan", nil)
@@ -890,6 +907,7 @@ do
         for i = 1, 1100 do
             drawn = {} if shown then shown:render() local n = 0 for k in pairs(drawn) do if string.find(k, "^fill") then n = n + 1 end end if n ~= 24 and n ~= 0 then check(false, "the ring changes length: " .. n) end end
             if i == 2 then check(drawn.ring and drawn.ring.x == 335 and drawn.ring.w == 330 and (drawn.key0_label or drawn.key1_label or drawn.key2_label or {}).y == 699 and drawn.fill5 and drawn.fill5.r > 0.7 and drawn.fill5.g > 0.5 and drawn.fill23.r < 0.1, "ring and button on screen, yellow") end
+            if i == 20 then check(heard("Choke") == 1 and heard("Idle") == 0 and heard("Leap") == 1, "leap and choking sounds") end
             tapKeys(tapEvery and i % tapEvery == 0)
             run(1)
             if not string.find(anim(), "^mv_choke") and not string.find(anim(), "^mv_weapon2h") then break end
@@ -923,12 +941,14 @@ do
     end
     -- a kick: 3 tiles off, on its knees, a copy again (owner, 2026-12-26)
     fresh() run(5) local h, v = pinMe(8) check(said("struggle WON"), "6 right keys a second win") check(v == "pv_1hblunt_vs_" .. string.match(h, "_(%a+)$"), "one-handed: my moves fit its hand, " .. v)
+    check(heard("Kicked") == 1, "the kick is heard")
     check(string.find(anim(), "^mv_thrownoff_choke") and string.find(me.vars.fmgTitDPinAnim, "^pv_kickoff_1hblunt"), "thrown off by my kick")
     local seen = {} for _ = 1, 230 do local bx, by = zed.x, zed.y run(1) jump = math.max(jump, T.dist(bx, by, zed.x, zed.y)) seen[anim()] = true if seen["idle_handgun"] then break end end
     check(jump > 0.02 and jump < 0.45, "it flies, no jump: " .. jump)
     check(near(T.dist(me.x, me.y, zed.x, zed.y), 3), "3 tiles away: " .. T.dist(me.x, me.y, zed.x, zed.y))
     check(seen.mv_windup and seen.mv_changeback and seen.mv_copy_changeback and not seen.true_idle, "kneels, changes back")
     check(anim() == "idle_handgun" and not P.isTrue(zed) and zed.hand == gun and not me.blocked, "and copies me again, got " .. anim())
+    check(everPlayed.ChangeBack == 1, "changing back is heard") run(80) local left = 0 for _ in pairs(playing) do left = left + 1 end check(left == 0, "a copy is silent, still playing: " .. left)
     fresh() run(5) whenHeld = function() for x = 40, 60 do solid[K(x, 58, 0)] = true end end pinMe(8) run(100)
     check(T.dist(me.x, me.y, zed.x, zed.y) < 2.7, "a wall behind it: it stops there, " .. T.dist(me.x, me.y, zed.x, zed.y))
     for x = 40, 60 do solid[K(x, 58, 0)] = nil end
@@ -986,8 +1006,12 @@ do
         check(headWorn == false and #me.inv.items == 0, "the head is off again") check(not me.blocked and me.vars.fmgTitDPinned == nil, "the scene is over")
         local left = 0 for _ in pairs(listed) do left = left + 1 end check(left == 0, "the Mimic is gone")
     end
+    playing = {}
     lose(true) check(died == 0 and said("god mode is on"), "god mode: I live") floor = {}
+    check(heard("Lose") == 1, "the losing sound") run(200) check(heard("Lose") == 0, "I live: it ends by itself")
+    fire("OnGameStart") playing = {}
     lose(false) check(died == 1 and me.dead, "I die, once") pinMe = nil
+    run(1500) check(heard("Lose") == 1, "half a minute on the death screen: still going, once") ISPostDeathUI:onRespawn() run(60) check(heard("Lose") == 0, "gone when I start a new character")
     local ghost = me run(300) check(woken == nil, "nobody near: my body lies still")
     -- a new character comes along
     local hits, shoved = 0, nil
@@ -1070,9 +1094,10 @@ do
     told(7) run(100) P.onClient("gone") run(200) told(8) run(20) check(asked == 0, "a new Mimic gets its own 3 seconds to arrive")
     run(150) check(asked == 1, "one that never comes is asked for again: " .. asked)
     P.onClient("gone") isClient = function() return false end sendClientCommand = realSend
-    instanceof = realInstance
+    instanceof, getWorld = realInstance, oldWorld
 end
 
+for _, l in ipairs(errors) do check(false, "log: " .. l) end
 for _, l in ipairs(logs) do if string.find(l, "error") or string.find(l, "failed") then check(false, "log: " .. l) end end
 realPrint(checks .. " checks, " .. fails .. " failed")
 return fails

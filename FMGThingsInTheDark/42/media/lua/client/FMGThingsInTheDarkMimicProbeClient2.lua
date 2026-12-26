@@ -37,7 +37,10 @@ end
 -- The knock (MP12): three slow ones, the door shaking each time. Lua can't ask for vanilla's door shake by name, but the
 -- "struggling with a locked door" call does it; its rattle sound is cut, the knock is ours.
 local KNOCK_MS = 900
-function P.knock(args) knocks = { x = args.x, y = args.y, z = args.z, left = 3, at = T.now() } end
+function P.knock(args)
+    knocks = { x = args.x, y = args.y, z = args.z, left = 3, at = T.now() }
+    P.shotSound("FMGTitDMimicProbe_KnockLaugh", args.x, args.y, args.z)      -- a quiet laugh behind the door (owner, 2026-12-26)
+end
 
 local function knockTick(me, now)
     if now < knocks.at then return end

@@ -23,9 +23,9 @@ local function tellAll(command, args, except)
     end
 end
 
-local function note(text, bad)
+local function note(text, bad, hurt)
     P.log(text)
-    tellAll("note", { t = text, bad = bad == true })
+    tellAll("note", { t = text, bad = bad == true, hurt = hurt == true })
 end
 
 P.tellAll, P.note, P.savedProbe, P.allowed = tellAll, note, saved, allowed
@@ -264,7 +264,7 @@ local function hit(player, args)
     end
     local dmg = math.min(args.dmg, 5)
     M.hp = M.hp - dmg
-    note(string.format("%s: -%.2f%s, %.1f of %d left", where, dmg, args.limb == true and " (arm or leg)" or "", math.max(0, M.hp), P.HP))
+    note(string.format("%s: -%.2f%s, %.1f of %d left", where, dmg, args.limb == true and " (arm or leg)" or "", math.max(0, M.hp), P.HP), false, M.form == "true" and M.hp > 0)
     if M.hp <= 0 then
         note("KILLED by its victim")
         startDying()
