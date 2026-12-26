@@ -378,7 +378,7 @@ Bring first aid; the copy's shots really wound you.
 
 - Progress (owner, 2026-12-26, hosted, v0.5.9 on 42.23.0): MP4, MP5 pass; MP1, MP2, MP3 fail
 
-- Result: batch closed. MP1: a plain zombie until a gun was equipped, then it looked right; taking a top off didn't show, and vanilla's fishing code gave an error at each weapon change. MP2: copies, but can't cross tall fences; the lunge over low fences stays (owner). When the two meet it steps back with the player: expected for now, the leap at melee range (MIMIC.md) replaces it. MP3: 11 of 12 shots came 500-508 ms after the player's at a 0.5 s delay and hit; god mode was on for all but one, so the wound is not proven; 0 s, 3 s and the wall were not in the log. After being shot it slid about in its last pose. MP4: 13 shotgun pellets from 9.9 tiles or less killed it, none of 29 from farther away counted. MP5: 0.46 health a second near, nothing beyond 10 tiles.
+- Result: batch closed. MP1: a plain zombie until a gun was equipped, then it looked right; taking a top off didn't show, and vanilla's fishing code gave an error at each weapon change. MP2: copies, but can't cross tall fences; the lunge over low fences stays (owner). When the two meet it steps back with the player: expected for now, the leap at melee range (MIMIC.md) replaces it. MP3: all 13 shots came 500-508 ms after the player's at a 0.5 s delay, 12 hit; god mode was on for 11 of those, so the wound is not proven; 0 s, 3 s and the wall were not in the log. After being shot it slid about in its last pose. MP4: 15 shotgun pellets from 9.9 tiles or less killed it, none of 29 from farther away counted. MP5: 0.46 health a second near, nothing beyond 10 tiles.
 
 ## Batch 14: The Mimic, risk test part 1 again (v0.5.10, RM-24)
 
