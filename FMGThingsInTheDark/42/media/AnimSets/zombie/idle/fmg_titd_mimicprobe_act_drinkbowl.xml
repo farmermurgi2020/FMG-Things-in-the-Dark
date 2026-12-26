@@ -9,6 +9,7 @@
 	<m_deferredBoneAxis>Y</m_deferredBoneAxis>
 	<m_SpeedScale>0.80</m_SpeedScale>
 	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
+	<m_TrackTimeToVariable>fmgTitDMimicHands</m_TrackTimeToVariable>
 	<m_useDeferredMovement>false</m_useDeferredMovement>
 	<m_Conditions><m_Name>fmgTitDMimicProbe</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>
 	<m_Conditions><m_Name>fmgTitDMimicAnim</m_Name><m_Type>STRING</m_Type><m_Value>act_drinkbowl</m_Value></m_Conditions>

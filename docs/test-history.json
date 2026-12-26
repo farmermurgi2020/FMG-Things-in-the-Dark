@@ -233,6 +233,15 @@
       "fail": 6,
       "open": 0,
       "summary": "Passed: its body item can't be kept (MP11), it comes back after its area unloads (MP15). Failed: shots at its head did next to nothing because its raised arms caught them, and a new Mimic was swapped for another at once (MP14); slides after shooting (MP17) and lunges over low fences (MP18), partly because the new animations need a full game restart; no copied actions while walking (MP8); the push back jumps and the choke looks like a zombie eating (MP9); no double XP for the kill (MP13). Fixes in v0.5.15, retest in batch 16."
+    },
+    {
+      "at": "2026-12-26 11:10 EST",
+      "section": "Batch 16: The Mimic, risk test retests 2",
+      "version": "0.5.15",
+      "pass": 4,
+      "fail": 2,
+      "open": 0,
+      "summary": "Passed: headshots and no second zombie (MP14), low fences (MP18), smooth push back (MP9), double XP for the kill (MP13). Failed: the walk starts over after each shot (MP17); eating, drinking and reloading start over when stopping or starting to walk (MP8). Fixes in v0.5.16, retest in batch 17. New asks: settings for the XP multipliers, item XP for killing a Mimic (75%) and trapping an Angel (20%)."
     }
   ]
 }

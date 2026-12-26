@@ -181,6 +181,47 @@ local function climbing(now)
     return { x = c.x + (c.tx - c.x) * f, y = c.y + (c.ty - c.y) * f, z = zed:getZ(), dx = c.dx, dy = c.dy, k = k .. c.tail }
 end
 
+-- Which animation it plays this frame, and how far along it is (tests MP17, MP8). The steps run on one clock through walking, shots
+-- and swings; an action keeps its place when the player stops or starts walking. Every game does this for the zombie it sees.
+local legs, stride, clockAt, showing, strike, strikeShows, hands = 0, nil, 0, nil, nil, nil, nil
+local function part(v) return v - math.floor(v) end
+function P.animate(key, now)
+    local c, slots = (T.MimicProbeClips or {})[key], T.MimicProbeSlots or 6
+    local ms, before = math.max(0, math.min(500, now - clockAt)), legs
+    clockAt = now
+    if stride then legs = part(legs + ms / stride) end
+    if c == nil or c.kind ~= "attack" then strike = nil end
+    if c == nil then
+        stride, showing = nil, key
+    elseif c.kind == "walk" then
+        stride, showing = c.ms, key
+    elseif c.kind == "attack" then
+        if strike ~= key then
+            -- begins at the next of the places in the stride it was made for (at most a ninth of a second on), so no foot jumps
+            local slot = math.floor(legs * slots)
+            if stride == nil or slot ~= math.floor(before * slots) then
+                strike, strikeShows, showing, legs = key, key .. "_" .. slot, key .. "_" .. slot, slot / slots
+                stride = c.ms
+            end
+        else showing = strikeShows end
+    else
+        if hands == nil or hands.of ~= c.of or now - hands.seen > 400 then
+            hands = { of = c.of, f = 0 }
+            -- begun while walking: skip as far as its own steps need to be where the feet are now, unless that is much of it
+            local skip = c.steps and stride and legs / c.steps or 0
+            if c.loop or skip <= 0.25 then hands.f = part(skip) end
+        else
+            hands.f = hands.f + ms / c.ms
+            if c.loop then hands.f = part(hands.f) else hands.f = math.min(1, hands.f) end
+        end
+        hands.seen, showing = now, key
+        zed:setVariable("fmgTitDMimicHands", hands.f)
+        if c.steps then legs, stride = part(hands.f * c.steps), c.ms / c.steps else stride = nil end
+    end
+    zed:setVariable("fmgTitDMimicLegs", legs)
+    zed:setVariable("fmgTitDMimicAnim", showing or key)
+end
+
 local function sendPose(now, snd)
     if not isClient() then return end
     local sig = string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb))
@@ -489,10 +530,10 @@ local function tick()
         P.log("in its hands: " .. (want == "" and "your own items" or want))
     end
     if pose == nil then
-        zed:setVariable("fmgTitDMimicAnim", S.form == "true" and "true_idle" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon")))
+        P.animate(S.form == "true" and "true_idle" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon")), now)
         return
     end
-    zed:setVariable("fmgTitDMimicAnim", pose.k)
+    P.animate(pose.k, now)
     if pose.dx ~= 0 or pose.dy ~= 0 then zed:setTargetAndCurrentDirection(pose.dx, pose.dy) end
     if mine then
         zed:setX(pose.x) zed:setY(pose.y)

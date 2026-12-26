@@ -106,6 +106,7 @@ runFile("shared/FMGThingsInTheDarkTiming.lua")
 runFile("server/FMGThingsInTheDarkAngel.lua")
 runFile("server/FMGThingsInTheDarkFear.lua")
 runFile("server/FMGThingsInTheDarkServer.lua")
+runFile("server/FMGThingsInTheDarkRewards.lua")
 local T = FMGThingsInTheDark
 local S, A = T.Server, T.Server.Angel
 local grabs = 0
@@ -242,6 +243,15 @@ step(500, function() noShare("doorway") see({ 1 }) end)
 check(S.data.angels[2].state == "dormant" and S.data.angels[3].state == "dormant", "2 and 3 reach the player")
 check(where(S.data.angels[1]) == "50,40,0", "1 stays frozen in the doorway")
 
+-- a pretend FMG-RNGesus: two levelling items, one that can't level
+local paidXp = {}
+local function rngesus()
+    paidXp = {}
+    local items = { { lvl = 1 }, { lvl = 4 }, { dull = true } }
+    FMG_RNGesus = { Skills = { equipped = function() return items end }, Registry = { xpMult = function() return 1 end },
+        Core = { isEligible = function(i) return not i.dull end, getData = function(i) return i end, xpForNextLevel = function(l) return l * 100 end,
+            addXP = function(i, track, n) paidXp[#paidXp + 1] = track .. " " .. n end } }
+end
 section("4. trapped by a mirror, leave and come back (every look)")
 for _, look in ipairs({ "calm", "reach", "lunge", "kneel", "grab", "rising" }) do
     reset() local pl = player("P1", 50.5, 60.5)
@@ -351,6 +361,13 @@ reset() player("P1", 70.5, 60.5) mirrorAt(56, 60, "mirrorS")
 local a = out(40, 60)
 step(400)
 check(a.trap ~= nil and where(a) == "55,60,0" and a.sf == "E", "walking along the wall it is held next to the mirror (" .. where(a) .. " " .. tostring(a.sf) .. ")")
+-- item XP for trapping it (RM-30)
+reset() player("P1", 70.5, 60.5) mirrorAt(56, 60, "mirrorS") rngesus() a = out(40, 60) step(400)
+check(#paidXp == 2 and paidXp[1] == "challenge 20" and paidXp[2] == "challenge 80", "trapped: 20% of each item's level, once: " .. table.concat(paidXp, ", "))
+a.trap = nil step(400) check(a.trap ~= nil and #paidXp == 2, "trapped again the same day: nothing more")
+a.trap = nil HOURS = HOURS + 25 step(400) check(a.trap ~= nil and #paidXp == 4, "a day later it pays again (" .. #paidXp .. ")")
+SandboxVars.FMGThingsInTheDark.AngelTrapXp = 0 a.trap = nil HOURS = HOURS + 25 step(400) check(#paidXp == 4, "set to 0: nothing") SandboxVars.FMGThingsInTheDark.AngelTrapXp = nil
+FMG_RNGesus = nil a.trap = nil HOURS = HOURS + 25 step(400) check(a.trap ~= nil, "without FMG-RNGesus: trapped, no error")
 reset() player("P1", 50.5, 50.5) mirrorAt(50, 50, "mirrorS")
 players[1].y = 40.5 a = out(50, 50, "calm") a.trap = { x = 50, y = 50, z = 0, facing = "S", since = HOURS } step(5)
 check(a.sf == "N" and a.trap ~= nil, "on the mirror's own tile it faces the wall")
@@ -372,6 +389,7 @@ local function pair(o)
     return a, b
 end
 local function held(a, b) return a.trap ~= nil and a.trap.angel == b.id and b.trap ~= nil and b.trap.angel == a.id end
+do rngesus() local a, b = pair({}) check(held(a, b) and #paidXp == 2, "a pair pays once, not twice: " .. #paidXp) FMG_RNGesus = nil end
 for d = 1, 5 do if d ~= 2 then local a, b = pair({ dx = d }) check(held(a, b), d .. " tiles apart: held") end end
 local b
 a, b = pair({ dx = 6 }) check(not held(a, b), "6 tiles apart: free")
@@ -743,7 +761,7 @@ do
     d, limb = P.fairDamage(gun, 4.4) check(d == 4.4 and not limb, "nor does one in the head")
     d, limb = P.fairDamage(body({ kind = "HandWeapon", isRanged = function() return false end }), 0.05) check(d == 0.05, "nor a weak swing")
     fresh() run(5) run(3, 0.04, 0) fire("OnWeaponSwingHitPoint", me, gun) P.toServer("set", { delay = 0 }) run(28, 0.04, 0)
-    check(string.find(zed.vars.fmgTitDMimicAnim, "^attackleft%d_handgun$") ~= nil, "shoots while walking on, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    check(string.find(zed.vars.fmgTitDMimicAnim, "^attackleft%d_handgun_%d$") ~= nil, "shoots while walking on, got " .. tostring(zed.vars.fmgTitDMimicAnim))
     run(2) run(10) check(zed.vars.fmgTitDMimicAnim == "idle_handgun", "I stop, so do its legs, got " .. tostring(zed.vars.fmgTitDMimicAnim))
     fences = {}
     fresh() for x = 40, 60 do solid[K(x, 51, 0)] = true end
@@ -789,6 +807,43 @@ do
     doing(nil, nil) run(3) check(rawget(zed, "hand") == nil, "an action with empty hands: empty")
     me.str.FoodType = "" run(3) check(zed.vars.fmgTitDMimicAnim == "act_eat1hand", "plain eating, got " .. tostring(zed.vars.fmgTitDMimicAnim))
     run(20, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eat1hand_fwd", "eats on while walking, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    -- the steps and the hands go on through every change (tests MP17, MP8)
+    do
+        local C, prev, worst, at, start, frame, last = T.MimicProbeClips, nil, 0, "", nil, 0, 0
+        local function feet()            -- where in the stride the animation on screen has the feet
+            local k, v = zed.vars.fmgTitDMimicAnim, zed.vars
+            local base, slot = string.match(k, "^(attack%a+%d_%a+)_(%d)$")
+            if base then
+                if start == nil or start.k ~= k then start = { k = k, t = frame } end
+                return tonumber(slot) / T.MimicProbeSlots + (frame - start.t) / C[base].ms
+            end
+            start = nil
+            local c = C[k]
+            if c == nil or (c.kind == "act" and not c.steps) then return nil end
+            return c.kind == "walk" and v.fmgTitDMimicLegs or v.fmgTitDMimicHands * c.steps
+        end
+        local function watch(n, dx, dy)
+            for _ = 1, n do
+                last, frame = frame, NOW + 20      -- when this frame begins (sending a message moves the pretend clock on)
+                run(1, dx, dy) local now = feet()
+                if now and prev then
+                    local jump = now - prev - (frame - last) / 667 jump = math.abs(jump - math.floor(jump + 0.5))
+                    if jump > worst then worst, at = jump, tostring(zed.vars.fmgTitDMimicAnim) end
+                end
+                prev = now
+            end
+        end
+        local action = me.str.PerformingAction me.str.PerformingAction = nil
+        run(10) prev = nil P.toServer("set", { delay = 0 }) watch(17, 0, -0.02)
+        for i = 1, 6 do fire("OnWeaponSwingHitPoint", me, gun) watch(37 + i * 3, 0, i % 2 == 0 and -0.02 or 0.02) end
+        check(worst < 0.06, "the steps never jump, shooting on the move: " .. worst .. " of a stride at " .. at)
+        worst = 0 me.str.PerformingAction = "Eat" watch(60, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eat1hand_fwd" and worst < 0.04, "nor when it begins to eat: " .. worst .. " at " .. at)
+        local f = zed.vars.fmgTitDMimicHands
+        run(10) check(zed.vars.fmgTitDMimicAnim == "act_eat1hand" and near(zed.vars.fmgTitDMimicHands - f, 0.04), "I stop: it eats on where it was: " .. zed.vars.fmgTitDMimicHands - f)
+        run(10, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eat1hand_fwd" and near(zed.vars.fmgTitDMimicHands - f, 0.08), "and walking again too: " .. zed.vars.fmgTitDMimicHands - f)
+        me.str.PerformingAction = nil run(40) me.str.PerformingAction = "Eat" run(1) check(zed.vars.fmgTitDMimicHands == 0, "a new meal starts at its beginning")
+        me.str.PerformingAction = action run(3)
+    end
     me.str.PerformingAction = "Read" run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "walk_handgun", "no such animation: just walks, got " .. tostring(zed.vars.fmgTitDMimicAnim)) me.str.PerformingAction = "Eat" run(3)
     doing(nil, nil, true)
     me.str.PerformingAction, me.str.WeaponReloadType, me.bool.isLoading = "Reload", "handgun", true run(3)
@@ -856,8 +911,16 @@ do
     P.toServer("xp", { on = false }) check(me.mult[wood] == 3, "off: the book's own again: " .. me.mult[wood])
     FMG_RNGesus.Core.addXP({}, "melee", 10, me) check(seen == 15, "off for FMG-RNGesus too: " .. seen)
     me.mult[wood] = 0 P.toServer("xp", { on = true }) P.toServer("xp", { on = false }) check(me.mult[wood] == 0, "without a book: back to nothing")
+    -- the settings (owner, 2026-12-26)
+    local V = SandboxVars.FMGThingsInTheDark
+    V.MimicSkillXp, V.MimicItemXp = 16, 3 me.mult[wood] = 0 P.toServer("xp", { on = true }) FMG_RNGesus.Core.addXP({}, "melee", 10, me)
+    check(me.mult[wood] == 16 and seen == 45, "skills x16, FMG-RNGesus x3: " .. me.mult[wood] .. ", " .. seen)
+    V.MimicSkillXp = 4 run(60) check(me.mult[wood] == 4, "changed while it runs: " .. me.mult[wood])
+    P.toServer("xp", { on = false }) check(me.mult[wood] == 0, "and off again") V.MimicSkillXp, V.MimicItemXp = nil, nil
+    FMG_RNGesus.Skills = { equipped = function() return { { lvl = 2 } } end }
+    FMG_RNGesus.Core.isEligible = function() return true end FMG_RNGesus.Core.getData = function(i) return i end FMG_RNGesus.Core.xpForNextLevel = function(l) return l * 100 end
     -- the kill switches it on, for 5 days (test MP13)
-    me.mult[wood] = 0 run(3) P.toServer("set", { kill = true }) check(me.mult[wood] == 2 and P.xpOn == true and said("Fought off Death: double XP"), "killing it doubles my XP: " .. me.mult[wood])
+    me.mult[wood] = 0 run(3) P.toServer("set", { kill = true }) check(me.mult[wood] == 2 and P.xpOn == true and said("Fought off Death: 2x XP"), "killing it doubles my XP: " .. me.mult[wood]) check(seen == 225, "and gives 75% of its level to the item in hand, not doubled: " .. seen / 1.5)
     run(200) HOURS = HOURS + 118 run(60) check(me.mult[wood] == 2, "still after 118 hours") HOURS = HOURS + 3 run(60) check(me.mult[wood] == 0 and P.xpOn == false, "over after 5 days: " .. me.mult[wood])
     fresh()
     FMG_RNGesus = nil

@@ -1320,6 +1320,7 @@ local function tickOut(a, r, now, seen)
             elseif r.form == "tile" and statueSquare(a, r) then
                 placeStatue(a, r, statueSquare(a, r), target, a.trap)
             end
+            S.trapXp(target, { a })
         end
     end
     local other, apart = timed("pair check", faceToFace, a, r, now)
@@ -1331,6 +1332,7 @@ local function tickOut(a, r, now, seen)
         T.log("Angels " .. a.id .. " (" .. a.look .. " at " .. a.px .. "," .. a.py .. ") and " .. other.id .. " (" .. other.look .. " at "
             .. other.px .. "," .. other.py .. ") face each other (" .. a.sf .. " and " .. other.sf .. ") " .. apart .. " tile(s) apart and hold each other"
             .. (holdHours("AngelTrapDays") and (" for " .. T.cfg("AngelTrapDays") .. " in-game day(s)") or " (never break free)"))
+        S.trapXp(target, { a, other })
     end
     r.trapped = trapped
     -- debug: each mirror nearby once per 10 s, with the reason it does or doesn't trap

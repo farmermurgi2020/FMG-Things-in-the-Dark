@@ -42,6 +42,14 @@
     "Sandbox_FMGThingsInTheDark.FearTiles_tooltip": "A player with an awake Angel within this range is in full panic and their stress builds up. Farther away they calm down as usual. 0 = off.",
     "Sandbox_FMGThingsInTheDark.FearStress": "Stress near an Angel (percent per minute)",
     "Sandbox_FMGThingsInTheDark.FearStress_tooltip": "How much stress a player gains per real minute within the fear range. 50 = from calm to the maximum in 2 minutes. 0 = panic only.",
+    "Sandbox_FMGThingsInTheDark.AngelTrapXp": "Item XP for trapping an Angel (%)",
+    "Sandbox_FMGThingsInTheDark.AngelTrapXp_tooltip": "Needs FMG-RNGesus. When an Angel gets trapped (by a mirror or another Angel), every item the hunted player has in hand or wears gains this share of the XP its current level needs. Paid once per Angel per in-game day. 0 = off.",
+    "Sandbox_FMGThingsInTheDark.MimicKillXp": "Item XP for killing your Mimic (%)",
+    "Sandbox_FMGThingsInTheDark.MimicKillXp_tooltip": "Needs FMG-RNGesus. Every item you have in hand or wear gains this share of the XP its current level needs. 0 = off.",
+    "Sandbox_FMGThingsInTheDark.MimicSkillXp": "Fought off Death: skill XP multiplier",
+    "Sandbox_FMGThingsInTheDark.MimicSkillXp_tooltip": "How many times more skill XP you gain for 5 in-game days after killing your Mimic (1 to 16). 1 = no bonus.",
+    "Sandbox_FMGThingsInTheDark.MimicItemXp": "Fought off Death: FMG-RNGesus XP multiplier",
+    "Sandbox_FMGThingsInTheDark.MimicItemXp_tooltip": "How many times more XP your FMG-RNGesus items gain for 5 in-game days after killing your Mimic (1 to 16). 1 = no bonus.",
     "Sandbox_FMGThingsInTheDark.DebugLog": "Debug logging",
     "Sandbox_FMGThingsInTheDark.DebugLog_tooltip": "Writes detailed lines (cues, form changes) to the console and server log, for testing. Leave off for normal play."
 }

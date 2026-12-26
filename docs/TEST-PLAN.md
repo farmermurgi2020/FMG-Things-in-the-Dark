@@ -435,3 +435,19 @@ As batch 15: hosted game, disposable world, admin, right-click > "Mimic test". *
 | MP8 | While walking: eat a burger, drink a bottle, reload a gun forwards and backwards, bandage an arm | It walks and does the same with its hands, the item in hand |
 | MP9 | "Leap at me and choke me" and win the struggle (the choke itself still looks the same) | It slides back off you in under a second, no jump |
 | MP13 | Look at the skill tab, kill your Mimic, look again. Then do something that gives XP, and use an FMG-RNGesus weapon | You say "Fought off Death: double XP for 5 days"; the skill tab shows the multiplier arrows, the number over your head is doubled, FMG-RNGesus gains double |
+
+- Progress (owner, 2026-12-26, hosted, v0.5.15 on 42.23.0): MP13, MP14, MP18, MP9 pass; MP17, MP8 fail
+- Result: batch closed. MP17 no longer slides, but the walk started over after every shot; MP8 the same, and eating or reloading began again whenever the player stopped or started walking. Cause: the game starts every animation at its first frame. Fixed in v0.5.16, retests in batch 17. MP9 passes for the smooth push back; choke and kick-off animations wait for the 3D model. New: settings for the XP multipliers, item XP for killing a Mimic or trapping an Angel (RM-30).
+
+## Batch 17: Smooth steps and XP settings (v0.5.16, RM-24, RM-30)
+
+Hosted game, disposable world, admin, FMG-RNGesus on, **god mode, invisible and ghost mode off** for IX2 and IX3. **Quit to desktop and start the game again first** (new animations). Settings: Sandbox > FMG Things in the Dark.
+
+| ID | Steps | Expected |
+|---|---|---|
+| MP17 | "Mimic test", copy near you, gun in hand: walk and shoot several times in a row, also sideways and backwards. Same with a melee weapon | One continuous walk; the steps go on under each shot or swing |
+| MP8 | Eat, drink and reload; meanwhile stop and start walking a few times | The hands go on where they were, the walk starts and stops under them |
+| IX1 | Hold an FMG-RNGesus weapon and wear a levelling item, note their XP, kill your Mimic | "Mimic killed: +75% XP on N items"; each gains 75% of what its level needs |
+| IX2 | Same items: trap an Angel with a mirror while it hunts you | "Angel trapped: +20% XP on N items" |
+| IX3 | Take the mirror away, trap the same Angel again the same day | Nothing more; it pays again after 1 in-game day |
+| IX4 | Set the skill multiplier to 16 and the FMG-RNGesus one to 3, kill a Mimic, gain skill XP and weapon XP | Skill tab shows 16x, the weapon gains 3 times as much |

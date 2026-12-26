@@ -88,7 +88,7 @@ Days count only while the victim is online.
 | Killed as the copy | Bursts into smoke and leaves a **Mimic's dead body** that rots away like any other. It holds an exact copy of the victim's primary weapon, FMG-RNGesus gems included (owner, 2026-12-26) |
 | Pushed off and it got away | Gone |
 | Killed while fleeing | Dead body in true form. **Claude**: no weapon, that is the reward for beating the copy |
-| Any of the three above | Stage 2 ends, panic and stress fade, and **"Fought off Death"**: all XP gains doubled for 5 in-game days, on top of other multipliers |
+| Any of the three above | Stage 2 ends, panic and stress fade, and **"Fought off Death"**: all XP gains doubled for 5 in-game days, on top of other multipliers (settings: skills and FMG-RNGesus items separately, 1 to 16). Killing it also gives every item in hand or worn 75% of its level's XP (setting) |
 | Both die from a matched headshot | Counts as killed by the Mimic |
 | It kills the victim, in any way | The next character gets **"Fear of My Reflection"** for 5 days: full panic in a mirror's view |
 
@@ -114,6 +114,8 @@ A matched headshot that kills both gives the next character Fear of My Reflectio
 - No loose physics: the carrier must be tagged `noragdoll`, and that mod's notes say the game never ragdolls in
   multiplayer. Falls and death are clips.
 - Learn from that mod, copy none of its files.
+
+- **Profiles** (owner, 2026-12-26): front, side and back pictures first, approved on the Workbench, then the 3D model over them. `tools/mimic_profiles.py` draws them.
 
 ### The copy
 - A zombie dressed as the victim: skin, hair, beard, clothing, blood and dirt, held items. Each player's game has to apply

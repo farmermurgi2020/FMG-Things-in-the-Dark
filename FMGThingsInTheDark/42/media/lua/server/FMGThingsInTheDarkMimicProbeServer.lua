@@ -97,7 +97,10 @@ local function startDying()
     local victim = T.findPlayer(M.victim)
     M.dying = T.now()
     M.form, M.mode, M.pin = "true", "stand", nil
-    if victim then foughtOff(victim) end
+    if victim then
+        T.Server.itemXp(victim, T.cfg("MimicKillXp"), "Mimic killed")
+        foughtOff(victim)
+    end
     M.loot = P.exactCopy(victim and victim:getPrimaryHandItem())
     if M.loot then
         note(string.format("its body gets a copy of your %s (extra data: yours %d, the copy %d)", M.loot:getName(),
@@ -220,7 +223,7 @@ local function ends() local d = saved() d.doubleEnds = d.doubleEnds or {} return
 foughtOff = function(player)
     local key = T.playerKey(player)
     if doubles()[key] == nil or ends()[key] ~= nil then ends()[key] = getGameTime():getWorldAgeHours() + P.BUFF_HOURS end
-    setDouble(player, true, "Fought off Death: double XP for 5 days.")
+    setDouble(player, true, "Fought off Death: " .. T.cfg("MimicSkillXp") .. "x XP for 5 days.")
 end
 
 keepDouble = function(player)
@@ -231,10 +234,13 @@ keepDouble = function(player)
     if P.told[key] == nil then P.told[key] = true P.toClient(player, "xp", { on = true }) end
     skills(function(perk, id)
         local now, s = player:getXp():getMultiplier(perk), mine[id]
-        if s and math.abs(now - s.ours) < 0.01 then return end
+        if s and math.abs(now - s.ours) < 0.01 then
+            if (s.by or 2) == T.cfg("MimicSkillXp") then return end
+            now = s.base         -- the setting was changed meanwhile
+        end
         -- first time, or a book was read or used up since
         local low, high = range(player, perk, now)
-        s = { base = now, ours = 2 * math.max(1, now) }
+        s = { base = now, ours = T.cfg("MimicSkillXp") * math.max(1, now), by = T.cfg("MimicSkillXp") }
         mine[id] = s
         addXpMultiplier(player, perk, s.ours, low, high)
     end)
@@ -269,13 +275,13 @@ local function hookRNGesus()
     local addXP, xpMult, twice = R.Core.addXP, R.Registry.xpMult, false
     R.Registry.xpMult = function(item, activity)
         local m = xpMult(item, activity)
-        return twice and m and m * 2 or m
+        return twice and m and m * T.cfg("MimicItemXp") or m
     end
     R.Core.addXP = function(item, track, amount, player)
         local before = twice
-        twice = player ~= nil and track ~= "debug" and doubles()[T.playerKey(player)] ~= nil
+        twice = player ~= nil and track ~= "debug" and not T.Server.rewarding and doubles()[T.playerKey(player)] ~= nil
         local ok, result = pcall(addXP, item, track, amount, player)
-        if twice then P.log("double XP: FMG-RNGesus " .. tostring(track)) end
+        if twice then P.log(T.cfg("MimicItemXp") .. "x XP: FMG-RNGesus " .. tostring(track)) end
         twice = before
         if not ok then error(result) end
         return result

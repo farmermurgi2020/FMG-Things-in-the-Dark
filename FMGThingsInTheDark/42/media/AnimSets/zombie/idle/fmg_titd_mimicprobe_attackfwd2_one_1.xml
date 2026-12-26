@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animNode>
+	<m_Name>FMGTitDMimicProbeattackfwd2one1</m_Name>
+	<m_AnimName>FMGTitDMimicProbe_one_fwd_1</m_AnimName>
+	<m_ConditionPriority>300</m_ConditionPriority>
+	<m_Looped>false</m_Looped>
+	<m_BlendTime>0.05</m_BlendTime>
+	<m_BlendOutTime>0.20</m_BlendOutTime>
+	<m_deferredBoneAxis>Y</m_deferredBoneAxis>
+	<m_SpeedScale>1.00</m_SpeedScale>
+	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
+	<m_useDeferredMovement>false</m_useDeferredMovement>
+	<m_Conditions><m_Name>fmgTitDMimicProbe</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>
+	<m_Conditions><m_Name>fmgTitDMimicAnim</m_Name><m_Type>STRING</m_Type><m_Value>attackfwd2_one_1</m_Value></m_Conditions>
+</animNode>

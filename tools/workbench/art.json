@@ -2,6 +2,32 @@
   "intro": "RM-8 art. Each row shows the four facings (S, E, N, W) next to the vanilla Angelic Gravestone they are made from. 'Game size' is how big it is on screen at default zoom; the larger copies are blown up with hard pixels so you can see detail. Mark keep or redo; a redo note says what to change. Pictures come from content/sprites (local only, rebuilt by tools/angel_sprites.py in Blender).",
   "groups": [
     {
+      "title": "The Mimic's true form: profiles for the 3D model (RM-27)",
+      "items": [
+        {
+          "id": "art:mimic-profiles-1",
+          "name": "Front, side and back",
+          "status": "round 1",
+          "when": "Never in the game: the 3D model is built over these.",
+          "how": "Drawn after your Mimic picture: same reds, same proportions (hands down past the knees, thin waist), the face on the front view is your picture's own, turned upright. Standing straight with the arms slightly away. The side and back are new, your picture doesn't show them: bent upper back with the backbone showing, shoulder blades, a cracked skull. Click a picture to see it full size.",
+          "pictures": [
+            {
+              "label": "Front",
+              "file": "mimic_profile_front.png"
+            },
+            {
+              "label": "Side",
+              "file": "mimic_profile_side.png"
+            },
+            {
+              "label": "Back",
+              "file": "mimic_profile_back.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "Menacing face first (close-up, S and E only; goes onto the menacing poses after approval)",
       "items": [
         {

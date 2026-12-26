@@ -105,6 +105,26 @@ option FMGThingsInTheDark.FearStress = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.FearStress,
 }
 
+option FMGThingsInTheDark.AngelTrapXp = {
+    type = integer, min = 0, max = 1000, default = 20,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.AngelTrapXp,
+}
+
+option FMGThingsInTheDark.MimicKillXp = {
+    type = integer, min = 0, max = 1000, default = 75,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicKillXp,
+}
+
+option FMGThingsInTheDark.MimicSkillXp = {
+    type = integer, min = 1, max = 16, default = 2,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicSkillXp,
+}
+
+option FMGThingsInTheDark.MimicItemXp = {
+    type = integer, min = 1, max = 16, default = 2,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicItemXp,
+}
+
 option FMGThingsInTheDark.DebugLog = {
     type = boolean, default = false,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.DebugLog,

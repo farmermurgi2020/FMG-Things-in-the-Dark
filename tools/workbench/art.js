@@ -25,6 +25,10 @@ async function handle(req, res) {
     const list = readJson(path.join(WB, "art.json"), { groups: [] });
     for (const g of list.groups) for (const it of g.items) {
       it.files = {};
+      // plain pictures side by side, not a tile's four facings: [{ label, file }]
+      if (it.pictures) it.files.pictures = it.pictures.map(p => {
+        try { return { label: p.label, rel: p.file, t: Math.round(fs.statSync(path.join(ART_DIR, p.file)).mtimeMs) }; } catch { return { label: p.label }; }
+      });
       for (const key of ["images", "compare"]) {
         if (!it[key]) continue;
         it.files[key] = {};

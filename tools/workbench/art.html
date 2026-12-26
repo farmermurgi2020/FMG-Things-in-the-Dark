@@ -25,6 +25,7 @@ textarea{width:100%;min-height:44px;resize:vertical;font:inherit;font-size:12px;
 .facing .lbl{font-size:12px;color:var(--mute);margin:0 0 4px;display:flex;justify-content:space-between;gap:8px}
 .pair{display:flex;gap:6px;align-items:flex-end}
 .pair figure{margin:0;text-align:center}.pair figcaption{font-size:11px;color:var(--mute)}
+.pics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.pics figure{margin:0;text-align:center;font-size:12px;color:var(--mute)}.pics img{width:100%;display:block;border-radius:6px}
 img.px{image-rendering:pixelated;display:block}
 .none{color:var(--mute);font-size:13px;font-style:italic;padding:8px 0}
 #saved{color:var(--keep);font-size:12px}
@@ -78,7 +79,7 @@ function render(){
         '<small>Shown: '+esc(it.when)+'</small><small>'+esc(it.how)+'</small></div><div><div class="btns">'+
         ["keep","redo"].map(v=>'<button class="'+v+(a.verdict===v?" on":"")+'" data-v="'+v+'">'+v+'</button>').join("")+
         '</div><textarea placeholder="What to change (all notes for this item in one go)">'+esc(a.note)+'</textarea></div></div>'+
-        (it.images?'<div class="facings">'+[...(it.facings||"SENW")].map(F=>facingCell(it,F)).join("")+'</div>':'<div class="none">Nothing to look at yet.</div>');
+        (it.files.pictures?'<div class="pics">'+it.files.pictures.map(p=>'<figure>'+(p.rel?'<a href="'+src(p)+'" target="_blank" title="Open full size"><img loading="lazy" src="'+src(p)+'"></a>':'<div class="none">missing</div>')+'<figcaption>'+esc(p.label)+'</figcaption></figure>').join("")+'</div>':it.images?'<div class="facings">'+[...(it.facings||"SENW")].map(F=>facingCell(it,F)).join("")+'</div>':'<div class="none">Nothing to look at yet.</div>');
       const ta=el.querySelector("textarea");let tm;
       el.querySelectorAll(".btns button").forEach(b=>b.onclick=()=>{
         const v=(data.approvals[it.id]||{}).verdict===b.dataset.v?"":b.dataset.v;
