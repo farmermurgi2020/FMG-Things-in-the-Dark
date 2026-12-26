@@ -775,6 +775,7 @@ do
     me.str.PerformingAction = nil run(3) check(zed.vars.fmgTitDMimicAnim == "idle_handgun" and zed.hand == gun, "done: stands with the gun again")
 
     local keys, mouse = false, {}
+    ISWorldObjectContextMenu = {}
     Keyboard = { KEY_SPACE = 57 } isKeyDown = function() return keys end isMouseButtonDown = function(b) return mouse[b] == true end
     local blocks = 0 getRenderer = function() return { renderRect = function() blocks = blocks + 1 end } end
     local drawn = "" UIFont = { Large = 1 }
@@ -783,6 +784,7 @@ do
     local function pinMe(tapEvery)
         fresh() run(5) P.toServer("set", { mode = "pin" })
         for i = 1, 200 do run(1) if me.vars.fmgTitDPinAnim == "pin_down" and zed.vars.fmgTitDMimicAnim == "true_choke" then break end end
+        check(ISWorldObjectContextMenu.disableWorldMenu == true, "no right-click menu while pinned")
         check(me.blocked and me.vars.fmgTitDPinned and T.dist(me.x, me.y, zed.x, zed.y) < 0.35, "pinned: I lie down, can't move, it is on me")
         logs = {}
         for i = 1, 1100 do
@@ -793,7 +795,7 @@ do
             run(1)
             if not me.blocked then break end
         end
-        check(not me.blocked and me.vars.fmgTitDPinned == nil and me.vars.fmgTitDPinAnim == nil, "and I can move again")
+        check(not ISWorldObjectContextMenu.disableWorldMenu and not me.blocked and me.vars.fmgTitDPinned == nil and me.vars.fmgTitDPinAnim == nil, "and I can move again")
     end
     pinMe(8) check(said("struggle WON"), "6 right keys a second win") check(T.dist(me.x, me.y, zed.x, zed.y) > 1, "it is pushed off: " .. T.dist(me.x, me.y, zed.x, zed.y))
     run(20) check(zed.vars.fmgTitDMimicAnim == "true_idle" and not me.blocked, "and doesn't leap again by itself")

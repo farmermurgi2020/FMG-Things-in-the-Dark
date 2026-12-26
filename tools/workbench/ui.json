@@ -1,0 +1,7 @@
+{
+  "intro": "The Mimic's choke, round 2: your pick C (ring of blocks) with a broken, spooky button. Click a screen to play it with Space, left click and right click at the game's speed. Each key has its own shape and colour, right click the reddest. The cracks glow stronger the closer you are to dying. Mark keep, or redo with a note.",
+  "items": [
+    { "id": "ui-struggle-C2-stone", "look": "stone", "title": "C1. Broken gravestone", "what": "A cracked, chipped stone slab, crooked, with a red glow behind the cracks. A piece has broken off at a different corner for each key." },
+    { "id": "ui-struggle-C2-mirror", "look": "mirror", "title": "C2. Shattered mirror", "what": "Broken mirror glass in shards, because the Mimic comes through mirrors. Where a shard is missing, something looks out at you." }
+  ]
+}

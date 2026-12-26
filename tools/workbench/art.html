@@ -28,6 +28,7 @@ textarea{width:100%;min-height:44px;resize:vertical;font:inherit;font-size:12px;
 img.px{image-rendering:pixelated;display:block}
 .none{color:var(--mute);font-size:13px;font-style:italic;padding:8px 0}
 #saved{color:var(--keep);font-size:12px}
+summary{cursor:pointer;color:var(--mute);margin:0 0 12px}.empty{padding:18px 0}
 @media (max-width:900px){.head{grid-template-columns:1fr}}
 </style></head><body><main id="main">Loading…</main>
 <script>
@@ -35,8 +36,9 @@ img.px{image-rendering:pixelated;display:block}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const STAGES={grass:"#3d4a2c",grey:"#5a5a5a",dark:"#111",light:"#d8d8d2"};
-let data=null,zoom=2,stage="grass";
+let data=null,done=null,zoom=2,stage="grass";
 try{zoom=+localStorage.getItem("wb-art-zoom")||2;stage=localStorage.getItem("wb-art-stage")||"grass"}catch(e){}
+let oldOpen=false;
 async function save(key,verdict,note){
   await fetch("/api/approvals",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,verdict,note})});
   const el=$("#saved");if(el){el.textContent="saved";setTimeout(()=>el.textContent="",1200);}
@@ -48,7 +50,7 @@ function facingCell(it,F){
   let h='<div class="facing"><div class="lbl"><b>'+F+'</b>';
   if(ours&&!it.big)h+='<span>game size <img class="px" style="display:inline;vertical-align:bottom;width:64px" src="'+src(ours)+'"></span>';
   h+='</div><div class="pair">';
-  if(ours)h+='<figure><img class="px" style="width:'+(w*z)+'px" src="'+src(ours)+'"><figcaption>ours</figcaption></figure>';
+  if(ours)h+='<figure><img loading="lazy" class="px" style="width:'+(w*z)+'px" src="'+src(ours)+'"><figcaption>ours</figcaption></figure>';
   else if(it.images)h+='<div class="none">missing</div>';
   if(van)h+='<figure><img class="px" style="width:'+(128*z)+'px" src="'+src(van)+'"><figcaption>'+esc(it.compare_label||"vanilla")+'</figcaption></figure>';
   return h+'</div></div>';
@@ -61,9 +63,15 @@ function render(){
     ' &nbsp; Background '+Object.keys(STAGES).map(s=>'<button data-s="'+s+'" class="'+(s===stage?"on":"")+'">'+s+'</button>').join("")+'</div>';
   main.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{zoom=+b.dataset.z;try{localStorage.setItem("wb-art-zoom",zoom)}catch(e){}render()});
   main.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{stage=b.dataset.s;try{localStorage.setItem("wb-art-stage",stage)}catch(e){}render()});
-  for(const g of data.groups){
+  // approved (when the page was opened) or put off: out of the way, in a closed list at the bottom
+  const isDone=it=>!!it.later||done.has(it.id);
+  const all=data.groups.flatMap(g=>g.items),nDone=all.filter(isDone).length;
+  if(nDone===all.length)main.insertAdjacentHTML("beforeend",'<p class="empty">Nothing waiting for your approval here.</p>');
+  const old=document.createElement("details");old.innerHTML="<summary>Approved or for later ("+nDone+")</summary>";old.open=oldOpen;old.ontoggle=()=>{oldOpen=old.open};
+  for(const [box,want] of [[main,false],[old,true]])for(const g of data.groups){
+    const items=g.items.filter(it=>isDone(it)===want);if(!items.length)continue;
     const sec=document.createElement("section");sec.innerHTML="<h2>"+esc(g.title)+"</h2>";
-    for(const it of g.items){
+    for(const it of items){
       const a=data.approvals[it.id]||{verdict:"",note:""};
       const el=document.createElement("div");el.className="item "+a.verdict;
       el.innerHTML='<div class="head"><div class="desc"><span class="name">'+esc(it.name)+'</span><span class="status">'+esc(it.status)+'</span>'+
@@ -79,8 +87,9 @@ function render(){
       ta.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{const v=(data.approvals[it.id]||{}).verdict||"";data.approvals[it.id]={verdict:v,note:ta.value};save(it.id,v,ta.value)},500)};
       sec.appendChild(el);
     }
-    main.appendChild(sec);
+    box.appendChild(sec);
   }
+  if(nDone)main.appendChild(old);
 }
-fetch("/api/art").then(r=>r.json()).then(d=>{data=d;render();}).catch(e=>{$("#main").textContent="Couldn't load the art list: "+e.message;});
+fetch("/api/art").then(r=>r.json()).then(d=>{data=d;done=new Set(Object.keys(d.approvals).filter(k=>d.approvals[k].verdict==="keep"));render();}).catch(e=>{$("#main").textContent="Couldn't load the art list: "+e.message;});
 </script></body></html>

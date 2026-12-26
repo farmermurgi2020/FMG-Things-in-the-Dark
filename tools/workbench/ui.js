@@ -1,4 +1,4 @@
-// FMG Things in the Dark Workbench, UI page: playable drafts of screen elements (ui.html), keep / redo + note.
+// FMG Things in the Dark Workbench, UI page: playable drafts of screen elements (ui.html, list in ui.json), keep / redo + note.
 // Verdicts are saved by sounds.js (/api/approvals, docs/approvals.json) under keys starting with "ui-".
 const fs = require("fs");
 const path = require("path");
@@ -11,8 +11,8 @@ async function handle(req, res) {
     return res.end(fs.readFileSync(path.join(__dirname, "ui.html")));
   }
   if (url === "/api/ui") {
-    let a = {};
-    try { a = JSON.parse(fs.readFileSync(APPROVALS, "utf8")); } catch { /* none yet */ }
+    let a = { ...JSON.parse(fs.readFileSync(path.join(__dirname, "ui.json"), "utf8")), approvals: {} };
+    try { a.approvals = JSON.parse(fs.readFileSync(APPROVALS, "utf8")); } catch { /* none yet */ }
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     return res.end(JSON.stringify(a));
   }

@@ -15,13 +15,14 @@ button.on.keep{background:var(--keep);border-color:var(--keep);color:#fff}button
 .row.keep .id{color:var(--keep)}.row.redo .id{color:var(--redo)}
 textarea{width:100%;min-height:30px;resize:vertical;font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
 .loop{display:flex;gap:10px;align-items:center;margin:0 0 8px;color:var(--mute);font-size:13px}#saved{color:var(--keep);font-size:12px}
+summary{cursor:pointer;color:var(--mute);margin:0 0 12px}.empty{padding:18px 0}
 @media (max-width:800px){.row{grid-template-columns:1fr}}
 </style></head><body><main id="main">Loading…</main>
 <script>
 "use strict";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let data=null;
+let data=null,done=null,oldOpen=false;
 async function save(key,verdict,note){
   await fetch("/api/approvals",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,verdict,note})});
   const el=$("#saved");if(el){el.textContent="saved";setTimeout(()=>el.textContent="",1200);}
@@ -38,10 +39,16 @@ function grabLoop(group){
 }
 function render(){
   const main=$("#main");main.innerHTML='<p class="intro">'+esc(data.intro||"")+' <span id="saved"></span></p>';
-  data.groups.forEach((g,gi)=>{
+  const all=data.groups.flatMap(g=>g.sounds),nDone=all.filter(s=>done.has(s.id)).length;
+  if(nDone===all.length)main.insertAdjacentHTML("beforeend",'<p class="empty">Nothing waiting for your approval here.</p>');
+  const old=document.createElement("details");old.innerHTML="<summary>Approved ("+nDone+")</summary>";old.open=oldOpen;old.ontoggle=()=>{oldOpen=old.open};
+  let loopShown=false;
+  for(const [box,want] of [[main,false],[old,true]])data.groups.forEach((g,gi)=>{
+    const sounds=g.sounds.filter(s=>done.has(s.id)===want);if(!sounds.length)return;
+    const loop=gi===1&&!loopShown;if(loop)loopShown=true;
     const sec=document.createElement("section");sec.innerHTML="<h2>"+esc(g.title)+"</h2>";
-    if(gi===1)sec.insertAdjacentHTML("beforeend",'<div class="loop"><button id="loopBtn">Play the grab loop (5 s + 3 s fade)</button><span>random clips back to back, as in game</span></div>');
-    for(const s of g.sounds){
+    if(loop)sec.insertAdjacentHTML("beforeend",'<div class="loop"><button id="loopBtn">Play the grab loop (5 s + 3 s fade)</button><span>random clips back to back, as in game</span></div>');
+    for(const s of sounds){
       const a=data.approvals[s.id]||{verdict:"",note:""};
       const row=document.createElement("div");row.className="row "+a.verdict;
       row.innerHTML='<div class="id">'+esc(s.id)+'<small>'+esc(s.file)+(s.missing?" (missing!)":" · "+Math.round(s.bytes/1024)+" KB")+'</small></div>'+
@@ -56,9 +63,10 @@ function render(){
       ta.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{const v=(data.approvals[s.id]||{}).verdict||"";data.approvals[s.id]={verdict:v,note:ta.value};save(s.id,v,ta.value)},500)};
       sec.appendChild(row);
     }
-    main.appendChild(sec);
-    if(gi===1)$("#loopBtn").onclick=()=>grabLoop(g);
+    box.appendChild(sec);
+    if(loop)sec.querySelector("#loopBtn").onclick=()=>grabLoop(g);
   });
+  if(nDone)main.appendChild(old);
 }
-fetch("/api/sounds").then(r=>r.json()).then(d=>{data=d;render();}).catch(e=>{$("#main").textContent="Couldn't load the sounds: "+e.message;});
+fetch("/api/sounds").then(r=>r.json()).then(d=>{data=d;done=new Set(Object.keys(d.approvals).filter(k=>d.approvals[k].verdict==="keep"));render();}).catch(e=>{$("#main").textContent="Couldn't load the sounds: "+e.message;});
 </script></body></html>

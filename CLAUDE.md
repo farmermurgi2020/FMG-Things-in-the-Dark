@@ -9,7 +9,7 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - **Workbench** (`tools/workbench.cmd`, http://127.0.0.1:4322; owner, 2026-12-19, laid out like the FMG-RNGesus one). Tabs:
   **Approvals** with three pages: **UI** (playable drafts of screen elements, `ui.js` / `ui.html`), **Art** (RM-8 sprites and 3D renders beside the vanilla gravestone, per facing, from
   `content/sprites`; list in `workbench/art.json`) and **Sounds** (every shipped clip with when it plays); keep / redo + note,
-  to `docs/approvals.json`; **Tests Pending** (open
+  to `docs/approvals.json`; kept items leave the page for a closed "Approved" list at the bottom (owner, 2026-12-26), each page's button counts what still waits, `"later": true` in art.json puts an item off, a new round of a draft gets a new id; **Tests Pending** (open
   `| ID |` tables of `docs/TEST-PLAN.md`, marks to `docs/test-results.json`); **Test History** (`docs/test-history.json`).
   The two marks files are git-ignored. When the owner says the tests are updated: copy the marks into the plan's Result
   lines, add one batch to the history (time of the last mark, section, version, counts, short summary), clear what was
@@ -103,4 +103,4 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-26: The Mimic goes over fences like a player, low ones too. Why: owner, test MP17; replaces keeping the zombie's lunge over low fences.
 - 2026-12-26: Copied actions show the same item in its hand (burger, saw, gun being reloaded). Why: owner, test MP8; replaces "empty hands". Weapon mods with their own reload animations get the closest vanilla one.
 - 2026-12-26: Double XP uses the game's own XP multiplier (the skill books' one), so the skill tab and the number over the head show it; FMG-RNGesus items count double as well. Why: owner, test MP13.
-- 2026-12-26: Choke struggle: a 3D button and a bar of fixed length made of blocks that fill up. Look to be picked from the drafts (Workbench, Approvals > UI). Why: owner, test MP9.
+- 2026-12-26: Choke struggle: a 3D button and a bar of fixed length made of blocks that fill up. Picked: a ring of 24 blocks round the button (draft C); the button broken and spooky, each key with its own look (round 2 drafts in the Workbench, Approvals > UI). A right click never opens the game's menu meanwhile. Why: owner, test MP9.

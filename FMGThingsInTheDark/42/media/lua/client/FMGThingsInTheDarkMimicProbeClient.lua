@@ -61,6 +61,7 @@ function P.endPin()
         if me then
             me:setBlockMovement(false)
             me:setBannedAttacking(false)
+            ISWorldObjectContextMenu.disableWorldMenu = pin.menuWas
         end
         P.log("pin over, you can move again")
     end
@@ -318,7 +319,9 @@ local function trueForm(now, ms)
     if S.mode == "pin" and sameFloor and len <= 2.2 and me:getVehicle() == nil
         and T.clearLine(getCell(), math.floor(x), math.floor(y), math.floor(zed:getZ()), math.floor(me:getX()), math.floor(me:getY())) then
         -- it takes you from the front: you end up facing where it came from
-        pin = { step = "leap", t = now, x = x, y = y, px = me:getX(), py = me:getY(), fx = -ux, fy = -uy }
+        pin = { step = "leap", t = now, x = x, y = y, px = me:getX(), py = me:getY(), fx = -ux, fy = -uy,
+            menuWas = ISWorldObjectContextMenu.disableWorldMenu }
+        ISWorldObjectContextMenu.disableWorldMenu = true      -- a right click is a key now, not the menu
         me:setBlockMovement(true)
         me:setBannedAttacking(true)
         me:setTargetAndCurrentDirection(-ux, -uy)
