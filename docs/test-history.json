@@ -197,6 +197,15 @@
       "fail": 0,
       "open": 0,
       "summary": "Pairs held on never stay held when the setting goes to 1 and come free a full in-game day later (AP15). With a freshly started game our code only paused in the first 40 s after joining (longest 459 ms)."
+    },
+    {
+      "at": "2026-12-25 23:45 EST",
+      "section": "Batch 12: Fear",
+      "version": "0.5.8",
+      "pass": 6,
+      "fail": 0,
+      "open": 0,
+      "summary": "An awake Angel within 5 tiles gives full panic at once and growing stress; both fade farther away; nothing from sleeping gravestones or other floors. Log agrees: about 2 min 10 s from calm to maximum stress. Two players: DS14 on the dedicated server."
     }
   ]
 }

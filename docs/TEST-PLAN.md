@@ -343,6 +343,7 @@ Replaces the parked tests WA3, WA5, WA10, WA14, WA22, WA23, WR6, ZM8, TP9 and TS
 | DS11 | P1 is hunted and logs off near the Angel, P2 stays 200+ tiles away; P1 logs back in | Statue still where it was, hunts again |
 | DS12 | Trap one Angel with a mirror and a pair with each other, restart the server | All still trapped, same places and poses |
 | DS13 | Both run about with several Angels out for 5 minutes | No hitches; I read the server log for the numbers |
+| DS14 | An awake Angel within 5 tiles of P2, P1 more than 5 tiles from every Angel | Only P2 gets full panic and rising stress |
 
 ## Batch 12: Fear (v0.5.8, RM-23)
 
@@ -356,3 +357,7 @@ Hosted game or single player, debug logging on, god mode, invisible and ghost mo
 | FE4 | Get more than 5 tiles away and stay away | Panic fades over about a minute; stress stops rising and fades slowly |
 | FE5 | Look away and let a hunting Angel come up behind you | Panic jumps to the top as it comes within 5 tiles |
 | FE6 | Stand one floor above or below an Angel | No panic from it |
+
+- Progress (owner, 2026-12-25, hosted, v0.5.8 on 42.23.0): FE1, FE2, FE3, FE4, FE5, FE6 pass
+
+- Result: batch closed. Log: panic 100 the moment an Angel came within 5 tiles, 99-100 all the time near one. Longest stay near one 59 s: stress 0.13 to 0.59, so about 2 min 10 s from calm to the maximum. The highest stress logged was 0.59; the maximum itself is not in the log. Stress fell 0.17 to 0.13 in 79 s away from them. No errors from the mod.
