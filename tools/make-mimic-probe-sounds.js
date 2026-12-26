@@ -21,10 +21,12 @@ const MOMENTS = {
     ["A", 567723, "Monster breathing", 0.5, 9.5, { loop: 0.8, pitch: 0.85, rough: 1.5 }],
     ["B", 819534, "Growl", 0, 5.4, { loop: 0.8, pitch: 0.9, rough: 1.5 }],
     ["C", 512513, "HorrorCaveAmbience", 4, 14, { loop: 1.2, pitch: 1, rough: 2 }]] },
-  Run: { when: "Runs at you or runs away, round and round", db: -14, far: 60, options: [
-    ["A", 509924, "Horror Chase (Loop)", 0, 5.99, { loop: 0.02, pitch: 0.85, rough: 2 }],
-    ["B", 497011, "Dark Loop #1", 0, 3.69, { loop: 0.02, pitch: 1, rough: 3 }],
-    ["C", 830859, "Abomination Monster Vocalizations", 6, 12, { loop: 0.6, pitch: 0.9, rough: 2 }]] },
+  Run: { until: "Idle", when: "Runs at you or runs away, round and round", db: -14, far: 60, options: [
+    // round 2 (A-C were music or not eerie): all on the growl of Idle B, so it is the same creature. Layers: [id, from, to, pitch, share]
+    ["D", 0, "Idle B's growl + beast panting", 0, 6, { loop: 0.5, rough: 2, pulse: 0.35, layers: [[819534, 0, 5.4, 1.05, 1], [416231, 0.4, 6.4, 0.85, 0.9]] }],
+    ["E", 0, "Idle B's growl + ghostly moaning", 0, 6, { loop: 0.6, rough: 2, pulse: 0.25, layers: [[819534, 0, 5.4, 1, 0.9], [858464, 0.5, 7.5, 0.7, 0.8]] }],
+    ["F", 0, "Idle B's growl + Sea Creature Roar", 0, 5, { loop: 0.8, rough: 2, pulse: 0.2, layers: [[819534, 0, 5.4, 1, 0.6], [837799, 2.6, 5.7, 0.9, 1]] }],
+    ["G", 0, "Idle B's growl + moaning + distorted laughter", 0, 7, { loop: 0.8, rough: 2.5, pulse: 0.2, layers: [[819534, 0, 5.4, 1, 0.8], [858464, 0.5, 7.5, 0.6, 0.45], [718345, 5, 11, 0.7, 0.7]] }]] },
   Laugh: { when: "Laughs, round and round while it laughs", db: -16, far: 60, options: [
     ["A", 337164, "monster-laugh", 0, 4.6, { loop: 0.3, pitch: 0.95, rough: 2 }],
     ["B", 585799, "Demonic Voice", 0, 6.5, { loop: 0.3, pitch: 1, rough: 2 }],
@@ -78,18 +80,39 @@ function loudness(a) {
   return 10 * Math.log10(loud.reduce((s, v) => s + v, 0) / loud.length + 1e-12);
 }
 
+// The end of a piece faded into its own beginning.
+function round(a, x) {
+  const n = a.length - x, out = a.slice(0, n);
+  for (let i = 0; i < x; i++) { const t = (i / x) * Math.PI / 2; out[i] = a[i] * Math.sin(t) + a[n + i] * Math.cos(t); }
+  return out;
+}
+
+const STEP = 1 / 3;                         // its run is two steps in 0.67 s
+// Several recordings at once, each made to go round first; every layer equally loud before its share.
+function mix(seconds, layers) {
+  const out = new Float32Array(Math.round(seconds * RATE));
+  for (const [id, from, to, pitch, share] of layers) {
+    const a = round(floats(run(["-i", path.join(SRC, id + ".mp3"), "-map", "0:a", "-ac", "1", "-af",
+      `aresample=${RATE},atrim=${from}:${to},asetpts=PTS-STARTPTS,asetrate=${Math.round(RATE * pitch)},aresample=${RATE},highpass=f=35,lowpass=f=5000`, "-f", "f32le", "-"])), Math.round(0.5 * RATE));
+    const g = share * 10 ** ((-20 - loudness(a)) / 20);
+    for (let i = 0; i < out.length; i++) out[i] += a[i % a.length] * g;
+  }
+  return out;
+}
+
 function cut(name, m, [letter, id, , from, to, o], target) {
   const f = [`atrim=${from}:${to}`, "asetpts=PTS-STARTPTS", `asetrate=${Math.round(RATE * o.pitch)}`, `aresample=${RATE}`, "highpass=f=35", "lowpass=f=6500"];
   if (o.back) f.push("areverse");
-  let a = floats(run(["-i", path.join(SRC, id + ".mp3"), "-map", "0:a", "-ac", "1", "-af", `aresample=${RATE},` + f.join(","), "-f", "f32le", "-"]));
+  // a mix: as long as a whole number of steps, once its overlap is gone
+  let a = o.layers ? mix(Math.round(to / STEP) * STEP + o.loop, o.layers) : floats(run(["-i", path.join(SRC, id + ".mp3"), "-map", "0:a", "-ac", "1", "-af", `aresample=${RATE},` + f.join(","), "-f", "f32le", "-"]));
   // rough: driven into a soft limit, which adds the reference's distortion; then the wanted loudness
   const drive = o.rough * 10 ** ((-14 - loudness(a)) / 20);
   a = a.map((v) => Math.tanh(v * drive));
   for (let pass = 0; pass < 3; pass++) { const g = 10 ** ((m.db - loudness(a)) / 20); a = a.map((v) => { const x = v * g; return Math.abs(x) < 0.8 ? x : Math.sign(x) * (0.8 + 0.18 * Math.tanh((Math.abs(x) - 0.8) / 0.18)); }); }
   if (o.loop) {
-    const x = Math.round(o.loop * RATE), n = a.length - x, out = a.slice(0, n);
-    for (let i = 0; i < x; i++) { const t = (i / x) * Math.PI / 2; out[i] = a[i] * Math.sin(t) + a[n + i] * Math.cos(t); }
-    a = out;
+    a = round(a, Math.round(o.loop * RATE));
+    const steps = Math.round(a.length / RATE / STEP);
+    if (o.pulse) for (let i = 0; i < a.length; i++) a[i] *= 1 - o.pulse * (0.5 - 0.5 * Math.cos(2 * Math.PI * steps * i / a.length));     // swells with its steps
   } else {
     if (m.bang) {                          // its first loud moment to where the move needs it
       const w = 882, e = [];
@@ -130,7 +153,7 @@ if (process.argv.includes("--drafts")) {
   for (const [n, m] of Object.entries(MOMENTS)) {
     for (const o of m.options) cut(n, m, o, path.join(DRAFTS, draft(n, o[0])));
     list.groups.push({ title: `The Mimic, ${n}: ${m.when} (keep one)`, pick: true, sounds: m.options.map((o) => ({
-      id: optionId(n, o[0]), file: draft(n, o[0]), when: `Option ${o[0]}`, loop: !!o[5].loop, source: `"${o[2]}", freesound.org/s/${o[1]}, CC0` })) });
+      id: optionId(n, o[0]), file: draft(n, o[0]), when: `Option ${o[0]}`, loop: !!o[5].loop, source: `"${o[2]}", ${(o[5].layers || [[o[1]]]).map((l) => "freesound.org/s/" + l[0]).join(", ")}, CC0` })) });
   }
   fs.writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
   process.exit(0);
@@ -138,13 +161,15 @@ if (process.argv.includes("--drafts")) {
 
 const marks = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "approvals.json"), "utf8"));
 const picks = Object.entries(MOMENTS).map(([n, m]) => [n, m, m.options.filter((o) => (marks[optionId(n, o[0])] || {}).verdict === "keep")]);
+// one still open may borrow another's sound meanwhile (until)
+for (const p of picks) if (!p[2].length && p[1].until) { p[3] = p[1].until; p[2] = picks.find((q) => q[0] === p[3])[2]; console.log(p[0] + ": nothing kept yet, plays " + p[3] + " for now"); }
 const wrong = picks.filter((p) => p[2].length !== 1);
 if (wrong.length) { console.error("Not one kept option for: " + wrong.map((p) => `${p[0]} (${p[2].length})`).join(", ")); process.exit(1); }
 remove();
 let script = "/* The Mimic's sounds, TEST CODE (RM-29), written by tools/make-mimic-probe-sounds.js, don't edit.\n   All from CC0 recordings on freesound.org. */\nmodule Base\n{\n";
-for (const [n, m, [o]] of picks) {
-  cut(n, m, o, path.join(MEDIA, "sound", file(n)));
-  script += `    /* freesound.org/s/${o[1]} */\n    sound FMGTitDMimicProbe_${n}\n    {\n        category = World,\n${o[5].loop ? "        loop = true,\n" : ""}\n        clip\n        {\n` +
-    `            file = media/sound/${file(n)},\n            distanceMax = ${m.far},\n        }\n    }\n\n`;
+for (const [n, m, [o], borrowed] of picks) {
+  if (!borrowed) cut(n, m, o, path.join(MEDIA, "sound", file(n)));
+  script += `    /* ${(o[5].layers || [[o[1]]]).map((l) => "freesound.org/s/" + l[0]).join(", ")} */\n    sound FMGTitDMimicProbe_${n}\n    {\n        category = World,\n${o[5].loop ? "        loop = true,\n" : ""}\n        clip\n        {\n` +
+    `            file = media/sound/${file(borrowed || n)},\n            distanceMax = ${m.far},\n        }\n    }\n\n`;
 }
 fs.writeFileSync(SCRIPT, script.trimEnd() + "\n}\n");

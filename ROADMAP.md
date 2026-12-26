@@ -30,7 +30,7 @@ Current version: 0.5.8
 - [ ] RM-27 Mimic true form: 3D model on a long skeleton and its animations (feature) – after RM-24; front, side and back profiles first (round 1 on the Workbench, 2026-12-26), then the model (approved at 2.35 m, 2026-12-26), then its skeleton with moving jaw and fingers (v0.5.17, tests TF1-TF5), then choke and kick-off animations; owner approves in Blender
 - [ ] RM-30 Item XP for beating an Entity (killing your Mimic 75%, trapping an Angel 20% of the level's XP) and settings for the XP multipliers (feature) – owner, 2026-12-26; code v0.5.16, batch 17 IX1-IX4
 - [ ] RM-28 Mimic choke: change at melee range, leap, hold by weapon, key tapping, kick-off (3 tiles, a copy again; the third time it flees), losing ending, the body it takes over (feature) – all moves approved 2026-12-26; test version v0.5.18, batch 18 CH1-CH11; the real one after RM-26 and RM-27
-- [ ] RM-29 Mimic endings: Fought off Death, Fear of My Reflection, dead body with the weapon copy, sounds (player part built in v0.5.19; free ones wait for the owner's pick on the Workbench), smoke, data sheet (feature) – after RM-26
+- [ ] RM-29 Mimic endings: Fought off Death, Fear of My Reflection, dead body with the weapon copy, sounds (11 of 12 picked and in test version v0.5.21, SN1-SN6; running sound round 2 on the Workbench), smoke, data sheet (feature) – after RM-26
 ## Ideas
 - [ ] RM-21 Entity 002: the Death Angel, from A Quiet Place (feature) – owner, 2026-12-25; silhouette on the thumbnail, not named on the Workshop page yet
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked

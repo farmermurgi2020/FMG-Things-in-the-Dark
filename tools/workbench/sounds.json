@@ -115,25 +115,32 @@
       "pick": true,
       "sounds": [
         {
-          "id": "mimic-Run-A",
-          "file": "mimic_run_a.ogg",
-          "when": "Option A",
+          "id": "mimic-Run-D",
+          "file": "mimic_run_d.ogg",
+          "when": "Option D",
           "loop": true,
-          "source": "\"Horror Chase (Loop)\", freesound.org/s/509924, CC0"
+          "source": "\"Idle B's growl + beast panting\", freesound.org/s/819534, freesound.org/s/416231, CC0"
         },
         {
-          "id": "mimic-Run-B",
-          "file": "mimic_run_b.ogg",
-          "when": "Option B",
+          "id": "mimic-Run-E",
+          "file": "mimic_run_e.ogg",
+          "when": "Option E",
           "loop": true,
-          "source": "\"Dark Loop #1\", freesound.org/s/497011, CC0"
+          "source": "\"Idle B's growl + ghostly moaning\", freesound.org/s/819534, freesound.org/s/858464, CC0"
         },
         {
-          "id": "mimic-Run-C",
-          "file": "mimic_run_c.ogg",
-          "when": "Option C",
+          "id": "mimic-Run-F",
+          "file": "mimic_run_f.ogg",
+          "when": "Option F",
           "loop": true,
-          "source": "\"Abomination Monster Vocalizations\", freesound.org/s/830859, CC0"
+          "source": "\"Idle B's growl + Sea Creature Roar\", freesound.org/s/819534, freesound.org/s/837799, CC0"
+        },
+        {
+          "id": "mimic-Run-G",
+          "file": "mimic_run_g.ogg",
+          "when": "Option G",
+          "loop": true,
+          "source": "\"Idle B's growl + moaning + distorted laughter\", freesound.org/s/819534, freesound.org/s/858464, freesound.org/s/718345, CC0"
         }
       ]
     },

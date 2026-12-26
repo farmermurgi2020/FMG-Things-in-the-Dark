@@ -5,7 +5,7 @@ if isServer() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-P.VOICE_ON = false                   -- true once the owner has picked the sounds and they are in the mod
+P.VOICE_ON = true
 
 -- Animation -> what goes round while it lasts, what plays once as it begins.
 local SOUNDS = {
