@@ -361,3 +361,17 @@ Hosted game or single player, debug logging on, god mode, invisible and ghost mo
 - Progress (owner, 2026-12-25, hosted, v0.5.8 on 42.23.0): FE1, FE2, FE3, FE4, FE5, FE6 pass
 
 - Result: batch closed. Log: panic 100 the moment an Angel came within 5 tiles, 99-100 all the time near one. Longest stay near one 59 s: stress 0.13 to 0.59, so about 2 min 10 s from calm to the maximum. The highest stress logged was 0.59; the maximum itself is not in the log. Stress fell 0.17 to 0.13 in 79 s away from them. No errors from the mod.
+
+## Batch 13: The Mimic, risk test part 1 (v0.5.9, RM-24)
+
+Hosted game, disposable world, admin, **debug logging on**, **god mode, invisible and ghost mode off**. A gun with bullets, open ground, no other zombies near.
+Right-click the ground > **Mimic test**. The copy stands still when it would walk into something. Its hits, misses and health left show above its head.
+Bring first aid; the copy's shots really wound you.
+
+| ID | Steps | Expected |
+|---|---|---|
+| MP1 | Gun in hand, bag on: "Copy of me, 8 tiles ahead". Then take off a jacket, and swap weapon | Same clothes, hair, skin, bag and gun as you, no rotten skin; changes along with you within a second; no growl, never attacks |
+| MP2 | Walk to the sides, towards it and away; run, sprint, crouch, turn on the spot; aim and walk while aiming | Mirrors each move, feet and body in step, no visible jumping or sliding back |
+| MP3 | Face it, aim and shoot, with "Shot delay" 0.5 s, then 0 and 3 s. Again with a wall between you | It fires after that delay and "its shot hit" shows with a wound on you; behind the wall "missed: stopped by a wall" |
+| MP4 | Shoot it from about 9 tiles, then from 12 tiles ("Stop copying" makes it stand still). Also hit it with a melee weapon | 9 tiles and melee: health goes down. 12 tiles: "NO damage (too far)". It never staggers, falls or dies before its 20 health are gone |
+| MP5 | "Stop copying", "Set it on fire", stand within 9 tiles, then beyond 12 tiles | Near: health drops every second. Far: "NO damage (too far)", health stays the same |

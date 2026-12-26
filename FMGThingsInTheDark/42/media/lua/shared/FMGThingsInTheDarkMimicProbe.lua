@@ -1,0 +1,168 @@
+-- FMG Things in the Dark: MIMIC RISK TEST (RM-24, docs/MIMIC.md section 6, part 1: MP1-MP5). TEST CODE: delete every
+-- FMGThingsInTheDarkMimicProbe*.lua file and the fmg_titd_mimicprobe_* animation entries before any Workshop upload.
+-- Shared part: constants, dressing a zombie as a player, the mirror maths, and refusing every hit on the Mimic.
+local T = FMGThingsInTheDark
+T.MimicProbe = T.MimicProbe or {}
+local P = T.MimicProbe
+
+P.MODULE = "FMGTitDMimicProbe"
+P.DAMAGE_TILES = 10      -- owner: only within 10 tiles of the victim
+P.HP = 20                -- its own health, about ten zombies' worth
+P.BODY_HP = 16           -- the zombie's own health, kept full: it only exists so the game never kills it
+P.KEEP_OFF = 1.3         -- it never copies itself closer than this
+P.FIRE_FACTOR = 50       -- vanilla burning takes about 0.01 health a second; this makes it about 0.5
+
+function P.log(msg) T.log("mimic probe: " .. tostring(msg)) end
+
+function P.num(v, lo, hi)
+    return type(v) == "number" and v == v and v >= lo and v <= hi
+end
+
+-- Messages, on their own channel so nothing in the real mod has to know about this test.
+function P.toServer(command, args)
+    if isClient() then sendClientCommand(getSpecificPlayer(0), P.MODULE, command, args or {})
+    elseif P.onServer then P.onServer(getSpecificPlayer(0), command, args or {}) end
+end
+
+function P.toClient(player, command, args)
+    if isServer() then sendServerCommand(player, P.MODULE, command, args or {})
+    elseif P.onClient then P.onClient(command, args or {}) end
+end
+
+-- Is this the Mimic's zombie? Single player: the same object on both sides. Multiplayer: by its online id.
+function P.isMimic(zed)
+    if zed == nil then return false end
+    if P.zed ~= nil and zed == P.zed then return true end
+    return P.id ~= nil and P.id >= 0 and instanceof(zed, "IsoZombie") and zed:getOnlineID() == P.id
+end
+
+function P.alive(zed)
+    if zed == nil or zed:isDead() then return false end
+    local cell = getCell()
+    local list = cell and cell:getZombieList()
+    return list ~= nil and list:contains(zed)
+end
+
+-- Keep the game's own zombie mind and reactions out of it. Every tick, on every side.
+function P.hold(zed)
+    zed:setUseless(true)
+    zed:setNoTeeth(true)
+    zed:setZombiesDontAttack(true)
+    if zed:getTarget() ~= nil then zed:setTarget(nil) end
+    if not isServer() then zed:getEmitter():stopAll() end
+end
+
+-- Every hit is refused before it does anything; its own health is counted by the mod. The game asks once per hit and
+-- forgets the answer (IsoGameCharacter.Hit clears avoidDamage), so it is given here, per hit, just before it is read.
+Events.OnWeaponHitCharacter.Add(function(wielder, target, weapon, damage)
+    if not P.isMimic(target) then return end
+    target:setAvoidDamage(true)
+    if P.onHit and not isServer() then P.onHit(wielder, target, weapon, damage) end
+end)
+
+-- The mirror ---------------------------------------------------------------------------------------
+-- The mirror stands halfway between the two, square to the line between them: walk towards it and it walks towards you.
+-- (nx, ny) = the line's direction, length 1.
+function P.reflect(vx, vy, nx, ny)
+    local d = 2 * (vx * nx + vy * ny)
+    return vx - d * nx, vy - d * ny
+end
+
+-- Which way it walks compared with where it looks: fwd, back, left or right (y grows to the south).
+function P.strafe(mx, my, fx, fy)
+    local ahead, right = mx * fx + my * fy, -mx * fy + my * fx
+    if math.abs(ahead) >= math.abs(right) then return ahead >= 0 and "fwd" or "back" end
+    return right > 0 and "right" or "left"
+end
+
+local CLASS = { ["2handed"] = "two", heavy = "heavy", spear = "spear", handgun = "handgun", firearm = "firearm", chainsaw = "chainsaw" }
+function P.weaponClass(weaponVar) return CLASS[weaponVar or ""] or "one" end
+
+-- Can it step from (x, y) to (x2, y2) on floor z?
+function P.canStep(cell, x, y, x2, y2, z)
+    local ax, ay, bx, by = math.floor(x), math.floor(y), math.floor(x2), math.floor(y2)
+    if ax == bx and ay == by then return true end
+    if math.abs(ax - bx) > 1 or math.abs(ay - by) > 1 then return false end
+    local function straight(sx, sy, ex, ey)
+        local s, e = cell:getGridSquare(sx, sy, z), cell:getGridSquare(ex, ey, z)
+        if s == nil or e == nil or not e:isFree(false) then return false end
+        return not (s:isWallTo(e) or s:isWindowTo(e) or s:isDoorBlockedTo(e))
+    end
+    if ax == bx or ay == by then return straight(ax, ay, bx, by) end
+    return (straight(ax, ay, bx, ay) and straight(bx, ay, bx, by)) or (straight(ax, ay, ax, by) and straight(ax, by, bx, by))
+end
+
+-- The copied shot: fired from (mx, my) along (fx, fy) at the victim. Returns true or false and why.
+function P.shotHits(cell, mx, my, mz, fx, fy, vx, vy, vz, range)
+    if math.floor(mz) ~= math.floor(vz) then return false, "another floor" end
+    local dx, dy = vx - mx, vy - my
+    local dist = math.sqrt(dx * dx + dy * dy)
+    if dist > range then return false, string.format("out of range (%.1f of %.1f tiles)", dist, range) end
+    if dist > 0.1 then
+        local off = math.deg(math.acos(math.max(-1, math.min(1, (dx * fx + dy * fy) / dist))))
+        if off > 12 then return false, string.format("aimed %.0f degrees past", off) end
+    end
+    if not T.clearLine(cell, math.floor(mx), math.floor(my), math.floor(mz), math.floor(vx), math.floor(vy)) then
+        return false, "stopped by a wall or closed door"
+    end
+    return true, string.format("%.1f tiles", dist)
+end
+
+-- The look -----------------------------------------------------------------------------------------
+local function cloneItem(item)
+    if item == nil then return nil end
+    local copy = instanceItem(item:getFullType())
+    if copy == nil then return nil end
+    if instanceof(item, "HandWeapon") and instanceof(copy, "HandWeapon") then
+        local parts = item:getAllWeaponParts()
+        for i = 0, parts:size() - 1 do
+            local part = instanceItem(parts:get(i):getFullType())
+            if part then copy:attachWeaponPart(part) end
+        end
+        copy:setContainsClip(item:isContainsClip())
+    end
+    return copy
+end
+
+-- Changes whenever the player looks different (clothes, hair, hands).
+function P.lookOf(player)
+    local v = player:getHumanVisual()
+    local t = { tostring(player:isFemale()), tostring(v:getSkinTexture()), tostring(v:getHairModel()), tostring(v:getBeardModel()) }
+    local worn = player:getWornItems()
+    for i = 0, worn:size() - 1 do t[#t + 1] = worn:get(i):getItem():getFullType() end
+    local a, b = player:getPrimaryHandItem(), player:getSecondaryHandItem()
+    t[#t + 1] = "R:" .. (a and a:getFullType() .. a:getID() or "")
+    t[#t + 1] = "L:" .. (b and b:getFullType() .. b:getID() or "")
+    local att = player:getAttachedItems()
+    for i = 0, att:size() - 1 do t[#t + 1] = att:get(i):getLocation() .. ":" .. att:get(i):getItem():getFullType() end
+    return table.concat(t, "|")
+end
+
+-- Dress the zombie as the player. Returns how many clothes were copied and how many the player wears.
+function P.dress(zed, player)
+    zed:setFemaleEtc(player:isFemale())
+    local from, to = player:getHumanVisual(), zed:getHumanVisual()
+    to:copyFrom(from)
+    to:setSkinTextureName(from:getSkinTexture())     -- without a name a zombie gets a rotten skin
+    local visuals = zed:getItemVisuals()
+    visuals:clear()
+    zed:clearWornItems()
+    local worn, copied = player:getWornItems(), 0
+    for i = 0, worn:size() - 1 do
+        local v = worn:get(i):getItem():getVisual()
+        if v then visuals:add(ItemVisual.new(v)) copied = copied + 1 end
+    end
+    local old = zed:getAttachedItems()
+    local places = {}
+    for i = 0, old:size() - 1 do places[#places + 1] = old:get(i):getLocation() end
+    for _, place in ipairs(places) do zed:setAttachedItem(place, nil) end
+    local att = player:getAttachedItems()
+    for i = 0, att:size() - 1 do zed:setAttachedItem(att:get(i):getLocation(), cloneItem(att:get(i):getItem())) end
+    local a, b = player:getPrimaryHandItem(), player:getSecondaryHandItem()
+    local copy = cloneItem(a)
+    zed:setPrimaryHandItem(copy)
+    if b ~= nil and b == a then zed:setSecondaryHandItem(copy) else zed:setSecondaryHandItem(cloneItem(b)) end
+    zed:onWornItemsChanged()
+    zed:resetModelNextFrame()
+    return copied, worn:size()
+end

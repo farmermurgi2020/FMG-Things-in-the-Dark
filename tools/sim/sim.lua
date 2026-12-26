@@ -569,6 +569,109 @@ for _, w in ipairs({ "first in sight %(Viewpoint on%)", "first draw of fmg_titd_
     check(string.find(txt, w) ~= nil, "timing log has: " .. w)
 end
 
+-- TEST CODE (RM-24): goes away with the FMGThingsInTheDarkMimicProbe files
+section("15. Mimic risk test: mirror, hits, shots, fire")
+do
+    isServer = function() return false end
+    isClient = function() return false end
+    getOnlinePlayers = function() return nil end
+    cbs.OnTick, cbs.OnWeaponHitCharacter, cbs.OnWeaponSwingHitPoint = {}, {}, {}
+    local realInstance = instanceof
+    instanceof = function(o, c) return type(o) == "table" and o.kind == c end
+    local listed = {}
+    cell.getZombieList = function() return { contains = function(_, z) return listed[z] == true end, size = function() return 0 end } end
+    local function list(t) return { size = function() return #t end, get = function(_, i) return t[i + 1] end, clear = function() t = {} end, add = function(_, v) t[#t + 1] = v end } end
+    local visual = { getSkinTexture = function() return "Skin1" end, getHairModel = function() return "Bald" end, getBeardModel = function() return "" end,
+        copyFrom = function(s) s.copied = true end, setSkinTextureName = function() end }
+    -- any game call not listed here does nothing
+    local function body(b) return setmetatable(b, { __index = function() return function() end end }) end
+    local health, zed = nil, nil
+    addZombiesInOutfit = function(x, y)
+        zed = body({ kind = "IsoZombie", x = x + 0.5, y = y + 0.5, vars = {} })
+        function zed:getX() return self.x end function zed:getY() return self.y end function zed:getZ() return 0 end
+        function zed:setX(v) self.x = v end function zed:setY(v) self.y = v end
+        function zed:setHealth(v) health = v end function zed:getHealth() return health end
+        function zed:setVariable(k, v) self.vars[k] = v end
+        function zed:setTargetAndCurrentDirection(a, b) self.fx, self.fy = a, b end
+        function zed:setAvoidDamage(v) self.avoid = v end
+        function zed:isOnFire() return self.fire == true end function zed:isDead() return false end
+        function zed:getOnlineID() return -1 end function zed:getEmitter() return { stopAll = function() end } end
+        function zed:getItemVisuals() return list({}) end function zed:getHumanVisual() return visual end
+        function zed:getAttachedItems() return list({}) end
+        function zed:removeFromWorld() listed[self] = nil end
+        listed[zed] = true
+        return list({ zed })
+    end
+    runFile("shared/FMGThingsInTheDarkMimicProbe.lua")
+    runFile("server/FMGThingsInTheDarkMimicProbeServer.lua")
+    runFile("client/FMGThingsInTheDarkMimicProbeClient.lua")
+    local P = T.MimicProbe
+    local gun = body({ kind = "HandWeapon" })
+    function gun:isRanged() return true end function gun:getMaxRange() return 15 end function gun:getSwingSound() return "Shot" end
+    function gun:getFullType() return "Base.Pistol" end function gun:getID() return 1 end
+    function gun:getAllWeaponParts() return list({}) end
+    instanceItem = function() return gun end
+    local wounds, me = 0, nil
+    local function fresh()
+        reset() players = {}
+        me = body(player("P1", 50.5, 60.5))
+        me.fx, me.fy = 0, -1
+        function me:getForwardDirectionX() return self.fx end function me:getForwardDirectionY() return self.fy end
+        function me:isPlayerMoving() return self.moving == true end function me:isAiming() return self.aim == true end
+        function me:getVariableString() return "handgun" end function me:getHumanVisual() return visual end
+        function me:getWornItems() return list({}) end function me:getAttachedItems() return list({}) end
+        function me:getPrimaryHandItem() return gun end
+        function me:isFemale() return false end function me:isRunning() return false end function me:isSprinting() return false end function me:isSneaking() return false end
+        function me:isDoShove() return false end function me:isAimAtFloor() return false end
+        function me:getBodyDamage() return { getOverallBodyHealth = function() return 100 - wounds end, DamageFromWeapon = function() wounds = wounds + 1 end } end
+        wounds = 0
+        P.toServer("spawn", { x = 50.5, y = 52.5 })
+    end
+    local function run(n, dx, dy)
+        me.moving = dx ~= nil
+        for _ = 1, n do NOW = NOW + 20 me.x, me.y = me.x + (dx or 0), me.y + (dy or 0) fire("OnTick") end
+    end
+    local function hit(w) zed.avoid = nil fire("OnWeaponHitCharacter", me, zed, w or gun, 1) end
+    local function said(p) for _, l in ipairs(logs) do if string.find(l, p) then return true end end return false end
+    local near = function(a, b) return math.abs(a - b) < 0.05 end
+
+    fresh() run(5)
+    check(near(zed.fx, 0) and near(zed.fy, 1), "faces me while I face it")
+    run(50, 0.04, 0) check(near(zed.x, 52.5) and near(zed.y, 52.5), "I step 2 tiles east, so does it: " .. zed.x .. "," .. zed.y)
+    check(zed.vars.fmgTitDMimicAnim == "walk_handgun", "walk with the gun, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    fresh() run(5) run(50, 0, -0.04) check(near(zed.y, 54.5), "I come 2 tiles closer, so does it: " .. zed.y)
+    run(100, 0, -0.04) check(T.dist(me.x, me.y, zed.x, zed.y) > 0 and zed.y < 57.5, "it doesn't walk into me")
+    fresh() run(5) me.fx, me.fy = 1, 0 run(3) check(near(zed.fx, 1) and near(zed.fy, 0), "I turn east, so does it")
+    me.fx, me.fy, me.aim = 0, -1, true run(10, 0.04, 0) check(zed.vars.fmgTitDMimicAnim == "aimleft_handgun", "aiming, stepping east: its left, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    fresh() for x = 40, 60 do solid[K(x, 51, 0)] = true end
+    run(5) run(100, 0, 0.04) check(zed.y >= 52, "stops at furniture: " .. zed.y)
+
+    fresh() run(5) hit() check(zed.avoid == true and said("P1, 8%.%d tiles: %-1%.00, 19%.0 of 20"), "a hit at 8 tiles is refused by the game and counted by us")
+    me.y = 64.5 P.toServer("set", { copying = false }) logs = {} hit() check(zed.avoid == true and said("NO damage %(too far%)"), "at 12 tiles: nothing")
+    zed.y, me.y = 52.5, 62.4 logs = {} hit() check(said("%-1%.00"), "at 9.9 tiles: damage")
+    me.y = 62.6 logs = {} hit() check(said("too far"), "at 10.1 tiles: nothing")
+    me.y = 60.5 for _ = 1, 25 do if listed[zed] then hit() end end
+    check(said("KILLED") and not listed[zed], "gone after 20 health")
+
+    for _, d in ipairs({ 0, 0.5, 3 }) do
+        fresh() P.toServer("set", { delay = d }) run(5) fire("OnWeaponSwingHitPoint", me, gun)
+        if d > 0 then run(d * 50 - 2) check(wounds == 0, "delay " .. d .. " s: not yet") end
+        run(4) check(wounds == 1, "delay " .. d .. " s: its shot hits me")
+    end
+    fresh() run(5) walls[K(50, 56, 0) .. ">" .. K(50, 57, 0)] = true fire("OnWeaponSwingHitPoint", me, gun) run(60)
+    check(wounds == 0 and said("stopped by a wall"), "a wall stops its shot")
+    fresh() run(5) me.fx, me.fy = 1, 0 fire("OnWeaponSwingHitPoint", me, gun) run(60) check(wounds == 0 and said("degrees past"), "I shoot east, its shot goes east too")
+
+    fresh() P.toServer("set", { copying = false }) run(5) zed.fire = true logs = {}
+    for _ = 1, 120 do health = health - 0.0002 run(1) end
+    check(said("fire, 8%.%d tiles: %-0%.") and health == P.BODY_HP, "fire near me counts, its own health is given back")
+    me.y = 64.5 run(60) logs = {} for _ = 1, 120 do health = health - 0.0002 run(1) end
+    check(said("fire, 12%.%d tiles: NO damage") and not said("%-0%."), "fire far from me: nothing")
+    check(not said("mimic probe: error"), "no errors")
+    P.toServer("remove", {}) check(not listed[zed], "removed from the menu")
+    instanceof = realInstance
+end
+
 for _, l in ipairs(logs) do if string.find(l, "error") or string.find(l, "failed") then check(false, "log: " .. l) end end
 realPrint(checks .. " checks, " .. fails .. " failed")
 return fails

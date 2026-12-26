@@ -45,3 +45,10 @@ if [ -d "$WS" ]; then
   echo "== mirror to the Workshop upload folder"
   node tools/mirror.js "$MOD" "$WS" || echo "   mirror is NOT exact (see above)"
 fi
+
+# Test code that must never reach the Workshop (RM-24, owner 2026-12-26).
+PROBE=$(find "$MOD" -iname '*mimicprobe*' | wc -l)
+if [ "$PROBE" != 0 ]; then
+  echo "!! NOT FOR UPLOAD: $PROBE Mimic test files are in the mod, and in the Workshop upload folder too."
+  echo "!! Before an upload: node tools/make-mimic-probe-anims.js --remove, delete FMGThingsInTheDarkMimicProbe*.lua, ship again."
+fi
