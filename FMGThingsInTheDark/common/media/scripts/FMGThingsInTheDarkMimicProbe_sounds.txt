@@ -15,7 +15,7 @@ module Base
         }
     }
 
-    /* freesound.org/s/819534 */
+    /* freesound.org/s/819534, freesound.org/s/416231 */
     sound FMGTitDMimicProbe_Run
     {
         category = World,
@@ -23,7 +23,7 @@ module Base
 
         clip
         {
-            file = media/sound/tid_mimicprobe_idle.ogg,
+            file = media/sound/tid_mimicprobe_run.ogg,
             distanceMax = 60,
         }
     }

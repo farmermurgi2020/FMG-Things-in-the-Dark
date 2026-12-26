@@ -163,8 +163,8 @@ After the model is final, approved by the owner in the live Blender.
 
 ### Sounds (owner, 2026-12-26)
 Dark, distorted, low; only the true form makes them, plus the laugh with the knocks. CC0 recordings from freesound.org, options on the
-Workbench (Approvals > Sounds). Picked and in the mod (v0.5.21): idle, laugh, knock laugh, leap, choke, kicked off (its bang 0.31 s in, on
-the kick), losing, change, change back, hurt, death. Running is still open (round 2) and plays the idle sound until then.
+Workbench (Approvals > Sounds). All picked and in the mod (v0.5.22): idle, run, laugh, knock laugh, leap, choke, kicked off (its bang 0.31 s in, on
+the kick), losing, change, change back, hurt, death.
 
 ## 5. How it runs in multiplayer (Claude)
 - A zombie near a player is run by that player's game, not by the server. So the server decides (stage, target, health, who may
