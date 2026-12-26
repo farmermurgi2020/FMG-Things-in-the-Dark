@@ -47,8 +47,8 @@ if [ -d "$WS" ]; then
 fi
 
 # Test code that must never reach the Workshop (RM-24, owner 2026-12-26).
-PROBE=$(find "$MOD" \( -iname '*mimicprobe*' -o -name fileGuidTable.xml \) -type f | wc -l)
+PROBE=$(find "$MOD" \( -ipath '*mimicprobe*' -o -name fileGuidTable.xml \) -type f | wc -l)
 if [ "$PROBE" != 0 ]; then
   echo "!! NOT FOR UPLOAD: $PROBE Mimic test files are in the mod, and in the Workshop upload folder too."
-  echo "!! Before an upload: node tools/make-mimic-probe-anims.js --remove; node tools/make-mimic-probe-body.js --remove; delete FMGThingsInTheDarkMimicProbe*.lua; ship again."
+  echo "!! Before an upload: node tools/make-mimic-probe-anims.js --remove; node tools/make-mimic-probe-body.js --remove; node tools/make-mimic-probe-struggle.js --remove; delete FMGThingsInTheDarkMimicProbe*.lua; ship again."
 fi

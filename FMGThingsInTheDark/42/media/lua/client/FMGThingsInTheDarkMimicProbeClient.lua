@@ -244,7 +244,6 @@ end
 -- The true form (victim's game only) ---------------------------------------------------------------
 -- Stands, or comes at you walking or running, straight and no farther than a wall. Tiles a second.
 local SPEED = { walk = 0.8, run = 3.5 }
-local PIN_KEYS = { "SPACE", "LEFT CLICK", "RIGHT CLICK" }
 local down = { false, false, false }
 local function pressed()         -- which of the three keys went down since the last look
     local is = { isKeyDown(Keyboard.KEY_SPACE), isMouseButtonDown(0), isMouseButtonDown(1) }
@@ -273,6 +272,7 @@ local function struggling(now, ms, me)
     if pin.step == "choke" then
         local right, wrong = 0, 0
         for _, k in ipairs(pressed()) do
+            pin.tapAt = now
             if k == pin.key then
                 right, pin.right = right + 1, pin.right + 1
                 if pin.right % 5 == 0 then pin.key, pin.keyAt = pin.key % 3 + 1, now end
@@ -341,19 +341,8 @@ local function trueForm(now, ms)
     sendPose(now)
 end
 
--- The struggle on screen: the key to tap and how it stands.
-Events.OnPostUIDraw.Add(function()
-    if pin == nil or pin.step ~= "choke" then return end
-    local x, y = getCore():getScreenWidth() / 2, getCore():getScreenHeight() * 0.7
-    getTextManager():DrawStringCentre(UIFont.Large, x, y, "Tap fast: " .. PIN_KEYS[pin.key], 1, 1, 1, 1)
-    -- 20 blocks, always the same length; plain until the owner has picked a look (Workbench, Approvals > UI)
-    local w, h, gap = 18, 22, 4
-    local left, full = math.floor(x - (20 * (w + gap) - gap) / 2), math.floor(pin.meter / 5)
-    for i = 0, 19 do
-        local on = i < full
-        getRenderer():renderRect(left + i * (w + gap), math.floor(y) + 40, w, h, on and 0.85 or 0.12, on and 0.15 or 0.12, on and 0.15 or 0.12, on and 1 or 0.8)
-    end
-end)
+-- For the screen (FMGThingsInTheDarkMimicProbeStruggle.lua).
+function P.pinState() return pin end
 
 -- Its body: the server says it is dead. The game's own fall would pull the long body out of shape, so its body is made at
 -- once from the pose it has (the way Cry of Fear Monsters does it).

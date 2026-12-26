@@ -777,10 +777,16 @@ do
     local keys, mouse = false, {}
     ISWorldObjectContextMenu = {}
     Keyboard = { KEY_SPACE = 57 } isKeyDown = function() return keys end isMouseButtonDown = function(b) return mouse[b] == true end
-    local blocks = 0 getRenderer = function() return { renderRect = function() blocks = blocks + 1 end } end
-    local drawn = "" UIFont = { Large = 1 }
-    getTextManager = function() return { DrawStringCentre = function(_, _, _, _, s) if string.find(s, "Tap") then drawn = s end end } end
-    getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 800 end } end
+    -- the struggle's own screen: which pictures it draws, and where
+    local drawn, shown = {}, nil
+    getTexture = function(n) return string.match(n, "([%w_]+)%.png$") end
+    require = function() end
+    ISUIElement = { derive = function(s) return setmetatable({}, { __index = s }) end, new = function(c) return setmetatable({}, { __index = c }) end, initialise = function() end, setAlwaysOnTop = function() end,
+        addToUIManager = function(s) shown = s end, removeFromUIManager = function() shown = nil end,
+        drawTextureScaled = function(_, tex, x, y, w, h, a, r, g, b) drawn[tex] = { x = x, y = y, w = w, h = h, a = a, r = r, g = g, b = b } end }
+    getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 1080 end } end
+    runFile("client/FMGThingsInTheDarkMimicProbeStruggle.lua")
+    check(P.struggleHue(5) == 0 and P.struggleHue(45) == 50 and P.struggleHue(100) == 120, "red when losing, yellow at the start, green at the end")
     local function pinMe(tapEvery)
         fresh() run(5) P.toServer("set", { mode = "pin" })
         for i = 1, 200 do run(1) if me.vars.fmgTitDPinAnim == "pin_down" and zed.vars.fmgTitDMimicAnim == "true_choke" then break end end
@@ -788,13 +794,15 @@ do
         check(me.blocked and me.vars.fmgTitDPinned and T.dist(me.x, me.y, zed.x, zed.y) < 0.35, "pinned: I lie down, can't move, it is on me")
         logs = {}
         for i = 1, 1100 do
-            drawn, blocks = "", 0 fire("OnPostUIDraw") if drawn ~= "" and blocks ~= 20 then check(false, "the bar changes length: " .. blocks) end keys, mouse = false, {}
+            drawn = {} if shown then shown:render() local n = 0 for k in pairs(drawn) do if string.find(k, "^fill") then n = n + 1 end end if n ~= 24 and n ~= 0 then check(false, "the ring changes length: " .. n) end end
+            if i == 1 then check(drawn.ring and drawn.ring.x == 335 and drawn.ring.w == 330 and (drawn.key0_label or drawn.key1_label or drawn.key2_label or {}).y == 699 and drawn.fill5 and drawn.fill5.r > 0.7 and drawn.fill5.g > 0.5 and drawn.fill23.r < 0.1, "ring and button on screen, yellow") end keys, mouse = false, {}
             if tapEvery and i % tapEvery == 0 then
-                if string.find(drawn, "SPACE") then keys = true elseif string.find(drawn, "LEFT") then mouse[0] = true elseif string.find(drawn, "RIGHT") then mouse[1] = true end
+                if drawn.key0_label then keys = true elseif drawn.key1_label then mouse[0] = true elseif drawn.key2_label then mouse[1] = true end
             end
             run(1)
             if not me.blocked then break end
         end
+        run(1) check(shown == nil, "the struggle screen is gone")
         check(not ISWorldObjectContextMenu.disableWorldMenu and not me.blocked and me.vars.fmgTitDPinned == nil and me.vars.fmgTitDPinAnim == nil, "and I can move again")
     end
     pinMe(8) check(said("struggle WON"), "6 right keys a second win") check(T.dist(me.x, me.y, zed.x, zed.y) > 1, "it is pushed off: " .. T.dist(me.x, me.y, zed.x, zed.y))
