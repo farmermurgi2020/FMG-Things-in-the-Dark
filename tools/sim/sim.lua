@@ -575,17 +575,35 @@ do
     isServer = function() return false end
     isClient = function() return false end
     getOnlinePlayers = function() return nil end
-    cbs.OnTick, cbs.OnWeaponHitCharacter, cbs.OnWeaponSwingHitPoint = {}, {}, {}
+    for _, e in ipairs({ "OnTick", "OnWeaponHitCharacter", "OnWeaponSwingHitPoint", "OnZombieDead", "OnZombieUpdate", "AddXP", "OnPostUIDraw", "OnFillWorldObjectContextMenu" }) do cbs[e] = {} end
     local realInstance = instanceof
     instanceof = function(o, c) return type(o) == "table" and o.kind == c end
     local listed = {}
-    cell.getZombieList = function() return { contains = function(_, z) return listed[z] == true end, size = function() return 0 end } end
+    cell.getZombieList = function()
+        local all = {}
+        for z in pairs(listed) do all[#all + 1] = z end
+        return { contains = function(_, z) return listed[z] == true end, size = function() return #all end, get = function(_, i) return all[i + 1] end }
+    end
     local function list(t) return { size = function() return #t end, get = function(_, i) return t[i + 1] end, clear = function() t = {} end, add = function(_, v) t[#t + 1] = v end } end
     local visual = { getSkinTexture = function() return "Skin1" end, getHairModel = function() return "Bald" end, getBeardModel = function() return "" end,
-        copyFrom = function(s) s.copied = true end, setSkinTextureName = function() end }
+        copyFrom = function(s) s.copied = true end, setSkinTextureName = function() end, setHairModel = function() end, setBeardModel = function() end }
+    ItemVisual = { new = function() local v = {} function v:setItemType(n) self.item = n end function v:setClothingItemName(n) self.name = n end function v:getClothingItemName() return self.name end return v end }
     -- any game call not listed here does nothing
     local function body(b) return setmetatable(b, { __index = function() return function() end end }) end
-    local health, zed = nil, nil
+    local health, zed, pids = nil, nil, 0
+    local smoke, deaths = 0, 0
+    IsoFireManager = { StartSmoke = function() smoke = smoke + 1 end }
+    -- a bag: a list with the calls the test uses
+    local function bag()
+        local items = {}
+        local b = { items = items }
+        function b:getItems() return { size = function() return #items end, get = function(_, i) return items[i + 1] end } end
+        function b:AddItem(i) if type(i) == "string" then local n = string.gsub(i, "Base%.", "") i = { t = n, getType = function() return n end, getFullType = function() return "Base." .. n end, getContainer = function() return b end } end items[#items + 1] = i return i end
+        function b:Remove(i) for k = #items, 1, -1 do if items[k] == i then table.remove(items, k) end end end
+        function b:getFirstTypeRecurse(n) for _, i in ipairs(items) do if i.t == n then return i end end return nil end
+        function b:setExplored(v) self.explored = v end
+        return b
+    end
     addZombiesInOutfit = function(x, y)
         zed = body({ kind = "IsoZombie", x = x + 0.5, y = y + 0.5, vars = {} })
         function zed:getX() return self.x end function zed:getY() return self.y end function zed:getZ() return 0 end
@@ -594,9 +612,15 @@ do
         function zed:setVariable(k, v) self.vars[k] = v end
         function zed:setTargetAndCurrentDirection(a, b) self.fx, self.fy = a, b end
         function zed:setAvoidDamage(v) self.avoid = v end
-        function zed:isOnFire() return self.fire == true end function zed:isDead() return false end
+        function zed:isOnFire() return self.fire == true end function zed:isDead() return self.dead == true end
+        pids = pids + 1 zed.pid, zed.inv, zed.visuals = pids, bag(), list({})
+        function zed:getPersistentOutfitID() return self.pid end function zed:getInventory() return self.inv end
+        function zed:getCurrentSquare() local z = self return { getDeadBodys = function() return list(z.dead and { { getContainer = function() return z.inv end } } or {}) end } end
+        function zed:setPrimaryHandItem(i) self.hand = i end
+        function zed:die() self.dead = true deaths = deaths + 1 self.inv:AddItem("Base.Hat") self.inv:AddItem("Base." .. T.MimicProbe.BODY) fire("OnZombieDead", self) listed[self] = nil end
         function zed:getOnlineID() return -1 end function zed:getEmitter() return { stopAll = function() end } end
-        function zed:getItemVisuals() return list({}) end function zed:getHumanVisual() return visual end
+        function zed:getItemVisuals() return self.visuals end
+        function zed:getWornItems() return { setFromItemVisuals = function() end } end function zed:getHumanVisual() return visual end
         function zed:getAttachedItems() return list({}) end
         function zed:setHitReaction(v) self.reaction = v end
         function zed:getCurrentActionContextStateName() return self.state or "idle" end
@@ -612,24 +636,35 @@ do
     local fished = 0
     Fishing = { Handler = { handleFishing = function() fished = fished + 1 end } }
     runFile("shared/FMGThingsInTheDarkMimicProbe.lua")
+    runFile("shared/FMGThingsInTheDarkMimicProbe2.lua")
+    runFile("shared/FMGThingsInTheDarkMimicProbeActions.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeServer.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient.lua")
+    runFile("client/FMGThingsInTheDarkMimicProbeClient2.lua")
     local P = T.MimicProbe
     local gun = body({ kind = "HandWeapon" })
     function gun:isRanged() return true end function gun:getMaxRange() return 15 end function gun:getSwingSound() return "Shot" end
     function gun:getFullType() return "Base.Pistol" end function gun:getID() return 1 end
     function gun:getAllWeaponParts() return list({}) end
+    function gun:getName() return "Pistol" end
+    gun.data = { RNGesus = { gems = { "a", "b" }, wm = 0.5 } }
+    function gun:getModData() return self.data end function gun:copyModData(d) self.data = d end
     instanceItem = function() return gun end
     local wounds, me = 0, nil
     local function fresh()
         reset() players = {}
         me = body(player("P1", 50.5, 60.5))
-        me.fx, me.fy = 0, -1
+        me.fx, me.fy, me.kind = 0, -1, "IsoPlayer"
         function me:getForwardDirectionX() return self.fx end function me:getForwardDirectionY() return self.fy end
         function me:isPlayerMoving() return self.moving == true end function me:isAiming() return self.aim == true end
-        function me:getVariableString() return "handgun" end function me:getHumanVisual() return visual end
+        me.str, me.bool, me.vars, me.inv, me.xp = { Weapon = "handgun" }, {}, {}, bag(), 0
+        function me:getVariableString(k) return self.str[k] or "" end function me:getVariableBoolean(k) return self.bool[k] == true end
+        function me:setVariable(k, v) self.vars[k] = v end function me:clearVariable(k) self.vars[k] = nil end
+        function me:setBlockMovement(v) self.blocked = v end function me:setX(v) self.x = v end function me:setY(v) self.y = v end
+        function me:getInventory() return self.inv end function me:getEmitter() return { stopSoundByName = function() end } end
+        function me:getXp() local p = self return { getXP = function() return p.xp end, AddXP = function(_, perk, n) p.xp = p.xp + n fire("AddXP", p, perk, n) end } end
+        function me:getPrimaryHandItem() return gun end function me:getHumanVisual() return visual end
         function me:getWornItems() return list({}) end function me:getAttachedItems() return list({}) end
-        function me:getPrimaryHandItem() return gun end
         function me:isFemale() return false end function me:isRunning() return false end function me:isSprinting() return false end function me:isSneaking() return false end
         function me:isDoShove() return false end function me:isAimAtFloor() return false end
         function me:getBodyDamage() return { getOverallBodyHealth = function() return 100 - wounds end, DamageFromWeapon = function() wounds = wounds + 1 end } end
@@ -673,7 +708,11 @@ do
     zed.y, me.y = 52.5, 62.4 logs = {} hit() check(said("%-1%.00"), "at 9.9 tiles: damage")
     me.y = 62.6 logs = {} hit() check(said("too far"), "at 10.1 tiles: nothing")
     me.y = 60.5 for _ = 1, 25 do if listed[zed] then hit() end end
-    check(said("KILLED") and not listed[zed], "gone after 20 health")
+    check(said("KILLED") and listed[zed] and smoke > 0, "20 health gone: dying, in smoke")
+    run(20) check(zed.vars.fmgTitDMimicAnim == "true_death" and rawget(zed, "hand") == nil, "falls in its true form")
+    run(60) check(deaths == 1 and not listed[zed], "then becomes a body, once")
+    check(#zed.inv.items == 2 and zed.inv.items[1].t == P.BODY and zed.inv.items[2] == gun and zed.inv.explored, "the body holds the weapon and nothing else")
+    check(P.countData(gun:getModData()) == 5 and said("yours 5, the copy 5"), "with the other mod's data")
 
     for _, d in ipairs({ 0, 0.5, 3 }) do
         fresh() P.toServer("set", { delay = d }) run(5) fire("OnWeaponSwingHitPoint", me, gun)
@@ -689,6 +728,59 @@ do
     check(said("fire, 8%.%d tiles: %-0%.") and health == P.BODY_HP, "fire near me counts, its own health is given back")
     me.y = 64.5 run(60) logs = {} for _ = 1, 120 do health = health - 0.0002 run(1) end
     check(said("fire, 12%.%d tiles: NO damage") and not said("%-0%."), "fire far from me: nothing")
+
+    -- part 2
+    fresh() run(5) P.toServer("set", { form = "true" }) run(3)
+    check(P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "true_idle" and rawget(zed, "hand") == nil, "true form: its body item only, empty hands")
+    local y0 = zed.y P.toServer("set", { mode = "walk" }) run(50) check(near(zed.y - y0, 0.8) and zed.vars.fmgTitDMimicAnim == "true_walk", "walks at me: " .. zed.y - y0)
+    P.toServer("set", { mode = "run" }) run(200) check(near(me.y - zed.y, 1.5) and zed.vars.fmgTitDMimicAnim == "true_idle", "runs up to me and stops: " .. me.y - zed.y)
+    P.toServer("set", { form = "copy" }) run(3) check(not P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "idle_handgun" and zed.hand == gun, "and back into me")
+
+    me.str.PerformingAction, me.str.FoodType = "Eat", "can" run(3)
+    check(zed.vars.fmgTitDMimicAnim == "act_eatfromcan" and rawget(zed, "hand") == nil, "eating: the same, empty-handed, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    me.str.FoodType = "" run(3) check(zed.vars.fmgTitDMimicAnim == "act_eat1hand", "plain eating, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    me.str.PerformingAction, me.str.WeaponReloadType, me.bool.isLoading = "Reload", "handgun", true run(3)
+    check(zed.vars.fmgTitDMimicAnim == "act_loadhandgun" and zed.hand == gun, "reloading keeps the gun, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    me.str.PerformingAction = nil run(3) check(zed.vars.fmgTitDMimicAnim == "idle_handgun" and zed.hand == gun, "done: stands with the gun again")
+
+    local keys, mouse = false, {}
+    Keyboard = { KEY_SPACE = 57 } isKeyDown = function() return keys end isMouseButtonDown = function(b) return mouse[b] == true end
+    local drawn = "" UIFont = { Large = 1 }
+    getTextManager = function() return { DrawStringCentre = function(_, _, _, _, s) if string.find(s, "Tap") then drawn = s end end } end
+    getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 800 end } end
+    local function pinMe(tapEvery)
+        fresh() run(5) P.toServer("set", { mode = "pin" })
+        for i = 1, 200 do run(1) if me.vars.fmgTitDPinAnim == "pin_down" and zed.vars.fmgTitDMimicAnim == "true_choke" then break end end
+        check(me.blocked and me.vars.fmgTitDPinned and T.dist(me.x, me.y, zed.x, zed.y) < 0.35, "pinned: I lie down, can't move, it is on me")
+        logs = {}
+        for i = 1, 1100 do
+            drawn = "" fire("OnPostUIDraw") keys, mouse = false, {}
+            if tapEvery and i % tapEvery == 0 then
+                if string.find(drawn, "SPACE") then keys = true elseif string.find(drawn, "LEFT") then mouse[0] = true elseif string.find(drawn, "RIGHT") then mouse[1] = true end
+            end
+            run(1)
+            if not me.blocked then break end
+        end
+        check(not me.blocked and me.vars.fmgTitDPinned == nil and me.vars.fmgTitDPinAnim == nil, "and I can move again")
+    end
+    pinMe(8) check(said("struggle WON"), "6 right keys a second win") check(T.dist(me.x, me.y, zed.x, zed.y) > 1, "it is pushed off: " .. T.dist(me.x, me.y, zed.x, zed.y))
+    run(20) check(zed.vars.fmgTitDMimicAnim == "true_idle" and not me.blocked, "and doesn't leap again by itself")
+    pinMe(nil) check(said("struggle LOST"), "no keys lose")
+    pinMe(25) check(said("struggle LOST"), "2 keys a second lose")
+    fresh() run(5) P.toServer("set", { mode = "pin" }) for i = 1, 200 do run(1) if me.vars.fmgTitDPinned then break end end
+    check(me.blocked, "pinned once more") P.toServer("remove", {}) check(not me.blocked and me.vars.fmgTitDPinned == nil, "removed while on me: I am free")
+
+    fresh() P.toServer("xp", { on = true }) me:getXp():AddXP("Woodwork", 5) check(me.xp == 10, "double XP is exactly double: " .. me.xp)
+    P.toServer("xp", { on = false }) me:getXp():AddXP("Woodwork", 5) check(me.xp == 15, "and off again")
+    P.toServer("bodyitem", {}) check(#me.inv.items == 1, "body item in my bag") run(60) check(#me.inv.items == 0 and said("took the Mimic's body item"), "taken away within a second")
+
+    fresh() run(60) local first = zed
+    me.x = me.x + 200 run(60) check(not listed[first], "200 tiles away: taken out")
+    local plain = zed listed[plain] = true run(60) check(not listed[plain] and said("leftover plain zombie"), "a leftover plain zombie is removed")
+    me.x = me.x - 200 run(300) check(zed ~= first and listed[zed] and near(zed.x, first.x), "I am back, so is it")
+    local count = 0 for _ in pairs(listed) do count = count + 1 end check(count == 1, "one of them: " .. count)
+    P.toServer("remove", {}) run(300) check(not listed[zed], "removed from the menu: stays away")
+    fresh()
     check(not said("mimic probe: error"), "no errors")
     P.toServer("remove", {}) check(not listed[zed], "removed from the menu")
     instanceof = realInstance

@@ -99,4 +99,4 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-26: The Mimic never heals; the victim heals the vanilla way. Rejected: the Mimic healing when the victim bandages.
 - 2026-12-26: The weapon on a killed copy's body is an exact copy, FMG-RNGesus gems included. Why: owner, knowing rare gems can be farmed this way.
 - 2026-12-26: Any death by the Mimic, a matched headshot included, gives the next character Fear of My Reflection.
-- 2026-12-26: The Mimic risk test (RM-24) lives in this mod's local copy, not FMGProbe, in files named `FMGThingsInTheDarkMimicProbe*.lua`. **Remove them before the next Workshop upload.**
+- 2026-12-26: The Mimic risk test (RM-24) lives in this mod's local copy, not FMGProbe, in files named `FMGThingsInTheDarkMimicProbe*.lua`, plus the files written by `tools/make-mimic-probe-anims.js` and `tools/make-mimic-probe-body.js` (both take `--remove`). **Remove them before the next Workshop upload**; `ship.sh` warns while any are left.

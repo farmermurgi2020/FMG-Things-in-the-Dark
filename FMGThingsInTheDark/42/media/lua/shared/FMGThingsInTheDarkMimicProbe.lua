@@ -185,6 +185,20 @@ local function guardFishing()
     end
 end
 
+-- What it holds: the player's items, or nothing while it copies eating, reading, crafting (MP8).
+function P.hands(zed, player, empty)
+    guardFishing()
+    if empty then
+        zed:setPrimaryHandItem(nil)
+        zed:setSecondaryHandItem(nil)
+        return
+    end
+    local a, b = player:getPrimaryHandItem(), player:getSecondaryHandItem()
+    local copy = cloneItem(a)
+    zed:setPrimaryHandItem(copy)
+    if b ~= nil and b == a then zed:setSecondaryHandItem(copy) else zed:setSecondaryHandItem(cloneItem(b)) end
+end
+
 -- Dress the zombie as the player. Returns how many clothes were copied and how many the player wears.
 function P.dress(zed, player)
     guardFishing()
@@ -206,10 +220,7 @@ function P.dress(zed, player)
     for _, place in ipairs(places) do zed:setAttachedItem(place, nil) end
     local att = player:getAttachedItems()
     for i = 0, att:size() - 1 do zed:setAttachedItem(att:get(i):getLocation(), cloneItem(att:get(i):getItem())) end
-    local a, b = player:getPrimaryHandItem(), player:getSecondaryHandItem()
-    local copy = cloneItem(a)
-    zed:setPrimaryHandItem(copy)
-    if b ~= nil and b == a then zed:setSecondaryHandItem(copy) else zed:setSecondaryHandItem(cloneItem(b)) end
+    P.hands(zed, player, false)
     zed:onWornItemsChanged()
     zed:resetModelNextFrame()
     return copied, worn:size()

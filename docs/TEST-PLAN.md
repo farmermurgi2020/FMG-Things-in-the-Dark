@@ -378,15 +378,25 @@ Bring first aid; the copy's shots really wound you.
 
 - Progress (owner, 2026-12-26, hosted, v0.5.9 on 42.23.0): MP4, MP5 pass; MP1, MP2, MP3 fail
 
-- Result: batch closed. MP1: a plain zombie until a gun was equipped, then it looked right; taking a top off didn't show, and vanilla's fishing code gave an error at each weapon change. MP2: copies, but can't cross tall fences; the lunge over low fences stays (owner). When the two meet it steps back with the player: expected for now, the leap at melee range (MIMIC.md) replaces it. MP3: all 13 shots came 500-508 ms after the player's at a 0.5 s delay, 12 hit; god mode was on for 11 of those, so the wound is not proven; 0 s, 3 s and the wall were not in the log. After being shot it slid about in its last pose. MP4: 15 shotgun pellets from 9.9 tiles or less killed it, none of 29 from farther away counted. MP5: 0.46 health a second near, nothing beyond 10 tiles.
+- Result: batch closed. MP1: a plain zombie until a gun was equipped, then it looked right; taking a top off didn't show, and vanilla's fishing code gave an error at each weapon change. MP2: copies, but can't cross tall fences; the lunge over low fences stays (owner). When the two meet it steps back with the player: expected for now, the leap at melee range (MIMIC.md) replaces it. MP3: all 13 shots came 500-508 ms after the player's at a 0.5 s delay, 12 hit; god mode was on for 11 of those; the owner confirms it did wound them with god mode off (2026-12-26); 0 s, 3 s and the wall were not in the log. After being shot it slid about in its last pose. MP4: 15 shotgun pellets from 9.9 tiles or less killed it, none of 29 from farther away counted. MP5: 0.46 health a second near, nothing beyond 10 tiles.
 
-## Batch 14: The Mimic, risk test part 1 again (v0.5.10, RM-24)
+## Batch 14: The Mimic, risk test part 2 and retests (v0.5.11, RM-24)
 
-As batch 13. **Turn god mode off after becoming admin** (debug mode switches it on). If a look doesn't change, note whether you were in Viewpoint's first-person view.
+As batch 13: hosted game, disposable world, admin, right-click > "Mimic test". The grey box body and borrowed animations are stand-ins. Restart the game first (new models and animations). **God mode off** for MP19 and MP9; it may be on for the rest. If a look doesn't change, note whether you were in Viewpoint's first-person view.
 
 | ID | Steps | Expected |
 |---|---|---|
 | MP16 | Empty hands: spawn the copy. Take a top off, put it back on, equip a gun | Looks like you from the start, each change shows within 2 seconds, no error |
 | MP17 | Gun in hand, "Stop copying" off: shoot it several times, also with a melee weapon, then walk and run about | It keeps copying with moving legs, no sliding in a fixed pose |
 | MP18 | Lead it to a tall fence and to a low one by walking away from it | It climbs the tall one like a player and lunges over the low one, then copies on |
-| MP19 | Shoot at it with the delay at 0.5 s, 0 s and 3 s, then with a wall between you | It fires after that delay and wounds you ("your health" goes down); the wall stops it |
+| MP19 | Shoot at it with the delay at 0.5 s, 0 s and 3 s, then with a wall between you | It fires after that delay, the wall stops it |
+| MP6 | "True form, 8 tiles ahead". Then "stand still", "walk at me", "run at me" | A grey box figure with long arms and legs, nothing of a human or clothes under it; arms bend in the right places, feet on the ground |
+| MP7 | Spawn a copy, "Change into its true form", "Change back into me", a few times | It changes on the spot, with no naked zombie in between |
+| MP8 | Copy near you, stand still: eat, read a book, bandage, craft something, reload a gun | It does the same with empty hands; when reloading it keeps the gun. Afterwards it holds your weapon again |
+| MP9 | "Leap at me and choke me", once tapping the shown key fast (Space, left, right click; the key changes), once doing nothing | It runs up, leaps, you lie on your back with it over you. Fast tapping wins and pushes it off, doing nothing says "here you would die". You get up and can walk and fight again both times |
+| MP10 | "M.A.D. on", look round, shoot at targets; then "M.A.D. off" | A small clear circle, blurred and dark beyond it, noticeably more misses; all normal again after switching it off |
+| MP11 | "Put its body item in my bag"; also look through the body from MP14 and try to take everything | Gone from your bag within a second or two; the body shows no such item |
+| MP12 | Near a closed door: "Knock at the nearest closed door" | 3 slow knocks, the door shakes each time and takes no damage |
+| MP13 | "Double XP on", do something that gives XP; then off. Once more with FMG-RNGesus on if you can | Gains twice as much, only while on |
+| MP14 | Hold a weapon (best: one with FMG-RNGesus gems), spawn a copy, "Kill it now". Then kill one with shots | Smoke, it falls in its true form, one body with one weapon like yours, gems and all, and no other loot |
+| MP15 | Copy near you: "Take me 200 tiles away", wait 10 seconds, "Take me back". Then save, quit and start the world again | It is back within a few seconds both times, one only, and no plain zombie where it stood |

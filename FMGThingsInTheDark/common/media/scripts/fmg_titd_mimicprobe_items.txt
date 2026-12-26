@@ -1,0 +1,16 @@
+/* Mimic risk test (RM-24). TEST CODE, not for upload: the hidden item that carries the stand-in body. */
+module Base
+{
+	item FMGTitDMimicProbeBody
+	{
+		ItemType = base:clothing,
+		DisplayCategory = Hidden,
+		ClothingItem = FMGTitDMimicProbeBody,
+		BodyLocation = base:zeddmg,
+		Weight = 0.0,
+		WorldRender = false,
+		hidden = true,
+		CanHaveHoles = false,
+		Tags = base:noragdoll,
+	}
+}

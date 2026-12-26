@@ -4,8 +4,13 @@ if isClient() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-local M = nil            -- { zed, victim, hp, delay, copying }
-local lastState, lastFireNote = 0, 0
+local M = nil            -- { zed, victim, hp, delay, copying, form, mode }
+local lastState, lastSweep, loadedAt = 0, 0, T.now()
+local killing = nil      -- while the game kills the zombie: the weapon its body gets
+local doubleXp = {}      -- player key -> true (MP13)
+
+-- What survives a restart or its area unloading (MP15): { rec = { victim, x, y, z, hp, delay, form }, pids = { ... } }
+local function saved() return ModData.getOrCreate("FMGTitDMimicProbe") end
 
 local function allowed(player)
     if not isServer() then return true end
@@ -23,9 +28,10 @@ local function note(text, bad)
     tellAll("note", { t = text, bad = bad == true })
 end
 
-local function remove(why)
+local function remove(why, keep)
     if M == nil then return end
     local zed = M.zed
+    if not keep then saved().rec = nil end
     M = nil
     P.zed, P.id = nil, nil
     if zed and not zed:isDead() then
@@ -52,29 +58,86 @@ end
 
 local function state(now)
     lastState = now
-    tellAll("state", { id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying })
+    tellAll("state", { id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, dying = M.dying ~= nil })
 end
 
 local function spawn(player, args)
     if not (P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000)) then return end
     if T.dist(args.x, args.y, player:getX(), player:getY()) > 40 then return end
     remove("a new one was asked for")
-    local sq = freeSquare(math.floor(args.x), math.floor(args.y), math.floor(player:getZ()))
+    local sq = freeSquare(math.floor(args.x), math.floor(args.y), math.floor(args.z or player:getZ()))
     if sq == nil then return note("no free square there", true) end
     local list = addZombiesInOutfit(sq:getX(), sq:getY(), sq:getZ(), 1, nil, player:isFemale() and 100 or 0)
     local zed = list and list:size() > 0 and list:get(0) or nil
     if zed == nil then return note("the game gave no zombie", true) end
     P.hold(zed)
     zed:setHealth(P.BODY_HP)
-    M = { zed = zed, victim = T.playerKey(player), hp = P.HP, delay = 0.5, copying = true }
+    -- the server puts clothes on a zombie at its death if it never did before: do it now, then take them off
+    zed:dressInPersistentOutfitID(zed:getPersistentOutfitID())
+    zed:getItemVisuals():clear()
+    M = { zed = zed, victim = T.playerKey(player), hp = args.hp or P.HP, delay = args.delay or 0.5, copying = true,
+        form = args.form or "copy", mode = "stand" }
+    local data = saved()
+    data.pids = data.pids or {}
+    M.pid = zed:getPersistentOutfitID()
     P.zed = zed
     P.log(string.format("spawned at %d,%d,%d for %s", sq:getX(), sq:getY(), sq:getZ(), M.victim))
     state(T.now())
 end
 
+-- Dying: it takes its true form in a puff of smoke, falls, and becomes a body with an exact copy of the victim's weapon.
+local function startDying()
+    local victim = T.findPlayer(M.victim)
+    M.dying = T.now()
+    M.form, M.mode, M.pin = "true", "stand", nil
+    M.loot = P.exactCopy(victim and victim:getPrimaryHandItem())
+    if M.loot then
+        note(string.format("its body gets a copy of your %s (extra data: yours %d, the copy %d)", M.loot:getName(),
+            P.countData(victim:getPrimaryHandItem():getModData()), P.countData(M.loot:getModData())))
+    end
+    local sq = M.zed:getCurrentSquare() or getCell():getGridSquare(M.zed:getX(), M.zed:getY(), M.zed:getZ())
+    if sq then IsoFireManager.StartSmoke(getCell(), sq, true, 40, 300) end
+    state(T.now())
+end
+
+local function finishDying()
+    local zed, loot = M.zed, M.loot
+    local sq = zed:getCurrentSquare()
+    P.dressTrue(zed)
+    killing = { zed = zed, loot = loot }
+    zed:setAvoidDamage(false)
+    zed:setRagdollFall(true)            -- the body keeps the pose it has: the game's own fall would bend the long arms
+    zed:setDoDeathSound(false)
+    zed:die()
+    killing = nil
+    local bodies = sq and sq:getDeadBodys()
+    local body = bodies and bodies:size() > 0 and bodies:get(bodies:size() - 1) or nil
+    if body and body:getContainer() then
+        body:getContainer():setExplored(true)        -- or the game adds its usual zombie loot
+        local items, names = body:getContainer():getItems(), {}
+        for i = 0, items:size() - 1 do names[#names + 1] = items:get(i):getFullType() end
+        P.log("its body holds: " .. table.concat(names, ", "))
+    else
+        note("no body was made", true)
+    end
+    remove("killed")
+end
+
+Events.OnZombieDead.Add(function(zed)
+    if killing == nil or zed ~= killing.zed then return end
+    local inv = zed:getInventory()
+    local items = inv:getItems()
+    for i = items:size() - 1, 0, -1 do
+        if items:get(i):getType() ~= P.BODY then inv:Remove(items:get(i)) end
+    end
+    if killing.loot then inv:AddItem(killing.loot) end
+    inv:setExplored(true)
+end)
+
 -- Only the victim's own hits count, on the same floor and within 10 tiles. The distance is the one the victim's game
 -- saw at that moment; the server's copy of both lags a little, so it only checks that the claim is believable.
 local function hit(player, args)
+    if M.dying then return end
     if not (P.num(args.d, 0, 1000) and P.num(args.dmg, 0, 1000)) then return end
     local who = T.playerKey(player)
     local where = string.format("%s, %.1f tiles", args.w == "fire" and "fire" or who, args.d)
@@ -90,7 +153,7 @@ local function hit(player, args)
     note(string.format("%s: -%.2f, %.1f of %d left", where, dmg, math.max(0, M.hp), P.HP))
     if M.hp <= 0 then
         note("KILLED by its victim")
-        remove("killed")
+        startDying()
     end
 end
 
@@ -110,21 +173,83 @@ local function shot(player, args)
     note("its shot hit " .. M.victim .. " (" .. tostring(args.why) .. ")")
 end
 
+-- MP11: the body item must not stay with anyone
+local function takeBodyItem(player)
+    local inv = player:getInventory()
+    local item = inv:getFirstTypeRecurse(P.BODY)
+    if item == nil then return end
+    local from = item:getContainer() or inv
+    player:removeWornItem(item)
+    from:Remove(item)
+    if isServer() then sendRemoveItemFromContainer(from, item) end
+    note("took the Mimic's body item away from " .. T.playerKey(player))
+end
+
+-- MP13: the event tells how much the skill really gained, every multiplier included. The same again makes it double.
+local adding = false
+Events.AddXP.Add(function(who, perk, amount)
+    if adding or not (amount and amount > 0) or not instanceof(who, "IsoPlayer") or instanceof(who, "IsoAnimal") then return end
+    if not doubleXp[T.playerKey(who)] then return end
+    adding = true
+    local before = who:getXp():getXP(perk)
+    if isServer() then addXpNoMultiplier(who, perk, amount) else who:getXp():AddXP(perk, amount, false, false, false) end
+    adding = false
+    P.log(string.format("double XP: %s gained %.2f, given %.2f more", tostring(perk), amount, who:getXp():getXP(perk) - before))
+end)
+
+-- MP12: the nearest closed door on this floor
+local function knock(player)
+    local px, py, pz = math.floor(player:getX()), math.floor(player:getY()), math.floor(player:getZ())
+    local best, bestD = nil, 999
+    for x = px - 10, px + 10 do
+        for y = py - 10, py + 10 do
+            local sq = getCell():getGridSquare(x, y, pz)
+            local objects = sq and sq:getObjects()
+            for i = 0, (objects and objects:size() or 0) - 1 do
+                local o = objects:get(i)
+                local door = instanceof(o, "IsoDoor") or (instanceof(o, "IsoThumpable") and o:isDoor())
+                if door and not o:IsOpen() and T.dist(x, y, px, py) < bestD then best, bestD = o, T.dist(x, y, px, py) end
+            end
+        end
+    end
+    if best == nil then return note("no closed door within 10 tiles", true) end
+    local sq = best:getSquare()
+    P.log(string.format("knocks at the door at %d,%d, its health %d", sq:getX(), sq:getY(), best:getHealth()))
+    tellAll("knock", { x = sq:getX(), y = sq:getY(), z = sq:getZ() })
+end
+
 function P.onServer(player, command, args)
     if player == nil then return end
-    if command == "spawn" or command == "remove" or command == "set" then
+    if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "bodyitem" then
         if not allowed(player) then return P.log(command .. " refused: " .. T.playerKey(player) .. " is not an admin") end
     end
-    if command == "spawn" then return spawn(player, args) end
+    if command == "spawn" then return spawn(player, { x = args.x, y = args.y, form = args.form == "true" and "true" or "copy" }) end
+    if command == "knock" then return knock(player) end
+    if command == "xp" then
+        doubleXp[T.playerKey(player)] = args.on == true or nil
+        return P.log("double XP " .. (args.on and "on" or "off") .. " for " .. T.playerKey(player))
+    end
+    if command == "bodyitem" then
+        local item = player:getInventory():AddItem("Base." .. P.BODY)
+        if item and isServer() then sendAddItemToContainer(player:getInventory(), item) end
+        return P.log("gave the body item to " .. T.playerKey(player) .. ": " .. tostring(item ~= nil))
+    end
     if M == nil then return end
+    if M.dying then return end
     if command == "remove" then remove("menu")
     elseif command == "set" then
         if P.num(args.delay, 0, 3) then M.delay = args.delay end
         if type(args.copying) == "boolean" then M.copying = args.copying end
-        P.log("delay " .. M.delay .. " s, copying " .. tostring(M.copying))
+        if args.form == "copy" or args.form == "true" then M.form, M.mode = args.form, "stand" end
+        if args.mode == "stand" or args.mode == "walk" or args.mode == "run" or args.mode == "pin" then M.form, M.mode = "true", args.mode end
+        if args.kill == true then return startDying() end
+        P.log("delay " .. M.delay .. " s, copying " .. tostring(M.copying) .. ", " .. M.form .. " form, " .. M.mode)
         state(T.now())
     elseif command == "hit" then hit(player, args)
     elseif command == "shot" then shot(player, args)
+    elseif command == "pinover" and T.playerKey(player) == M.victim then
+        M.mode = "stand"
+        state(T.now())
     elseif command == "pose" and T.playerKey(player) == M.victim then
         if P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000) and P.num(args.dx, -1.01, 1.01) and P.num(args.dy, -1.01, 1.01) and type(args.k) == "string" then
             tellAll("pose", args, player)
@@ -136,19 +261,67 @@ Events.OnClientCommand.Add(function(module, command, player, args)
     if module == P.MODULE then P.onServer(player, command, args or {}) end
 end)
 
+-- MP15: a Mimic whose area unloads would come back as a plain zombie. It is taken out before that and put back when its
+-- victim is near again; a plain one that did come back is known by the look number the game keeps with every zombie.
+local function keepRecord()
+    local data = saved()
+    data.pids = data.pids or {}
+    if not data.pids[tostring(M.pid)] then data.pids[tostring(M.pid)] = true end
+    data.rec = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form }
+end
+
+local function sweep(now)
+    local data = saved()
+    if data.pids then
+        local list = getCell():getZombieList()
+        for i = list:size() - 1, 0, -1 do
+            local z = list:get(i)
+            if (M == nil or z ~= M.zed) and data.pids[tostring(z:getPersistentOutfitID())] and not z:isDead() then
+                note(string.format("a leftover plain zombie at %.0f,%.0f: removed", z:getX(), z:getY()))
+                z:removeFromWorld()
+                z:removeFromSquare()
+            end
+        end
+    end
+    local rec = data.rec
+    if M ~= nil or rec == nil or now - loadedAt < 5000 then return end
+    local victim = T.findPlayer(rec.victim)
+    if victim == nil or victim:isDead() or T.dist(victim:getX(), victim:getY(), rec.x, rec.y) > P.RESUME_TILES then return end
+    if getCell():getGridSquare(math.floor(rec.x), math.floor(rec.y), math.floor(rec.z)) == nil then return end
+    P.log(string.format("its victim is near again: back at %.0f,%.0f with %.1f health", rec.x, rec.y, rec.hp))
+    spawn(victim, rec)
+end
+
 Events.OnTick.Add(function()
-    if M == nil then return end
     local now = T.now()
+    if now - lastSweep >= 1000 then
+        lastSweep = now
+        for _, p in ipairs(T.players()) do takeBodyItem(p) end
+        sweep(now)
+    end
+    if M == nil then return end
     if M.zed:isDead() then
         note("FAIL: the game itself killed it", true)
         return remove("died for real")
     end
-    if not P.alive(M.zed) then return remove("its area unloaded") end
+    if not P.alive(M.zed) then return remove("its area unloaded", true) end
     P.hold(M.zed)
+    if M.dying then
+        if now - M.dying >= P.DYING_MS then finishDying() end
+        return
+    end
+    local victim = T.findPlayer(M.victim)
+    if victim == nil or math.max(math.abs(victim:getX() - M.zed:getX()), math.abs(victim:getY() - M.zed:getY())) > P.LEAVE_TILES then
+        keepRecord()
+        return remove("its victim is " .. (victim and "too far away" or "gone") .. ", it waits", true)
+    end
     if isServer() then M.zed:setHealth(P.BODY_HP) end    -- single player: the client part reads the fire damage first
     if M.wound and now >= M.wound.at then
         note(string.format("your health: %.0f before that shot, %.0f now", M.wound.before, M.wound.who:getBodyDamage():getOverallBodyHealth()))
         M.wound = nil
     end
-    if now - lastState >= 500 then state(now) end
+    if now - lastState >= 500 then
+        keepRecord()
+        state(now)
+    end
 end)

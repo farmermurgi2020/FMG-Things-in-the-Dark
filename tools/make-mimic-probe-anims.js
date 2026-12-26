@@ -8,13 +8,21 @@ const GAME = process.env.PZ_DIR || "D:/SteamLibrary/steamapps/common/ProjectZomb
 const SETS = GAME + "/media/AnimSets/player/", CLIPS = GAME + "/media/anims_X/Bob";
 const OUT = path.join(__dirname, "../FMGThingsInTheDark/42/media/AnimSets/zombie/idle");
 const HIT = path.join(__dirname, "../FMGThingsInTheDark/42/media/AnimSets/zombie/hitreaction");
+const PLAYER = path.join(__dirname, "../FMGThingsInTheDark/42/media/AnimSets/player/");
+const PINSTATES = ["idle", "movement", "run", "sprint", "aim", "aim-strafe", "aim-sneak", "strafe"].filter(d => fs.existsSync(SETS + d));
+const TABLE = path.join(__dirname, "../FMGThingsInTheDark/42/media/lua/shared/FMGThingsInTheDarkMimicProbeActions.lua");
 const PRE = "fmg_titd_mimicprobe_";
 
-for (const dir of [OUT, HIT]) {
+if (fs.existsSync(TABLE)) fs.unlinkSync(TABLE);
+for (const dir of [OUT, HIT, ...PINSTATES.map(d => PLAYER + d)]) {
   fs.mkdirSync(dir, { recursive: true });
   for (const f of fs.readdirSync(dir)) if (f.startsWith(PRE)) fs.unlinkSync(path.join(dir, f));
 }
-if (process.argv.includes("--remove")) { console.log("removed"); process.exit(0); }
+if (process.argv.includes("--remove")) {
+  for (const dir of [...PINSTATES.map(d => PLAYER + d), PLAYER]) if (fs.existsSync(dir) && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
+  console.log("removed");
+  process.exit(0);
+}
 
 const clips = new Map(fs.readdirSync(CLIPS).map(f => { const n = f.replace(/\.[^.]+$/, ""); return [n.toLowerCase(), n]; }));
 // every clip an entry names, in order: its own first, then its blends
@@ -33,13 +41,13 @@ const C = {
 const SPEED = { idle: 0.48, walk: 1.0, run: 1.0, sprint: 0.96, sneak: 0.48, sneakwalk: 1.0, aim: 0.48 };
 
 let made = 0;
-function write(key, clip, speed, looped, dir = OUT) {
-  const real = clips.get(clip.toLowerCase());
+function write(key, clip, speed, looped, dir = OUT, who = ["fmgTitDMimicProbe", "fmgTitDMimicAnim"]) {
+  const real = clip.startsWith("FMGTitDMimicProbe_") ? clip : clips.get(clip.toLowerCase());
   if (!real) throw Error(`${key}: vanilla has no clip ${clip}`);
   const id = key.replace(/_/g, "");
   fs.writeFileSync(path.join(dir, PRE + key + ".xml"), `<?xml version="1.0" encoding="utf-8"?>
 <animNode>
-	<m_Name>FMGTitDMimicProbe${id}</m_Name>
+	<m_Name>${who[0] === "fmgTitDMimicProbe" ? "FMGTitDMimicProbe" : "FMGTitDMimicPin"}${id}</m_Name>
 	<m_AnimName>${real}</m_AnimName>
 	<m_ConditionPriority>300</m_ConditionPriority>
 	<m_Looped>${looped}</m_Looped>
@@ -49,8 +57,8 @@ function write(key, clip, speed, looped, dir = OUT) {
 	<m_SpeedScale>${speed.toFixed(2)}</m_SpeedScale>
 	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
 	<m_useDeferredMovement>false</m_useDeferredMovement>
-	<m_Conditions><m_Name>fmgTitDMimicProbe</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>
-${dir === HIT ? "" : `	<m_Conditions><m_Name>fmgTitDMimicAnim</m_Name><m_Type>STRING</m_Type><m_Value>${key}</m_Value></m_Conditions>
+	<m_Conditions><m_Name>${who[0]}</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>
+${dir === HIT ? "" : `	<m_Conditions><m_Name>${who[1]}</m_Name><m_Type>STRING</m_Type><m_Value>${key}</m_Value></m_Conditions>
 `}</animNode>
 `);
   made++;
@@ -67,4 +75,64 @@ write("climbstart", "Bob_ClimbFence_Start", 1.2, false);
 write("climbover", "Bob_ClimbFence_Success", 1.2, false);
 // a flinch that starts anyway: over in a moment, or the zombie stays stuck in it
 write("recover", "Bob_AttackHandgun", 8, false, HIT);
-console.log(made + " entries written");
+
+// Part 2 -------------------------------------------------------------------------------------------
+// The true form on its own long skeleton (clips from make-mimic-probe-body.js)
+write("true_idle", "FMGTitDMimicProbe_Idle", 1, true);
+write("true_walk", "FMGTitDMimicProbe_Walk", 1, true);
+write("true_run", "FMGTitDMimicProbe_Run", 1, true);
+write("true_choke", "FMGTitDMimicProbe_Choke", 1.6, true);
+write("true_lunge", "FMGTitDMimicProbe_Lunge", 1.3, false);
+write("true_death", "FMGTitDMimicProbe_Death", 1, false);
+
+// The pinned player: on every game that shows them, in any state they could stand in
+for (const d of PINSTATES) {
+  write("pin_down", "Bob_Deadbody_OnBack", 1, true, PLAYER + d, ["fmgTitDPinned", "fmgTitDPinAnim"]);
+  write("pin_up", "Bob_GetUp_Back", 1, false, PLAYER + d, ["fmgTitDPinned", "fmgTitDPinAnim"]);
+}
+
+// Everything the player does with their hands (eating, reading, crafting ...): one entry each, and a table that tells the
+// victim's game which one fits. Entries build on each other (x_extends) and conditions with the same x_name replace.
+const ACT = SETS + "actions/", files = new Map(fs.readdirSync(ACT).filter(f => f.endsWith(".xml")).map(f => [f.toLowerCase(), f]));
+function entry(file, depth = 0) {
+  const t = fs.readFileSync(ACT + files.get(file.toLowerCase()), "utf8").replace(/<!--[\s\S]*?-->/g, "").replace(/<m_Transitions[\s\S]*?<\/m_Transitions>/g, "");
+  const from = (t.match(/<animNode[^>]*x_extends="([^"]+)"/) || [])[1];
+  const e = from && depth < 6 && files.has(from.toLowerCase()) ? entry(from, depth + 1) : { conds: new Map() };
+  const own = t.replace(/<m_Conditions[\s\S]*?<\/m_Conditions>/g, "").replace(/<m_(2DBlends|Events|SubStateBoneWeights)[\s\S]*?<\/m_\1>/g, "");
+  for (const k of ["m_AnimName", "m_SpeedScale", "m_Looped"]) { const m = own.match(new RegExp("<" + k + ">([^<]*)<")); if (m) e[k] = m[1]; }
+  if (!e.m_AnimName) { const m = t.match(/<m_AnimName>([^<]+)/); if (m) e.m_AnimName = m[1]; }
+  for (const m of t.matchAll(/<m_Conditions([^>]*)>([\s\S]*?)<\/m_Conditions>/g)) {
+    const id = (m[1].match(/x_name="([^"]+)"/) || [, "own" + e.conds.size])[1], c = { ...(e.conds.get(id) || {}) };
+    for (const k of ["Name", "Type", "Value"]) { const v = m[2].match(new RegExp("<m_" + k + ">([^<]*)<")); if (v) c[k] = v[1]; }
+    e.conds.set(id, c);
+  }
+  return e;
+}
+const seen = new Map(), rows = [], skipped = [];
+for (const file of [...files.values()].sort()) {
+  const e = entry(file), conds = [...e.conds.values()];
+  if (!e.m_AnimName || !conds.length || !clips.has(e.m_AnimName.toLowerCase())) { skipped.push(file); continue; }
+  const speed = Math.max(0.3, Math.min(2, parseFloat(e.m_SpeedScale) || 1)), looped = e.m_Looped !== "false";
+  const sig = e.m_AnimName + speed + looped;
+  if (!seen.has(sig)) {
+    seen.set(sig, "act_" + file.replace(/\.xml$/, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase());
+    write(seen.get(sig), e.m_AnimName, speed, looped);
+  }
+  let set = [];                      // "OR" splits an entry's conditions into sets; one whole set has to fit
+  const sets = [set];
+  for (const c of conds) if (c.Type === "OR") sets.push(set = []); else set.push(c);
+  for (const s of sets) {
+    if (!s.some(c => c.Type === "STRING")) continue;
+    if (s.some(c => c.Type !== "STRING" && c.Type !== "BOOL")) throw Error("new kind of condition in " + file);
+    const lua = s.map(c => `{ "${c.Name}", ${c.Type === "BOOL" ? c.Value.toLowerCase() === "true" : JSON.stringify((c.Value || "").toLowerCase())} }`);
+    rows.push(`    { k = "${seen.get(sig)}", hands = ${s.some(c => /^is(Loading|Racking|Unloading)$/.test(c.Name))}, ${lua.join(", ")} },`);
+  }
+}
+fs.writeFileSync(TABLE, `-- FMG Things in the Dark: MIMIC RISK TEST (RM-24, MP8). TEST CODE, written by tools/make-mimic-probe-anims.js, don't edit.
+-- What the player's own action animations ask for, and the Mimic's animation for it. hands = it keeps the weapon in hand.
+FMGThingsInTheDark = FMGThingsInTheDark or {}
+FMGThingsInTheDark.MimicProbeActions = {
+${rows.join("\n")}
+}
+`);
+console.log(`${made} entries written, ${rows.length} action rules, without an animation of their own: ${skipped.join(", ")}`);
