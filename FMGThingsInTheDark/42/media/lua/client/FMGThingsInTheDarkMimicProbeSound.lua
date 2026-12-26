@@ -1,10 +1,11 @@
 -- FMG Things in the Dark: MIMIC RISK TEST, its voice (RM-29). TEST CODE, remove before an upload.
 -- Every game plays the sounds itself from the animation it shows, at the Mimic's place, so nothing is sent for them. Files and
--- sound script: tools/make-mimic-probe-sounds.js ("The smile entity sounds" by mazellmi).
+-- sound script: tools/make-mimic-probe-sounds.js.
 if isServer() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
+P.VOICE_ON = false                   -- true once the owner has picked the sounds and they are in the mod
 
 -- Animation -> what goes round while it lasts, what plays once as it begins.
 local SOUNDS = {
@@ -41,10 +42,11 @@ local function endLoop(ms)
     loop = nil
 end
 
-function P.hurtSound() if lastKey then shots[#shots + 1] = begin("Hurt") end end
+function P.hurtSound() if P.VOICE_ON and lastKey then shots[#shots + 1] = begin("Hurt") end end
 
 -- Told every frame what this game shows, and where.
 function P.voice(key, x, y, z, now, victim)
+    if not P.VOICE_ON then return end
     at[1], at[2], at[3], heardAt = x, y, z, now
     local s = P.soundsOf(key)
     if key ~= lastKey then

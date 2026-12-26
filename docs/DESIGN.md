@@ -176,7 +176,7 @@ SINISTER CHORD (within 5 tiles), electronic glitch 1-4 + jumpscare roar 1-4 (the
 |---|---|---|
 | SCREAM, LOST SOUL, DUEL, SINISTER CHORD | 99Sounds "Jumpscare Sound Effects" by Alessandro Alcinesio (HAL9K), https://99sounds.org/?p=182 | Royalty-free, game development allowed, credit optional; the files must not be redistributed on their own. Shipping them inside the mod is fine. |
 | Electronic glitch 1-4, jumpscare roar 1-4 | "40 FREE Jumpscare Sound Effects" by Basic Sound Effects (YouTube, 2025-11-27), https://www.youtube.com/watch?v=XQoOOOKsfe4. Glitch 1-4 at 0:13 / 0:16 / 0:19 / 0:22, roar 1-4 at 0:25 / 0:28 / 0:30 / 0:33 | **Informal only**: "You are FREE TO USE this sound effect unless you are a 'sound effect creator' like me...". No written licence, original source unknown. Get written permission or swap for CC0 sounds before shipping. |
-| All Mimic sounds (12 clips) | "The smile entity sounds" by mazellmi, owner's file in `content/Sound FX/`; cut by `tools/make-mimic-probe-sounds.js` | **Not free to use.** Owner's decision (2026-12-26): use it and credit the artist on the Workshop page. Credit isn't permission: ask mazellmi before the upload that ships the Mimic. |
+| All Mimic sounds (12 moments, options on the Workbench) | freesound.org recordings, ids in `tools/make-mimic-probe-sounds.js` | CC0: free for any use, no credit needed. "The smile entity sounds" by mazellmi was dropped (owner, 2026-12-26: not ours to use). |
 
 **Who hears what**: the Angel is the sound source. Wake, 5-tile and within-5-tiles cues play at the Angel's
 position and **every nearby player** hears them. The grab sounds play only on the caught player's game.

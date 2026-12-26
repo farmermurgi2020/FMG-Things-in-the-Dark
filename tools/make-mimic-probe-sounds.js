@@ -1,80 +1,150 @@
-// Cuts the Mimic's sounds (TEST CODE, RM-29) from the owner's file by their time marks (2026-12-26) and writes the sound script.
-//   node tools/make-mimic-probe-sounds.js            writes common/media/sound/tid_mimicprobe_*.ogg and the script
-//   node tools/make-mimic-probe-sounds.js --remove   takes them out again (before a Workshop upload)
-// Source: "The smile entity sounds" by mazellmi, credited on the Workshop page. A loop's end is faded into its own beginning,
-// so it goes round without a gap or click. Needs ffmpeg.
-const fs = require("fs"), path = require("path"), os = require("os");
+// The Mimic's sounds (TEST CODE, RM-29), made from CC0 recordings on freesound.org (free for any use, no credit needed).
+//   node tools/make-mimic-probe-sounds.js --drafts   cuts every option to content/cuts/mimic for the Workbench (Approvals > Sounds)
+//   node tools/make-mimic-probe-sounds.js            puts the kept option of each moment in the mod, with the sound script
+//   node tools/make-mimic-probe-sounds.js --remove   takes them out of the mod again (before a Workshop upload)
+// Recordings: content/Sound FX/freesound/<id>.mp3 (git-ignored; page: https://freesound.org/s/<id>/). Each is pitched, roughened and
+// set to the loudness of the owner's reference. A loop's end is faded into its own beginning. Needs ffmpeg.
+const fs = require("fs"), path = require("path");
 const { execFileSync } = require("child_process");
 const ROOT = path.join(__dirname, "..");
-const SRC = path.join(ROOT, "content", "Sound FX", "The smile entity sounds (Smile).mp3");
+const SRC = path.join(ROOT, "content", "Sound FX", "freesound");
+const DRAFTS = path.join(ROOT, "content", "cuts", "mimic");
 const MEDIA = path.join(ROOT, "FMGThingsInTheDark", "common", "media");
 const SCRIPT = path.join(MEDIA, "scripts", "FMGThingsInTheDarkMimicProbe_sounds.txt");
+const LIST = path.join(__dirname, "workbench", "sounds.json");
 const RATE = 44100;
 
-// from, to: seconds in the source; loop: seconds of overlap; far: how many tiles it carries
-const CUTS = {
-  Idle: { from: 24, to: 34, loop: 1.4, far: 30 },
-  Run: { from: 15, to: 20, loop: 0.5, far: 60 },
-  Choke: { from: 40, to: 44, loop: 0.6, far: 40 },
-  Lose: { from: 0.5, to: 12, loop: 0.8, far: 40 },       // the first half second is silence
-  Laugh: { from: 0.5, to: 7, loop: 0.4, far: 60 },
-  Leap: { from: 38, to: 40, far: 60 },
-  Kicked: { from: 55.55, to: 60, far: 60 },              // its bang is at 55.86; this puts it on the kick, 0.3 s into the move
-  KnockLaugh: { from: 7, to: 12, far: 25, volume: 0.6 },
-  // everything else: parts of the idle sound
-  Change: { from: 26, to: 28.4, far: 30 },
-  ChangeBack: { from: 30.2, to: 32.8, far: 30 },
-  Hurt: { from: 27.5, to: 28.4, far: 40 },
-  Death: { from: 28.5, to: 32.5, far: 40 },
+// db: loudness, as the reference; far: tiles it carries; bang: where its loudest moment starts, in seconds.
+// Options: [letter, freesound id, its name there, from, to, { loop: overlap in seconds, pitch, rough }]
+const MOMENTS = {
+  Idle: { when: "Stands or walks, round and round", db: -22, far: 30, options: [
+    ["A", 567723, "Monster breathing", 0.5, 9.5, { loop: 0.8, pitch: 0.85, rough: 1.5 }],
+    ["B", 819534, "Growl", 0, 5.4, { loop: 0.8, pitch: 0.9, rough: 1.5 }],
+    ["C", 512513, "HorrorCaveAmbience", 4, 14, { loop: 1.2, pitch: 1, rough: 2 }]] },
+  Run: { when: "Runs at you or runs away, round and round", db: -14, far: 60, options: [
+    ["A", 509924, "Horror Chase (Loop)", 0, 5.99, { loop: 0.02, pitch: 0.85, rough: 2 }],
+    ["B", 497011, "Dark Loop #1", 0, 3.69, { loop: 0.02, pitch: 1, rough: 3 }],
+    ["C", 830859, "Abomination Monster Vocalizations", 6, 12, { loop: 0.6, pitch: 0.9, rough: 2 }]] },
+  Laugh: { when: "Laughs, round and round while it laughs", db: -16, far: 60, options: [
+    ["A", 337164, "monster-laugh", 0, 4.6, { loop: 0.3, pitch: 0.95, rough: 2 }],
+    ["B", 585799, "Demonic Voice", 0, 6.5, { loop: 0.3, pitch: 1, rough: 2 }],
+    ["C", 789091, "DemonLaughInCave", 0, 6.3, { loop: 0.4, pitch: 0.75, rough: 2 }],
+    ["D", 840341, "Ghost horror evil laugh", 0, 3.9, { loop: 0.3, pitch: 0.7, rough: 2 }]] },
+  KnockLaugh: { when: "Behind the door with its 3 knocks, quiet", db: -25, far: 25, options: [
+    ["A", 169826, "Evil Laugh", 0, 5.2, { pitch: 0.75, rough: 1.2 }],
+    ["B", 500028, "Monster Laughing", 0, 3.7, { pitch: 0.8, rough: 1.2 }],
+    ["C", 718345, "Distorted female and male laughter", 4, 9.5, { pitch: 0.85, rough: 1.2 }]] },
+  Leap: { when: "Leaps at you", db: -11, far: 60, options: [
+    ["A", 738606, "Jumpscare02", 0, 3.4, { pitch: 0.9, rough: 2 }],
+    ["B", 366168, "Intense Jumpscare", 0, 1.9, { pitch: 0.7, rough: 1.5 }],
+    ["C", 678609, "TRTF2 Jumpscare Sound Remake 1", 0, 2.2, { pitch: 0.75, rough: 1.5 }]] },
+  Choke: { when: "The struggle while it chokes you, round and round", db: -18, far: 40, options: [
+    ["A", 830859, "Abomination Monster Vocalizations", 3, 8.5, { loop: 0.6, pitch: 0.8, rough: 2 }],
+    ["B", 844096, "heavy_breathing_beast", 0.5, 6.4, { loop: 0.5, pitch: 0.75, rough: 2 }],
+    ["C", 467461, "CreatureGrowlBreath", 4.4, 8.2, { loop: 0.5, pitch: 0.8, rough: 2.5 }]] },
+  Kicked: { when: "Your kick throws it off; the bang lands on your foot", db: -12, far: 60, bang: 0.31, options: [
+    ["A", 738980, "Jumpscare04", 0, 6, { pitch: 0.9, rough: 1.5 }],
+    ["B", 867757, "Horror Stinger/Impacts", 7, 10.4, { pitch: 1, rough: 3 }],
+    ["C", 738978, "Jumpscare03", 0, 5.5, { pitch: 1, rough: 2 }]] },
+  Lose: { when: "Losing scene, round and round until you leave the death screen", db: -17, far: 40, options: [
+    ["A", 118703, "Evil Laughs Demonic Echos", 13.8, 24, { loop: 0.8, pitch: 0.85, rough: 2 }],
+    ["B", 718345, "Distorted female and male laughter", 3.5, 14.5, { loop: 1, pitch: 0.75, rough: 2.5 }],
+    ["C", 556701, "Ghost Monster Scream", 0.5, 11, { loop: 1, pitch: 0.75, rough: 2 }]] },
+  Change: { when: "Changes into its true form", db: -18, far: 30, options: [
+    ["A", 673811, "Creature Reeling From an Attack", 0, 3.6, { pitch: 0.8, rough: 2 }],
+    ["B", 642952, "die", 0, 3.2, { pitch: 0.8, rough: 2 }]] },
+  ChangeBack: { when: "Changes back into the copy", db: -20, far: 30, options: [
+    ["A", 673811, "Creature Reeling From an Attack, backwards", 0, 3.6, { pitch: 0.8, rough: 2, back: true }],
+    ["B", 734841, "dyingBeast, backwards", 0, 2.8, { pitch: 1, rough: 2, back: true }]] },
+  Hurt: { when: "Each hit on its true form", db: -16, far: 40, options: [
+    ["A", 555424, "Zombie Pain 1", 0, 1.5, { pitch: 0.7, rough: 1.5 }],
+    ["B", 673811, "Creature Reeling From an Attack", 0, 1, { pitch: 0.9, rough: 2 }]] },
+  Death: { when: "Dies", db: -16, far: 40, options: [
+    ["A", 671190, "Monster Death Noises", 8, 9.7, { pitch: 0.7, rough: 1.5 }],
+    ["B", 734841, "dyingBeast", 0, 3.2, { pitch: 0.9, rough: 3 }]] },
 };
 
 const file = (n) => "tid_mimicprobe_" + n.toLowerCase() + ".ogg";
-if (process.argv.includes("--remove")) {
-  for (const n of Object.keys(CUTS)) fs.rmSync(path.join(MEDIA, "sound", file(n)), { force: true });
+const draft = (n, l) => "mimic_" + n.toLowerCase() + "_" + l.toLowerCase() + ".ogg";
+const optionId = (n, l) => "mimic-" + n + "-" + l;
+const run = (args, input) => execFileSync("ffmpeg", ["-v", "error", ...args], { input, maxBuffer: 1 << 28 });
+const floats = (b) => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~3)));
+
+// Loudness of its loud parts: quarter seconds within 15 dB of the loudest one.
+function loudness(a) {
+  const w = RATE / 4, e = [];
+  for (let i = 0; i + w / 2 < a.length; i += w) { const p = a.subarray(i, i + w); e.push(p.reduce((s, v) => s + v * v, 0) / p.length); }
+  const top = Math.max(...e), loud = e.filter((v) => v > top / 31.6);
+  return 10 * Math.log10(loud.reduce((s, v) => s + v, 0) / loud.length + 1e-12);
+}
+
+function cut(name, m, [letter, id, , from, to, o], target) {
+  const f = [`atrim=${from}:${to}`, "asetpts=PTS-STARTPTS", `asetrate=${Math.round(RATE * o.pitch)}`, `aresample=${RATE}`, "highpass=f=35", "lowpass=f=6500"];
+  if (o.back) f.push("areverse");
+  let a = floats(run(["-i", path.join(SRC, id + ".mp3"), "-map", "0:a", "-ac", "1", "-af", `aresample=${RATE},` + f.join(","), "-f", "f32le", "-"]));
+  // rough: driven into a soft limit, which adds the reference's distortion; then the wanted loudness
+  const drive = o.rough * 10 ** ((-14 - loudness(a)) / 20);
+  a = a.map((v) => Math.tanh(v * drive));
+  for (let pass = 0; pass < 3; pass++) { const g = 10 ** ((m.db - loudness(a)) / 20); a = a.map((v) => { const x = v * g; return Math.abs(x) < 0.8 ? x : Math.sign(x) * (0.8 + 0.18 * Math.tanh((Math.abs(x) - 0.8) / 0.18)); }); }
+  if (o.loop) {
+    const x = Math.round(o.loop * RATE), n = a.length - x, out = a.slice(0, n);
+    for (let i = 0; i < x; i++) { const t = (i / x) * Math.PI / 2; out[i] = a[i] * Math.sin(t) + a[n + i] * Math.cos(t); }
+    a = out;
+  } else {
+    if (m.bang) {                          // its first loud moment to where the move needs it
+      const w = 882, e = [];
+      for (let i = 0; i + w <= a.length; i += w) e.push(a.subarray(i, i + w).reduce((s, v) => s + v * v, 0));
+      const at = e.findIndex((v) => v > Math.max(...e) / 5) * w, shift = Math.round(m.bang * RATE) - at;
+      if (shift >= 0) { const b = new Float32Array(a.length + shift); b.set(a, shift); a = b; } else a = a.slice(-shift);
+    }
+    const fi = Math.round(0.01 * RATE), fo = Math.round(0.25 * RATE);
+    for (let i = 0; i < fi; i++) a[i] *= i / fi;
+    for (let i = 0; i < fo; i++) a[a.length - 1 - i] *= i / fo;
+  }
+  run(["-y", "-f", "f32le", "-ar", String(RATE), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "5", target], Buffer.from(a.buffer, a.byteOffset, a.byteLength));
+
+  // read it back: sound only, right length, no click where a loop starts over
+  const kinds = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", target]).toString().trim();
+  const back = floats(run(["-i", target, "-f", "f32le", "-ac", "1", "-"])), what = name + " " + letter;
+  if (kinds !== "vorbis") throw new Error(what + ": " + kinds);
+  if (Math.abs(back.length - a.length) > (o.loop ? 64 : 1024)) throw new Error(what + ": " + back.length + " samples, not " + a.length);
+  if (o.loop) {
+    const ends = [...back.slice(-2205), ...back.slice(0, 2205)], steps = ends.slice(1).map((v, i) => Math.abs(v - ends[i]));
+    const most = Math.max(...steps.filter((_, i) => i !== 2204));
+    if (steps[2204] > 1.5 * most + 0.002) throw new Error(what + ": clicks where it starts over, " + steps[2204] + " against " + most);
+  }
+  console.log(`${what.padEnd(13)} ${(a.length / RATE).toFixed(2)} s, ${loudness(back).toFixed(1)} dB (wanted ${m.db}), peak ${back.reduce((p, v) => Math.max(p, Math.abs(v)), 0).toFixed(2)}${o.loop ? ", loops" : ""}`);
+}
+
+function remove() {
+  for (const n of Object.keys(MOMENTS)) fs.rmSync(path.join(MEDIA, "sound", file(n)), { force: true });
   fs.rmSync(SCRIPT, { force: true });
-  console.log("Mimic sounds removed");
+}
+
+if (process.argv.includes("--remove")) { remove(); console.log("Mimic sounds removed"); process.exit(0); }
+
+if (process.argv.includes("--drafts")) {
+  fs.mkdirSync(DRAFTS, { recursive: true });
+  const list = JSON.parse(fs.readFileSync(LIST, "utf8"));
+  list.groups = list.groups.filter((g) => !g.title.startsWith("The Mimic"));
+  for (const [n, m] of Object.entries(MOMENTS)) {
+    for (const o of m.options) cut(n, m, o, path.join(DRAFTS, draft(n, o[0])));
+    list.groups.push({ title: `The Mimic, ${n}: ${m.when} (keep one)`, pick: true, sounds: m.options.map((o) => ({
+      id: optionId(n, o[0]), file: draft(n, o[0]), when: `Option ${o[0]}`, loop: !!o[5].loop, source: `"${o[2]}", freesound.org/s/${o[1]}, CC0` })) });
+  }
+  fs.writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
   process.exit(0);
 }
 
-const run = (args, input) => execFileSync("ffmpeg", ["-v", "error", ...args], { input, maxBuffer: 1 << 28 });
-const all = run(["-i", SRC, "-map", "0:a", "-ac", "1", "-ar", String(RATE), "-f", "f32le", "-"]);
-const pcm = new Float32Array(all.buffer.slice(all.byteOffset, all.byteOffset + (all.length & ~3)));
-const db = (a) => (10 * Math.log10(a.reduce((s, v) => s + v * v, 0) / a.length + 1e-12)).toFixed(1);
-
-let script = "/* The Mimic's sounds, TEST CODE (RM-29), written by tools/make-mimic-probe-sounds.js, don't edit.\n" +
-  "   All cut from \"The smile entity sounds\" by mazellmi. */\nmodule Base\n{\n";
-for (const [name, c] of Object.entries(CUTS)) {
-  const a = pcm.slice(Math.round(c.from * RATE), Math.round(c.to * RATE));
-  let out;
-  if (c.loop) {
-    const x = Math.round(c.loop * RATE), n = a.length - x;
-    out = a.slice(0, n);
-    for (let i = 0; i < x; i++) { const t = (i / x) * Math.PI / 2; out[i] = a[i] * Math.sin(t) + a[n + i] * Math.cos(t); }
-  } else {
-    out = a;
-    const fi = 0.01 * RATE, fo = 0.25 * RATE;
-    for (let i = 0; i < fi; i++) out[i] *= i / fi;
-    for (let i = 0; i < fo; i++) out[out.length - 1 - i] *= i / fo;
-  }
-  for (let i = 0; i < out.length; i++) out[i] = Math.max(-1, Math.min(1, out[i] * 0.95));
-  const to = path.join(MEDIA, "sound", file(name));
-  run(["-y", "-f", "f32le", "-ar", String(RATE), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "5", to], Buffer.from(out.buffer));
-
-  // read it back: sound only, right length, no click where a loop starts over
-  const kinds = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", to]).toString().trim();
-  const b = run(["-i", to, "-f", "f32le", "-ac", "1", "-"]);
-  const back = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~3)));
-  if (kinds !== "vorbis") throw new Error(name + ": " + kinds);
-  if (Math.abs(back.length - out.length) > (c.loop ? 64 : 1024)) throw new Error(name + ": " + back.length + " samples, not " + out.length);
-  let seam = "";
-  if (c.loop) {
-    const ends = [...back.slice(-2205), ...back.slice(0, 2205)], steps = ends.slice(1).map((v, i) => Math.abs(v - ends[i]));
-    const at = steps[2204], most = Math.max(...steps.filter((_, i) => i !== 2204));
-    if (at > 1.5 * most) throw new Error(name + ": clicks where it starts over, " + at + " against " + most);
-    seam = `, loop: ${db(back.slice(-RATE / 4))} dB into ${db(back.slice(0, RATE / 4))} dB`;
-  }
-  console.log(`${name.padEnd(11)} ${(out.length / RATE).toFixed(2)} s, ${db(back)} dB${seam}`);
-  script += `    sound FMGTitDMimicProbe_${name}\n    {\n        category = World,\n${c.loop ? "        loop = true,\n" : ""}\n        clip\n        {\n` +
-    `            file = media/sound/${file(name)},\n            distanceMax = ${c.far},\n${c.volume ? `            volume = ${c.volume},\n` : ""}        }\n    }\n\n`;
+const marks = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "approvals.json"), "utf8"));
+const picks = Object.entries(MOMENTS).map(([n, m]) => [n, m, m.options.filter((o) => (marks[optionId(n, o[0])] || {}).verdict === "keep")]);
+const wrong = picks.filter((p) => p[2].length !== 1);
+if (wrong.length) { console.error("Not one kept option for: " + wrong.map((p) => `${p[0]} (${p[2].length})`).join(", ")); process.exit(1); }
+remove();
+let script = "/* The Mimic's sounds, TEST CODE (RM-29), written by tools/make-mimic-probe-sounds.js, don't edit.\n   All from CC0 recordings on freesound.org. */\nmodule Base\n{\n";
+for (const [n, m, [o]] of picks) {
+  cut(n, m, o, path.join(MEDIA, "sound", file(n)));
+  script += `    /* freesound.org/s/${o[1]} */\n    sound FMGTitDMimicProbe_${n}\n    {\n        category = World,\n${o[5].loop ? "        loop = true,\n" : ""}\n        clip\n        {\n` +
+    `            file = media/sound/${file(n)},\n            distanceMax = ${m.far},\n        }\n    }\n\n`;
 }
 fs.writeFileSync(SCRIPT, script.trimEnd() + "\n}\n");

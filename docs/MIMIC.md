@@ -161,20 +161,10 @@ After the model is final, approved by the owner in the live Blender.
   the bone of the left hand's item). The game's animation code does use bone sizes, so shrinking should work; not tried in the game yet.
   Camera: the game's own view stays flat ISO. A close-up from the side is possible as a full-screen picture with both bodies, flat too.
 
-### Sounds (owner, 2026-12-26; v0.5.19)
-From "The smile entity sounds" by mazellmi, seconds in that file. Only the true form makes them, plus the laugh with the knocks.
-
-| When | Part | How |
-|---|---|---|
-| Stands or walks | 24-34 | round and round |
-| Runs, runs away | 15-20 | round and round |
-| Laughs | 0-7 | round and round while it laughs |
-| Leaps | 38-40 | once |
-| Struggle | 40-44 | round and round |
-| Kicked off | 55-60 | once; **Claude**: starts at 55.55, so its bang lands on the kick |
-| Knocks | 7-12 | once, quiet, with the 3 knocks |
-| Losing scene | 0-12 | round and round, for the one it killed until they leave the death screen |
-| Change, change back, hurt, death | 26-28.4, 30.2-32.8, 27.5-28.4, 28.5-32.5 | once (parts of the idle sound) |
+### Sounds (owner, 2026-12-26)
+Dark, distorted, low; only the true form makes them, plus the laugh with the knocks. CC0 recordings from freesound.org, options on the
+Workbench (Approvals > Sounds), one per moment to be picked: idle, run, laugh, knock laugh, leap, choke, kicked off (its bang 0.31 s in,
+on the kick), losing, change, change back, hurt, death. The Mimic is silent until then.
 
 ## 5. How it runs in multiplayer (Claude)
 - A zombie near a player is run by that player's game, not by the server. So the server decides (stage, target, health, who may

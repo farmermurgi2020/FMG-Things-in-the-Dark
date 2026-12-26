@@ -39,7 +39,7 @@ end
 local KNOCK_MS = 900
 function P.knock(args)
     knocks = { x = args.x, y = args.y, z = args.z, left = 3, at = T.now() }
-    P.shotSound("FMGTitDMimicProbe_KnockLaugh", args.x, args.y, args.z)      -- a quiet laugh behind the door (owner, 2026-12-26)
+    if P.VOICE_ON then P.shotSound("FMGTitDMimicProbe_KnockLaugh", args.x, args.y, args.z) end      -- a quiet laugh behind the door (owner, 2026-12-26)
 end
 
 local function knockTick(me, now)

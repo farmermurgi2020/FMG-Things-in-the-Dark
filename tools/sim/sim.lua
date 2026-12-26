@@ -685,6 +685,7 @@ do
     MainScreen = { instance = { isReallyVisible = function() return false end } }
     ISPostDeathUI = { onRespawn = function() end, onExit = function() end }
     runFile("client/FMGThingsInTheDarkMimicProbeSound.lua")
+    T.MimicProbe.VOICE_ON = true
     local P = T.MimicProbe
     local gun = body({ kind = "HandWeapon" })
     function gun:isRanged() return true end function gun:getMaxRange() return 15 end function gun:getMaxDamage() return 1.6 end function gun:getSwingSound() return "Shot" end

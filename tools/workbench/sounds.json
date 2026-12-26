@@ -1,43 +1,389 @@
 {
-  "intro": "Every clip the mod ships, cut from your sound files (content/Sound FX). Mark keep or redo; a redo note says what to change (start, end, volume, a different part of the pack).",
+  "intro": "The Mimic: listen to the options and keep one per moment (loops repeat by themselves). None fits? Mark redo and say what is missing. Below the open ones: every clip the mod ships.",
   "groups": [
     {
       "title": "Weeping Angel cues (played from the Angel, everyone within 60 tiles hears them)",
       "sounds": [
-        { "id": "FMGTitD_AngelScream", "file": "tid_angel_scream.ogg", "when": "Someone sees the Angelic Gravestone for the first time: the 30 s countdown starts", "source": "Pack 1, 2-9 s (SCREAM)" },
-        { "id": "FMGTitD_AngelLostSoul", "file": "tid_angel_lostsoul.ogg", "when": "Every 5 tiles the Angel moves (picked at random with Duel)", "source": "Pack 1, 10-16 s (LOST SOUL)" },
-        { "id": "FMGTitD_AngelDuel", "file": "tid_angel_duel.ogg", "when": "Every 5 tiles the Angel moves (picked at random with Lost Soul)", "source": "Pack 1, 16-24 s (DUEL)" },
-        { "id": "FMGTitD_AngelSinister", "file": "tid_angel_sinister.ogg", "when": "Each time the Angel comes within 5 tiles of a player", "source": "Pack 1, 24-31 s (SINISTER CHORD)" }
+        {
+          "id": "FMGTitD_AngelScream",
+          "file": "tid_angel_scream.ogg",
+          "when": "Someone sees the Angelic Gravestone for the first time: the 30 s countdown starts",
+          "source": "Pack 1, 2-9 s (SCREAM)"
+        },
+        {
+          "id": "FMGTitD_AngelLostSoul",
+          "file": "tid_angel_lostsoul.ogg",
+          "when": "Every 5 tiles the Angel moves (picked at random with Duel)",
+          "source": "Pack 1, 10-16 s (LOST SOUL)"
+        },
+        {
+          "id": "FMGTitD_AngelDuel",
+          "file": "tid_angel_duel.ogg",
+          "when": "Every 5 tiles the Angel moves (picked at random with Lost Soul)",
+          "source": "Pack 1, 16-24 s (DUEL)"
+        },
+        {
+          "id": "FMGTitD_AngelSinister",
+          "file": "tid_angel_sinister.ogg",
+          "when": "Each time the Angel comes within 5 tiles of a player",
+          "source": "Pack 1, 24-31 s (SINISTER CHORD)"
+        }
       ]
     },
     {
       "title": "Grab (only the grabbed player hears these, looped at random for 5 s, then faded out)",
       "sounds": [
-        { "id": "FMGTitD_GrabGlitch1", "file": "tid_grab_glitch1.ogg", "when": "Grab loop", "source": "Pack 2, 13 s (electronic glitch 1)" },
-        { "id": "FMGTitD_GrabGlitch2", "file": "tid_grab_glitch2.ogg", "when": "Grab loop", "source": "Pack 2, 16 s (electronic glitch 2)" },
-        { "id": "FMGTitD_GrabGlitch3", "file": "tid_grab_glitch3.ogg", "when": "Grab loop", "source": "Pack 2, 19 s (electronic glitch 3)" },
-        { "id": "FMGTitD_GrabGlitch4", "file": "tid_grab_glitch4.ogg", "when": "Grab loop", "source": "Pack 2, 22 s (electronic glitch 4)" },
-        { "id": "FMGTitD_GrabRoar1", "file": "tid_grab_roar1.ogg", "when": "Grab loop", "source": "Pack 2, 25 s (jumpscare roar 1)" },
-        { "id": "FMGTitD_GrabRoar2", "file": "tid_grab_roar2.ogg", "when": "Grab loop", "source": "Pack 2, 28 s (jumpscare roar 2)" },
-        { "id": "FMGTitD_GrabRoar3", "file": "tid_grab_roar3.ogg", "when": "Grab loop", "source": "Pack 2, 30 s (jumpscare roar 3)" },
-        { "id": "FMGTitD_GrabRoar4", "file": "tid_grab_roar4.ogg", "when": "Grab loop", "source": "Pack 2, 33 s (jumpscare roar 4)" }
+        {
+          "id": "FMGTitD_GrabGlitch1",
+          "file": "tid_grab_glitch1.ogg",
+          "when": "Grab loop",
+          "source": "Pack 2, 13 s (electronic glitch 1)"
+        },
+        {
+          "id": "FMGTitD_GrabGlitch2",
+          "file": "tid_grab_glitch2.ogg",
+          "when": "Grab loop",
+          "source": "Pack 2, 16 s (electronic glitch 2)"
+        },
+        {
+          "id": "FMGTitD_GrabGlitch3",
+          "file": "tid_grab_glitch3.ogg",
+          "when": "Grab loop",
+          "source": "Pack 2, 19 s (electronic glitch 3)"
+        },
+        {
+          "id": "FMGTitD_GrabGlitch4",
+          "file": "tid_grab_glitch4.ogg",
+          "when": "Grab loop",
+          "source": "Pack 2, 22 s (electronic glitch 4)"
+        },
+        {
+          "id": "FMGTitD_GrabRoar1",
+          "file": "tid_grab_roar1.ogg",
+          "when": "Grab loop",
+          "source": "Pack 2, 25 s (jumpscare roar 1)"
+        },
+        {
+          "id": "FMGTitD_GrabRoar2",
+          "file": "tid_grab_roar2.ogg",
+          "when": "Grab loop",
+          "source": "Pack 2, 28 s (jumpscare roar 2)"
+        },
+        {
+          "id": "FMGTitD_GrabRoar3",
+          "file": "tid_grab_roar3.ogg",
+          "when": "Grab loop",
+          "source": "Pack 2, 30 s (jumpscare roar 3)"
+        },
+        {
+          "id": "FMGTitD_GrabRoar4",
+          "file": "tid_grab_roar4.ogg",
+          "when": "Grab loop",
+          "source": "Pack 2, 33 s (jumpscare roar 4)"
+        }
       ]
     },
     {
-      "title": "The Mimic, true form (\"The smile entity sounds\" by mazellmi)",
+      "title": "The Mimic, Idle: Stands or walks, round and round (keep one)",
+      "pick": true,
       "sounds": [
-        {"id": "FMGTitDMimicProbe_Idle", "file": "tid_mimicprobe_idle.ogg", "when": "Stands or walks, round and round", "source": "24-34 s"},
-        {"id": "FMGTitDMimicProbe_Run", "file": "tid_mimicprobe_run.ogg", "when": "Runs or runs away, round and round", "source": "15-20 s"},
-        {"id": "FMGTitDMimicProbe_Choke", "file": "tid_mimicprobe_choke.ogg", "when": "The struggle, round and round", "source": "40-44 s"},
-        {"id": "FMGTitDMimicProbe_Lose", "file": "tid_mimicprobe_lose.ogg", "when": "Losing scene until you leave the death screen, round and round", "source": "0.5-12 s"},
-        {"id": "FMGTitDMimicProbe_Laugh", "file": "tid_mimicprobe_laugh.ogg", "when": "Laughs, round and round", "source": "0.5-7 s"},
-        {"id": "FMGTitDMimicProbe_Leap", "file": "tid_mimicprobe_leap.ogg", "when": "Leaps at you", "source": "38-40 s"},
-        {"id": "FMGTitDMimicProbe_Kicked", "file": "tid_mimicprobe_kicked.ogg", "when": "Your kick; the bang lands on it", "source": "55.55-60 s"},
-        {"id": "FMGTitDMimicProbe_KnockLaugh", "file": "tid_mimicprobe_knocklaugh.ogg", "when": "With the 3 knocks (played at 60% volume)", "source": "7-12 s"},
-        {"id": "FMGTitDMimicProbe_Change", "file": "tid_mimicprobe_change.ogg", "when": "Changes into its true form", "source": "idle part, 26-28.4 s"},
-        {"id": "FMGTitDMimicProbe_ChangeBack", "file": "tid_mimicprobe_changeback.ogg", "when": "Changes back into the copy", "source": "idle part, 30.2-32.8 s"},
-        {"id": "FMGTitDMimicProbe_Hurt", "file": "tid_mimicprobe_hurt.ogg", "when": "Each hit on its true form", "source": "idle part, 27.5-28.4 s"},
-        {"id": "FMGTitDMimicProbe_Death", "file": "tid_mimicprobe_death.ogg", "when": "Dies", "source": "idle part, 28.5-32.5 s"}
+        {
+          "id": "mimic-Idle-A",
+          "file": "mimic_idle_a.ogg",
+          "when": "Option A",
+          "loop": true,
+          "source": "\"Monster breathing\", freesound.org/s/567723, CC0"
+        },
+        {
+          "id": "mimic-Idle-B",
+          "file": "mimic_idle_b.ogg",
+          "when": "Option B",
+          "loop": true,
+          "source": "\"Growl\", freesound.org/s/819534, CC0"
+        },
+        {
+          "id": "mimic-Idle-C",
+          "file": "mimic_idle_c.ogg",
+          "when": "Option C",
+          "loop": true,
+          "source": "\"HorrorCaveAmbience\", freesound.org/s/512513, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, Run: Runs at you or runs away, round and round (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Run-A",
+          "file": "mimic_run_a.ogg",
+          "when": "Option A",
+          "loop": true,
+          "source": "\"Horror Chase (Loop)\", freesound.org/s/509924, CC0"
+        },
+        {
+          "id": "mimic-Run-B",
+          "file": "mimic_run_b.ogg",
+          "when": "Option B",
+          "loop": true,
+          "source": "\"Dark Loop #1\", freesound.org/s/497011, CC0"
+        },
+        {
+          "id": "mimic-Run-C",
+          "file": "mimic_run_c.ogg",
+          "when": "Option C",
+          "loop": true,
+          "source": "\"Abomination Monster Vocalizations\", freesound.org/s/830859, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, Laugh: Laughs, round and round while it laughs (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Laugh-A",
+          "file": "mimic_laugh_a.ogg",
+          "when": "Option A",
+          "loop": true,
+          "source": "\"monster-laugh\", freesound.org/s/337164, CC0"
+        },
+        {
+          "id": "mimic-Laugh-B",
+          "file": "mimic_laugh_b.ogg",
+          "when": "Option B",
+          "loop": true,
+          "source": "\"Demonic Voice\", freesound.org/s/585799, CC0"
+        },
+        {
+          "id": "mimic-Laugh-C",
+          "file": "mimic_laugh_c.ogg",
+          "when": "Option C",
+          "loop": true,
+          "source": "\"DemonLaughInCave\", freesound.org/s/789091, CC0"
+        },
+        {
+          "id": "mimic-Laugh-D",
+          "file": "mimic_laugh_d.ogg",
+          "when": "Option D",
+          "loop": true,
+          "source": "\"Ghost horror evil laugh\", freesound.org/s/840341, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, KnockLaugh: Behind the door with its 3 knocks, quiet (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-KnockLaugh-A",
+          "file": "mimic_knocklaugh_a.ogg",
+          "when": "Option A",
+          "loop": false,
+          "source": "\"Evil Laugh\", freesound.org/s/169826, CC0"
+        },
+        {
+          "id": "mimic-KnockLaugh-B",
+          "file": "mimic_knocklaugh_b.ogg",
+          "when": "Option B",
+          "loop": false,
+          "source": "\"Monster Laughing\", freesound.org/s/500028, CC0"
+        },
+        {
+          "id": "mimic-KnockLaugh-C",
+          "file": "mimic_knocklaugh_c.ogg",
+          "when": "Option C",
+          "loop": false,
+          "source": "\"Distorted female and male laughter\", freesound.org/s/718345, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, Leap: Leaps at you (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Leap-A",
+          "file": "mimic_leap_a.ogg",
+          "when": "Option A",
+          "loop": false,
+          "source": "\"Jumpscare02\", freesound.org/s/738606, CC0"
+        },
+        {
+          "id": "mimic-Leap-B",
+          "file": "mimic_leap_b.ogg",
+          "when": "Option B",
+          "loop": false,
+          "source": "\"Intense Jumpscare\", freesound.org/s/366168, CC0"
+        },
+        {
+          "id": "mimic-Leap-C",
+          "file": "mimic_leap_c.ogg",
+          "when": "Option C",
+          "loop": false,
+          "source": "\"TRTF2 Jumpscare Sound Remake 1\", freesound.org/s/678609, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, Choke: The struggle while it chokes you, round and round (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Choke-A",
+          "file": "mimic_choke_a.ogg",
+          "when": "Option A",
+          "loop": true,
+          "source": "\"Abomination Monster Vocalizations\", freesound.org/s/830859, CC0"
+        },
+        {
+          "id": "mimic-Choke-B",
+          "file": "mimic_choke_b.ogg",
+          "when": "Option B",
+          "loop": true,
+          "source": "\"heavy_breathing_beast\", freesound.org/s/844096, CC0"
+        },
+        {
+          "id": "mimic-Choke-C",
+          "file": "mimic_choke_c.ogg",
+          "when": "Option C",
+          "loop": true,
+          "source": "\"CreatureGrowlBreath\", freesound.org/s/467461, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, Kicked: Your kick throws it off; the bang lands on your foot (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Kicked-A",
+          "file": "mimic_kicked_a.ogg",
+          "when": "Option A",
+          "loop": false,
+          "source": "\"Jumpscare04\", freesound.org/s/738980, CC0"
+        },
+        {
+          "id": "mimic-Kicked-B",
+          "file": "mimic_kicked_b.ogg",
+          "when": "Option B",
+          "loop": false,
+          "source": "\"Horror Stinger/Impacts\", freesound.org/s/867757, CC0"
+        },
+        {
+          "id": "mimic-Kicked-C",
+          "file": "mimic_kicked_c.ogg",
+          "when": "Option C",
+          "loop": false,
+          "source": "\"Jumpscare03\", freesound.org/s/738978, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, Lose: Losing scene, round and round until you leave the death screen (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Lose-A",
+          "file": "mimic_lose_a.ogg",
+          "when": "Option A",
+          "loop": true,
+          "source": "\"Evil Laughs Demonic Echos\", freesound.org/s/118703, CC0"
+        },
+        {
+          "id": "mimic-Lose-B",
+          "file": "mimic_lose_b.ogg",
+          "when": "Option B",
+          "loop": true,
+          "source": "\"Distorted female and male laughter\", freesound.org/s/718345, CC0"
+        },
+        {
+          "id": "mimic-Lose-C",
+          "file": "mimic_lose_c.ogg",
+          "when": "Option C",
+          "loop": true,
+          "source": "\"Ghost Monster Scream\", freesound.org/s/556701, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, Change: Changes into its true form (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Change-A",
+          "file": "mimic_change_a.ogg",
+          "when": "Option A",
+          "loop": false,
+          "source": "\"Creature Reeling From an Attack\", freesound.org/s/673811, CC0"
+        },
+        {
+          "id": "mimic-Change-B",
+          "file": "mimic_change_b.ogg",
+          "when": "Option B",
+          "loop": false,
+          "source": "\"die\", freesound.org/s/642952, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, ChangeBack: Changes back into the copy (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-ChangeBack-A",
+          "file": "mimic_changeback_a.ogg",
+          "when": "Option A",
+          "loop": false,
+          "source": "\"Creature Reeling From an Attack, backwards\", freesound.org/s/673811, CC0"
+        },
+        {
+          "id": "mimic-ChangeBack-B",
+          "file": "mimic_changeback_b.ogg",
+          "when": "Option B",
+          "loop": false,
+          "source": "\"dyingBeast, backwards\", freesound.org/s/734841, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, Hurt: Each hit on its true form (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Hurt-A",
+          "file": "mimic_hurt_a.ogg",
+          "when": "Option A",
+          "loop": false,
+          "source": "\"Zombie Pain 1\", freesound.org/s/555424, CC0"
+        },
+        {
+          "id": "mimic-Hurt-B",
+          "file": "mimic_hurt_b.ogg",
+          "when": "Option B",
+          "loop": false,
+          "source": "\"Creature Reeling From an Attack\", freesound.org/s/673811, CC0"
+        }
+      ]
+    },
+    {
+      "title": "The Mimic, Death: Dies (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Death-A",
+          "file": "mimic_death_a.ogg",
+          "when": "Option A",
+          "loop": false,
+          "source": "\"Monster Death Noises\", freesound.org/s/671190, CC0"
+        },
+        {
+          "id": "mimic-Death-B",
+          "file": "mimic_death_b.ogg",
+          "when": "Option B",
+          "loop": false,
+          "source": "\"dyingBeast\", freesound.org/s/734841, CC0"
+        }
       ]
     }
   ]

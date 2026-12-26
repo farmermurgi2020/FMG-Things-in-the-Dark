@@ -474,9 +474,3 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 | CH9 | "Taken body 14 tiles ahead, my weapon beside it": once with a melee weapon, once with a loaded gun. Walk up to it, then run round a house | Hits you with that weapon; shoots until the gun is empty, then shoves and stomps. Goes round walls (a closed door stops it for now) |
 | CH10 | "Taken body 14 tiles ahead, no weapon" | Shoves you to the floor and stomps |
 | CH11 | Kill the taken body | Dies like a zombie and stays dead, has your clothes and its weapon; no "Fought off Death" |
-| SN1 | True form, let it stand, walk and run at you; walk away from it and back | A low sound goes round without a gap, another while it runs; it comes from where the Mimic is and gets quieter with distance |
-| SN2 | Spawn a copy, let it change, leap and choke you, then kick it off | A sound for the change, the leap, the struggle (no gap however long it takes) and a bang as your foot hits it. Quiet again once it copies you |
-| SN3 | "Show a move": Laugh, then "Knock at the nearest closed door" | Loud laugh while it laughs; 3 knocks with a quiet, menacing laugh behind them |
-| SN4 | Shoot it a few times in its true form, then kill it | A short sound with each hit, a longer one as it dies |
-| SN5 | God mode off, lose a struggle and stay on the death screen for a minute, then make a new character | The losing sound starts as the grip opens and keeps going round; it fades when you click for a new character |
-| SN6 | Kick it off 3 times and let it get away (CH5 again) | The running sound fades as it disappears; it is gone at once and no error shows |

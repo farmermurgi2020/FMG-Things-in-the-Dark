@@ -8,6 +8,8 @@ const path = require("path");
 const WB = __dirname;
 const ROOT = path.join(WB, "..", "..");
 const SOUND_DIR = path.join(ROOT, "FMGThingsInTheDark", "common", "media", "sound");
+const DRAFT_DIR = path.join(ROOT, "content", "cuts", "mimic");   // options to choose from, not in the mod
+const where = (name) => [SOUND_DIR, DRAFT_DIR].map((d) => path.join(d, name)).find((f) => fs.existsSync(f)) || path.join(SOUND_DIR, name);
 const APPROVALS = path.join(ROOT, "docs", "approvals.json");
 const log = (...a) => console.log("[workbench sounds]", ...a);
 
@@ -32,14 +34,14 @@ async function handle(req, res) {
   if (url === "/api/sounds") {
     const list = readJson(path.join(WB, "sounds.json"), { groups: [] });
     for (const g of list.groups) for (const s of g.sounds) {
-      try { s.bytes = fs.statSync(path.join(SOUND_DIR, s.file)).size; } catch { s.missing = true; }
+      try { s.bytes = fs.statSync(where(s.file)).size; } catch { s.missing = true; }
     }
     return send(res, 200, "application/json", JSON.stringify({ ...list, approvals: readJson(APPROVALS, {}) }));
   }
   if (url.startsWith("/snd/")) {
     const name = path.basename(url.slice(5));   // basename: nothing outside the sound folder
     if (!/^[\w.-]+\.ogg$/.test(name)) return send(res, 404, "text/plain", "not a clip");
-    return send(res, 200, "audio/ogg", fs.readFileSync(path.join(SOUND_DIR, name)));
+    return send(res, 200, "audio/ogg", fs.readFileSync(where(name)));
   }
   if (url === "/api/approvals" && req.method === "POST") {
     const { key, verdict, note } = await body(req);
