@@ -28,6 +28,8 @@ local function note(text, bad)
     tellAll("note", { t = text, bad = bad == true })
 end
 
+P.tellAll, P.note, P.savedProbe, P.allowed = tellAll, note, saved, allowed
+
 local function remove(why, keep)
     if M == nil then return end
     local zed = M.zed
@@ -56,9 +58,10 @@ local function freeSquare(x, y, z)
     return nil
 end
 
-local function state(now)
+-- turned = the change up close, which shows in the other form from the first moment
+local function state(now, turned)
     lastState = now
-    tellAll("state", { id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, dying = M.dying ~= nil })
+    tellAll("state", { turned = turned, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, dying = M.dying ~= nil })
 end
 
 local function spawn(player, args)
@@ -83,7 +86,7 @@ local function spawn(player, args)
     zed:dressInPersistentOutfitID(zed:getPersistentOutfitID())
     zed:getItemVisuals():clear()
     M = { zed = zed, victim = T.playerKey(player), hp = args.hp or P.HP, delay = args.delay or 0.5, copying = true,
-        form = args.form or "copy", mode = "stand" }
+        form = args.form or "copy", mode = "stand", fight = args.fight ~= false, kicks = args.kicks or 0 }
     local data = saved()
     data.pids = data.pids or {}
     M.pid = zed:getPersistentOutfitID()
@@ -93,22 +96,122 @@ local function spawn(player, args)
 end
 
 -- Dying: it takes its true form in a puff of smoke, falls, and becomes a body with an exact copy of the victim's weapon.
+local function puff()
+    local sq = M.zed:getCurrentSquare() or getCell():getGridSquare(M.zed:getX(), M.zed:getY(), M.zed:getZ())
+    if sq then IsoFireManager.StartSmoke(getCell(), sq, true, 40, 300) end
+end
+
 local function startDying()
     local victim = T.findPlayer(M.victim)
+    local fled = M.mode == "flee"        -- killed on the run: no weapon, that is the reward for beating the copy (docs/MIMIC.md)
     M.dying = T.now()
     M.form, M.mode, M.pin = "true", "stand", nil
     if victim then
         T.Server.itemXp(victim, T.cfg("MimicKillXp"), "Mimic killed")
         foughtOff(victim)
     end
-    M.loot = P.exactCopy(victim and victim:getPrimaryHandItem())
+    M.loot = not fled and P.exactCopy(victim and victim:getPrimaryHandItem()) or nil
     if M.loot then
         note(string.format("its body gets a copy of your %s (extra data: yours %d, the copy %d)", M.loot:getName(),
             P.countData(victim:getPrimaryHandItem():getModData()), P.countData(M.loot:getModData())))
     end
-    local sq = M.zed:getCurrentSquare() or getCell():getGridSquare(M.zed:getX(), M.zed:getY(), M.zed:getZ())
-    if sq then IsoFireManager.StartSmoke(getCell(), sq, true, 40, 300) end
+    puff()
     state(T.now())
+end
+
+-- Up close (owner, 2026-12-26). The victim's game plays it and reports; what it does to the world happens here.
+local function setMode(mode) M.mode, M.modeAt = mode, T.now() end
+
+local function turn(to)
+    if to == "true" and M.form == "copy" then
+        M.form = "true"
+        setMode("pin")
+    elseif to == "copy" and M.form == "true" and M.mode == "back" then
+        M.form = "copy"
+        setMode("stand")
+    else return end
+    puff()
+    state(T.now(), true)
+end
+
+-- The weapon you lose lies on the floor, a real one: whoever comes first can take it, your own body included.
+local function dropWeapon(player, id)
+    local item = type(id) == "number" and player:getInventory():getItemById(id) or nil
+    local sq = player:getCurrentSquare()
+    if item == nil or sq == nil then return nil end
+    player:setPrimaryHandItem(nil)
+    player:setSecondaryHandItem(nil)
+    player:removeAttachedItem(item)
+    local lies = sq:AddWorldInventoryItem(item, 0.2, 0.7, 0, false)
+    if lies and lies:getWorldItem() then
+        lies:getWorldItem():setIgnoreRemoveSandbox(true)
+        lies:getWorldItem():transmitCompleteItemToClients()
+    end
+    player:getInventory():Remove(item)
+    if isServer() then sendRemoveItemFromContainer(player:getInventory(), item) end
+    P.log("your " .. item:getFullType() .. " falls on the floor")
+    return { id = id, x = sq:getX(), y = sq:getY(), z = sq:getZ() }
+end
+
+-- The head with a mouth that opens: on for the ending, off again after it.
+local function headOff(player)
+    local inv = player:getInventory()
+    local item = inv:getFirstTypeRecurse(P.HEAD)
+    if item == nil then return end
+    player:removeWornItem(item)
+    inv:Remove(item)
+    if isServer() then
+        sendClothing(player, item:getBodyLocation(), nil)
+        sendRemoveItemFromContainer(inv, item)
+    end
+    player:resetModelNextFrame()
+end
+
+local function headOn(player)
+    headOff(player)
+    local item = player:getInventory():AddItem("Base." .. P.HEAD)
+    if item == nil then return note("no head to open", true) end
+    local skin = player:getHumanVisual():getSkinTextureIndex()
+    item:getVisual():setTextureChoice(math.max(0, math.min(4, skin)) + (player:isFemale() and 5 or 0))
+    if isServer() then sendAddItemToContainer(player:getInventory(), item) end
+    player:setWornItem(item:getBodyLocation(), item)
+    if isServer() then sendClothing(player, item:getBodyLocation(), item) end
+    player:resetModelNextFrame()
+end
+
+local function pinOver(player, args)
+    if M.mode ~= "pin" then return end
+    if args.won == true then
+        M.kicks = M.kicks + 1
+        note("kicked off, " .. M.kicks .. " of " .. P.KICKS)
+        setMode(M.kicks >= P.KICKS and "flee" or "back")
+    else
+        setMode("lost")
+        M.weapon = dropWeapon(player, args.item)
+        headOn(player)
+    end
+    state(T.now())
+end
+
+-- It is inside: you die, and your body waits for the next player to come near (FMGThingsInTheDarkMimicProbeHuskServer.lua).
+local function taken(player)
+    if M.mode ~= "lost" then return end
+    headOff(player)
+    if player:isGodMod() then
+        note("here you would die, but god mode is on")
+        return remove("it lost interest (god mode)")
+    end
+    P.addHusk(player, M.weapon)
+    player:setRagdollFall(true)          -- single player: the body keeps the pose it has
+    player:die()
+    remove("it took over " .. T.playerKey(player))
+end
+
+local function vanish(player)
+    if M.mode ~= "flee" then return end
+    note("it got away")
+    foughtOff(player)
+    remove("got away")
 end
 
 local function finishDying()
@@ -318,13 +421,14 @@ local function noShow(player, args)
     local tries = (M.tries or 0) + 1
     note("your game never got the Mimic (id " .. tostring(args.id) .. "), try " .. tries, true)
     if tries > 3 then return remove("it never arrived") end
-    local again = { x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form }
+    local again = { x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form, fight = M.fight, kicks = M.kicks }
     spawn(player, again)
     if M then M.tries = tries end
 end
 
 function P.onServer(player, command, args)
     if player == nil then return end
+    if string.sub(command, 1, 4) == "husk" then return P.huskCommand(player, command, args) end
     if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "bodyitem" then
         if not allowed(player) then return P.log(command .. " refused: " .. T.playerKey(player) .. " is not an admin") end
     end
@@ -346,16 +450,19 @@ function P.onServer(player, command, args)
     elseif command == "set" then
         if P.num(args.delay, 0, 3) then M.delay = args.delay end
         if type(args.copying) == "boolean" then M.copying = args.copying end
-        if args.form == "copy" or args.form == "true" then M.form, M.mode = args.form, "stand" end
-        if args.mode == "stand" or args.mode == "walk" or args.mode == "run" or args.mode == "pin" then M.form, M.mode = "true", args.mode end
+        if type(args.fight) == "boolean" then M.fight = args.fight end
+        if args.form == "copy" or args.form == "true" then M.form = args.form setMode("stand") end
+        if args.mode == "stand" or args.mode == "walk" or args.mode == "run" or args.mode == "pin" then M.form = "true" setMode(args.mode) end
+        if type(args.show) == "string" and M.form == "true" then M.show = args.show setMode("show") end
         if args.kill == true then return startDying() end
         P.log("delay " .. M.delay .. " s, copying " .. tostring(M.copying) .. ", " .. M.form .. " form, " .. M.mode)
         state(T.now())
     elseif command == "hit" then hit(player, args)
     elseif command == "shot" then shot(player, args)
-    elseif command == "pinover" and T.playerKey(player) == M.victim then
-        M.mode = "stand"
-        state(T.now())
+    elseif command == "turn" and T.playerKey(player) == M.victim then turn(args.to)
+    elseif command == "pinover" and T.playerKey(player) == M.victim then pinOver(player, args)
+    elseif command == "taken" and T.playerKey(player) == M.victim then taken(player)
+    elseif command == "vanish" and T.playerKey(player) == M.victim then vanish(player)
     elseif command == "pose" and T.playerKey(player) == M.victim then
         if P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000) and P.num(args.dx, -1.01, 1.01) and P.num(args.dy, -1.01, 1.01) and type(args.k) == "string" then
             tellAll("pose", args, player)
@@ -373,7 +480,8 @@ local function keepRecord()
     local data = saved()
     data.pids = data.pids or {}
     if not data.pids[tostring(M.pid)] then data.pids[tostring(M.pid)] = true end
-    data.rec = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form }
+    data.rec = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form,
+        fight = M.fight, kicks = M.kicks }
 end
 
 local function sweep(now)
@@ -403,6 +511,7 @@ Events.OnTick.Add(function()
     if now - lastSweep >= 1000 then
         lastSweep = now
         for _, p in ipairs(T.players()) do
+            if M == nil or M.mode ~= "lost" or T.playerKey(p) ~= M.victim then headOff(p) end
             takeBodyItem(p)
             keepDouble(p)
         end
@@ -423,6 +532,14 @@ Events.OnTick.Add(function()
     if victim == nil or math.max(math.abs(victim:getX() - M.zed:getX()), math.abs(victim:getY() - M.zed:getY())) > P.LEAVE_TILES then
         keepRecord()
         return remove("its victim is " .. (victim and "too far away" or "gone") .. ", it waits", true)
+    end
+    if victim:isDead() then return remove("its victim died another way") end
+    -- the victim's game went quiet in the middle of a scene: end it
+    if (M.mode == "back" or M.mode == "lost" or M.mode == "flee") and now - M.modeAt > (M.mode == "flee" and 40000 or 15000) then
+        note("the scene never ended, it stands still", true)
+        headOff(victim)
+        setMode("stand")
+        state(now)
     end
     if isServer() then M.zed:setHealth(P.BODY_HP) end    -- single player: the client part reads the fire damage first
     if M.wound and now >= M.wound.at then

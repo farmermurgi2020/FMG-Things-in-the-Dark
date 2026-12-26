@@ -454,5 +454,23 @@ Hosted game, disposable world, admin, FMG-RNGesus on, **god mode, invisible and 
 | TF1 | "Mimic test", true form, let it stand near you; zoom all the way in and out | The approved model instead of the boxes, about 2.35 m beside your 1.8 m; drawn lines sharp close up, no flickering dots far away, a dark line round it |
 | TF2 | Watch it stand for 10 seconds | The mouth slowly opens and closes, the long fingers curl and open; jaw and fingertips stay attached |
 | TF3 | Let it walk, then run at you | Long steps, feet don't slide much, mouth wide open while running; no torn or stretched skin |
-| TF4 | Let it leap and pin you | Arms out, mouth snaps, fingers close. The choke itself is still the old kneeling pose with its hands in the floor: its own animation comes next |
+| TF4 | Let it leap and pin you | Arms out, mouth snaps, fingers close (the hold itself: CH2 in batch 18) |
 | TF5 | Kill it in its true form, then look at it in a dark room and in daylight | It falls on its back without breaking apart; its face can be made out in both |
+
+## Batch 18: The fight up close and the taken body (v0.5.18, RM-28)
+
+Same session as batch 17. **Quit to desktop and start the game again first** (75 new moves). God mode, invisible and ghost mode **off**, except where a step says so. New copies fight: come within about 2 tiles and they change. "Fight: on" in the menu switches that off.
+
+| ID | Steps | Expected |
+|---|---|---|
+| CH1 | Spawn a copy, walk up to it | It doubles over, falls on its hands, smoke, unfolds as the Mimic, crouches and leaps; no flash of a wrong body |
+| CH2 | Let it catch you 3 times with each: a two-handed weapon, a one-handed blunt one, a knife, empty hands | You go down from your own stance; the choking hand changes each time (left, right, both); you hold the weapon across, hit, stab or hold its wrist, and kick all the time |
+| CH3 | Win a struggle in the open, then one with a wall about a tile behind the Mimic | Kicked about 3 tiles away in one smooth throw; the wall stops it. You get up and can move again |
+| CH4 | Watch it after the kick | Kneels, goes back down, smoke, gets up as you with your weapon in hand and copies you again |
+| CH5 | Kick it off 3 times, near a house or a corner | The third time it turns and runs. Once it is round the corner or behind you it is gone; you say "Fought off Death" |
+| CH6 | Kick it off 3 times and shoot it while it runs | Dies in its true form, no weapon on its body |
+| CH7 | **God mode on**, lose a struggle with a weapon in hand | The grip opens, the weapon falls on the floor. It pulls you up, tears your mouth open and squeezes itself inside. Then you can move again |
+| CH8 | God mode off, lose. Come back with the new character, stop about 12 tiles from your body, then go closer | You die lying there. The body stays still at 12 tiles; within 10 it gets up, takes the weapon and comes for you |
+| CH9 | "Taken body 14 tiles ahead, my weapon beside it": once with a melee weapon, once with a loaded gun. Walk up to it, then run round a house | Hits you with that weapon; shoots until the gun is empty, then shoves and stomps. Goes round walls (a closed door stops it for now) |
+| CH10 | "Taken body 14 tiles ahead, no weapon" | Shoves you to the floor and stomps |
+| CH11 | Kill the taken body | Dies like a zombie and stays dead, has your clothes and its weapon; no "Fought off Death" |

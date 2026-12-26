@@ -1,29 +1,39 @@
 // The Mimic's true form for the game (RM-24, RM-27): puts a skeleton with vanilla's bone names into the approved model
 // (tools/mimic_model.py, exported by tools/mimic_export.py) and turns vanilla's zombie clips into clips for that long body.
 // Every clip stores where each bone sits, so the long body needs its own copies. Bones the Mimic has no use for do extra
-// work: BackPack is the jaw, Prop1 / Prop2 (held items) are the outer halves of the right / left fingers.
+// work: BackPack is the jaw, Prop1 / Prop2 (held items) are the ends of the right / left fingers, DressBack / DressBack02 (a skirt) the middle of the left / right ones.
 // Needs content/blender/mimic_mesh.json and content/sprites/mimic_skin.png (not in the repo). Its big outputs (body, skin,
 // clips) are git-ignored: run this again after a fresh checkout. Still test code: every file has "mimicprobe" in its name
 // except common/media/fileGuidTable.xml.
 //   node tools/make-mimic-probe-body.js                write (and check)
 //   node tools/make-mimic-probe-body.js --remove       delete everything it wrote
 //   node tools/make-mimic-probe-body.js --poses <json> read the written files back and save posed frames (mimic_preview.py)
-const fs = require("fs"), path = require("path");
-const GAME = (process.env.PZ_DIR || "D:/SteamLibrary/steamapps/common/ProjectZomboid") + "/media/";
+const fs = require("fs"), path = require("path"), rig = require("./mimic_rig.js");
+const { GAME, S, mul, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, toQuat, FLIP, n6, frames, clip, pose, readMesh, skinned, vanillaBody, V, vMesh, TALL, J, U, TIPS, MIDS, CARRY, BIND, LEGS, carry, reach, basis, refit } = rig;
 const ROOT = path.join(__dirname, "../"), MEDIA = ROOT + "FMGThingsInTheDark/common/media/";
 const NAME = "FMGTitDMimicProbeBody", GUID = "6b0f5a52-7c1e-4d0b-9a35-1f4d5c0e7a11";
 const TAU = Math.PI * 2, wave = (u, n = 1) => 0.5 - 0.5 * Math.cos(TAU * n * u);
 const ramp = (u, rows) => { let i = 0; while (i < rows.length - 2 && u > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return a[1] + (b[1] - a[1]) * S(u, a[0], b[0]); };
-function S(v, a, b) { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
 // clip: from, times it repeats (for slow movements of jaw and fingers), and per moment u (0-1) in degrees: how far the jaw is
 // closed (0 = wide open as drawn), bend at the knuckles, bend halfway down the fingers, bend of the thumb. o: 0 left, .5 right hand.
 // look: how far it lifts its head from where vanilla's zombie looks
+const PLANT = u => S(u * 60, 0, 12) * (1 - S(u * 60, 34, 52));
 const CLIPS = {
   Death: { fine: true, from: "Zombie/Zombie_Death", jaw: u => ramp(u, [[0, 0], [.35, 2], [1, 20]]), curl: u => [8 + 6 * u, 45 - 20 * u, 10] },
   Idle: { look: 58, from: "Zombie/Zombie_Idle", repeat: 4, jaw: u => 16 * wave(u), curl: (u, o) => [8 + 14 * wave(u + o), 16 + 30 * wave(u + o + .15), 6 + 14 * wave(u + o)] },
-  Walk: { look: 44, from: "Zombie/Zombie_Walk", repeat: 2, jaw: u => 4 + 18 * wave(u), curl: (u, o) => [10 + 10 * wave(u + o), 24 + 20 * wave(u + o + .15), 12] },
-  Run: { look: 26, from: "Zombie/Zombie_Sprint", jaw: u => 5 * wave(u, 2), curl: (u, o) => [24 + 8 * wave(u + o), 50 + 8 * wave(u + o), 24] },
+  Walk: { step: 40, look: 44, from: "Zombie/Zombie_Walk", repeat: 2, jaw: u => 4 + 18 * wave(u), curl: (u, o) => [10 + 10 * wave(u + o), 24 + 20 * wave(u + o + .15), 12] },
+  Run: { fine: true, look: 26, from: "Zombie/Zombie_Sprint", jaw: u => 5 * wave(u, 2), curl: (u, o) => [24 + 8 * wave(u + o), 50 + 8 * wave(u + o), 24] },
   Choke: { from: "Zombie/Zombie_IdleEating_OnKnees", jaw: u => 14 * wave(u, 4), curl: u => [26 + 4 * wave(u, 4), 52 + 6 * wave(u, 4), 30] },
+  Flee: { step: 40, from: "Bob/Bob_Sprint", jaw: u => 6 * wave(u, 2), curl: (u, o) => [6 + 8 * wave(u + o), 20 + 10 * wave(u + o), 12] },
+  HitLeft: { fine: true, from: "Zombie/Zombie_HitReact_HeadLeft", jaw: u => ramp(u, [[0, 14], [.2, 0], [1, 14]]), curl: u => [10, 30, 10] },
+  HitRight: { fine: true, from: "Zombie/Zombie_HitReact_HeadRight", jaw: u => ramp(u, [[0, 14], [.2, 0], [1, 14]]), curl: u => [10, 30, 10] },
+  Fall: { fine: true, from: "Zombie/Zombie_StaggerBackFall", jaw: u => 4, curl: u => [4, 24, 8] },
+  // its left hand is set down beside it and carries it up: vanilla's sits under the chest, too close for so long an arm
+  GetUp: { from: "Zombie/Zombie_GetUp", jaw: u => 12 * wave(u, 2), curl: (u, o) => { const g = o ? 0 : PLANT(u); return [8 - 30 * g, 30 + 50 * g, 10 + 34 * g]; },
+    // the left foot is down before the right one lets go, and that one takes a real step instead of sliding
+    hand: { feet: (u, N) => { const k = u * 60, go = (s, y) => { const f = pos(N[`Bip01_${s}_Foot`]), knee = sub(pos(N[`Bip01_${s}_Calf`]), pos(N[`Bip01_${s}_Thigh`])); reach(N, s, [f[0], y(f[1]), f[2]], knee, null, 0, {}, true); };
+        go("L", y => y + (.054 - y) * S(k, 33, 39) * (1 - S(k, 46, 50))); go("R", y => y + .1 * Math.sin(Math.PI * S(k, 38, 47))); },
+      s: "L", g: u => PLANT(u), at: [.4, .09, .1], elbow: [.6, 1, .25], f: [.62, -.3, -.7], m: [.05, -.95, .3] } },
   Lunge: { look: 14, fine: true, from: "Zombie/Zombie_Lunge", jaw: u => ramp(u, [[0, 18], [.35, 0], [.6, 0], [.75, 30], [1, 8]]), curl: u => { const g = S(u, .5, .8); return [-6 + 34 * g, 12 + 44 * g, 28 * g]; } },
 };
 const FILES = {
@@ -34,102 +44,6 @@ const FILES = {
   guid: "fileGuidTable.xml",
 };
 for (const k of Object.keys(CLIPS)) FILES["clip" + k] = "anims_X/fmg_titd_mimicprobe/FMGTitDMimicProbe_" + k + ".x";
-
-// ---- matrices as in the files: 16 numbers, a row at a time; a point is a row, so global = local x parent -------------------
-const mul = (a, b) => { const o = new Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + a[r * 4 + 3] * b[12 + c]; return o; };
-const ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-const move = t => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...t, 1];
-const turnOnly = m => [m[0], m[1], m[2], 0, m[4], m[5], m[6], 0, m[8], m[9], m[10], 0, 0, 0, 0, 1];
-const pos = m => m.slice(12, 15);
-const at = (p, m) => [0, 1, 2].map(c => p[0] * m[c] + p[1] * m[4 + c] + p[2] * m[8 + c] + m[12 + c]);
-function inverse(m) {          // rotation + place only
-  const r = [m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0], t = pos(m);
-  return [...r, ...[0, 1, 2].map(c => -(t[0] * r[c] + t[1] * r[4 + c] + t[2] * r[8 + c])), 1];
-}
-const sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = a => { const l = Math.hypot(...a); return a.map(x => x / l); };
-function around(axis, deg) {   // turn about an axis (row form)
-  const [x, y, z] = unit(axis), a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), t = 1 - c;
-  return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1];
-}
-const swing = (a, b) => { a = unit(a); b = unit(b); const n = cross(a, b), l = Math.hypot(...n); return l < 1e-6 ? ID : around(n, Math.atan2(l, dot(a, b)) * 180 / Math.PI); };
-const basis = (a, b) => { const x = unit(a), z = unit(cross(a, b)), y = cross(z, x); return [...x, 0, ...y, 0, ...z, 0, 0, 0, 0, 1]; };
-function fromQuat([w, x, y, z]) {
-  const l = Math.hypot(w, x, y, z); w /= l; x /= l; y /= l; z /= l;
-  return [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y), 0, 2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x), 0, 2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y), 0, 0, 0, 0, 1];
-}
-function toQuat(m) {
-  const [a, b, c, , d, e, f, , g, h, i] = m, t = a + e + i;
-  let q;
-  if (t > 0) { const s = Math.sqrt(t + 1) * 2; q = [s / 4, (f - h) / s, (g - c) / s, (b - d) / s]; }
-  else if (a > e && a > i) { const s = Math.sqrt(1 + a - e - i) * 2; q = [(f - h) / s, s / 4, (b + d) / s, (g + c) / s]; }
-  else if (e > i) { const s = Math.sqrt(1 + e - a - i) * 2; q = [(g - c) / s, (b + d) / s, s / 4, (f + h) / s]; }
-  else { const s = Math.sqrt(1 + i - a - e) * 2; q = [(b - d) / s, (g + c) / s, (f + h) / s, s / 4]; }
-  return unit(q);
-}
-const n6 = v => (Math.abs(v) < 5e-7 ? 0 : v).toFixed(6);
-
-// ---- reading .x files -------------------------------------------------------------------------------------------------------
-const FLIP = m => { const r = inverse(turnOnly(m)); return r; };     // the key's turn is stored the other way round
-function frames(text) {        // name -> { parent, local, global }, in file order
-  const out = {}, stack = [];
-  let depth = 0, wait = null;
-  for (const line of text.split(/\r?\n/)) {
-    const f = line.match(/^\s*Frame (\S+) \{/);
-    if (f) { const p = stack.length ? stack[stack.length - 1].name : null; stack.push({ name: f[1], depth }); out[f[1]] = { parent: p }; }
-    if (/FrameTransformMatrix \{/.test(line) && stack.length) wait = stack[stack.length - 1].name;
-    else if (wait && /\d/.test(line)) {
-      const m = line.match(/-?\d+\.\d+/g).map(Number), b = out[wait];
-      if (m.length !== 16) throw Error("odd matrix at " + wait);
-      b.local = m; b.global = b.parent ? mul(m, out[b.parent].global) : m; wait = null;
-    }
-    depth += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
-    while (stack.length && depth <= stack[stack.length - 1].depth) stack.pop();
-  }
-  return out;
-}
-function clip(text) {          // { end, times, bones: name -> { R, T } }, keys [tick, numbers]
-  const bones = {}; let bone, part, end = 0; const times = new Set();
-  for (const line of text.slice(text.search(/^AnimationSet /m)).split(/\r?\n/)) {
-    let m;
-    if ((m = line.match(/^\s*\{ (\S+) \}/))) bones[bone = m[1]] = { R: [], T: [] };
-    else if ((m = line.match(/^\s*AnimationKey (\S+) \{/))) part = m[1];
-    else if (part !== "S" && (m = line.match(/^\s*(\d+);\d;([^;]+);;/))) { const t = +m[1]; bones[bone][part].push([t, m[2].split(",").map(Number)]); times.add(t); end = Math.max(end, t); }
-  }
-  return { end, times: [...times].sort((a, b) => a - b), bones };
-}
-function sample(keys, t, turn) {
-  let i = 0; while (i < keys.length - 2 && keys[i + 1][0] <= t) i++;
-  const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)], f = b[0] === a[0] ? 0 : Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
-  const s = turn && a[1].reduce((n, x, k) => n + x * b[1][k], 0) < 0 ? -1 : 1;
-  return a[1].map((x, k) => x + (s * b[1][k] - x) * f);
-}
-function pose(c, F, t) {       // every bone's global matrix at a moment
-  const G = {};
-  for (const [n, b] of Object.entries(F)) {
-    const k = c.bones[n];
-    let l = b.local;
-    if (k && k.R.length) { l = FLIP(fromQuat(sample(k.R, t, true))); const p = sample(k.T, t); l[12] = p[0]; l[13] = p[1]; l[14] = p[2]; }
-    G[n] = b.parent && G[b.parent] ? mul(l, G[b.parent]) : l;
-  }
-  return G;
-}
-function readMesh(text) {      // points, normals, uv, triangles, weights per bone
-  const from = text.indexOf("Mesh Body {") + 11, list = s => s.split(/[;,\s]+/).filter(Boolean).map(Number);
-  const nAt = text.indexOf("MeshNormals {", from), a = list(text.slice(from, nAt)), n = a[0], v = [], f = [];
-  for (let i = 0; i < n; i++) v.push(a.slice(1 + i * 3, 4 + i * 3));
-  for (let i = 0, p = 2 + n * 3; i < a[1 + n * 3]; i++) { const k = a[p]; for (let j = 2; j < k; j++) f.push([a[p + 1], a[p + j], a[p + j + 1]]); p += k + 1; }
-  const nn = list(text.slice(nAt + 13, text.indexOf("}", nAt))), normal = v.map((_, i) => nn.slice(1 + i * 3, 4 + i * 3));
-  const uAt = text.indexOf("{", text.indexOf("MeshTextureCoords", from)) + 1, uu = list(text.slice(uAt, text.indexOf("}", uAt))), uv = v.map((_, i) => uu.slice(1 + i * 2, 3 + i * 2));
-  const bones = [...text.slice(from).matchAll(/SkinWeights \{\s*"([^"]+)";([\s\S]*?)\}/g)].map(m => { const w = list(m[2]), c = w[0]; return { name: m[1], ids: w.slice(1, 1 + c), w: w.slice(1 + c, 1 + 2 * c), inv: w.slice(1 + 2 * c, 17 + 2 * c) }; });
-  return { v, f, normal, uv, bones };
-}
-function skinned(mesh, G) {
-  const out = mesh.v.map(() => [0, 0, 0]);
-  for (const b of mesh.bones) { const m = mul(b.inv, G[b.name]); b.ids.forEach((id, i) => { const p = at(mesh.v[id], m); for (let k = 0; k < 3; k++) out[id][k] += b.w[i] * p[k]; }); }
-  return out;
-}
 
 // ---- --poses: what the game will draw, from the written files --------------------------------------------------------------
 if (process.argv.includes("--poses")) {
@@ -149,21 +63,6 @@ for (const d of ["models_X/Skinned/fmg_titd_mimicprobe", "models_X/Skinned", "mo
   if (fs.existsSync(MEDIA + d) && !fs.readdirSync(MEDIA + d).length) fs.rmdirSync(MEDIA + d);
 if (process.argv.includes("--remove")) { console.log("Mimic test body removed"); process.exit(0); }
 
-// ---- the skeleton in the model, in drawing pixels (x to its left, y down, depth) ---------------------------------------------
-const vanillaBody = fs.readFileSync(GAME + "models_X/Skinned/MaleBody.x", "utf8"), V = frames(vanillaBody), vMesh = readMesh(vanillaBody);
-const TALL = Math.max(...vMesh.v.map(p => p[1])) - Math.min(...vMesh.v.map(p => p[1]));
-const PX = TALL / 1.8 * 2.35 / 2234;           // beside a player of 1.8 m
-const U = (x, y, d) => [x * PX, (2200 - y) * PX, d * PX];
-const J = { Bip01: [0, 1010, 28], Bip01_Pelvis: [0, 1010, 28], Bip01_Spine: [0, 900, 26], Bip01_Spine1: [0, 620, 5], Bip01_Neck: [0, 270, 20], Bip01_Head: [0, 215, -20], Bip01_BackPack: [0, 167, -50] };
-const SIDE = { Clavicle: [40, 300, 10], UpperArm: [215, 320, 26], Forearm: [304, 955, 37], Hand: [358, 1425, 11], Finger1: [366, 1522, 10], Finger0: [340, 1455, 4], Tips: [368, 1640, 2], Thigh: [80, 1010, 20], Calf: [104, 1490, 2], Foot: [100, 2105, 12], Toe0: [114, 2180, -95] };
-const TIPS = { L: "Bip01_Prop2", R: "Bip01_Prop1" };
-for (const [n, p] of Object.entries(SIDE)) for (const s of "LR") J[n === "Tips" ? TIPS[s] : `Bip01_${s}_${n}`] = [s === "L" ? p[0] : -p[0], p[1], p[2]];
-for (const n in J) J[n] = U(...J[n]);
-// which bone really carries which (the files hang the thighs on the spine)
-const CARRY = { Bip01_Spine: "Bip01_Pelvis", Bip01_Spine1: "Bip01_Spine", Bip01_Neck: "Bip01_Spine1", Bip01_Head: "Bip01_Neck" };
-for (const s of "LR") for (const [a, b] of [["Clavicle", "Bip01_Spine1"], ["UpperArm", "Clavicle"], ["Forearm", "UpperArm"], ["Hand", "Forearm"], ["Finger0", "Hand"], ["Finger1", "Hand"], ["Thigh", "Bip01_Pelvis"], ["Calf", "Thigh"], ["Foot", "Calf"], ["Toe0", "Foot"]])
-  CARRY[`Bip01_${s}_${a}`] = b.startsWith("Bip01") ? b : `Bip01_${s}_${b}`;
-
 // ---- weights: who moves which point -----------------------------------------------------------------------------------------
 const line = (rows, k) => { let i = 0; while (i < rows.length - 2 && k > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]], f = Math.min(1, Math.max(0, (k - a[0]) / (b[0] - a[0]))); return a.slice(1).map((x, j) => x + (b[j + 1] - x) * f); };
 function weights([x, y, d], forced) {
@@ -173,12 +72,12 @@ function weights([x, y, d], forced) {
   const [in_, out] = line([[290, 140, 250], [400, 168, 226], [480, 184, 203], [600, 180, 200]], y);
   const arm = S(ax, in_, out), rest = 1 - arm;
   if (arm > 0) {
-    const elbow = S(y, 905, 1005), wrist = S(y, 1385, 1460), knuckle = S(y, 1492, 1550), half = S(y, 1605, 1680);
+    const elbow = S(y, 905, 1005), wrist = S(y, 1385, 1460), knuckle = S(y, 1492, 1550), half = S(y, 1575, 1635), last = S(y, 1655, 1715);
     const edge = line([[1455, 336, 344], [1510, 323, 331], [1600, 314, 322], [1660, 310, 318]], y), thumb = y > 1445 && y < 1672 ? S(y, 1450, 1500) * (1 - S(ax, ...edge)) : 0;
     put(B("UpperArm"), arm * (1 - elbow)); put(B("Forearm"), arm * elbow * (1 - wrist));
     const hand = arm * elbow * wrist;
     put(B("Finger0"), hand * thumb); put(B("Hand"), hand * (1 - thumb) * (1 - knuckle));
-    put(B("Finger1"), hand * (1 - thumb) * knuckle * (1 - half)); put(TIPS[s], hand * (1 - thumb) * knuckle * half);
+    put(B("Finger1"), hand * (1 - thumb) * knuckle * (1 - half)); put(MIDS[s], hand * (1 - thumb) * knuckle * half * (1 - last)); put(TIPS[s], hand * (1 - thumb) * knuckle * half * last);
   }
   if (rest > 0) {
     // legs
@@ -226,88 +125,13 @@ const WINDING = (() => {
 })();
 for (const t of M.f) if (dot(cross(sub(M.v[t.i[1]], M.v[t.i[0]]), sub(M.v[t.i[2]], M.v[t.i[0]])), t.n) * WINDING < 0) t.i.reverse();
 
-// ---- how each bone sits: matched to vanilla's standing player, so vanilla's turns can be used as they are ----------------------
-const standText = fs.readFileSync(GAME + "anims_X/Bob/Bob_Idle.x", "utf8"), stand = pose(clip(standText), frames(standText), 0);
-const snap = m => { const o = turnOnly(m).slice(), out = ID.slice(); for (let r = 0; r < 3; r++) { const row = o.slice(r * 4, r * 4 + 3), k = row.map(Math.abs).indexOf(Math.max(...row.map(Math.abs))); for (let c = 0; c < 3; c++) out[r * 4 + c] = c === k ? Math.sign(row[k]) : 0; } return out; };
-const BIND = {};              // bone -> global matrix in the model
-const seat = (n, turn) => { BIND[n] = mul(turn, move(J[n])); };
-for (const n of ["Bip01_Pelvis", "Bip01_Spine", "Bip01_Spine1", "Bip01_Neck", "Bip01_Head"]) seat(n, snap(stand[n]));
-for (const s of "LR") {
-  const B = n => `Bip01_${s}_${n}`, dirV = (a, b) => sub(pos(stand[b]), pos(stand[a])), dirM = (a, b) => sub(J[b], J[a]);
-  const fit = (n, next) => mul(turnOnly(stand[n]), swing(dirV(n, next), dirM(n, next)));
-  seat(B("Clavicle"), fit(B("Clavicle"), B("UpperArm"))); seat(B("UpperArm"), fit(B("UpperArm"), B("Forearm")));
-  seat(B("Thigh"), fit(B("Thigh"), B("Calf"))); seat(B("Calf"), fit(B("Calf"), B("Foot")));
-  // the drawing's hand hangs with its back to the front, vanilla's with the thumb there: turn it, the forearm takes half of it
-  const thumbV = sub(pos(stand[B("Finger0")]), pos(stand[B("Hand")])), fingerV = dirV(B("Hand"), B("Finger1"));
-  const hand = mul(inverse(basis(fingerV, thumbV)), basis(dirM(B("Hand"), B("Finger1")), [s === "L" ? -1 : 1, 0, 0]));
-  for (const n of ["Hand", "Finger0", "Finger1"]) seat(B(n), mul(turnOnly(stand[B(n)]), hand));
-  seat(B("Forearm"), mul(fit(B("Forearm"), B("Hand")), around(dirM(B("Forearm"), B("Hand")), s === "L" ? HALF() : -HALF())));
-  function HALF() { return 45; }
-  // feet stand flat in both: only turned to where the Mimic's point
-  const yaw = v => [v[0], 0, v[2]], flat = swing(yaw(dirV(B("Foot"), B("Toe0"))), yaw(dirM(B("Foot"), B("Toe0"))));
-  seat(B("Foot"), mul(turnOnly(stand[B("Foot")]), flat)); seat(B("Toe0"), mul(turnOnly(stand[B("Toe0")]), flat));
-  seat(TIPS[s], turnOnly(BIND[B("Finger1")]));
-}
-seat("Bip01_BackPack", turnOnly(BIND.Bip01_Head));
-seat("Bip01", snap(stand.Bip01));
-
 const used = new Set(M.w.flatMap(w => Object.keys(w)));
-const LEGS = (J.Bip01_Pelvis[1] - 0) / (pos(stand.Bip01_Pelvis)[1]);     // how much longer its steps are
-const PROBE = M.v.map((v, i) => i).filter(i => i % 2 === 0 && !Object.keys(M.w[i]).some(n => /Arm|arm|Hand|Finger|Prop|Clav/.test(n)));   // points that may touch the floor
+const PROBE = M.v.map((v, i) => i).filter(i => i % 2 === 0 && !Object.keys(M.w[i]).some(n => /Arm|arm|Hand|Finger|Prop|Dress|Clav/.test(n)));   // points that may touch the floor
 const place = (D, i) => { const p = [0, 0, 0]; for (const [n, w] of Object.entries(M.w[i])) { const q = at(M.v[i], D[n]); for (let k = 0; k < 3; k++) p[k] += w * q[k]; } return p; };
-
-// where every bone of the Mimic is when vanilla's zombie stands like G
-function carry(G, jaw, curl, look) {
-  const D = {}, N = {};       // N: global matrix, D: from the model to there
-  const set = (n, m) => { N[n] = m; D[n] = mul(inverse(BIND[n]), m); };
-  const hip = pos(G.Bip01_Pelvis);
-  set("Bip01_Pelvis", mul(turnOnly(G.Bip01_Pelvis), move([hip[0] * LEGS, hip[1] * LEGS, hip[2] * LEGS])));
-  const about = (n, axis, deg) => mul(mul(move(J[n].map(x => -x)), around(axis, deg)), move(J[n]));
-  for (const [n, p] of Object.entries(CARRY)) {
-    set(n, mul(turnOnly(G[n]), move(at(J[n], D[p]))));
-    const up = n === "Bip01_Neck" ? look / 2 : n === "Bip01_Head" ? look : 0;     // vanilla's zombies look at the floor
-    if (up) { D[n] = mul(about(n, [1, 0, 0], up), D[n]); N[n] = mul(BIND[n], D[n]); }
-  }
-  const extra = (n, on, axis, deg) => { D[n] = mul(about(n, axis, deg), D[on]); N[n] = mul(BIND[n], D[n]); };
-  extra("Bip01_BackPack", "Bip01_Head", [1, 0, 0], jaw);
-  for (const s of "LR") {
-    const [a, b, c] = curl(s === "L" ? 0 : .5), B = n => `Bip01_${s}_${n}`;
-    // fingers point down, the palm looks back. They follow the hand only: vanilla bends its one short finger piece so far
-    // that long fingers look broken
-    extra(B("Finger1"), B("Hand"), [-1, 0, 0], a); extra(TIPS[s], B("Finger1"), [-1, 0, 0], b); extra(B("Finger0"), B("Hand"), [-1, 0, 0], c);
-  }
-  return { N, D };
-}
 
 // ---- writing ----------------------------------------------------------------------------------------------------------------
 function write(file, text) { fs.mkdirSync(path.dirname(MEDIA + file), { recursive: true }); fs.writeFileSync(MEDIA + file, text); }
-function meshText(m, material) {
-  const L = a => a.join("\n"), list = (a, f) => a.map((x, i) => "   " + f(x) + (i < a.length - 1 ? "," : ";")), tri = f => `3;${f.join(",")};`, vec = v => v.map(n6).join(";") + ";";
-  const by = {}; m.w.forEach((w, i) => { for (const [n, v] of Object.entries(w)) (by[n] = by[n] || []).push([i, v]); });
-  return L([` Mesh Body {`, `  ${m.v.length};`, ...list(m.v, vec), `  ${m.f.length};`, ...list(m.f, tri), ``,
-    `  MeshNormals {`, `   ${m.n.length};`, ...list(m.n, vec), `   ${m.f.length};`, ...list(m.f, tri), `  }`, ``,
-    `  MeshMaterialList {`, `   1;`, `   ${m.f.length};`, ...list(m.f, () => "0"), `   { ${material} }`, `  }`, ``,
-    `  MeshTextureCoords c1 {`, `   ${m.v.length};`, ...list(m.uv, vec), `  }`, ``,
-    `  XSkinMeshHeader {`, `   4;`, `   12;`, `   ${Object.keys(by).length};`, `  }`, ``,
-    ...Object.entries(by).map(([n, a]) => L([`  SkinWeights {`, `   "${n}";`, `   ${a.length};`, ...list(a, x => String(x[0])), ...list(a, x => n6(x[1])), `   ${inverse(BIND[n]).map(n6).join(",")};;`, `  }`, ``])), ` }`]);
-}
-function refit(text, m) {      // our bone places in the frames, our mesh instead of vanilla's
-  const F = frames(text), G = {};
-  for (const [n, b] of Object.entries(F)) { G[n] = BIND[n] || (b.parent ? mul(b.local, G[b.parent]) : b.local); b.now = b.parent && BIND[n] ? mul(G[n], inverse(G[b.parent])) : b.local; }
-  let name = null, wait = false;
-  text = text.split(/\r?\n/).map(line => {
-    const f = line.match(/^\s*Frame (\S+) \{/);
-    if (f) name = f[1];
-    if (name && /FrameTransformMatrix \{/.test(line)) wait = true;
-    else if (wait && /\d/.test(line)) { wait = false; return line.match(/^\s*/)[0] + F[name].now.map(n6).join(",") + ";;"; }
-    return line;
-  }).join("\n");
-  const from = text.search(/^ *Mesh Body \{/m), material = text.match(/^Material (\S+) \{/m)[1];
-  let depth = 0, end = from;
-  do { const c = text[end++]; if (c === "{") depth++; else if (c === "}") depth--; if (c === "}" && depth === 0) break; } while (end < text.length);
-  return text.slice(0, from) + meshText(m, material) + text.slice(end);
-}
-write(FILES.body, refit(vanillaBody, { ...M, f: M.f.map(t => t.i) }));
+write(FILES.body, refit(vanillaBody, { ...M, f: M.f.map(t => t.i) }, BIND));
 
 // the clip files only need the skeleton: one tiny triangle per bone as their mesh
 const crumbs = { v: [], n: [], uv: [], f: [], w: [] };
@@ -315,15 +139,26 @@ for (const n of used) { const o = crumbs.v.length; for (const d of [[0, 0, 0], [
 const report = [];
 for (const [key, spec] of Object.entries(CLIPS)) {
   const text = fs.readFileSync(GAME + "anims_X/" + spec.from + ".x", "utf8"), c = clip(text), F = frames(text), many = spec.repeat || 1, tracks = {};
-  const step = spec.fine ? 80 : 160, count = Math.round(c.end / step), order = Object.keys(F).filter(n => n !== "Body" && !/Nub$|Dress/.test(n));
+  const h = spec.hand, roll = {};
+  const step = spec.step || (spec.fine ? 80 : 160), count = Math.round(c.end / step), order = Object.keys(F).filter(n => n !== "Body" && !/Nub$|DressFront/.test(n));
   let lowV = 9, lift = [9, -9];
   for (let k = 0; k <= count * many; k++) {
     const inside = k === count * many ? count : k % count, t = Math.min(c.end, inside * step), u = k / (count * many), G = pose(c, F, t);
-    const { N, D } = carry(G, spec.jaw(u), o => spec.curl(u, o), spec.look || 0);
+    const { N, D } = carry(G, spec.jaw(u), o => spec.curl(u, o), spec.look || 0, h ? h.s : "");
     // stand as high over the floor as vanilla's zombie does in the same moment
     const floorV = Math.min(...skinned(vMesh, G).map(p => p[1])), floorM = Math.min(...PROBE.map(i => place(D, i)[1])), up = floorV - floorM;
     lowV = Math.min(lowV, floorV); lift = [Math.min(lift[0], up), Math.max(lift[1], up)];
     for (const n in N) N[n] = [...N[n].slice(0, 13), N[n][13] + up, ...N[n].slice(14)];
+    if (h) {
+      const g = h.g(u), B = n => N[`Bip01_${h.s}_${n}`], A = pos(B("UpperArm")), W = pos(B("Hand")), low = .045 + Math.max(0, W[1] - .045), e = unit(sub(pos(B("Forearm")), A));
+      const aim = W.map((x, i) => (i === 1 ? low : x) * (1 - g) + h.at[i] * g), pole = e.map((x, i) => x * (1 - g) + unit(h.elbow)[i] * g), H = mul(inverse(basis([0, -1, 0], [0, 0, 1])), basis(unit(h.f), h.m)), was = { ...N }, from = roll[h.s];
+      // neither the elbow nor the fingertips go through the floor: the elbow turns up, the wrist comes up, as little as needed
+      const tryOut = (lift, turn) => { Object.assign(N, was); roll[h.s] = from; reach(N, h.s, [aim[0], aim[1] + lift, aim[2]], [pole[0], pole[1] + turn, pole[2]], H, g, roll);
+        const tip = pos(N[TIPS[h.s]]).map((x, i) => 2 * x - pos(N[MIDS[h.s]])[i]); return { elbow: pos(B("Forearm"))[1] - .035, tip: Math.min(tip[1] - .012, pos(N[TIPS[h.s]])[1] - .016, pos(N[MIDS[h.s]])[1] - .02) }; };
+      let turn = 0, lift = 0; for (let n = 0; n < 12; n++) { const r = tryOut(lift, turn); if (r.tip < 0) lift -= r.tip; if (r.elbow < 0) turn += Math.max(.05, -r.elbow * 6); }
+      tryOut(lift, turn);
+      if (h.feet) h.feet(u, N);
+    }
     N.Bip01 = mul(turnOnly(G.Bip01), move(pos(N.Bip01_Pelvis)));
     for (const n of order) {
       const p = F[n].parent, global = N[n] || G[n], parent = p && (N[p] || G[p]), local = parent ? mul(global, inverse(parent)) : global;
@@ -334,7 +169,7 @@ for (const [key, spec] of Object.entries(CLIPS)) {
   }
   const end = count * many * step, keys = (type, name, a) => `  AnimationKey ${name} {\n   ${type};\n   ${a.length};\n` + a.map(([t, v], i) => `   ${t};${v.length};${v.map(n6).join(",")};;${i < a.length - 1 ? "," : ";"}`).join("\n") + "\n  }\n";
   const still = a => a.every(([, v]) => v.every((x, i) => Math.abs(x - a[0][1][i]) < 1e-6)) ? [a[0], a[a.length - 1]] : a;
-  const base = refit(text, crumbs);
+  const base = refit(text, crumbs, BIND);
   write(FILES["clip" + key], base.slice(0, base.search(/^AnimationSet /m)) + `AnimationSet FMGTitDMimicProbe_${key} {\n` + order.map(n => ` Animation {\n  { ${n} }\n\n${keys(0, "R", still(tracks[n].R))}\n${keys(1, "S", [[0, [1, 1, 1]], [end, [1, 1, 1]]])}\n${keys(2, "T", still(tracks[n].T))} }\n`).join("\n") + "}\n");
   report.push(`${key} ${(end / 4800).toFixed(2)} s`);
 }
@@ -400,7 +235,7 @@ for (const [key, spec] of Object.entries(CLIPS)) {
     const G = pose(c, F, t), v = skinned(mesh, G), g = pose(cv, Fv, t % cv.end || (t ? cv.end : 0));
     for (const [n, p] of Object.entries(CARRY)) check(near(len(G, n, p), Math.hypot(...sub(J[n], J[p])), 2e-3), `${key}: length ${n}`);
     check(near(len(G, "Bip01_BackPack", "Bip01_Head"), Math.hypot(...sub(J.Bip01_BackPack, J.Bip01_Head)), 2e-3), key + ": jaw off the head");
-    for (const s of "LR") check(near(len(G, TIPS[s], `Bip01_${s}_Finger1`), Math.hypot(...sub(J[TIPS[s]], J[`Bip01_${s}_Finger1`])), 2e-3), key + ": fingertips off the fingers");
+    for (const s of "LR") check(near(len(G, TIPS[s], MIDS[s]), Math.hypot(...sub(J[TIPS[s]], J[MIDS[s]])), 2e-3) && near(len(G, MIDS[s], `Bip01_${s}_Finger1`), Math.hypot(...sub(J[MIDS[s]], J[`Bip01_${s}_Finger1`])), 2e-3), key + ": fingertips off the fingers");
     check(v.flat().every(Number.isFinite), key + ": numbers");
   }
 }

@@ -15,6 +15,7 @@ local lastLookMs, fireLoss, lastFireMs, ownerNote = 0, 0, 0, nil
 local holds, lastTickMs, trueKey = "", 0, nil    -- holds: what the player's action put in its hands
 local lostSince = nil            -- since when this game can't find the zombie it was told about
 local pin = nil                  -- my own struggle: { step, t, meter, key, right }
+local scene = nil                -- what the Mimic does up close: { step, t }, from the change to its flight (victim's game only)
 local pinned = nil               -- the player this game shows lying down
 local dying = nil                -- its zombie while the server lets it die
 
@@ -36,12 +37,13 @@ end
 local function forget()
     zed, look, anchor, pose, shots, attackUntil, fireLoss, ownerNote = nil, nil, nil, nil, {}, 0, 0, nil
     climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
-    holds, trueKey = "", nil
+    holds, trueKey, scene = "", nil, nil
     P.endPin()
 end
 
 -- Lying down and getting up: a variable on the player, set by every game that shows them.
-local function showPinned(player, anim)
+local playAnim, playerAnim = P.animator(), P.animator()
+local function showPinned(player, anim, now)
     if pinned and (pinned ~= player or anim == nil) then
         pinned:clearVariable("fmgTitDPinned")
         pinned:clearVariable("fmgTitDPinAnim")
@@ -50,6 +52,7 @@ local function showPinned(player, anim)
     if player and anim then
         pinned = player
         player:setVariable("fmgTitDPinned", true)
+        playerAnim(player, anim, now)
         player:setVariable("fmgTitDPinAnim", anim)
     end
 end
@@ -87,12 +90,20 @@ function P.onClient(command, args)
             forget()
             lostSince = nil      -- or the wait for the last, dead one counts against the new one (test MP14)
         end
-        if S and S.form ~= args.form then pose, anchor, climb, shots, look, redress = nil, nil, nil, {}, nil, 0 end
-        if S and S.mode == "pin" and args.mode ~= "pin" and pin and pin.step ~= "up" then P.endPin() end
+        if S and S.form ~= args.form then
+            -- on every game the other half of the change starts at once, on the spot
+            local half = args.turned and (args.form == "true" and "mv_change" or "mv_copy_changeback")
+            pose = half and pose and { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = half, v = pose.v, ha = "", hb = "" } or nil
+            anchor, climb, shots, look, redress = nil, nil, {}, nil, 0
+            if scene and half then scene.step, scene.t = args.form == "true" and "unfold" or "stand", T.now() else scene = nil P.endPin() end
+        end
+        -- the menu can end it at any time
+        if S and S.mode ~= args.mode and (args.mode == "stand" or args.mode == "walk" or args.mode == "run") and not args.turned then scene = nil P.endPin() end
         S = args
         P.id = args.id
         if S.dying then
             dying = findZed()
+            scene = nil
             P.endPin()
         end
     elseif command == "gone" then
@@ -100,6 +111,8 @@ function P.onClient(command, args)
         P.id = nil
         lostSince = nil
         forget()
+    elseif string.sub(command, 1, 4) == "husk" or command == "shoved" then
+        P.onHusk(command, args)
     elseif command == "knock" then
         P.knock(args)
     elseif command == "xp" then
@@ -181,47 +194,6 @@ local function climbing(now)
     return { x = c.x + (c.tx - c.x) * f, y = c.y + (c.ty - c.y) * f, z = zed:getZ(), dx = c.dx, dy = c.dy, k = k .. c.tail }
 end
 
--- Which animation it plays this frame, and how far along it is (tests MP17, MP8). The steps run on one clock through walking, shots
--- and swings; an action keeps its place when the player stops or starts walking. Every game does this for the zombie it sees.
-local legs, stride, clockAt, showing, strike, strikeShows, hands = 0, nil, 0, nil, nil, nil, nil
-local function part(v) return v - math.floor(v) end
-function P.animate(key, now)
-    local c, slots = (T.MimicProbeClips or {})[key], T.MimicProbeSlots or 6
-    local ms, before = math.max(0, math.min(500, now - clockAt)), legs
-    clockAt = now
-    if stride then legs = part(legs + ms / stride) end
-    if c == nil or c.kind ~= "attack" then strike = nil end
-    if c == nil then
-        stride, showing = nil, key
-    elseif c.kind == "walk" then
-        stride, showing = c.ms, key
-    elseif c.kind == "attack" then
-        if strike ~= key then
-            -- begins at the next of the places in the stride it was made for (at most a ninth of a second on), so no foot jumps
-            local slot = math.floor(legs * slots)
-            if stride == nil or slot ~= math.floor(before * slots) then
-                strike, strikeShows, showing, legs = key, key .. "_" .. slot, key .. "_" .. slot, slot / slots
-                stride = c.ms
-            end
-        else showing = strikeShows end
-    else
-        if hands == nil or hands.of ~= c.of or now - hands.seen > 400 then
-            hands = { of = c.of, f = 0 }
-            -- begun while walking: skip as far as its own steps need to be where the feet are now, unless that is much of it
-            local skip = c.steps and stride and legs / c.steps or 0
-            if c.loop or skip <= 0.25 then hands.f = part(skip) end
-        else
-            hands.f = hands.f + ms / c.ms
-            if c.loop then hands.f = part(hands.f) else hands.f = math.min(1, hands.f) end
-        end
-        hands.seen, showing = now, key
-        zed:setVariable("fmgTitDMimicHands", hands.f)
-        if c.steps then legs, stride = part(hands.f * c.steps), c.ms / c.steps else stride = nil end
-    end
-    zed:setVariable("fmgTitDMimicLegs", legs)
-    zed:setVariable("fmgTitDMimicAnim", showing or key)
-end
-
 local function sendPose(now, snd)
     if not isClient() then return end
     local sig = string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb))
@@ -247,6 +219,9 @@ local function copyVictim(now)
     local rx, ry = P.reflect(me:getX() - anchor.px, me:getY() - anchor.py, anchor.nx, anchor.ny)
     local tx, ty = anchor.mx + rx, anchor.my + ry
     local x, y = spot()
+    if S.fight and T.dist(x, y, me:getX(), me:getY()) < P.CHANGE_TILES and T.clearLine(cell, math.floor(x), math.floor(y), math.floor(zed:getZ()), math.floor(me:getX()), math.floor(me:getY())) then
+        return P.startChange()
+    end
     local sx, sy = tx - x, ty - y
     local step = math.sqrt(sx * sx + sy * sy)
     local moving = me:isPlayerMoving() or step > 0.003      -- you also move while you climb
@@ -297,7 +272,8 @@ end
 
 -- The true form (victim's game only) ---------------------------------------------------------------
 -- Stands, or comes at you walking or running, straight and no farther than a wall. Tiles a second.
-local SPEED = { walk = 0.8, run = 3.5 }
+-- Its legs are 1.35 times yours, and so is its pace: you walk at about 2.2, run at 4.9 and sprint at 6 (owner). A copy keeps your speed.
+local SPEED = { walk = 3.0, run = 8.0 }
 local down = { false, false, false }
 local function pressed()         -- which of the three keys went down since the last look
     local is = { isKeyDown(Keyboard.KEY_SPACE), isMouseButtonDown(0), isMouseButtonDown(1) }
@@ -309,18 +285,67 @@ local function pressed()         -- which of the three keys went down since the 
     return new
 end
 
-local LEAP_MS, UP_MS, PUSH_MS = 450, 2100, 700
-local function struggling(now, ms, me)
+local HANDS = { "lefthand", "righthand", "bothhands" }
+local pickedHand = 0
+
+function P.startChange()
+    scene = { step = "break", t = T.now() }
+    anchor, shots, climb, attackUntil = nil, {}, nil, 0
+    P.log("too close: it changes")
+end
+
+local function leap(me, now, x, y, ux, uy)
+    pickedHand = pickedHand % 3 + 1          -- one after the other, so a test sees all three
+    local grip = P.grip(me)
+    -- it takes you from the front: you end up facing where it came from
+    pin = { step = "leap", t = now, x = x, y = y, px = me:getX(), py = me:getY(), fx = -ux, fy = -uy, m = P.moves(grip, HANDS[pickedHand]),
+        menuWas = ISWorldObjectContextMenu.disableWorldMenu }
+    ISWorldObjectContextMenu.disableWorldMenu = true      -- a right click is a key now, not the menu
+    me:setBlockMovement(true)
+    me:setBannedAttacking(true)
+    me:setTargetAndCurrentDirection(-ux, -uy)
+    scene = { step = "held", t = now }
+    P.log("leaps at you: you have " .. grip .. ", it chokes with " .. HANDS[pickedHand])
+end
+
+-- The kick: up to 3 tiles from you, as far as there is room.
+local function kickOff(me, mx, my, now)
     local fx, fy = pin.fx, pin.fy
+    local bx, by = mx, my
+    while P.THROW_TILES - T.dist(bx, by, pin.px, pin.py) > 0.001 do
+        local step = math.min(0.1, P.THROW_TILES - T.dist(bx, by, pin.px, pin.py))
+        local nx, ny = bx + fx * step, by + fy * step
+        if not P.canStep(getCell(), bx, by, nx, ny, math.floor(zed:getZ())) then break end
+        bx, by = nx, ny
+    end
+    scene = { step = "off", t = now, x = mx, y = my, bx = bx, by = by, dx = -fx, dy = -fy, k = pin.m.off }
+    pin.step, pin.t = "off", now
+    P.log(string.format("kicked it %.1f tiles away", T.dist(bx, by, pin.px, pin.py)))
+end
+
+local function setPose(x, y, dx, dy, k, v, now)
+    pose = { x = x, y = y, z = zed:getZ(), dx = dx, dy = dy, k = k, v = v, ha = S.form == "copy" and "" or nil, hb = S.form == "copy" and "" or nil }
+    sendPose(now)
+end
+
+-- You under it: leap, landing, struggle, losing, the ending.
+local function held(now, ms, me)
+    local fx, fy, m = pin.fx, pin.fy, pin.m
     local mx, my, dx, dy = P.pinSpot(pin.px, pin.py, fx, fy)
-    if pin.step == "leap" then
-        local f = math.min(1, (now - pin.t) / LEAP_MS)
-        if f >= 1 then
-            pin.step, pin.t, pin.meter, pin.key, pin.right = "choke", now, P.PIN_START, ZombRand(3) + 1, 0
-            pressed()
-            P.log("pinned you, the struggle starts")
+    local el = now - pin.t
+    if pin.step == "leap" or pin.step == "land" then
+        local k = pin.step == "leap" and "mv_leap" or m.land
+        local f = P.travel(pin.step, el / P.moveMs(k))
+        setPose(pin.x + (mx - pin.x) * f, pin.y + (my - pin.y) * f, dx, dy, k, pin.step == "land" and m.pland or nil, now)
+        if el >= P.moveMs(k) then
+            if pin.step == "leap" then pin.step, pin.t = "land", now
+            else
+                pin.step, pin.t, pin.meter, pin.key, pin.right = "choke", now, P.PIN_START, ZombRand(3) + 1, 0
+                pressed()
+                P.log("pinned you, the struggle starts")
+            end
         end
-        return { x = pin.x + (mx - pin.x) * f, y = pin.y + (my - pin.y) * f, z = zed:getZ(), dx = dx, dy = dy, k = "true_lunge", v = f > 0.6 and "pin_down" or nil }
+        return
     end
     if T.dist(me:getX(), me:getY(), pin.px, pin.py) > 0.05 then me:setX(pin.px) me:setY(pin.py) end      -- the two push each other
     if pin.step == "choke" then
@@ -333,66 +358,131 @@ local function struggling(now, ms, me)
             elseif now - (pin.keyAt or 0) > P.PIN_GRACE_MS then wrong = wrong + 1 end
         end
         pin.meter = P.struggle(pin.meter, ms, right, wrong)
-        if pin.meter > 0 and pin.meter < 100 and now - pin.t < P.PIN_MAX_MS then
-            return { x = mx, y = my, z = zed:getZ(), dx = dx, dy = dy, k = "true_choke", v = "pin_down" }
-        end
+        if pin.meter > 0 and pin.meter < 100 and el < P.PIN_MAX_MS then return setPose(mx, my, dx, dy, m.hold, m.phold, now) end
         pin.won = pin.meter >= 100
-        P.log(string.format("struggle %s after %.1f s, %d right keys", pin.won and "WON" or "LOST", (now - pin.t) / 1000, pin.right))
-        me:Say(pin.won and "Won: you push it off." or "Lost: here you would die.")
-        pin.step, pin.t = "up", now
-        -- pushed back two tiles, as far as there is room
-        pin.bx, pin.by, pin.sx, pin.sy = mx, my, mx, my
-        for i = 1, 8 do
-            local nx, ny = pin.bx + fx * 0.25, pin.by + fy * 0.25
-            if not P.canStep(getCell(), pin.bx, pin.by, nx, ny, math.floor(zed:getZ())) then break end
-            pin.bx, pin.by = nx, ny
+        P.log(string.format("struggle %s after %.1f s, %d right keys", pin.won and "WON" or "LOST", el / 1000, pin.right))
+        if pin.won then
+            kickOff(me, mx, my, now)
+            P.toServer("pinover", { won = true })
+            return setPose(mx, my, dx, dy, m.off, m.poff, now)
         end
-        P.toServer("pinover", {})
+        pin.step, pin.t = "lose", now
+        return setPose(mx, my, dx, dy, m.lose, m.plose, now)
     end
-    if now - pin.t >= UP_MS then
-        local p = { x = pin.bx, y = pin.by, z = zed:getZ(), dx = dx, dy = dy, k = "true_idle" }
-        P.endPin()
-        return p
+    if pin.step == "lose" then
+        setPose(mx, my, dx, dy, m.lose, m.plose, now)
+        if not pin.dropped and el >= P.moveMs(m.lose) / 2 then
+            pin.dropped = true               -- the grip opens: the server puts the weapon on the floor
+            local item = me:getPrimaryHandItem()
+            P.toServer("pinover", { won = false, item = item and item:getID() })
+            me:setPrimaryHandItem(nil)
+            me:setSecondaryHandItem(nil)
+        end
+        if el >= P.moveMs(m.lose) then pin.step, pin.t = "ending", now P.log("it opens your mouth") end
+        return
     end
-    -- thrown back, fast first and then slowing down, not there at once (test MP9)
-    local left = 1 - math.min(1, (now - pin.t) / PUSH_MS)
-    local f = 1 - left * left
-    return { x = pin.sx + (pin.bx - pin.sx) * f, y = pin.sy + (pin.by - pin.sy) * f, z = zed:getZ(), dx = dx, dy = dy, k = "true_idle", v = "pin_up" }
+    setPose(mx, my, dx, dy, "mv_ending", "pv_ending", now)
+    if el >= P.moveMs("mv_ending") and not pin.taken then
+        pin.taken = true
+        P.log("it is inside you")
+        P.toServer("taken", {})
+    end
 end
 
-local function trueForm(now, ms)
-    local me = getSpecificPlayer(0)
-    if me == nil or me:isDead() or P.busy(zed) then return P.endPin() end
-    if pin then
-        pose = struggling(now, ms, me)
-        return sendPose(now)
+-- You after your kick: the rest of it, then you get up and are free. The Mimic goes on by itself meanwhile.
+local function rising(now)
+    local el, kick = now - pin.t, P.moveMs(pin.m.poff)
+    if el < kick then return pin.m.poff end
+    if el < kick + P.moveMs("pin_up") then return "pin_up" end
+    P.endPin()
+    return nil
+end
+
+-- The third kick: it runs for the nearest corner and is gone as soon as you don't see it.
+local function flee(now, ms, me, v)
+    local cell, x, y, z = getCell(), scene.x, scene.y, math.floor(zed:getZ())
+    local dx, dy = x - me:getX(), y - me:getY()
+    local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+    local ahead = (dx * me:getForwardDirectionX() + dy * me:getForwardDirectionY()) / len
+    local seen = ahead > 0 and T.clearLine(cell, math.floor(me:getX()), math.floor(me:getY()), z, math.floor(x), math.floor(y))
+    if seen then scene.unseen = nil else scene.unseen = scene.unseen or now end
+    if not scene.gone and (scene.unseen and now - scene.unseen > 200 or len > 35 or now - scene.t > 20000) then
+        scene.gone = true
+        P.log(string.format("out of your sight after %.1f s, %.0f tiles away", (now - scene.t) / 1000, len))
+        P.toServer("vanish", {})
     end
+    if scene.way == nil or (scene.way[1] == nil and now - scene.planned > 500) then
+        local corner
+        scene.way, corner = P.hideaway(cell, x, y, z, me:getX(), me:getY())
+        scene.planned = now
+        P.log("runs away, " .. #scene.way .. " tiles to " .. (corner and "a corner" or "the farthest spot, no corner near"))
+    end
+    local nx, ny, ux, uy = P.follow(cell, scene.way, x, y, z, SPEED.run * ms / 1000)
+    if nx then scene.x, scene.y, scene.dx, scene.dy = nx, ny, ux, uy end
+    setPose(scene.x, scene.y, scene.dx, scene.dy, nx and "true_flee" or "mv_stand", v, now)
+end
+
+local function upClose(now, ms)
+    local me = getSpecificPlayer(0)
+    if me == nil or me:isDead() or P.busy(zed) or scene == nil then scene = nil return P.endPin() end
+    if pin and pin.step ~= "off" then return held(now, ms, me) end
+    local v = pin and rising(now) or nil
     local x, y = spot()
     local dx, dy = me:getX() - x, me:getY() - y
     local len = math.sqrt(dx * dx + dy * dy)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
-    local ux, uy = dx / len, dy / len
-    local sameFloor = math.floor(me:getZ()) == math.floor(zed:getZ())
-    if S.mode == "pin" and sameFloor and len <= 2.2 and me:getVehicle() == nil
-        and T.clearLine(getCell(), math.floor(x), math.floor(y), math.floor(zed:getZ()), math.floor(me:getX()), math.floor(me:getY())) then
-        -- it takes you from the front: you end up facing where it came from
-        pin = { step = "leap", t = now, x = x, y = y, px = me:getX(), py = me:getY(), fx = -ux, fy = -uy,
-            menuWas = ISWorldObjectContextMenu.disableWorldMenu }
-        ISWorldObjectContextMenu.disableWorldMenu = true      -- a right click is a key now, not the menu
-        me:setBlockMovement(true)
-        me:setBannedAttacking(true)
-        me:setTargetAndCurrentDirection(-ux, -uy)
-        P.log("leaps at you")
-        return
+    local ux, uy, el = dx / len, dy / len, now - scene.t
+    local step = scene.step
+    if step == "break" then
+        setPose(x, y, ux, uy, "mv_copy_change", nil, now)
+        if el >= P.moveMs("mv_copy_change") and not scene.asked then scene.asked = true P.toServer("turn", { to = "true" }) end
+    elseif step == "unfold" then
+        setPose(x, y, ux, uy, "mv_change", nil, now)
+        if el >= P.moveMs("mv_change") then scene = nil end                 -- now it comes for you (trueForm, mode pin)
+    elseif step == "off" then
+        local f = P.travel("off", el / P.moveMs(scene.k))
+        setPose(scene.x + (scene.bx - scene.x) * f, scene.y + (scene.by - scene.y) * f, scene.dx, scene.dy, scene.k, v, now)
+        if el >= P.moveMs(scene.k) then
+            if S.mode == "flee" then scene = { step = "flee", t = now, x = scene.bx, y = scene.by, dx = scene.dx, dy = scene.dy }
+            else scene.step, scene.t = "crouch", now end
+        end
+    elseif step == "crouch" then             -- back on its knees, the way it changed (owner, 2026-12-26)
+        local down = P.moveMs("mv_windup")
+        setPose(scene.bx, scene.by, scene.dx, scene.dy, el < down and "mv_windup" or "mv_changeback", v, now)
+        if el >= down + P.moveMs("mv_changeback") and not scene.asked then scene.asked = true P.toServer("turn", { to = "copy" }) end
+    elseif step == "stand" then
+        setPose(x, y, pose and pose.dx or ux, pose and pose.dy or uy, "mv_copy_changeback", v, now)
+        if el >= P.moveMs("mv_copy_changeback") and pin == nil then scene, pose = nil, { x = x, y = y, z = zed:getZ(), dx = ux, dy = uy, k = "idle_one" } P.log("copies you again") end
+    elseif step == "flee" then flee(now, ms, me, v)
+    else scene = nil end
+end
+
+-- Runs with nothing to do up close: stands, shows a move, comes at you, or leaps.
+local chase = {}
+local function trueForm(now, ms)
+    local me = getSpecificPlayer(0)
+    if me == nil or me:isDead() or P.busy(zed) then return end
+    local x, y = spot()
+    local dx, dy = me:getX() - x, me:getY() - y
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 0.01 then dx, dy, len = 1, 0, 1 end
+    local ux, uy, z = dx / len, dy / len, math.floor(zed:getZ())
+    local sameFloor = math.floor(me:getZ()) == z
+    if S.mode == "pin" and sameFloor and len <= P.LEAP_TILES and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
+        return leap(me, now, x, y, ux, uy)
     end
     local speed = SPEED[S.mode == "pin" and "run" or S.mode]
-    local k = "true_idle"
+    local k = S.mode == "show" and S.show or "mv_stand"
     if speed and sameFloor and len > 1.6 then
-        local step = math.min(speed * ms / 1000, len - 1.5)
-        if P.canStep(getCell(), x, y, x + ux * step, y + uy * step, math.floor(zed:getZ())) then
-            x, y = x + ux * step, y + uy * step
-            k = speed > 2 and "true_run" or "true_walk"
+        local nx, ny, wx, wy
+        if P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
+            local step = math.min(speed * ms / 1000, len - 1.5)
+            nx, ny, wx, wy, chase.way = x + ux * step, y + uy * step, ux, uy, nil
+        else                                 -- something in between: round it
+            if chase.way == nil or now - chase.at > 700 then chase.way, chase.at = P.route(getCell(), x, y, me:getX(), me:getY(), z), now end
+            nx, ny, wx, wy = P.follow(getCell(), chase.way, x, y, z, speed * ms / 1000)
         end
+        if nx then x, y, ux, uy, k = nx, ny, wx, wy, speed > 4 and "true_run" or "true_walk" end
     end
     pose = { x = x, y = y, z = zed:getZ(), dx = ux, dy = uy, k = k }
     sendPose(now)
@@ -506,13 +596,16 @@ local function tick()
     end
     if S.dying then
         zed:setVariable("fmgTitDMimicProbe", true)
-        zed:setVariable("fmgTitDMimicAnim", "true_death")
+        playAnim(zed, "true_death", now)
         return
     end
     watchFire(now, victim)
+    local form = S.form
     if iAmVictim() then
-        if S.form == "true" then trueForm(now, ms)
+        if scene or pin then upClose(now, ms)
+        elseif S.form == "true" then trueForm(now, ms)
         elseif S.copying then copyVictim(now) else anchor, shots, pose, climb = nil, {}, nil, nil end
+        if S == nil or S.form ~= form or zed == nil then return end       -- gone or changed just now: its new body comes first
     end
     zed:setVariable("fmgTitDMimicProbe", true)
     local busy = P.busy(zed)
@@ -521,7 +614,7 @@ local function tick()
         P.log("the game's own move: " .. (busy or "over"))
     end
     if busy then return end
-    showPinned(victim, pose and pose.v or nil)
+    showPinned(victim, pose and pose.v or nil, now)
     local want = pose and pose.ha and pose.ha .. "|" .. (pose.hb or "") or ""
     if S.form == "copy" and victim and want ~= holds then
         holds = want
@@ -530,10 +623,10 @@ local function tick()
         P.log("in its hands: " .. (want == "" and "your own items" or want))
     end
     if pose == nil then
-        P.animate(S.form == "true" and "true_idle" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon")), now)
+        playAnim(zed, S.form == "true" and "mv_stand" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon")), now)
         return
     end
-    P.animate(pose.k, now)
+    playAnim(zed, pose.k, now)
     if pose.dx ~= 0 or pose.dy ~= 0 then zed:setTargetAndCurrentDirection(pose.dx, pose.dy) end
     if mine then
         zed:setX(pose.x) zed:setY(pose.y)
@@ -565,6 +658,7 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
     menu:addOption("Copy of me, 8 tiles ahead", 8, spawnAhead)
     menu:addOption("Copy of me, 15 tiles ahead", 15, spawnAhead)
     menu:addOption("True form, 8 tiles ahead (MP6)", 8, spawnAhead, "true")
+    P.menuHusk(menu)
     P.menu2(menu)
     if S == nil or S.dying then return end
     if S.form == "copy" then menu:addOption("Change into its true form (MP7)", nil, function() P.toServer("set", { form = "true" }) end)
@@ -574,7 +668,18 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
             menu:addOption(m[2] .. (S.mode == m[1] and " (now)" or ""), nil, function() P.toServer("set", { mode = m[1] }) end)
         end
     end
-    menu:addOption("Leap at me and choke me (MP9)", nil, function() P.toServer("set", { mode = "pin" }) end)
+    menu:addOption("Change and leap at me now", nil, function()
+        if S.form == "copy" and iAmVictim() and findZed() then P.startChange() else P.toServer("set", { mode = "pin" }) end
+    end)
+    menu:addOption(S.fight and "Fight: on, it changes when I get close" or "Fight: off, it only copies", nil, function() P.toServer("set", { fight = not S.fight }) end)
+    if S.form == "true" then
+        local sub = ISContextMenu:getNew(menu)
+        menu:addSubMenu(menu:addOption("Show a move", nil, nil), sub)
+        for _, m in ipairs({ { "mv_laugh", "Laugh" }, { "mv_knockdoor", "Knock at a door" }, { "mv_dodgeleft", "Dodge left" }, { "mv_dodgeright", "Dodge right" }, { "true_flee", "Run away (on the spot)" },
+            { "true_hitleft", "Hit from the left" }, { "true_hitright", "Hit from the right" }, { "true_fall", "Fall" }, { "true_getup", "Get up" } }) do
+            sub:addOption(m[2], nil, function() P.toServer("set", { show = m[1] }) end)
+        end
+    end
     menu:addOption("Kill it now (MP14)", nil, function() P.toServer("set", { kill = true }) end)
     menu:addOption(S.copying and "Stop copying (it stands still)" or "Copy me again", nil, function() P.toServer("set", { copying = not S.copying }) end)
     for _, d in ipairs({ 0, 0.5, 1.5, 3 }) do

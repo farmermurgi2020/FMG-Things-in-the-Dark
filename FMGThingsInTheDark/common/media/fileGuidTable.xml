@@ -4,4 +4,8 @@
 		<path>media/clothing/clothingItems/FMGTitDMimicProbeBody.xml</path>
 		<guid>6b0f5a52-7c1e-4d0b-9a35-1f4d5c0e7a11</guid>
 	</files>
+	<files>
+		<path>media/clothing/clothingItems/FMGTitDMimicProbeHead.xml</path>
+		<guid>2f6c1d0e-93ab-4c57-8e14-77d0a3c9b512</guid>
+	</files>
 </fileGuidTable>

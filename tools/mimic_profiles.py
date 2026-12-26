@@ -188,7 +188,7 @@ def hand(v, f, back):
     palm = smooth(f([(341, 1415), (330, 1470), (329, 1530), (348, 1546), (366, 1550), (386, 1544), (402, 1526), (393, 1470), (374, 1415)]), True)
     st = [smooth(f([(350 + i * 6, 1420), (340 + i * 17, KNU + 2)])) for i in range(4)]
     v.shape(palm, shade=14, strands=st, outline=3.4)
-    if back:
+    if not back:                  # thumb inside: what shows from the front is the back of the hand (owner, 2026-12-26)
         for x in (342, 359, 376, 391):
             v.shape(smooth(f([(x - 8, KNU - 12), (x, KNU - 20), (x + 8, KNU - 12), (x, KNU + 2)]), True), shade=6, outline=2, rough=.7)
 

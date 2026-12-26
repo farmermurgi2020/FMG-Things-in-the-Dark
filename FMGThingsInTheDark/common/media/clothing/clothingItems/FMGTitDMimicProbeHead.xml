@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<clothingItem>
+	<m_MaleModel>Skinned/fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Male</m_MaleModel>
+	<m_FemaleModel>Skinned/fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Female</m_FemaleModel>
+	<m_GUID>2f6c1d0e-93ab-4c57-8e14-77d0a3c9b512</m_GUID>
+	<m_Static>false</m_Static>
+	<m_AllowRandomHue>false</m_AllowRandomHue>
+	<m_AllowRandomTint>false</m_AllowRandomTint>
+	<m_AttachBone></m_AttachBone>
+	<m_Masks>0</m_Masks>
+	<m_MasksFolder>none</m_MasksFolder>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Male1</textureChoices>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Male2</textureChoices>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Male3</textureChoices>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Male4</textureChoices>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Male5</textureChoices>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Female1</textureChoices>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Female2</textureChoices>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Female3</textureChoices>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Female4</textureChoices>
+	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Female5</textureChoices>
+</clothingItem>

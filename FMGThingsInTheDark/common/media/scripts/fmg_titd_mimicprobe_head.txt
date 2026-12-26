@@ -1,0 +1,15 @@
+/* Mimic risk test (RM-28). TEST CODE, not for upload: the head with a mouth that opens, worn only during the losing scene. */
+module Base
+{
+	item FMGTitDMimicProbeHead
+	{
+		ItemType = base:clothing,
+		DisplayCategory = Hidden,
+		ClothingItem = FMGTitDMimicProbeHead,
+		BodyLocation = base:zeddmg,
+		Weight = 0.0,
+		WorldRender = false,
+		hidden = true,
+		CanHaveHoles = false,
+	}
+}

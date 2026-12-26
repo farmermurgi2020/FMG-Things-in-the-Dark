@@ -79,20 +79,30 @@ Days count only while the victim is online.
   difficulty.
 - The Mimic strangles with both hands; the victim holds its hands and kicks (owner, 2026-12-26). A win is a kick that throws it off,
   one smooth movement.
-- Fail: the victim dies. Succeed: they push it off and get up, and it flees at full speed.
+- Succeed: a kick throws it up to **3 tiles** away. It goes back down on its knees and changes back into the copy, and the fight goes on.
+  After the **third** kick it turns and runs at full speed instead (owner, 2026-12-26).
+- Fail: the weapon falls, the Mimic climbs in through the victim's mouth, and the victim dies.
 - While it flees it can still be killed within 10 tiles. Out of sight, even by turning round, it is gone.
 
 ### How it ends
 | Ending | Result |
 |---|---|
 | Killed as the copy | Bursts into smoke and leaves a **Mimic's dead body** that rots away like any other. It holds an exact copy of the victim's primary weapon, FMG-RNGesus gems included (owner, 2026-12-26) |
-| Pushed off and it got away | Gone |
+| Kicked off three times and it got away | Gone |
 | Killed while fleeing | Dead body in true form. **Claude**: no weapon, that is the reward for beating the copy |
 | Any of the three above | Stage 2 ends, panic and stress fade, and **"Fought off Death"**: all XP gains doubled for 5 in-game days, on top of other multipliers (settings: skills and FMG-RNGesus items separately, 1 to 16). Killing it also gives every item in hand or worn 75% of its level's XP (setting) |
 | Both die from a matched headshot | Counts as killed by the Mimic |
 | It kills the victim, in any way | The next character gets **"Fear of My Reflection"** for 5 days: full panic in a mirror's view |
 
 A matched headshot that kills both gives the next character Fear of My Reflection too (owner, 2026-12-26).
+
+### The body it took over (owner, 2026-12-26)
+- Killed in the choke, the player's body lies still until **any player comes within 10 tiles**. Then it gets up and hunts the nearest player.
+- It first takes the weapon it dropped (**Claude**: if someone took that one, any other weapon within 5 tiles) and uses it. With no weapon on the
+  floor it shoves the player down and stomps. **Claude**: a gun works until it is empty, then it shoves and stomps too.
+- Anyone can kill it, for good. That gives no reward and doesn't take Fear of My Reflection away.
+- **Claude, in the test version**: as tough as a normal zombie, runs at a player's running speed (4.9 tiles a second), goes round walls
+  and furniture; a closed door, a fence and another floor still stop it.
 
 ## 4. Look
 
@@ -116,12 +126,12 @@ A matched headshot that kills both gives the next character Fear of My Reflectio
 - Learn from that mod, copy none of its files.
 
 - **Profiles** (owner, 2026-12-26): front, side and back pictures first, approved on the Workbench, then the 3D model over them. `tools/mimic_profiles.py` draws them.
-- **Model** (owner, 2026-12-26, approved): 2.35 m, 13,251 triangles, drawn like a sketch with an ink line round it.
+- **Model** (owner, 2026-12-26, approved): 2.35 m, 14,147 triangles since the hands were rebuilt (v3, palms and knuckles were swapped), drawn like a sketch with an ink line round it.
   `tools/mimic_model.py` builds it (measurements in `mimic_shape.py`, skin by `mimic_paint.py` + `mimic_skin.py`),
   `mimic_export.py` writes `content/blender/mimic_mesh.json`, `make-mimic-probe-body.js` adds the skeleton and makes the
   clips, `mimic_preview.py` draws posed frames from the finished game files (`--poses`).
 - **Jaw and fingers move** (owner's wish, 2026-12-26). The game ignores bones its own body doesn't have, so three it has and the
-  Mimic doesn't need do the work: BackPack = jaw, Prop1 / Prop2 = outer halves of the right / left fingers. The four fingers of a
+  Mimic doesn't need do the work: BackPack = jaw, DressBack / DressBack02 = middle of the left / right fingers, Prop2 / Prop1 = their tips. The four fingers of a
   hand move together, the thumb by itself. Every clip has to place these three bones itself in every frame.
 - **Skin size**: the game shrinks clothing pictures to the player's Maximum Texture Size (256 by default). The client Lua loads
   the skin first with `Texture.getSharedTexture(path, 68)`, which keeps all 2048 pixels.
@@ -138,6 +148,18 @@ After the model is final, approved by the owner in the live Blender.
 - Mimic, new (10): creepy stand, laugh, dodge left, dodge right, fleeing run, leap wind-up, leap, landing on the victim, choke
   loop, thrown off. **Claude**: plus walk, hit, fall and death on the long skeleton.
 - Player, new (2): pinned struggle, push-off.
+- **Round 3 (2026-12-26), approved**: 35 Mimic clips and 30 player clips, played as 36 pairs for four cases
+  (two-handed, small blunt, small blade, empty hands): landing, choke with the left / right / both hands, thrown off.
+  Added: door knock (3 knocks, 0.9 s apart), laugh with the head thrown back.
+- **Round 4 (2026-12-26, approved)**: get-up with the left hand planted beside the body, both feet on the floor, and
+  the change from copy to true form at melee range (1.9 s): the copy jerks, doubles over and falls on its hands
+  (0.7 s, the player's skeleton), the bodies are exchanged in that pose, the Mimic unfolds, roars and crouches for the leap (1.1 s).
+- **The losing ending (round 5, 2026-12-26, approved)**: a short "lose" clip per hold (grip opens, weapon falls),
+  then one ending for all (5.9 s): the Mimic pulls the player up by the head, tears the mouth open wider than a jaw goes, squeezes in
+  head first, feet last; the player jerks, falls back and dies.
+  **Claude**: for the game this needs a head with a mouth that opens, worn as a hidden item (vanilla's face can't move; its jaw hangs on
+  the bone of the left hand's item). The game's animation code does use bone sizes, so shrinking should work; not tried in the game yet.
+  Camera: the game's own view stays flat ISO. A close-up from the side is possible as a full-screen picture with both bodies, flat too.
 
 ## 5. How it runs in multiplayer (Claude)
 - A zombie near a player is run by that player's game, not by the server. So the server decides (stage, target, health, who may

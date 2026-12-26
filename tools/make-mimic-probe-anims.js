@@ -48,7 +48,7 @@ const SPEED = { idle: 0.48, walk: 1.0, run: 1.0, sprint: 0.96, sneak: 0.48, snea
 const LEGTIME = "fmgTitDMimicLegs", HANDTIME = "fmgTitDMimicHands", TICKS = 4800, info = {};
 const SLOTS = 6;                     // attacks on the move exist with the steps starting at 6 places of the stride
 let made = 0;
-function write(key, clip, speed, looped, dir = OUT, who = ["fmgTitDMimicProbe", "fmgTitDMimicAnim"], timed = null) {
+function write(key, clip, speed, looped, dir = OUT, who = ["fmgTitDMimicProbe", "fmgTitDMimicAnim"], timed = null, blendIn = looped ? 0.2 : 0.05) {
   const real = clip.startsWith("FMGTitDMimicProbe_") ? clip : clips.get(clip.toLowerCase());
   if (!real) throw Error(`${key}: vanilla has no clip ${clip}`);
   const id = key.replace(/_/g, "");
@@ -58,7 +58,7 @@ function write(key, clip, speed, looped, dir = OUT, who = ["fmgTitDMimicProbe", 
 	<m_AnimName>${real}</m_AnimName>
 	<m_ConditionPriority>300</m_ConditionPriority>
 	<m_Looped>${looped}</m_Looped>
-	<m_BlendTime>${looped ? "0.20" : "0.05"}</m_BlendTime>
+	<m_BlendTime>${blendIn.toFixed(2)}</m_BlendTime>
 	<m_BlendOutTime>0.20</m_BlendOutTime>
 	<m_deferredBoneAxis>Y</m_deferredBoneAxis>
 	<m_SpeedScale>${speed.toFixed(2)}</m_SpeedScale>
@@ -201,19 +201,39 @@ write("recover", "Bob_AttackHandgun", 8, false, HIT);
 // Part 2 -------------------------------------------------------------------------------------------
 // The true form on its own long skeleton (clips from make-mimic-probe-body.js)
 write("true_idle", "FMGTitDMimicProbe_Idle", 1, true);
-// steps at the pace it really moves (SPEED in the client file: 0.8 and 3.5 tiles a second), so the feet don't slide: one step
+// steps at the pace it really moves (SPEED in the client file: 3.0 and 8.0 tiles a second), so the feet don't slide: one step
 // cycle of vanilla's walk covers 0.551 and of its sprint 1.890 units (a unit is 1.5 tiles), on legs 1.35x as long
-write("true_walk", "FMGTitDMimicProbe_Walk", 0.8 / (0.551 * 1.5 * 1.35 / 0.667), true);
-write("true_run", "FMGTitDMimicProbe_Run", 3.5 / (1.890 * 1.5 * 1.35 / 0.667), true);
-write("true_choke", "FMGTitDMimicProbe_Choke", 1.6, true);
-write("true_lunge", "FMGTitDMimicProbe_Lunge", 1.3, false);
+write("true_walk", "FMGTitDMimicProbe_Walk", 3.0 / (0.551 * 1.5 * 1.35 / 0.667), true);
+write("true_run", "FMGTitDMimicProbe_Run", 8.0 / (1.890 * 1.5 * 1.35 / 0.667), true);
+// its flight: planted feet go back at FLEE tiles a second in the clip
+const FLEE = 7.11;
+write("true_flee", "FMGTitDMimicProbe_Flee", 8.0 / FLEE, true);
+for (const [k, c] of Object.entries({ hitleft: "HitLeft", hitright: "HitRight", fall: "Fall", getup: "GetUp" })) write("true_" + k, "FMGTitDMimicProbe_" + c, 1, false);
 write("true_death", "FMGTitDMimicProbe_Death", 1, false);
 
-// The pinned player: on every game that shows them, in any state they could stand in
-for (const d of PINSTATES) {
-  write("pin_down", "Bob_Deadbody_OnBack", 1, true, PLAYER + d, ["fmgTitDPinned", "fmgTitDPinAnim"]);
-  write("pin_up", "Bob_GetUp_Back", 1, false, PLAYER + d, ["fmgTitDPinned", "fmgTitDPinAnim"]);
+// Its own moves (make-mimic-probe-moves.js): mv_ for the Mimic (and the copy), pv_ for the player it holds down. Each takes its time
+// from a variable of its own, set by the mod every frame: both bodies stay together, and a move that is being left keeps its last
+// frame while it fades out.
+const MOVES = path.join(__dirname, "../FMGThingsInTheDark/common/media/anims_X/fmg_titd_mimicprobe_moves/"), OURS = "FMGTitDMimicProbe_";
+if (!fs.existsSync(MOVES)) throw Error("run make-mimic-probe-moves.js first");
+const LOOPED = /^(Stand|Laugh|Choke_\w+|Weapon2H_\w+|2H_Hold|(1HBlunt|1HBlade|Bare)_vs_\w+)$/, PIN = ["fmgTitDPinned", "fmgTitDPinAnim"], AWAY = 10;
+const moveMs = clip => Math.round(length(fs.readFileSync(MOVES + clip + ".x", "utf8")) / TICKS * 1000);
+function own(key, clip, looped, fade, extra = "") {
+  const player = key.startsWith("pv_"), time = (player ? "fmgTitDPv_" : "fmgTitDMv_") + key.slice(3);
+  for (const dir of player ? PINSTATES.map(d => PLAYER + d) : [OUT]) write(key, clip, 1, looped, dir, player ? PIN : undefined, time, fade);
+  info[key] = `{ ms = ${moveMs(clip)}, kind = "move", loop = ${looped}, var = "${time}"${extra} }`;
 }
+for (const f of fs.readdirSync(MOVES).sort()) {
+  const [, who, n] = f.match(/^FMGTitDMimicProbe_([MP])_(\w+)\.x$/), copy = n === "Copy_Change";        // the copy's half of the change is played by the zombie
+  own((who === "M" || copy ? "mv_" : "pv_") + n.toLowerCase(), OURS + who + "_" + n, LOOPED.test(n), /^(Land|KnockedDown|Choke|Weapon2H|2H_Hold|\w+_vs_|Ending|Change|Leap)/.test(n) ? 0.05 : 0.1);
+}
+// the change the other way: from its crouch down on hands and knees, then the copy gets up from there
+own("mv_changeback", OURS + "M_Change", false, 0.25, `, from = ${(AWAY / 34).toFixed(4)}, to = 0, share = ${(AWAY * 1.4 / 34).toFixed(4)}`);
+own("mv_copy_changeback", OURS + "P_Copy_Change", false, 0.05, ", from = 1, to = 0");
+for (const d of PINSTATES) write("pin_up", "Bob_GetUp_Back", 1, false, PLAYER + d, PIN, null, 0.25);
+info.pin_up = `{ ms = ${Math.round(length(read("Bob_GetUp_Back")) / TICKS * 1000)}, kind = "still" }`;
+// the victim's body on its feet again, with nothing in hand
+for (const n of [1, 2]) write("stomp" + n, "Bob_AttackFloorStamp", 1.28, false);
 
 // Everything the player does with their hands (eating, reading, crafting ...): one entry each, and a table that tells the
 // victim's game which one fits. Entries build on each other (x_extends) and conditions with the same x_name replace.

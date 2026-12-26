@@ -13,7 +13,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 OUT, PICS = args[0], (args[1] if len(args) > 1 else None)
 GROUND, HEIGHT = 2200, 2.35          # drawing's ground line; its height in metres (a player is about 1.8)
 K = HEIGHT / 2234
-TRIS = 7000
+TRIS = 7600
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -109,10 +109,10 @@ def parts():
         yield ball(m * 106, 2188, -36, 32, 13, 70)
         for i, (x, l) in enumerate(((78, 158), (98, 164), (116, 160), (134, 152), (150, 140))):
             yield ball(m * x, 2188, -l + 14, (14, 11, 10, 10, 9)[i], 12, 22, 10)
-        # fingers hang down, bent slightly forward; the thumb towards the thigh
+        # fingers hang down, curling a little towards the palm, which looks back; the thumb towards the thigh
         for x0, x1, tip in ((342, 330, 1735), (358, 354, 1772), (374, 380, 1762), (389, 404, 1715)):
-            yield tube([(m * x0, 1510, 10), (m * (x0 + (x1 - x0) * .35), 1600, 8), (m * x1, 1675, -2), (m * (x1 + (x1 - x0) * .1), tip, -20)], [10.5, 9, 8, 3])
-        yield tube([(m * 340, 1450, 4), (m * 312, 1520, -8), (m * 300, 1590, -16), (m * 304, 1655, -22)], [14, 11, 9, 3])
+            yield tube([(m * x0, 1500, 9), (m * (x0 + (x1 - x0) * .2), 1545, 8), (m * (x0 + (x1 - x0) * .6), 1610, 12), (m * x1, 1688, 25), (m * (x1 + (x1 - x0) * .1), tip, 44)], [10.5, 9.5, 8.6, 7.6, 2.6])
+        yield tube([(m * 340, 1450, 4), (m * 312, 1520, 12), (m * 300, 1590, 24), (m * 304, 1655, 38)], [14, 11, 9, 3])
         yield tube([(m * x, y, d) for x, y, d in COLLAR], [10, 12, 13, 13, 13, 13], 8)      # collar
     # backbone
     edge = [(262, 84), (300, 118), (380, 140), (470, 145), (560, 125), (628, 98), (668, 84), (720, 68), (790, 58), (850, 62), (905, 80)]

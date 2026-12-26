@@ -620,6 +620,7 @@ do
         function b:Remove(i) for k = #items, 1, -1 do if items[k] == i then table.remove(items, k) end end end
         function b:getFirstTypeRecurse(n) for _, i in ipairs(items) do if i.t == n then return i end end return nil end
         function b:setExplored(v) self.explored = v end
+        function b:getItemById(id) for _, i in ipairs(items) do if i.getID and i:getID() == id then return i end end return nil end
         return b
     end
     addZombiesInOutfit = function(x, y)
@@ -632,7 +633,7 @@ do
         function zed:setCollidable(v) self.collidable = v end
         function zed:setAvoidDamage(v) self.avoid = v end
         function zed:isOnFire() return self.fire == true end function zed:isDead() return self.dead == true end
-        pids = pids + 1 zed.pid, zed.inv, zed.visuals = pids, bag(), list({})
+        pids = pids + 1 zed.pid, zed.inv, zed.visuals = pids, bag(), list({}) zed.data = {} function zed:getModData() return self.data end
         function zed:getPersistentOutfitID() return self.pid end function zed:getInventory() return self.inv end
         function zed:getCurrentSquare() local z = self return { getDeadBodys = function() return list(z.dead and { { getContainer = function() return z.inv end } } or {}) end } end
         function zed:setPrimaryHandItem(i) self.hand = i end
@@ -662,8 +663,12 @@ do
     runFile("shared/FMGThingsInTheDarkMimicProbe.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbe2.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbeActions.lua")
+    runFile("shared/FMGThingsInTheDarkMimicProbeMoves.lua")
+    runFile("shared/FMGThingsInTheDarkMimicProbeScene.lua")
+    runFile("server/FMGThingsInTheDarkMimicProbeHuskServer.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeServer.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient.lua")
+    runFile("client/FMGThingsInTheDarkMimicProbeHuskClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient2.lua")
     local P = T.MimicProbe
     local gun = body({ kind = "HandWeapon" })
@@ -695,13 +700,17 @@ do
         function me:getInventory() return self.inv end function me:getEmitter() return { stopSoundByName = function() end } end
         me.mult = {} function me:getPerkLevel() return 3 end
         function me:getXp() local p = self return { getMultiplier = function(_, k) return p.mult[k] or 0 end } end
-        function me:getPrimaryHandItem() return gun end function me:getHumanVisual() return visual end
+        me.hand, me.off = gun, nil
+        function me:getPrimaryHandItem() return rawget(self, "hand") end function me:getSecondaryHandItem() return rawget(self, "off") end
+        function me:setPrimaryHandItem(i) self.hand = i end function me:setSecondaryHandItem(i) self.off = i end
+        function me:getCurrentSquare() return cell:getGridSquare(math.floor(self.x), math.floor(self.y), 0) end
+        me.data = {} function me:getModData() return self.data end function me:getHumanVisual() return visual end
         function me:getWornItems() return list({}) end function me:getAttachedItems() return list({}) end
         function me:isFemale() return false end function me:isRunning() return self.runs == true end function me:isSprinting() return false end function me:isSneaking() return false end
         function me:isDoShove() return false end function me:isAimAtFloor() return false end
         function me:getBodyDamage() return { getOverallBodyHealth = function() return 100 - wounds end, DamageFromWeapon = function() wounds = wounds + 1 end } end
         wounds = 0
-        P.toServer("spawn", { x = 50.5, y = 52.5 })
+        P.toServer("spawn", { x = 50.5, y = 52.5 }) P.toServer("set", { fight = false })
     end
     local HOURS = 0
     getGameTime = function() return { getWorldAgeHours = function() return HOURS end } end
@@ -795,9 +804,9 @@ do
 
     -- part 2
     fresh() run(5) P.toServer("set", { form = "true" }) run(3)
-    check(P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "true_idle" and rawget(zed, "hand") == nil, "true form: its body item only, empty hands")
-    local y0 = zed.y P.toServer("set", { mode = "walk" }) run(50) check(near(zed.y - y0, 0.8) and zed.vars.fmgTitDMimicAnim == "true_walk", "walks at me: " .. zed.y - y0)
-    P.toServer("set", { mode = "run" }) run(200) check(near(me.y - zed.y, 1.5) and zed.vars.fmgTitDMimicAnim == "true_idle", "runs up to me and stops: " .. me.y - zed.y)
+    check(P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "mv_stand" and rawget(zed, "hand") == nil, "true form: its body item only, empty hands")
+    local y0 = zed.y P.toServer("set", { mode = "walk" }) run(50) check(near(zed.y - y0, 3.0) and zed.vars.fmgTitDMimicAnim == "true_walk", "walks at me: " .. zed.y - y0)
+    P.toServer("set", { mode = "run" }) run(200) check(near(me.y - zed.y, 1.5) and zed.vars.fmgTitDMimicAnim == "mv_stand", "runs up to me and stops: " .. me.y - zed.y)
     P.toServer("set", { form = "copy" }) run(3) check(not P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "idle_handgun" and zed.hand == gun, "and back into me")
 
     doing("OpenCan", nil)
@@ -867,32 +876,150 @@ do
     getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 1080 end } end
     runFile("client/FMGThingsInTheDarkMimicProbeStruggle.lua")
     check(P.struggleHue(5) == 0 and P.struggleHue(45) == 50 and P.struggleHue(100) == 120, "red when losing, yellow at the start, green at the end")
+    WeaponCategory = { SMALL_BLADE = "blade" }
     local jump = 0
-    local function pinMe(tapEvery)
+    local function anim() return zed.vars.fmgTitDMimicAnim end
+    local function tapKeys(on)
+        keys, mouse = false, {}
+        if on and drawn.key0_label then keys = true elseif on and drawn.key1_label then mouse[0] = true elseif on and drawn.key2_label then mouse[1] = true end
+    end
+    local function untilAnim(what, ticks) for i = 1, ticks do run(1) if string.find(tostring(anim()), what) then return i end end return nil end
+    -- the struggle itself, from the first frame of the hold; true when it is over
+    local function struggle(tapEvery)
         jump = 0
-        fresh() run(5) P.toServer("set", { mode = "pin" })
-        for i = 1, 200 do run(1) if me.vars.fmgTitDPinAnim == "pin_down" and zed.vars.fmgTitDMimicAnim == "true_choke" then break end end
-        check(ISWorldObjectContextMenu.disableWorldMenu == true, "no right-click menu while pinned")
-        check(me.blocked and me.vars.fmgTitDPinned and T.dist(me.x, me.y, zed.x, zed.y) < 0.35, "pinned: I lie down, can't move, it is on me")
-        logs = {}
         for i = 1, 1100 do
             drawn = {} if shown then shown:render() local n = 0 for k in pairs(drawn) do if string.find(k, "^fill") then n = n + 1 end end if n ~= 24 and n ~= 0 then check(false, "the ring changes length: " .. n) end end
-            if i == 1 then check(drawn.ring and drawn.ring.x == 335 and drawn.ring.w == 330 and (drawn.key0_label or drawn.key1_label or drawn.key2_label or {}).y == 699 and drawn.fill5 and drawn.fill5.r > 0.7 and drawn.fill5.g > 0.5 and drawn.fill23.r < 0.1, "ring and button on screen, yellow") end keys, mouse = false, {}
-            if tapEvery and i % tapEvery == 0 then
-                if drawn.key0_label then keys = true elseif drawn.key1_label then mouse[0] = true elseif drawn.key2_label then mouse[1] = true end
-            end
-            local bx, by = zed.x, zed.y
-            run(1) jump = math.max(jump, T.dist(bx, by, zed.x, zed.y))
-            if not me.blocked then break end
+            if i == 2 then check(drawn.ring and drawn.ring.x == 335 and drawn.ring.w == 330 and (drawn.key0_label or drawn.key1_label or drawn.key2_label or {}).y == 699 and drawn.fill5 and drawn.fill5.r > 0.7 and drawn.fill5.g > 0.5 and drawn.fill23.r < 0.1, "ring and button on screen, yellow") end
+            tapKeys(tapEvery and i % tapEvery == 0)
+            run(1)
+            if not string.find(anim(), "^mv_choke") and not string.find(anim(), "^mv_weapon2h") then break end
         end
         run(1) check(shown == nil, "the struggle screen is gone")
+    end
+    local whenHeld = nil
+    local function pinMe(tapEvery)
+        P.toServer("set", { mode = "pin" })
+        check(untilAnim("^mv_leap", 300) ~= nil, "leaps") check(me.vars.fmgTitDPinned == nil, "I still stand during the leap")
+        check(untilAnim("^mv_land_", 40) ~= nil and me.vars.fmgTitDPinAnim ~= nil, "lands: I go down, " .. tostring(me.vars.fmgTitDPinAnim))
+        check(untilAnim("^mv_choke_", 40) ~= nil or string.find(anim(), "^mv_weapon2h"), "holds me: " .. anim())
+        check(ISWorldObjectContextMenu.disableWorldMenu == true, "no right-click menu while pinned")
+        check(me.blocked and me.vars.fmgTitDPinned and T.dist(me.x, me.y, zed.x, zed.y) < 0.35, "pinned: I lie down, can't move, it is on me")
+        local h, v = anim(), me.vars.fmgTitDPinAnim
+        check(T.MimicProbeClips[h] and T.MimicProbeClips[v], "both have a clip: " .. h .. ", " .. tostring(v))
+        if whenHeld then whenHeld() whenHeld = nil end
+        logs = {} struggle(tapEvery) return h, v
+    end
+    local function freed(ticks)
+        for _ = 1, ticks do local bx, by = zed.x, zed.y run(1) jump = math.max(jump, T.dist(bx, by, zed.x, zed.y)) if not me.blocked then break end end
         check(not ISWorldObjectContextMenu.disableWorldMenu and not me.blocked and me.vars.fmgTitDPinned == nil and me.vars.fmgTitDPinAnim == nil, "and I can move again")
     end
-    pinMe(8) check(said("struggle WON"), "6 right keys a second win") check(jump > 0.05 and jump < 0.2, "it slides off, no jump: " .. jump) check(T.dist(me.x, me.y, zed.x, zed.y) > 1, "it is pushed off: " .. T.dist(me.x, me.y, zed.x, zed.y))
-    run(20) check(zed.vars.fmgTitDMimicAnim == "true_idle" and not me.blocked, "and doesn't leap again by itself")
-    pinMe(nil) check(said("struggle LOST"), "no keys lose")
-    pinMe(16) check(said("struggle WON"), "3 keys a second win")
-    pinMe(40) check(said("struggle LOST"), "1.25 keys a second lose")
+    -- every name the two can ask for exists
+    do
+        local gone = {}
+        for _, g in ipairs({ "2h", "1hblunt", "1hblade", "bare" }) do for _, h in ipairs({ "lefthand", "righthand", "bothhands" }) do
+            for _, k in pairs(P.moves(g, h)) do if (T.MimicProbeClips[k] or {}).kind ~= "move" then gone[#gone + 1] = k end end
+        end end
+        check(#gone == 0, "all 12 holds have all 8 moves" .. (gone[1] and ", missing " .. gone[1] or ""))
+    end
+    -- a kick: 3 tiles off, on its knees, a copy again (owner, 2026-12-26)
+    fresh() run(5) local h, v = pinMe(8) check(said("struggle WON"), "6 right keys a second win") check(v == "pv_1hblunt_vs_" .. string.match(h, "_(%a+)$"), "one-handed: my moves fit its hand, " .. v)
+    check(string.find(anim(), "^mv_thrownoff_choke") and string.find(me.vars.fmgTitDPinAnim, "^pv_kickoff_1hblunt"), "thrown off by my kick")
+    local seen = {} for _ = 1, 230 do local bx, by = zed.x, zed.y run(1) jump = math.max(jump, T.dist(bx, by, zed.x, zed.y)) seen[anim()] = true if seen["idle_handgun"] then break end end
+    check(jump > 0.02 and jump < 0.45, "it flies, no jump: " .. jump)
+    check(near(T.dist(me.x, me.y, zed.x, zed.y), 3), "3 tiles away: " .. T.dist(me.x, me.y, zed.x, zed.y))
+    check(seen.mv_windup and seen.mv_changeback and seen.mv_copy_changeback and not seen.true_idle, "kneels, changes back")
+    check(anim() == "idle_handgun" and not P.isTrue(zed) and zed.hand == gun and not me.blocked, "and copies me again, got " .. anim())
+    fresh() run(5) whenHeld = function() for x = 40, 60 do solid[K(x, 58, 0)] = true end end pinMe(8) run(100)
+    check(T.dist(me.x, me.y, zed.x, zed.y) < 2.7, "a wall behind it: it stops there, " .. T.dist(me.x, me.y, zed.x, zed.y))
+    for x = 40, 60 do solid[K(x, 58, 0)] = nil end
+    -- the whole fight from melee range, three kicks, then it runs off
+    fresh() P.toServer("set", { fight = true }) run(5) zed.y = 56 run(3) for x = 40, 60 do solid[K(x, 40, 0)] = x ~= 50 or nil end
+    for kick = 1, 3 do
+        me.moving = false
+        if kick == 1 then for _ = 1, 100 do run(1, 0, -0.04) if anim() == "mv_copy_change" then break end end else
+            for _ = 1, 100 do run(1, 0, -0.04) if anim() == "mv_copy_change" then break end end end
+        check(anim() == "mv_copy_change" and rawget(zed, "hand") == nil and not P.isTrue(zed), "kick " .. kick .. ": I come close, it doubles over, hands empty, got " .. anim())
+        check(untilAnim("^mv_change$", 60) ~= nil and P.isTrue(zed), "unfolds in its true form") check(untilAnim("^mv_leap", 90) ~= nil, "and leaps")
+        check(untilAnim("^mv_[cw]", 60) ~= nil, "holds me") struggle(8) check(said(kick .. " of 3"), "kick " .. kick .. " counted")
+        if kick < 3 then check(untilAnim("^idle_handgun", 230) ~= nil, "copies again") freed(60) end
+    end
+    seen = {} for _ = 1, 700 do run(1) seen[anim()] = true if not listed[zed] then break end end
+    check(seen.true_flee and not seen.mv_changeback, "the third time it runs") check(not listed[zed] and said("it got away") and said("out of your sight"), "and is gone once I don't see it") check(P.xpOn == true, "Fought off Death")
+    for x = 40, 60 do solid[K(x, 40, 0)] = nil end run(200) freed(1)
+    -- other weapons
+    fresh() me.off = gun run(5) h, v = pinMe(16) check(string.find(h, "^mv_weapon2h_") and v == "pv_2h_hold" and said("struggle WON"), "two hands: my weapon across, 3 keys a second win") run(200)
+    fresh() me.hand = nil run(5) h, v = pinMe(8) check(string.find(v, "^pv_bare_vs_"), "empty hands: " .. v) run(200)
+    fresh() me.hand = setmetatable({ getScriptItem = function() return { containsWeaponCategory = function(_, c) return c == "blade" end } end }, { __index = gun }) run(5) h, v = pinMe(8) check(string.find(v, "^pv_1hblade_vs_"), "a knife: " .. v) run(200)
+
+    -- losing: the weapon falls, the head, the ending, my body, and what gets up from it (owner, 2026-12-26)
+    local floor, bodies, woken = {}, {}, nil
+    local gunId = 77
+    function gun:getID() return gunId end function gun:getCondition() return 5 end function gun:getCurrentAmmoCount() return rawget(self, "ammo") or 0 end function gun:setCurrentAmmoCount(n) self.ammo = n end
+    function gun:isRoundChambered() return false end function gun:isTwoHandWeapon() return false end
+    function SM:AddWorldInventoryItem(i) local o = { getItem = function() return i end, getSquare = function() return self end, removeFromWorld = function() end, removeFromSquare = function() end } floor[o] = K(self.x, self.y, 0) return i end
+    function SM:getWorldObjects() local r = {} for o, k in pairs(floor) do if k == K(self.x, self.y, 0) then r[#r + 1] = o end end return list(r) end
+    function SM:transmitRemoveItemFromSquare(o) floor[o] = nil end
+    function SM:getDeadBodys() local r = {} for b in pairs(bodies) do if K(math.floor(b.x), math.floor(b.y), 0) == K(self.x, self.y, 0) then r[#r + 1] = b end end return list(r) end
+    local headWorn, died = false, 0
+    local function lose(god)
+        fresh()
+        me.isGodMod = function() return god end
+        function me:isDead() return self.dead == true end
+        me.inv.getItemById = function(_, id) if id == gunId then return gun end end
+        me.inv:AddItem(gun)
+        local add = me.inv.AddItem
+        me.inv.AddItem = function(b, i) if i == "Base." .. P.HEAD then i = { t = P.HEAD, getType = function() return P.HEAD end, getFullType = function() return i end, getBodyLocation = function() return "zeddmg" end, getVisual = function() return { setTextureChoice = function(_, n) headWorn = n end } end } end return add(b, i) end
+        function me:removeWornItem(i) if i.t == P.HEAD then headWorn = false end end
+        visual.getSkinTextureIndex = function() return 2 end
+        function me:die()
+            self.dead = true died = died + 1
+            local b = { x = self.x, y = self.y, data = {} } for k, x in pairs(self.data) do b.data[k] = x end
+            function b:getModData() return self.data end
+            function b:reanimateNow() bodies[b] = nil addZombiesInOutfit(math.floor(b.x), math.floor(b.y)) woken = zed zed.state = "onground" zed.data = b.data function zed:getModData() return self.data end zed.inv.getItemById = function() return nil end end
+            bodies[b] = true
+        end
+        run(5) pinMe(nil) check(said("struggle LOST"), "no keys lose") check(string.find(anim(), "^mv_lose_choke") and string.find(me.vars.fmgTitDPinAnim, "^pv_lose_"), "the grip opens")
+        check(untilAnim("^mv_ending", 60) ~= nil and me.vars.fmgTitDPinAnim == "pv_ending", "it opens my mouth")
+        check(rawget(me, "hand") == nil and #me.inv.items == 1 and me.inv.items[1].t == P.HEAD and headWorn == 2, "my weapon is gone from my hands, the head is on, skin " .. tostring(headWorn))
+        local n = 0 for _ in pairs(floor) do n = n + 1 end check(n == 1, "the weapon lies on the floor, once")
+        run(150) check(died == 0 and me.blocked, "not dead yet halfway") run(160)
+        check(headWorn == false and #me.inv.items == 0, "the head is off again") check(not me.blocked and me.vars.fmgTitDPinned == nil, "the scene is over")
+        local left = 0 for _ in pairs(listed) do left = left + 1 end check(left == 0, "the Mimic is gone")
+    end
+    lose(true) check(died == 0 and said("god mode is on"), "god mode: I live") floor = {}
+    lose(false) check(died == 1 and me.dead, "I die, once") pinMe = nil
+    local ghost = me run(300) check(woken == nil, "nobody near: my body lies still")
+    -- a new character comes along
+    local hits, shoved = 0, nil
+    local function newMe(x, y)
+        local kept = P.savedProbe().husks fresh() P.savedProbe().husks = kept P.toServer("remove", {}) me.x, me.y = x, y
+        function me:isDead() return false end me.isGodMod = function() return false end
+        me.getBodyDamage = function() return { DamageFromWeapon = function() hits = hits + 1 end, AddDamage = function(_, part, n) hits = hits + 100 end, getOverallBodyHealth = function() return 100 end } end
+        function me:setVariable(k, val) self.vars[k] = val if k == "BumpFall" then shoved = NOW self.floored = true end end
+        function me:isOnFloor() return rawget(self, "floored") == true end
+    end
+    newMe(50.5, ghost.y - 11) run(300) check(woken == nil, "11 tiles away: still nothing")
+    me.y = ghost.y - 9.5 run(60) check(woken ~= nil and said("the body gets up"), "9.5 tiles away: it gets up")
+    zed = woken run(60) check(rawget(zed, "vars").fmgTitDMimicAnim == nil, "the game lets it get up by itself") zed.state = nil
+    run(100) check(said("it takes the Pistol") and zed.hand ~= nil, "takes its weapon first") local n = 0 for _ in pairs(floor) do n = n + 1 end check(n == 0, "off the floor")
+    run(600) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4, "runs up to me: " .. T.dist(me.x, me.y, zed.x, zed.y)) check(me.floored and hits >= 100, "an empty gun: shoves me down and stomps, " .. hits)
+    me.floored = false me.x = me.x + 6 run(20) check(string.find(anim(), "^run_handgun"), "follows, got " .. anim()) run(100) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4, "and reaches me again")
+    -- round a wall
+    me.x, me.y = zed.x, zed.y - 6 local wy = math.floor(zed.y) - 3 for x = math.floor(zed.x) - 5, math.floor(zed.x) + 5 do solid[K(x, wy, 0)] = true end
+    run(300) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4, "finds its way round a wall: " .. T.dist(me.x, me.y, zed.x, zed.y)) solid = {}
+    logs = {} P.xpOn = false zed.dead = true fire("OnZombieDead", zed) check(said("dead for good, no reward") and zed.data.fmgTitDHusk == nil and P.xpOn ~= true, "anyone can kill it, no reward, it stays dead") listed[zed] = nil
+    run(100) woken = nil run(200) check(woken == nil, "and doesn't get up again")
+    -- with a loaded gun
+    local lay = addZombiesInOutfit
+    addZombiesInOutfit = function(x, y) local l = lay(x, y) local z = zed z.getWornItems = function() return { setFromItemVisuals = function() end } end
+        z.die = function(s) s.dead = true listed[s] = nil bodies[{ x = s.x, y = s.y, getModData = function() return s.data end, reanimateNow = function(b) bodies[b] = nil lay(math.floor(b.x), math.floor(b.y)) woken = zed zed.data = s.data end }] = true end
+        z.getCurrentSquare = function(s) return cell:getGridSquare(math.floor(s.x), math.floor(s.y), 0) end return l end
+    gun.ammo = 3 gunId = 78 me.x, me.y, me.hand, me.floored, hits = 50.5, 60.5, gun, false, 0
+    P.toServer("husktest", { armed = true, x = me.x, y = me.y - 14 }) check(said("a body at"), "the menu's test body lies there")
+    addZombiesInOutfit = lay me.y = me.y - 5 run(260) check(woken ~= nil and said("it takes the Pistol"), "and gets up when I come") zed = woken
+    logs = {} local realRand = ZombRand ZombRand = function() return 0 end run(900)
+    check(said("it hits P1 %(shot%)") and said("its gun is empty") and gun.ammo == 0, "shoots until its gun is empty") check(hits > 3 and me.floored, "then shoves and stomps")
+    listed, bodies, floor = {}, {}, {} ZombRand = realRand run(60)
     fresh() run(5) P.toServer("set", { mode = "pin" }) for i = 1, 200 do run(1) if me.vars.fmgTitDPinned then break end end
     check(me.blocked, "pinned once more") P.toServer("remove", {}) check(not me.blocked and me.vars.fmgTitDPinned == nil, "removed while on me: I am free")
 
