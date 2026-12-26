@@ -83,7 +83,10 @@ end
 
 function P.onClient(command, args)
     if command == "state" then
-        if S == nil or P.id ~= args.id then forget() end
+        if S == nil or P.id ~= args.id then
+            forget()
+            lostSince = nil      -- or the wait for the last, dead one counts against the new one (test MP14)
+        end
         if S and S.form ~= args.form then pose, anchor, climb, shots, look, redress = nil, nil, nil, {}, nil, 0 end
         if S and S.mode == "pin" and args.mode ~= "pin" and pin and pin.step ~= "up" then P.endPin() end
         S = args
@@ -95,9 +98,13 @@ function P.onClient(command, args)
     elseif command == "gone" then
         S = nil
         P.id = nil
+        lostSince = nil
         forget()
     elseif command == "knock" then
         P.knock(args)
+    elseif command == "xp" then
+        P.xpOn = args.on == true
+        if args.t then getSpecificPlayer(0):Say(args.t) end
     elseif command == "note" then
         P.log(args.t)
         local z = findZed()
@@ -211,7 +218,7 @@ local function copyVictim(now)
             anchor, pose = nil, climbing(now)
             return sendPose(now)
         end
-        if step > 0.9 or tooClose or not P.canStep(cell, x, y, tx, ty, math.floor(zed:getZ())) then
+        if step > 0.9 or tooClose or not P.canStep(cell, x, y, tx, ty, math.floor(zed:getZ()), true) then
             tx, ty = x, y            -- something is in its way (or you were moved): it stays, the mirror is set again
             setAnchor(me)
         end
@@ -232,9 +239,15 @@ local function copyVictim(now)
     if now < attackUntil and moving ~= attackMoves and now - attackFrom > 150 then attackUntil = 0 end
     local class = P.weaponClass(me:getVariableString("Weapon"))
     local key = now < attackUntil and attackKey or moveName(me, moving, sx, sy, fx, fy) .. "_" .. class
-    local act = not moving and now >= attackUntil and P.actionOf(me) or nil
-    if act then key = act.k end
-    if key ~= trueKey and (act or string.sub(trueKey or "", 1, 4) == "act_") then P.log("copies: " .. key) end
+    local act = now >= attackUntil and P.actionOf(me) or nil
+    local actKey = act and act.k
+    if act and moving then       -- on walking legs, where there is such an animation (test MP8)
+        actKey = act.k .. "_" .. (P.strafe(sx, sy, fx, fy) == "back" and "back" or "fwd")
+        if not P.walks(actKey) then actKey = act.k .. "_fwd" end
+        if not P.walks(actKey) then actKey = nil end
+    end
+    if actKey then key = actKey end
+    if key ~= trueKey and (actKey or string.sub(trueKey or "", 1, 4) == "act_") then P.log("copies: " .. key) end
     trueKey = key
     local held = P.heldNow(me)       -- also while walking: a burger stays in hand
     pose = { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key, ha = held and held.a, hb = held and held.b }
@@ -255,7 +268,7 @@ local function pressed()         -- which of the three keys went down since the 
     return new
 end
 
-local LEAP_MS, UP_MS = 450, 2100
+local LEAP_MS, UP_MS, PUSH_MS = 450, 2100, 700
 local function struggling(now, ms, me)
     local fx, fy = pin.fx, pin.fy
     local mx, my, dx, dy = P.pinSpot(pin.px, pin.py, fx, fy)
@@ -287,7 +300,7 @@ local function struggling(now, ms, me)
         me:Say(pin.won and "Won: you push it off." or "Lost: here you would die.")
         pin.step, pin.t = "up", now
         -- pushed back two tiles, as far as there is room
-        pin.bx, pin.by = mx, my
+        pin.bx, pin.by, pin.sx, pin.sy = mx, my, mx, my
         for i = 1, 8 do
             local nx, ny = pin.bx + fx * 0.25, pin.by + fy * 0.25
             if not P.canStep(getCell(), pin.bx, pin.by, nx, ny, math.floor(zed:getZ())) then break end
@@ -300,7 +313,10 @@ local function struggling(now, ms, me)
         P.endPin()
         return p
     end
-    return { x = pin.bx, y = pin.by, z = zed:getZ(), dx = dx, dy = dy, k = "true_idle", v = "pin_up" }
+    -- thrown back, fast first and then slowing down, not there at once (test MP9)
+    local left = 1 - math.min(1, (now - pin.t) / PUSH_MS)
+    local f = 1 - left * left
+    return { x = pin.sx + (pin.bx - pin.sx) * f, y = pin.sy + (pin.by - pin.sy) * f, z = zed:getZ(), dx = dx, dy = dy, k = "true_idle", v = "pin_up" }
 end
 
 local function trueForm(now, ms)
@@ -347,6 +363,11 @@ function P.pinState() return pin end
 -- Its body: the server says it is dead. The game's own fall would pull the long body out of shape, so its body is made at
 -- once from the pose it has (the way Cry of Fear Monsters does it).
 Events.OnZombieUpdate.Add(function(z)
+    -- A copy goes where we put it, so the game's own collision has nothing to say, and it is what starts the zombie lunge over low
+    -- fences. The game switches it on again every frame just before this event, so it goes off here (tests MP17, MP18).
+    if z == zed and S ~= nil and S.form == "copy" and pose ~= nil and not S.dying and (not isClient() or not z:isRemoteZombie()) then
+        z:setCollidable(false)
+    end
     if dying == nil or z ~= dying then return end
     if not z:isDead() then return end
     dying = nil
@@ -375,7 +396,8 @@ function P.onHit(wielder, target, weapon, damage)
     local me = getSpecificPlayer(0)
     if me == nil or wielder ~= me then return end
     if me:isDoShove() and not me:isAimAtFloor() then return end
-    P.toServer("hit", { d = T.dist(me:getX(), me:getY(), target:getX(), target:getY()), dmg = damage or 0,
+    local dmg, limb = P.fairDamage(weapon, damage or 0)
+    P.toServer("hit", { d = T.dist(me:getX(), me:getY(), target:getX(), target:getY()), dmg = dmg, limb = limb,
         floor = math.floor(me:getZ()) == math.floor(target:getZ()) })
 end
 
@@ -466,9 +488,6 @@ local function tick()
         zed:resetModelNextFrame()
         P.log("in its hands: " .. (want == "" and "your own items" or want))
     end
-    -- while it climbs our way the fence must not stop it or start the game's own zombie lunge
-    local over = pose ~= nil and (string.sub(pose.k, 1, 5) == "vault" or string.sub(pose.k, 1, 5) == "climb")
-    if mine then zed:setCollidable(not over) end
     if pose == nil then
         zed:setVariable("fmgTitDMimicAnim", S.form == "true" and "true_idle" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon")))
         return

@@ -65,10 +65,11 @@ ${dir === HIT ? "" : `	<m_Conditions><m_Name>${who[1]}</m_Name><m_Type>STRING</m
 `);
   made++;
 }
-// Attacking on the move (MP17). The player's legs walk on under a shot or swing, because the game plays the attack as a second
-// layer on the upper body. Zombies have no such layer and a mod can't add one, so the two are put together here: legs and hips
-// from the walk, Spine1 half and half, everything above it from the attack.
-const LEGS = /^(Dummy01|Bip01|Bip01_Pelvis|Bip01_Spine|Bip01_[LR]_(Thigh|Calf|Foot|Toe0)|Bip01_Dress(Front|Back)(02)?|Translation_Data)$/;
+// Attacking and acting on the move (MP17, MP8). The player's legs walk on under a shot, swing or bite to eat, because the game
+// plays that as a second layer on the upper body. Zombies have no such layer and a mod can't add one, so the two are put together
+// here: legs and hips from the walk, everything above Spine1 from the action, and Spine1 turned so that the upper body keeps
+// facing where the action wants it (all the way for attacks, partly for the rest, which then sways a little with the steps).
+const LEGS = /^(Dummy01|Bip01|Bip01_Pelvis|Bip01_Spine|Bip01_[LR]_(Thigh|Calf|Foot|Toe0)|Bip01_Dress(Front|Back)(02)?)$/;
 const KEY = /^(\s*)(\d+);([34]);([^;]+);;(.*)$/;
 function keys(text) {                // bone -> { R, S, T } -> [[time, numbers]]
   const out = {}; let bone = null, part = null;
@@ -87,40 +88,58 @@ function at(list, time) {            // a looping clip's value at any time
   const [a, b] = [list[i], list[Math.min(i + 1, list.length - 1)]], f = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0;
   return blend(a[1], b[1], f);
 }
+const last = (list, time) => time >= list[list.length - 1][0] ? list[list.length - 1][1] : at(list, time);      // the same, not looping
 function blend(a, b, f) {
   if (a.length !== 4) return a.map((v, i) => v + (b[i] - v) * f);
   const s = a.reduce((n, v, i) => n + v * b[i], 0) < 0 ? -1 : 1, q = a.map((v, i) => v + (b[i] * s - v) * f), l = Math.hypot(...q);
   return q.map(v => v / l);
 }
+// rotations are w, x, y, z; in these files a bone's place in the world is its own times its parent's
+const times = ([w, x, y, z], [W, X, Y, Z]) => [w * W - x * X - y * Y - z * Z, w * X + x * W + y * Z - z * Y, w * Y - x * Z + y * W + z * X, w * Z + x * Y - y * X + z * W];
+const back = ([w, x, y, z]) => [w, -x, -y, -z];
+const base = (k, get, t) => times(times(get(k.Bip01_Spine.R, t), get(k.Bip01_Pelvis.R, t)), get(k.Bip01.R, t));
+const same = (a, b) => Math.abs(Math.abs(a.reduce((n, v, i) => n + v * b[i], 0)) - 1) < 1e-4;
 const mixed = [];
-function mix(name, walk, attack) {
-  const read = n => fs.readFileSync(CLIPS + "/" + clips.get(n.toLowerCase()) + ".x", "utf8");
-  const legs = keys(read(walk));
-  let bone = null, part = null, inSet = false, changed = 0;
-  const text = read(attack).split(/\r?\n/).map(line => {
-    let m;
-    if (/^AnimationSet \S+ \{/.test(line)) { inSet = true; return "AnimationSet " + name + " {"; }
-    if (!inSet) return line;
-    if (/^\s*Animation \{/.test(line)) bone = part = null;
-    else if ((m = line.match(/^\s*\{ (\S+) \}/))) bone = m[1];
-    else if ((m = line.match(/^\s*AnimationKey (\S+) \{/))) part = m[1];
-    else if (part && (LEGS.test(bone) || bone === "Bip01_Spine1") && (m = line.match(KEY))) {
-      const from = legs[bone] && legs[bone][part];
-      if (!from) throw Error(walk + " has no " + bone + " " + part);
-      let v = at(from, +m[2]);
-      if (bone === "Bip01_Spine1") v = blend(v, m[4].split(",").map(Number), 0.5);
-      changed++;
-      return m[1] + m[2] + ";" + m[3] + ";" + v.map(n => n.toFixed(6)).join(",") + ";;" + m[5];
-    }
-    return line;
-  }).join("\n");
+function mix(name, walk, action, speed, looped, hold) {
+  const read = n => fs.readFileSync(CLIPS + "/" + clips.get(n.toLowerCase()) + ".x", "utf8").replace(/\r\n/g, "\n");
+  const legs = keys(read(walk)), top = keys(read(action)), W = legs.Bip01.R[legs.Bip01.R.length - 1][0];
+  const L = Math.max(...Object.values(top).map(b => Math.max(...Object.values(b).map(k => k.length ? k[k.length - 1][0] : 0))));
+  // the steps keep their own speed whatever speed the action plays at; a looping action gets a whole number of them
+  const rate = looped ? Math.max(1, Math.round(L / speed / W)) * W / L : 1 / speed;
+  const count = Math.max(8, Math.round(L * rate / W * 20));
+  const made = (list, value) => {
+    const all = Array.from({ length: count + 1 }, (_, i) => { const t = Math.round(L * i / count); return [t, value(t)]; });
+    const still = all.every(k => k[1].every((v, i) => Math.abs(v - all[0][1][i]) < 1e-5));
+    return still ? [all[0], all[count]] : all;
+  };
+  const body = [];
+  const text = read(action).replace(/^AnimationSet \S+ \{/m, "AnimationSet " + name + " {").replace(/^ Animation \{\n[\s\S]*?\n \}/gm, block => {
+    const bone = (block.match(/\{ (\S+) \}/) || [])[1];
+    if (!LEGS.test(bone) && bone !== "Bip01_Spine1") return block;
+    return block.replace(/(AnimationKey (\S+) \{\s*\d+;\s*)(\d+)(;\s*\n)[\s\S]*?\n(\s*\})/g, (all, head, part, n, mid, end) => {
+      if (!legs[bone] || !legs[bone][part]) throw Error(walk + " has no " + bone + " " + part);
+      let list;
+      if (LEGS.test(bone)) list = made(null, t => at(legs[bone][part], t * rate));
+      else if (part === "R") list = made(null, t => {
+        const facing = times(times(last(top[bone].R, t), base(top, last, t)), back(base(legs, at, t * rate)));
+        return blend(last(top[bone].R, t), facing, hold);
+      });
+      else return all;
+      body.push(bone);
+      const lines = list.map(([t, v], i) => `   ${t};${v.length};${v.map(x => x.toFixed(6)).join(",")};;${i === list.length - 1 ? ";" : ","}`);
+      return head + list.length + mid + lines.join("\n") + "\n" + end;
+    });
+  });
   fs.mkdirSync(MIX, { recursive: true });
   fs.writeFileSync(MIX + name + ".x", text);
-  // read it back: the legs are the walk's, the hands the attack's
-  const got = keys(text), hit = keys(read(attack)), same = (a, b) => Math.abs(Math.abs(a.reduce((n, v, i) => n + v * b[i], 0)) - 1) < 1e-4;
-  for (const [t, v] of got.Bip01_L_Thigh.R) if (!same(v, at(legs.Bip01_L_Thigh.R, t))) throw Error(name + ": legs differ at " + t);
-  got.Bip01_R_Hand.R.forEach(([t, v], i) => { if (!same(v, hit.Bip01_R_Hand.R[i][1])) throw Error(name + ": hands differ at " + t); });
-  if (changed < 100) throw Error(name + ": only " + changed + " keys changed");
+  // read it back: the legs are the walk's and really move, the hands the action's, the upper body faces the action's way
+  const got = keys(text);
+  for (const [t, v] of got.Bip01_L_Thigh.R) if (!same(v, at(legs.Bip01_L_Thigh.R, t * rate))) throw Error(name + ": legs differ at " + t);
+  if (got.Bip01_L_Thigh.R.length < 8) throw Error(name + ": the legs stand still");
+  got.Bip01_R_Hand.R.forEach(([t, v], i) => { if (!same(v, top.Bip01_R_Hand.R[i][1])) throw Error(name + ": hands differ at " + t); });
+  if (hold === 1) for (const [t, v] of got.Bip01_Spine1.R) if (!same(times(v, base(got, last, t)), times(last(top.Bip01_Spine1.R, t), base(top, last, t)))) throw Error(name + ": the upper body turns away at " + t);
+  if (new Set(body).size < 13) throw Error(name + ": only " + new Set(body).size + " bones changed");
+  for (const m of text.matchAll(/AnimationKey \S+ \{\s*\d+;\s*(\d+);\s*\n([\s\S]*?)\n\s*\}/g)) if (+m[1] !== m[2].split("\n").length) throw Error(name + ": key count is wrong");
   mixed.push(name);
   return name;
 }
@@ -132,7 +151,7 @@ for (const [cls, c] of Object.entries(C)) {
   // two copies of every attack, used in turn, so a quick second shot starts its clip again
   for (const n of [1, 2]) write(`attack${n}_${cls}`, c.hit, 1, false);
   ["fwd", "back", "right", "left"].forEach((d, i) => {
-    const clip = mix(`FMGTitDMimicProbe_${cls}_${d}`, s[i + 2], c.hit);
+    const clip = mix(`FMGTitDMimicProbe_${cls}_${d}`, s[i + 2], c.hit, 1, false, 1);
     for (const n of [1, 2]) write(`attack${d}${n}_${cls}`, clip, 1, false);
   });
 }
@@ -183,7 +202,9 @@ function entry(file, depth = 0) {
   }
   return e;
 }
-const seen = new Map(), rows = [], skipped = [];
+const seen = new Map(), rows = [], skipped = [], walks = {};
+// the common ones only: every clip is about 0.3 MB
+const WALKING = /^act_(eat(1hand|2hands|fromcan)|drink(bottle|fromcan|popcan)|smoke|takepills|load\w+|rack(?!.*aim$)\w+|insertbullets|bandage(left|right)arm|dropwhilemoving)$/;
 for (const file of [...files.values()].sort()) {
   const e = entry(file), conds = [...e.conds.values()];
   if (!e.m_AnimName || !conds.length || !clips.has(e.m_AnimName.toLowerCase())) { skipped.push(file); continue; }
@@ -192,6 +213,13 @@ for (const file of [...files.values()].sort()) {
   if (!seen.has(sig)) {
     seen.set(sig, "act_" + file.replace(/\.xml$/, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase());
     write(seen.get(sig), e.m_AnimName, speed, looped);
+    // what a player can do while walking (MP8): the same on walking legs; reloading backwards too
+    const act = seen.get(sig);
+    if (WALKING.test(act)) for (const [d, legs] of [["fwd", "Bob_Walk"], ["back", names(C.handgun.strafe + ".xml")[3]]]) {
+      if (d === "back" && !/^act_(load|rack|insert)/.test(act)) continue;
+      write(act + "_" + d, mix(`FMGTitDMimicProbe_${act.slice(4)}_${d}`, legs, e.m_AnimName, speed, looped, 0.6), speed, looped);
+      walks[act + "_" + d] = true;
+    }
   }
   let set = [];                      // "OR" splits an entry's conditions into sets; one whole set has to fit
   const sets = [set];
@@ -209,5 +237,7 @@ FMGThingsInTheDark = FMGThingsInTheDark or {}
 FMGThingsInTheDark.MimicProbeActions = {
 ${rows.join("\n")}
 }
+-- the ones that also exist on walking legs
+FMGThingsInTheDark.MimicProbeWalks = { ${Object.keys(walks).map(k => k + " = true").join(", ")} }
 `);
 console.log(`${made} entries written, ${mixed.length} mixed clips, ${rows.length} action rules, without an animation of their own: ${skipped.join(", ")}`);

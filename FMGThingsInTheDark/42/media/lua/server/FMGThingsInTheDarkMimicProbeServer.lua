@@ -9,7 +9,7 @@ local lastState, lastSweep, loadedAt = 0, 0, T.now()
 local killing = nil      -- while the game kills the zombie: the weapon its body gets
 
 -- What survives a restart or its area unloading (MP15): { rec = { victim, x, y, z, hp, delay, form }, pids = { ... } }
-local keepDouble, setDouble
+local keepDouble, setDouble, foughtOff
 local function saved() return ModData.getOrCreate("FMGTitDMimicProbe") end
 
 local function allowed(player)
@@ -97,6 +97,7 @@ local function startDying()
     local victim = T.findPlayer(M.victim)
     M.dying = T.now()
     M.form, M.mode, M.pin = "true", "stand", nil
+    if victim then foughtOff(victim) end
     M.loot = P.exactCopy(victim and victim:getPrimaryHandItem())
     if M.loot then
         note(string.format("its body gets a copy of your %s (extra data: yours %d, the copy %d)", M.loot:getName(),
@@ -157,7 +158,7 @@ local function hit(player, args)
     end
     local dmg = math.min(args.dmg, 5)
     M.hp = M.hp - dmg
-    note(string.format("%s: -%.2f, %.1f of %d left", where, dmg, math.max(0, M.hp), P.HP))
+    note(string.format("%s: -%.2f%s, %.1f of %d left", where, dmg, args.limb == true and " (arm or leg)" or "", math.max(0, M.hp), P.HP))
     if M.hp <= 0 then
         note("KILLED by its victim")
         startDying()
@@ -195,6 +196,7 @@ end
 -- MP13: double XP through the game's own multiplier, the one skill books use, so the skill tab and the number over the head show
 -- it as well. What a book gave is kept: twice as much while this is on, the book's own afterwards.
 -- saved: doubleXp[player] = { [skill] = { base = the book's, ours = what we set } }
+P.told = {}             -- whose game knows its double XP is on
 local function doubles() local d = saved() d.doubleXp = d.doubleXp or {} return d.doubleXp end
 
 local function skills(what)
@@ -211,9 +213,22 @@ local function range(player, perk, base)
     return low, low + 1
 end
 
+-- "Fought off Death" (docs/MIMIC.md): killing your own Mimic doubles your XP for 5 in-game days. Switched on from the menu it stays.
+P.BUFF_HOURS = 120
+local function ends() local d = saved() d.doubleEnds = d.doubleEnds or {} return d.doubleEnds end
+
+foughtOff = function(player)
+    local key = T.playerKey(player)
+    if doubles()[key] == nil or ends()[key] ~= nil then ends()[key] = getGameTime():getWorldAgeHours() + P.BUFF_HOURS end
+    setDouble(player, true, "Fought off Death: double XP for 5 days.")
+end
+
 keepDouble = function(player)
-    local mine = doubles()[T.playerKey(player)]
+    local key = T.playerKey(player)
+    local mine = doubles()[key]
     if mine == nil then return end
+    if ends()[key] and getGameTime():getWorldAgeHours() >= ends()[key] then return setDouble(player, false, "Fought off Death is over.") end
+    if P.told[key] == nil then P.told[key] = true P.toClient(player, "xp", { on = true }) end
     skills(function(perk, id)
         local now, s = player:getXp():getMultiplier(perk), mine[id]
         if s and math.abs(now - s.ours) < 0.01 then return end
@@ -225,9 +240,12 @@ keepDouble = function(player)
     end)
 end
 
-setDouble = function(player, on)
+setDouble = function(player, on, text)
     local key = T.playerKey(player)
-    P.log("double XP " .. (on and "on" or "off") .. " for " .. key)
+    P.log("double XP " .. (on and "on" or "off") .. " for " .. key .. (text and " (" .. text .. ")" or ""))
+    P.told[key] = on or nil
+    if not on then ends()[key] = nil end
+    P.toClient(player, "xp", { on = on, t = text })
     if on then
         doubles()[key] = doubles()[key] or {}
         return keepDouble(player)
@@ -307,6 +325,7 @@ function P.onServer(player, command, args)
     if command == "spawn" then return spawn(player, { x = args.x, y = args.y, form = args.form == "true" and "true" or "copy" }) end
     if command == "knock" then return knock(player) end
     if command == "xp" then
+        if args.on == true then ends()[T.playerKey(player)] = nil end
         return setDouble(player, args.on == true)
     end
     if command == "noshow" then return noShow(player, args) end

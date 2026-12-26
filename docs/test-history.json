@@ -224,6 +224,15 @@
       "fail": 6,
       "open": 2,
       "summary": "Passed: the copy's look (MP16), delays and walls (MP19), long-armed body (MP6), changing form (MP7), M.A.D. (MP10), knocks (MP12). Failed: slides when attacking on the move and jumps fences like a zombie (MP17), no tall fences (MP18), empty hands while eating or sawing (MP8), struggle bar changes length and is too hard (MP9), double XP not on the FMG-RNGesus weapon nor shown (MP13), no new Mimic after a kill (MP14). Fixes in v0.5.12, retest in batch 15."
+    },
+    {
+      "at": "2026-12-26 09:03 EST",
+      "section": "Batch 15: The Mimic, risk test retests",
+      "version": "0.5.14",
+      "pass": 2,
+      "fail": 6,
+      "open": 0,
+      "summary": "Passed: its body item can't be kept (MP11), it comes back after its area unloads (MP15). Failed: shots at its head did next to nothing because its raised arms caught them, and a new Mimic was swapped for another at once (MP14); slides after shooting (MP17) and lunges over low fences (MP18), partly because the new animations need a full game restart; no copied actions while walking (MP8); the push back jumps and the choke looks like a zombie eating (MP9); no double XP for the kill (MP13). Fixes in v0.5.15, retest in batch 16."
     }
   ]
 }

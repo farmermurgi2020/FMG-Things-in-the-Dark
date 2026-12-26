@@ -77,6 +77,8 @@ Days count only while the victim is online.
   them, choking.
 - Minigame: tap the shown keys fast (Space, left click, right click). **Claude**: controller buttons too, and a sandbox
   difficulty.
+- The Mimic strangles with both hands; the victim holds its hands and kicks (owner, 2026-12-26). A win is a kick that throws it off,
+  one smooth movement.
 - Fail: the victim dies. Succeed: they push it off and get up, and it flees at full speed.
 - While it flees it can still be killed within 10 tiles. Out of sight, even by turning round, it is gone.
 

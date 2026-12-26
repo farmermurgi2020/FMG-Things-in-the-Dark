@@ -22,3 +22,6 @@ content/
 # Workbench marks (copied into docs/TEST-PLAN.md by Claude, then cleared)
 docs/test-results.json
 docs/approvals.json
+
+# generated from vanilla clips by tools/make-mimic-probe-anims.js (test code, 19 MB)
+FMGThingsInTheDark/common/media/anims_X/fmg_titd_mimicprobe_mix/

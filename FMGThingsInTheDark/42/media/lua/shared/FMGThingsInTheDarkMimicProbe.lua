@@ -66,6 +66,15 @@ Events.OnWeaponHitCharacter.Add(function(wielder, target, weapon, damage)
     if P.onHit and not isServer() then P.onHit(wielder, target, weapon, damage) end
 end)
 
+-- The game counts a bullet in an arm or leg as a twentieth (CombatConfigKey LEG_HIT_DAMAGE_SPLIT_MODIFIER). A copy that aims at you
+-- holds its arms in front of its face, so shots at its head did next to nothing (test MP14). Its arms and legs count as its body.
+-- Any other hit, armour included, is well above that twentieth of the weapon's best damage.
+P.LIMB = 0.05
+function P.fairDamage(weapon, damage)
+    if weapon == nil or not weapon:isRanged() or damage <= 0 or damage > weapon:getMaxDamage() * P.LIMB * 1.2 then return damage, false end
+    return damage / P.LIMB, true
+end
+
 -- The mirror ---------------------------------------------------------------------------------------
 -- The mirror stands halfway between the two, square to the line between them: walk towards it and it walks towards you.
 -- (nx, ny) = the line's direction, length 1.
@@ -127,14 +136,15 @@ function P.fenceAhead(cell, x, y, ux, uy, z)
     return kind, dir
 end
 
--- Can it step from (x, y) to (x2, y2) on floor z?
-function P.canStep(cell, x, y, x2, y2, z)
+-- Can it step from (x, y) to (x2, y2) on floor z? fences = a low fence stops it too (it climbs those another way).
+function P.canStep(cell, x, y, x2, y2, z, fences)
     local ax, ay, bx, by = math.floor(x), math.floor(y), math.floor(x2), math.floor(y2)
     if ax == bx and ay == by then return true end
     if math.abs(ax - bx) > 1 or math.abs(ay - by) > 1 then return false end
     local function straight(sx, sy, ex, ey)
         local s, e = cell:getGridSquare(sx, sy, z), cell:getGridSquare(ex, ey, z)
         if s == nil or e == nil or not e:isFree(false) then return false end
+        if fences and (P.fence(cell, sx, sy, ex, ey, z) == "low" or e:isVehicleIntersecting()) then return false end
         return not (s:isWallTo(e) or s:isWindowTo(e) or s:isDoorBlockedTo(e))
     end
     if ax == bx or ay == by then return straight(ax, ay, bx, by) end

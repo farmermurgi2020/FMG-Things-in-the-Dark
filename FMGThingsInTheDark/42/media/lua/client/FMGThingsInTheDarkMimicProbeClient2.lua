@@ -4,7 +4,7 @@ if isServer() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-local mad, xpOn, backTo, knocks = false, false, nil, nil
+local mad, backTo, knocks = false, nil, nil
 
 -- M.A.D. (MP10) -------------------------------------------------------------------------------------
 -- Vision: vanilla's search mode overlay, a clear circle with a blurred, dark rest. Aim: the aiming delay is kept high, as if
@@ -77,10 +77,7 @@ function P.menu2(menu)
     menu:addOption(mad and "M.A.D. off (MP10)" or "M.A.D. on (MP10)", nil, function() setMad(not mad) end)
     menu:addOption("Put its body item in my bag (MP11)", nil, function() P.toServer("bodyitem", {}) end)
     menu:addOption("Knock at the nearest closed door (MP12)", nil, function() P.toServer("knock", {}) end)
-    menu:addOption(xpOn and "Double XP off (MP13)" or "Double XP on (MP13)", nil, function()
-        xpOn = not xpOn
-        P.toServer("xp", { on = xpOn })
-    end)
+    menu:addOption(P.xpOn and "Double XP off (MP13)" or "Double XP on (MP13)", nil, function() P.toServer("xp", { on = not P.xpOn }) end)
     local me = getSpecificPlayer(0)
     if backTo then
         menu:addOption("Take me back (MP15)", nil, function()

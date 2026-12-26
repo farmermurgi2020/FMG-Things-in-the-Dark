@@ -419,3 +419,19 @@ As batch 14: hosted game, disposable world, admin, right-click > "Mimic test". R
 | MP13 | "Double XP on": look at the skill tab, do something that gives XP, then use an FMG-RNGesus weapon. Read a skill book if you have one. Then off | The skill tab shows the multiplier, the number over your head is the doubled one, the FMG-RNGesus weapon gains double; a book's own multiplier stays after switching off |
 | MP11 | "Put its body item in my bag"; also try to take everything from a body of MP14 | Gone from your bag within a second or two; the body shows no such item |
 | MP15 | Copy near you in the open: "Take me 200 tiles away" (200 tiles east), wait 10 seconds, "Take me back". Then save, quit and start the world again | It is back within a few seconds both times, one only, and no plain zombie where it stood |
+
+- Progress (owner, 2026-12-26, hosted, v0.5.14 on 42.23.0): MP11, MP15 pass; MP14, MP17, MP18, MP8, MP9, MP13 fail
+- Result: batch closed. The game was not fully closed since the update, so 84 new animations never loaded (MP17 slide, part of MP18). Real bugs: bullets hit the arms the copy holds before its face, counted as 1/20 (MP14); a plain zombie swap right after a spawn (MP14); the game's own fence lunge (MP18); no actions while walking (MP8); the push back jumps and the choke looks like a zombie eating (MP9); double XP not tied to the kill (MP13). Fixes in v0.5.15, retests in batch 16; the choke, struggle and kick-off animations come separately.
+
+## Batch 16: The Mimic, risk test retests 2 (v0.5.15, RM-24)
+
+As batch 15: hosted game, disposable world, admin, right-click > "Mimic test". **Close the game completely (Quit to desktop) and start it again before testing**: new animations only load then, going back to the main menu is not enough.
+
+| ID | Steps | Expected |
+|---|---|---|
+| MP14 | Aim at the copy's head from 2 to 8 tiles and shoot until it dies. Spawn another and do it again, 4 or 5 times in a row | Every hit takes at least about as much as a body shot ("arm or leg" in the message when an arm was in the way), the head more. No second zombie behind a new Mimic |
+| MP17 | Gun in hand: shoot while walking to each side, forwards and backwards. Same with a melee weapon | Its legs keep walking while it shoots or swings, no sliding |
+| MP18 | Lead it over a low fence walking and running; also walk and aim sideways along a low fence that it faces | Goes over like a player, never the zombie lunge; sideways along the fence nothing happens |
+| MP8 | While walking: eat a burger, drink a bottle, reload a gun forwards and backwards, bandage an arm | It walks and does the same with its hands, the item in hand |
+| MP9 | "Leap at me and choke me" and win the struggle (the choke itself still looks the same) | It slides back off you in under a second, no jump |
+| MP13 | Look at the skill tab, kill your Mimic, look again. Then do something that gives XP, and use an FMG-RNGesus weapon | You say "Fought off Death: double XP for 5 days"; the skill tab shows the multiplier arrows, the number over your head is doubled, FMG-RNGesus gains double |

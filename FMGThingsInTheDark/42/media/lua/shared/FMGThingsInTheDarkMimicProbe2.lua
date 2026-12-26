@@ -103,6 +103,9 @@ function P.actionOf(player)
     return best
 end
 
+-- Is there an animation of this action on walking legs?
+function P.walks(key) return (T.MimicProbeWalks or {})[key] == true end
+
 -- What a vanilla action puts in the player's hands can't be read back from the game, so it is noted when the action asks for it.
 function P.watchHands()
     local A = ISBaseTimedAction
