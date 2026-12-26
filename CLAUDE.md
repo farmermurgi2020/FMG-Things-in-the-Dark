@@ -89,3 +89,14 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 - 2026-12-25: Two-player tests run on the dedicated server, so the mod goes to the Workshop first. Thumbnail: FMG badge, horror title, steel fence at night, the lunging Angel plus dark silhouettes with red question marks (more creatures to come, no text saying so); prompt in workshop/thumbnail-prompt.md, put together by tools/thumbnail.py.
 - 2026-12-25: Workshop page is public from the first upload. Creatures are called "Entities"; the page names each one and its source but never tells how to beat it (no mirrors, no pair trap). Each gets a data sheet JPEG (name, purpose, behaviour, containing method, vague hint; tools/datasheet/build.js; the text says what the Entity does in our mod, not in its show) added to the page pictures. Upcoming ones are not named. Name, grab clip and sounds: owner accepts the rights risk.
 - 2026-12-25: Fear (RM-23): an awake Angel within 5 tiles puts a player in full panic at once and builds up stress while it is near; farther away both fade at the game's own pace.
+- 2026-12-26: Entity 003 is called The Mimic (docs/MIMIC.md); no suicide theme, it works through panic, stress and lost sleep. Show-inspired look and idea: owner accepts the rights risk.
+- 2026-12-26: The Mimic haunts one player in stages 0, 1, 2; each drops back one stage after 2 in-game days without its trigger (door, door, mirror), counted only while the victim is online. Knocks are always 3 slow ones, with the door shaking.
+- 2026-12-26: Stage 2: seen, it copies the victim (shots come after a sandbox delay, 0-3 s, default 0.5); unseen, it sprints at them. Only the victim can hurt it directly, only within 10 tiles; fire from anyone counts within the same range.
+- 2026-12-26: Mimics per player: sandbox 1-10, plus an on / off switch.
+- 2026-12-26: The Mimic's true form replaces the whole body, no costume players can take. The game ignores a swapped body on a living zombie, so it is drawn by a hidden carrier item players can never get. Long bones work with the game's bone names, but every clip must be made on the long skeleton.
+- 2026-12-26: Risk test (RM-24) with stand-ins comes before any Mimic model, animation or art.
+- 2026-12-26: With several Mimics on one player only one fights at a time; the others move around about 30 tiles away.
+- 2026-12-26: The Mimic never heals; the victim heals the vanilla way. Rejected: the Mimic healing when the victim bandages.
+- 2026-12-26: The weapon on a killed copy's body is an exact copy, FMG-RNGesus gems included. Why: owner, knowing rare gems can be farmed this way.
+- 2026-12-26: Any death by the Mimic, a matched headshot included, gives the next character Fear of My Reflection.
+- 2026-12-26: The Mimic risk test (RM-24) lives in this mod's local copy, not FMGProbe, in files named `FMGThingsInTheDarkMimicProbe*.lua`. **Remove them before the next Workshop upload.**

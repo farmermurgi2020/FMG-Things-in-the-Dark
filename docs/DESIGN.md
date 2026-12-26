@@ -217,3 +217,6 @@ Still open:
 - A-Life NPCs treat every zombie as an enemy, so they will shoot the Angel (no effect, wasted ammo).
   Check A-Life leaves zombies it didn't spawn alone (it tags its own with mod data `ProjectALifeSpawnedAtMs`).
 - Licence and timestamps of the second sound file.
+
+## Entity 003: The Mimic
+Its own document: [MIMIC.md](MIMIC.md) (design, risk test, build steps).

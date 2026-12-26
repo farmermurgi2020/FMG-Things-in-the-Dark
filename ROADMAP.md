@@ -23,9 +23,15 @@ Current version: 0.5.8
 - [ ] RM-20 First Workshop release (public) and dedicated-server test with two or more players (chore) – thumbnail, workshop.txt and README drafted 2026-12-25; batch 11 DS1-DS13
 - [ ] RM-23 Fear: an awake Angel within 5 tiles puts a player in full panic and builds up stress; both fade once it is farther away (feature) – owner, 2026-12-25; code v0.5.8, batch 12 FE1-FE6 pass (hosted); dedicated server open (DS14)
 ## Planned
+- [ ] RM-22 Entity 003: The Mimic, inspired by The Mandela Catalogue (feature) – owner, 2026-12-25; design docs/MIMIC.md 2026-12-26; built in RM-24 to RM-29; silhouette on the thumbnail, not named on the Workshop page yet
+- [ ] RM-24 Mimic risk test (in this mod, local only; remove the MimicProbe files before any Workshop upload): copy of the player, copied shots, damage limits, long-armed body, pin (chore) – docs/MIMIC.md §6, MP1-MP15; before any art
+- [ ] RM-25 Mimic stages 0 and 1: victims, timers, 3 slow knocks, icons, M.A.D., sandbox (feature) – after RM-24
+- [ ] RM-26 Mimic stage 2: mirror trigger, the copy, sprint when unseen and copy when seen, shootout, damage rules (feature) – after RM-24
+- [ ] RM-27 Mimic true form: 3D model on a long skeleton and its animations (feature) – after RM-24; owner approves in Blender
+- [ ] RM-28 Mimic choke: leap, pin, key tapping, escape (feature) – after RM-26 and RM-27
+- [ ] RM-29 Mimic endings: Fought off Death, Fear of My Reflection, dead body with the weapon copy, sounds, smoke, data sheet (feature) – after RM-26
 ## Ideas
 - [ ] RM-21 Entity 002: the Death Angel, from A Quiet Place (feature) – owner, 2026-12-25; silhouette on the thumbnail, not named on the Workshop page yet
-- [ ] RM-22 Entity 003: the mimic, from The Mandela Catalogue (feature) – owner, 2026-12-25; silhouette on the thumbnail, not named on the Workshop page yet
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked
 ## Done
 - [x] RM-1 Design and exploration (feature) – docs/DESIGN.md §3 – v0.1.0

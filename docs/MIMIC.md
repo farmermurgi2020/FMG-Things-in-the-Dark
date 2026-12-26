@@ -1,0 +1,180 @@
+# Entity 003: The Mimic (design and build plan)
+
+Written 2026-12-26 (RM-22). Nothing is built yet. Lines marked **Claude** are suggestions or findings, not owner decisions.
+Inspired by the Alternates of The Mandela Catalogue; called **The Mimic**. No suicide theme: it works through panic, stress
+and lost sleep.
+
+## 1. In short
+A Mimic picks one player as its victim and haunts them in three stages. Each stage has a trigger the player can learn to
+avoid. Avoid it for 2 in-game days and the haunting drops back a stage, then ends. Fall for it and the last stage is a
+fight with a copy of yourself.
+
+| Stage | Icon text | How you get it | How you move on | Left alone for 2 days |
+|---|---|---|---|---|
+| 0 | "I feel like I am being watched" | Open the door or window it knocks on | Open the door it knocks on, a later night | Free, the Mimic leaves |
+| 1 | "What was that!?" | Opening that second door | Come into a mirror's view | Back to stage 0 |
+| 2 | "Am I going MAD?!?, is that me?" | A mirror sees you | Survive or kill the copy | Back to stage 1 |
+
+Days count only while the victim is online.
+
+## 2. The haunting
+
+### Picking a victim
+- Sandbox: Mimic on / off, and how many Mimics can target one player, **1 to 10**. No 0: that is what the switch is for.
+- **Claude**: a small chance each night per player who counts (same rule as the Angel: living, not an admin with invisible,
+  god or ghost mode on). Sandbox MimicChance.
+- **Claude**: with several Mimics each has its own stage and timer. One icon per stage, with a number for how many. Default 1.
+- Only one fights at a time (owner, 2026-12-26). The others keep moving around about **30 tiles** away until it is their turn.
+  **Claude**: they neither copy nor shoot while waiting, and slip out of sight when looked at.
+
+### Knocking (stages 0 and 1)
+- Always **3 slow knocks**, and the door shakes 3 times with them. That is the tell: nothing else knocks like this.
+- First encounter (gives stage 0): a door or a window, then the vanilla whisper ("Psst" / "Hey").
+  Opening it: sound effect, smoke, the player coughs and panics, icon appears. The Mimic leaves until the next night.
+- Second encounter (gives stage 1): the next night or later, a door **without** a window or a garage door, always the side the
+  player is not on.
+- Only the victim hears knocks, whispers and wails.
+- Sleep (when enabled on the server): knocks wake the victim and tiredness builds up. With sleep off that part is skipped.
+
+### Stage 1
+- On opening, the Mimic stands there in its **true form**, half hidden in the dark. When the victim sees it, it locks eyes,
+  laughs, and runs, dodging every attack.
+- The victim is fully panicked and stressed at once; both then fade at the normal pace.
+- Shooting at it in this stage gives the **M.A.D.** debuff for 1 in-game day: shorter vision and worse aim.
+
+### Stage 2
+- While in stage 1, the victim hears spirits wailing near any mirror. Coming into a mirror's view (the Angel's area: 1 tile to each side at
+  1-2 tiles, 2 at 3-4, 3 at 5) gives stage 2.
+- Panic and stress stay at full until the stage ends.
+- The Mimic comes for the victim at a sprint, looking exactly like them: clothes, hair, gear, weapon in hand.
+- It starts 100 tiles away. **Claude**: the game loads only about 48 tiles round a player, so it travels unseen on the server
+  (as the Angel does) and gets a body at about 45 tiles.
+- If the victim is in a vehicle or on another floor, it waits nearby until they are within reach.
+
+## 3. The confrontation
+
+### Seen: it copies you
+- The moment the victim sees it, on the same floor, it stops and copies everything they do, like a mirror: walking, turning,
+  crouching, aiming, swinging, shooting.
+- Eating, crafting, reading and so on: it plays the same animation with empty hands.
+- Its shots hurt. They come **MimicDelay** after the victim's (sandbox, 0 to 3 seconds, default 0.5). Walls and cover stop them.
+- A headshot on it while it copies kills both.
+- The Mimic never heals. The victim heals the normal vanilla way, and that is their edge (owner, 2026-12-26); MimicDelay is
+  there to tune the balance.
+
+### Not seen: it comes
+- Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again.
+
+### Damage
+- Only the victim can hurt it directly, and only within **10 tiles** (sandbox).
+- Fire and other surroundings hurt it no matter who caused them, also only within 10 tiles of the victim.
+- It has much more health than a zombie (sandbox MimicHealth).
+- Melee is no way out: at melee range it leaps on you.
+
+### Caught: the choke
+- If it reaches the victim, or they come within melee range, it turns into its true form, leaps, knocks them down and sits on
+  them, choking.
+- Minigame: tap the shown keys fast (Space, left click, right click). **Claude**: controller buttons too, and a sandbox
+  difficulty.
+- Fail: the victim dies. Succeed: they push it off and get up, and it flees at full speed.
+- While it flees it can still be killed within 10 tiles. Out of sight, even by turning round, it is gone.
+
+### How it ends
+| Ending | Result |
+|---|---|
+| Killed as the copy | Bursts into smoke and leaves a **Mimic's dead body** that rots away like any other. It holds an exact copy of the victim's primary weapon, FMG-RNGesus gems included (owner, 2026-12-26) |
+| Pushed off and it got away | Gone |
+| Killed while fleeing | Dead body in true form. **Claude**: no weapon, that is the reward for beating the copy |
+| Any of the three above | Stage 2 ends, panic and stress fade, and **"Fought off Death"**: all XP gains doubled for 5 in-game days, on top of other multipliers |
+| Both die from a matched headshot | Counts as killed by the Mimic |
+| It kills the victim, in any way | The next character gets **"Fear of My Reflection"** for 5 days: full panic in a mirror's view |
+
+A matched headshot that kills both gives the next character Fear of My Reflection too (owner, 2026-12-26).
+
+## 4. Look
+
+### True form
+- Baseline: the owner's reference drawing, `content/Image/Mimic.png` (git-ignored): tall and thin, dark red skinless body,
+  tilted head, huge white eyes, torn grin, arms down to the knees, long fingers.
+- It replaces the whole body. No costume a player or admin could take or wear.
+
+### How the body is made (Claude, checked in the 42.23.0 code and in Cry of Fear Monsters, 3813406470)
+- **Longer bones: yes.** Keep the game's bone names and give them the Mimic's lengths. Each animation clip carries bone positions as
+  well as turns, so the arms bend in the right place. Cry of Fear Monsters does this for its monsters.
+- Every clip must be made on the long skeleton. A normal zombie clip pulls the arms back to human length.
+  So the Mimic needs its own version of **every** clip it can fall into, including hits, falls and death.
+- **Swapping the body directly does not work on a living zombie.** `HumanVisual:setForceModel` exists, but
+  `ModelManager.getBodyModel` only uses it for animals; zombies always get the male, female or skeleton body.
+- What works: an invisible carrier item that hides the human body and draws ours. On screen the whole body is replaced. To keep it out
+  of players' hands: hidden, weightless, never in loot, taken off the dead body's item list, and the server removes it from
+  any player who has it.
+- No loose physics: the carrier must be tagged `noragdoll`, and that mod's notes say the game never ragdolls in
+  multiplayer. Falls and death are clips.
+- Learn from that mod, copy none of its files.
+
+### The copy
+- A zombie dressed as the victim: skin, hair, beard, clothing, blood and dirt, held items. Each player's game has to apply
+  the look (Project A-Life does this for its people).
+- It needs the player's movement clips registered for zombies. Same skeleton, so no new clips.
+- Eating, crafting etc.: vanilla has 292 player action entries. Register the common ones first (loot, eat, drink, read,
+  craft, bandage, reload, build); anything else shows the plain idle.
+
+### Animations
+After the model is final, approved by the owner in the live Blender.
+- Mimic, new (10): creepy stand, laugh, dodge left, dodge right, fleeing run, leap wind-up, leap, landing on the victim, choke
+  loop, thrown off. **Claude**: plus walk, hit, fall and death on the long skeleton.
+- Player, new (2): pinned struggle, push-off.
+
+## 5. How it runs in multiplayer (Claude)
+- A zombie near a player is run by that player's game, not by the server. So the server decides (stage, target, health, who may
+  hurt it, endings) and sends orders; the game running the zombie carries them out.
+- Copying is worked out on the **victim's** game, which knows their moves first, and is sent on to the others.
+- The zombie's own mind is switched off (`setUseless`, which the game syncs). Look, clothes and "takes no damage" are not in
+  that sync, so our own messages carry them.
+- Weapon hits can be refused before they count. Fire goes another way (`ReduceHealthWhenBurning`), so it needs its own check.
+- Stages, timers and buffs are saved on the server per player name, so logging off or dying does not reset them.
+- M.A.D. vision: vanilla headgear narrows the view through `VisionModifier`, so an invisible worn item may do the same. It multiplies
+  with Eagle Eyed and other traits instead of overriding them.
+
+## 6. Risk test (RM-24), before any art
+In the local copy of this mod with ugly stand-ins (owner, 2026-12-26; not FMGProbe). Hosted game first. All test code sits in
+files named `FMGThingsInTheDarkMimicProbe*.lua`; **remove them before the next Workshop upload**. Part 1: MP1-MP5, part 2: MP6-MP15.
+
+| ID | Question | Pass when | If it fails |
+|---|---|---|---|
+| MP1 | Can a zombie look exactly like me? | Clothes, hair, skin and held gun match; no growl, no bite | Copy clothes and hair only |
+| MP2 | Does it copy walking, turning, crouching, aiming? | Follows with no visible jumping | Copy facing and stance only |
+| MP3 | Can it copy my shots and hurt me? | Fires after the set delay; a wall stops it | Damage without a visible shot |
+| MP4 | Can damage be limited to the victim within 10 tiles? | No damage at 11 tiles, damage at 9 | Keep health on the server |
+| MP5 | Same for fire? | Burning at 11 tiles costs no health | Put the fire out when out of range |
+| MP6 | Does a long-armed body work? | Rough grey body stands, walks, runs with arms bending right | Human proportions |
+| MP7 | Can it change from the copy to the true form in place? | No flash of a naked zombie | Hide the change in smoke |
+| MP8 | Do eating, reading, crafting, bandaging show on it? | The same animation with empty hands | Plain idle |
+| MP9 | Can it pin me on the ground? | Both line up, keys register, I can get up after | A grab standing up |
+| MP10 | Does M.A.D. shorten vision and spoil aim? | Clear difference with it on and off, gone after | Lower aim only |
+| MP11 | Can a player get hold of the body item? | Not by loot, body, or inventory | Remove it at death |
+| MP12 | Can a closed door shake 3 times with a knock? | Seen and heard, door not damaged | Sound only |
+| MP13 | Does double XP work and stack? | Exactly 2x, also with FMG-RNGesus on | Fixed XP bonus |
+| MP14 | Mimic body with a copy of my weapon? | Right body, right weapon with its FMG-RNGesus gems, one only | Weapon drops on the floor |
+| MP15 | What if its area unloads or the game restarts? | No plain zombie or second copy left | Remove it before unloading |
+
+Two-player checks: MP1-MP3, MP6, MP7 and MP9 seen from the second player's screen, and MP4 with the second player shooting.
+
+**MP1-MP4, MP6 and MP9 decide the design.** The others have an acceptable way round.
+
+## 7. Build steps
+| Step | Work item | What | Needs |
+|---|---|---|---|
+| 1 | RM-24 | Risk test (section 6) | – |
+| 2 | RM-25 | Stages 0 and 1: victims, timers, knocks, icons, M.A.D., sandbox | RM-24 |
+| 3 | RM-26 | Stage 2: mirrors, the copy, sprint / copy, shootout, damage rules | RM-24 |
+| 4 | RM-27 | True form model and animations | RM-24 (MP6), owner approval in Blender |
+| 5 | RM-28 | The choke: leap, pin, key tapping, escape | RM-26, RM-27 |
+| 6 | RM-29 | Endings: Fought off Death, Fear of My Reflection, dead body and weapon; sounds, smoke, data sheet | RM-26 |
+
+Reused: the Angel's mirror area, unseen travel, who counts, fear code and pretend-map checks; the buff column from FMG-RNGesus.
+
+## 8. Rights
+The owner accepts the risk (2026-12-26): similar fan mods are on the Workshop. The owner says the drawing is public. **Claude**: public
+does not always mean free to use, so our model takes the idea, not a trace, and the artist gets credit if we find the name. No sounds
+or clips from the show.
