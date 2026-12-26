@@ -215,6 +215,15 @@
       "fail": 3,
       "open": 0,
       "summary": "Damage limits work: only the victim's hits within 10 tiles count (MP4), fire too (MP5). Failed: looked like a plain zombie until a gun was equipped and a top taken off didn't show (MP1); no way over tall fences (MP2); slid about in a fixed pose after being shot (MP3). Its shots came on time and hit, but god mode was on for all but one. Fixes in v0.5.10, retest in batch 14."
+    },
+    {
+      "at": "2026-12-26 07:23 EST",
+      "section": "Batch 14: The Mimic, risk test part 2 and retests",
+      "version": "0.5.11",
+      "pass": 6,
+      "fail": 6,
+      "open": 2,
+      "summary": "Passed: the copy's look (MP16), delays and walls (MP19), long-armed body (MP6), changing form (MP7), M.A.D. (MP10), knocks (MP12). Failed: slides when attacking on the move and jumps fences like a zombie (MP17), no tall fences (MP18), empty hands while eating or sawing (MP8), struggle bar changes length and is too hard (MP9), double XP not on the FMG-RNGesus weapon nor shown (MP13), no new Mimic after a kill (MP14). Fixes in v0.5.12, retest in batch 15."
     }
   ]
 }

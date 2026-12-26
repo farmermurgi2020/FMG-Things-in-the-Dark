@@ -575,7 +575,7 @@ do
     isServer = function() return false end
     isClient = function() return false end
     getOnlinePlayers = function() return nil end
-    for _, e in ipairs({ "OnTick", "OnWeaponHitCharacter", "OnWeaponSwingHitPoint", "OnZombieDead", "OnZombieUpdate", "AddXP", "OnPostUIDraw", "OnFillWorldObjectContextMenu" }) do cbs[e] = {} end
+    for _, e in ipairs({ "OnTick", "OnWeaponHitCharacter", "OnWeaponSwingHitPoint", "OnZombieDead", "OnZombieUpdate", "OnGameStart", "OnServerStarted", "OnPostUIDraw", "OnFillWorldObjectContextMenu" }) do cbs[e] = {} end
     local realInstance = instanceof
     instanceof = function(o, c) return type(o) == "table" and o.kind == c end
     local listed = {}
@@ -611,6 +611,7 @@ do
         function zed:setHealth(v) health = v end function zed:getHealth() return health end
         function zed:setVariable(k, v) self.vars[k] = v end
         function zed:setTargetAndCurrentDirection(a, b) self.fx, self.fy = a, b end
+        function zed:setCollidable(v) self.collidable = v end
         function zed:setAvoidDamage(v) self.avoid = v end
         function zed:isOnFire() return self.fire == true end function zed:isDead() return self.dead == true end
         pids = pids + 1 zed.pid, zed.inv, zed.visuals = pids, bag(), list({})
@@ -631,8 +632,12 @@ do
     end
     IsoDirections = { N = "N", S = "S", E = "E", W = "W" }
     local fences = {}
-    function SM:getHoppableTo(n) local k = fences[K(self.x, self.y, 0) .. ">" .. K(n.x, n.y, 0)] return k and { isTallHoppable = function() return k == "tall" end } or nil end
-    function SM:getWallHoppableTo() return nil end
+    function SM:getHoppableTo(n) local k = fences[K(self.x, self.y, 0) .. ">" .. K(n.x, n.y, 0)] return k == "low" and { isHoppable = function() return true end, isTallHoppable = function() return false end } or k == "window" and { isHoppable = function() return false end } or nil end
+    -- a tall fence is a wall on the square south or east of it
+    IsoFlagType = { collideN = "cN", collideW = "cW", HoppableN = "hN", HoppableW = "hW", CantClimb = "cc" } IsoObjectType = { wall = "wall" }
+    local tall, houses = {}, {}
+    function SM:has(what) local t = tall[K(self.x, self.y, 0)] return t ~= nil and (what == "wall" or what == t) end
+    function SM:getBuilding() return houses[K(self.x, self.y, 0)] end
     local fished = 0
     Fishing = { Handler = { handleFishing = function() fished = fished + 1 end } }
     runFile("shared/FMGThingsInTheDarkMimicProbe.lua")
@@ -649,7 +654,13 @@ do
     function gun:getName() return "Pistol" end
     gun.data = { RNGesus = { gems = { "a", "b" }, wm = 0.5 } }
     function gun:getModData() return self.data end function gun:copyModData(d) self.data = d end
-    instanceItem = function() return gun end
+    instanceItem = function(n) return n == "Base.KitchenKnife" and body({ kind = "HandWeapon", setWeaponSprite = function(s, m) s.model = m end }) or gun end
+    -- the player's running action, as vanilla keeps it
+    ISBaseTimedAction = { setOverrideHandModels = function() end, setOverrideHandModelsString = function() end }
+    local queue = {}
+    ISTimedActionQueue = { getTimedActionQueue = function() return { queue = queue } end }
+    P.watchHands() P.watchHands()
+    local function doing(a, b, plain) local action = setmetatable({}, { __index = ISBaseTimedAction }) queue[1] = action if not plain then action:setOverrideHandModels(a, b) end end
     local wounds, me = 0, nil
     local function fresh()
         reset() players = {}
@@ -662,10 +673,11 @@ do
         function me:setVariable(k, v) self.vars[k] = v end function me:clearVariable(k) self.vars[k] = nil end
         function me:setBlockMovement(v) self.blocked = v end function me:setX(v) self.x = v end function me:setY(v) self.y = v end
         function me:getInventory() return self.inv end function me:getEmitter() return { stopSoundByName = function() end } end
-        function me:getXp() local p = self return { getXP = function() return p.xp end, AddXP = function(_, perk, n) p.xp = p.xp + n fire("AddXP", p, perk, n) end } end
+        me.mult = {} function me:getPerkLevel() return 3 end
+        function me:getXp() local p = self return { getMultiplier = function(_, k) return p.mult[k] or 0 end } end
         function me:getPrimaryHandItem() return gun end function me:getHumanVisual() return visual end
         function me:getWornItems() return list({}) end function me:getAttachedItems() return list({}) end
-        function me:isFemale() return false end function me:isRunning() return false end function me:isSprinting() return false end function me:isSneaking() return false end
+        function me:isFemale() return false end function me:isRunning() return self.runs == true end function me:isSprinting() return false end function me:isSneaking() return false end
         function me:isDoShove() return false end function me:isAimAtFloor() return false end
         function me:getBodyDamage() return { getOverallBodyHealth = function() return 100 - wounds end, DamageFromWeapon = function() wounds = wounds + 1 end } end
         wounds = 0
@@ -690,15 +702,27 @@ do
     Fishing.Handler.handleFishing(zed) check(fished == 0, "fishing code leaves the zombie alone")
     Fishing.Handler.handleFishing(me) check(fished == 1, "and still works for players")
     fresh() run(60) hit() check(zed.reaction == "", "a hit: the flinch is taken back at once")
-    fresh() fences[K(50, 52, 0) .. ">" .. K(50, 51, 0)] = "tall"
-    run(5) run(60, 0, 0.04) check(zed.vars.fmgTitDMimicAnim == "climbstart" or zed.vars.fmgTitDMimicAnim == "climbover", "tall fence: climbs, got " .. tostring(zed.vars.fmgTitDMimicAnim))
-    run(150) check(near(zed.y, 51.5) and zed.vars.fmgTitDMimicAnim == "idle_handgun", "tall fence: over it: " .. zed.y)
+    fresh() tall[K(50, 52, 0)] = "cN" walls[K(50, 52, 0) .. ">" .. K(50, 51, 0)] = true
+    run(5) run(15, 0, 0.04) check(zed.vars.fmgTitDMimicAnim == "climbstart" or zed.vars.fmgTitDMimicAnim == "climbover", "tall fence: climbs, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    check(zed.collidable == false, "nothing stops it on the way over")
+    run(150) check(zed.collidable == true, "solid again after it") check(near(zed.y, 51.5) and zed.vars.fmgTitDMimicAnim == "idle_handgun", "tall fence: over it: " .. zed.y)
     fences = {}
-    fresh() fences[K(50, 52, 0) .. ">" .. K(50, 51, 0)] = "low"
-    run(5) run(20, 0, 0.04) check(zed.climbed == "N", "low fence: climbs the zombie's way")
-    zed.y = 50.6 run(20) check(zed.y == 50.6, "hands off while the game moves it")
-    run(30) zed.state = "idle" run(3) check(near(zed.y, 50.6), "low fence: goes on from where it landed: " .. zed.y)
-    run(10, 0, 0.04) check(near(zed.y, 50.2), "and copies again: " .. zed.y)
+    fresh() tall[K(50, 52, 0)] = "cN" walls[K(50, 52, 0) .. ">" .. K(50, 51, 0)] = true houses[K(50, 51, 0)] = {}
+    run(5) run(60, 0, 0.04) check(zed.y >= 52, "a house wall is no fence: " .. zed.y)
+    tall, houses = {}, {}
+    local function lowFence(anim, ticks)
+        fresh() fences[K(50, 52, 0) .. ">" .. K(50, 51, 0)] = "low"
+        me.runs = anim == "vaultrun"
+        run(5) for _ = 1, 40 do run(1, 0, 0.04) if zed.collidable == false then break end end
+        check(zed.vars.fmgTitDMimicAnim == anim .. "_handgun" and rawget(zed, "climbed") == nil and zed.y > 52.3, "low fence: the player's way, before it touches: " .. tostring(zed.vars.fmgTitDMimicAnim) .. " " .. zed.y)
+        run(ticks) check(near(zed.y, 51.5) and zed.collidable == true, "low fence: over it: " .. zed.y)
+        run(10, 0, 0.04) check(near(zed.y, 51.1), "and copies again: " .. zed.y)
+    end
+    lowFence("vaultstart", 78) lowFence("vaultrun", 24)
+    fresh() fences[K(50, 52, 0) .. ">" .. K(50, 51, 0)] = "window" run(5) run(40, 0, 0.04) check(zed.collidable ~= false, "a window is not climbed")
+    fresh() run(5) run(3, 0.04, 0) fire("OnWeaponSwingHitPoint", me, gun) P.toServer("set", { delay = 0 }) run(28, 0.04, 0)
+    check(string.find(zed.vars.fmgTitDMimicAnim, "^attackleft%d_handgun$") ~= nil, "shoots while walking on, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    run(2) run(10) check(zed.vars.fmgTitDMimicAnim == "idle_handgun", "I stop, so do its legs, got " .. tostring(zed.vars.fmgTitDMimicAnim))
     fences = {}
     fresh() for x = 40, 60 do solid[K(x, 51, 0)] = true end
     run(5) run(100, 0, 0.04) check(zed.y >= 52, "stops at furniture: " .. zed.y)
@@ -736,15 +760,23 @@ do
     P.toServer("set", { mode = "run" }) run(200) check(near(me.y - zed.y, 1.5) and zed.vars.fmgTitDMimicAnim == "true_idle", "runs up to me and stops: " .. me.y - zed.y)
     P.toServer("set", { form = "copy" }) run(3) check(not P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "idle_handgun" and zed.hand == gun, "and back into me")
 
+    doing("OpenCan", nil)
     me.str.PerformingAction, me.str.FoodType = "Eat", "can" run(3)
-    check(zed.vars.fmgTitDMimicAnim == "act_eatfromcan" and rawget(zed, "hand") == nil, "eating: the same, empty-handed, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    check(zed.vars.fmgTitDMimicAnim == "act_eatfromcan" and zed.hand and zed.hand.model == "OpenCan", "eating: the same, the can in hand, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    doing(gun, { getStaticModel = function() return "Plank" end }) run(3) check(zed.hand == gun, "sawing with my own tool: the same tool")
+    doing(nil, nil) run(3) check(rawget(zed, "hand") == nil, "an action with empty hands: empty")
     me.str.FoodType = "" run(3) check(zed.vars.fmgTitDMimicAnim == "act_eat1hand", "plain eating, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    doing(nil, nil, true)
     me.str.PerformingAction, me.str.WeaponReloadType, me.bool.isLoading = "Reload", "handgun", true run(3)
     check(zed.vars.fmgTitDMimicAnim == "act_loadhandgun" and zed.hand == gun, "reloading keeps the gun, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    me.str.WeaponReloadType = "MarzRevolver" run(3) check(zed.vars.fmgTitDMimicAnim == "act_loadrevolver", "another mod's revolver: the nearest reload, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    me.bool.isRacking = true me.str.WeaponReloadType = "MarzPistol" run(3) check(zed.vars.fmgTitDMimicAnim == "act_rackhandgun", "racking another mod's pistol, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    me.bool.isRacking = nil queue = {}
     me.str.PerformingAction = nil run(3) check(zed.vars.fmgTitDMimicAnim == "idle_handgun" and zed.hand == gun, "done: stands with the gun again")
 
     local keys, mouse = false, {}
     Keyboard = { KEY_SPACE = 57 } isKeyDown = function() return keys end isMouseButtonDown = function(b) return mouse[b] == true end
+    local blocks = 0 getRenderer = function() return { renderRect = function() blocks = blocks + 1 end } end
     local drawn = "" UIFont = { Large = 1 }
     getTextManager = function() return { DrawStringCentre = function(_, _, _, _, s) if string.find(s, "Tap") then drawn = s end end } end
     getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 800 end } end
@@ -754,7 +786,7 @@ do
         check(me.blocked and me.vars.fmgTitDPinned and T.dist(me.x, me.y, zed.x, zed.y) < 0.35, "pinned: I lie down, can't move, it is on me")
         logs = {}
         for i = 1, 1100 do
-            drawn = "" fire("OnPostUIDraw") keys, mouse = false, {}
+            drawn, blocks = "", 0 fire("OnPostUIDraw") if drawn ~= "" and blocks ~= 20 then check(false, "the bar changes length: " .. blocks) end keys, mouse = false, {}
             if tapEvery and i % tapEvery == 0 then
                 if string.find(drawn, "SPACE") then keys = true elseif string.find(drawn, "LEFT") then mouse[0] = true elseif string.find(drawn, "RIGHT") then mouse[1] = true end
             end
@@ -766,12 +798,27 @@ do
     pinMe(8) check(said("struggle WON"), "6 right keys a second win") check(T.dist(me.x, me.y, zed.x, zed.y) > 1, "it is pushed off: " .. T.dist(me.x, me.y, zed.x, zed.y))
     run(20) check(zed.vars.fmgTitDMimicAnim == "true_idle" and not me.blocked, "and doesn't leap again by itself")
     pinMe(nil) check(said("struggle LOST"), "no keys lose")
-    pinMe(25) check(said("struggle LOST"), "2 keys a second lose")
+    pinMe(16) check(said("struggle WON"), "3 keys a second win")
+    pinMe(40) check(said("struggle LOST"), "1.25 keys a second lose")
     fresh() run(5) P.toServer("set", { mode = "pin" }) for i = 1, 200 do run(1) if me.vars.fmgTitDPinned then break end end
     check(me.blocked, "pinned once more") P.toServer("remove", {}) check(not me.blocked and me.vars.fmgTitDPinned == nil, "removed while on me: I am free")
 
-    fresh() P.toServer("xp", { on = true }) me:getXp():AddXP("Woodwork", 5) check(me.xp == 10, "double XP is exactly double: " .. me.xp)
-    P.toServer("xp", { on = false }) me:getXp():AddXP("Woodwork", 5) check(me.xp == 15, "and off again")
+    -- double XP: the game's own multiplier, a read book kept
+    Perks = { None = {}, MAX = {} }
+    local wood, groups = { getParent = function() return Perks end, getId = function() return "Woodwork" end }, { getParent = function() return Perks.None end, getId = function() return "Crafting" end }
+    PerkFactory = { PerkList = list({ groups, wood }) }
+    addXpMultiplier = function(p, perk, m, low, high) p.mult[perk] = m p.low, p.high = low, high end
+    local seen = 0
+    FMG_RNGesus = { Registry = { xpMult = function() return 1.5 end }, Core = {} }
+    FMG_RNGesus.Core.addXP = function(item, track, n) seen = n * FMG_RNGesus.Registry.xpMult(item, track) return "ok" end
+    fire("OnServerStarted") fire("OnGameStart")
+    fresh() P.toServer("xp", { on = true }) check(me.mult[wood] == 2 and me.mult[groups] == nil and me.low == 1 and me.high == 10, "double XP: x2 on every skill")
+    check(FMG_RNGesus.Core.addXP({}, "melee", 10, me) == "ok" and seen == 30, "and on an FMG-RNGesus item: " .. seen)
+    me.mult[wood] = 3 run(60) check(me.mult[wood] == 6 and me.low == 3 and me.high == 4, "a book read meanwhile counts double: " .. me.mult[wood])
+    P.toServer("xp", { on = false }) check(me.mult[wood] == 3, "off: the book's own again: " .. me.mult[wood])
+    FMG_RNGesus.Core.addXP({}, "melee", 10, me) check(seen == 15, "off for FMG-RNGesus too: " .. seen)
+    me.mult[wood] = 0 P.toServer("xp", { on = true }) P.toServer("xp", { on = false }) check(me.mult[wood] == 0, "without a book: back to nothing")
+    FMG_RNGesus = nil
     P.toServer("bodyitem", {}) check(#me.inv.items == 1, "body item in my bag") run(60) check(#me.inv.items == 0 and said("took the Mimic's body item"), "taken away within a second")
 
     fresh() run(60) local first = zed

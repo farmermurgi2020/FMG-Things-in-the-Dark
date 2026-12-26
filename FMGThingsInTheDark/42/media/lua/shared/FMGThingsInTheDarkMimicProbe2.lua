@@ -90,7 +90,71 @@ function P.actionOf(player)
             if fits then best, most = rule, #rule end
         end
     end
+    -- weapon mods bring their own reload animations under their own names (test MP8): show the nearest one of vanilla's
+    if best == nil and string.lower(doing) == "reload" then
+        local kind = string.lower(tostring(player:getVariableString("WeaponReloadType") or ""))
+        local gun = string.find(kind, "revolver") and "revolver" or player:getVariableString("Weapon") == "handgun" and "handgun" or "rifle"
+        best = { k = "act_" .. (player:getVariableBoolean("isRacking") and "rack" or "load") .. gun }
+    end
+    if best == nil and P.unknown ~= doing then
+        P.unknown = doing
+        P.log("no animation for the action " .. doing)
+    end
     return best
+end
+
+-- What a vanilla action puts in the player's hands can't be read back from the game, so it is noted when the action asks for it.
+function P.watchHands()
+    local A = ISBaseTimedAction
+    if A == nil or A.fmgMimicHands then return end
+    A.fmgMimicHands = true
+    for _, name in ipairs({ "setOverrideHandModels", "setOverrideHandModelsString" }) do
+        local original = A[name]
+        A[name] = function(self, a, b, reset)
+            self.fmgHeld = { a = a, b = b }
+            return original(self, a, b, reset)
+        end
+    end
+end
+
+local function modelOf(player, what)
+    if what == nil then return "" end
+    if type(what) == "string" then return what end
+    if what == player:getPrimaryHandItem() then return "=" end
+    return what.getStaticModel and what:getStaticModel() or ""
+end
+
+-- { a = , b = } for P.hands, or nil when the action leaves the player's own items in hand.
+function P.heldNow(player)
+    local q = ISTimedActionQueue and ISTimedActionQueue.getTimedActionQueue(player)
+    local action = q and q.queue and q.queue[1]
+    if action == nil or action.fmgHeld == nil then return nil end
+    return { a = modelOf(player, action.fmgHeld.a), b = modelOf(player, action.fmgHeld.b) }
+end
+
+-- Climbing: the clips a player would use, how long each lasts at vanilla's speed, and how far over it is by then (a list of
+-- { share of the clip, share of the way }).
+P.CLIMB = {
+    walk = { { "vaultstart", 449, { { 1, 0 } } }, { "vaultend", 1030, { { 0.37, 1 }, { 1, 1 } } } },
+    run = { { "vaultrun", 417, { { 1, 1 } } } },
+    sprint = { { "vaultsprint", 312, { { 1, 1 } } } },
+    tall = { { "climbstart", 639, { { 0.43, 0 }, { 1, 0.25 } } }, { "climbover", 1833, { { 0.32, 0.3 }, { 0.5, 0.95 }, { 1, 1 } } } },
+}
+-- Returns the clip and how far over (0 to 1) after ms, or nil when it is done.
+function P.climbAt(gait, ms)
+    local from = 0
+    for _, part in ipairs(P.CLIMB[gait]) do
+        if ms < part[2] then
+            local at, t0 = ms / part[2], 0
+            for _, p in ipairs(part[3]) do
+                if at <= p[1] then return part[1], from + (p[2] - from) * (at - t0) / (p[1] - t0) end
+                t0, from = p[1], p[2]
+            end
+        end
+        from = part[3][#part[3]][2]
+        ms = ms - part[2]
+    end
+    return nil
 end
 
 -- The pin: you lie on your back with your head behind you (away from where you look); it kneels over you, hands at your
@@ -101,7 +165,9 @@ function P.pinSpot(px, py, fx, fy)
 end
 
 -- The struggle: 0 lost, 100 won. Runs down by itself, up with each right key, down a bit with a wrong one.
-P.PIN_START, P.PIN_FALL, P.PIN_RIGHT, P.PIN_WRONG, P.PIN_MAX_MS = 45, 14, 6, 4, 20000
+-- Test MP9: three right keys a second still lost. Now they win in about 5 seconds.
+P.PIN_START, P.PIN_FALL, P.PIN_RIGHT, P.PIN_WRONG, P.PIN_MAX_MS = 45, 14, 8, 4, 20000
+P.PIN_GRACE_MS = 400                  -- after the key changes, tapping the old one costs nothing for this long
 function P.struggle(meter, ms, right, wrong)
     return math.max(0, math.min(100, meter - P.PIN_FALL * ms / 1000 + P.PIN_RIGHT * right - P.PIN_WRONG * wrong))
 end

@@ -10,6 +10,7 @@ P.DAMAGE_TILES = 10      -- owner: only within 10 tiles of the victim
 P.HP = 20                -- its own health, about ten zombies' worth
 P.BODY_HP = 16           -- the zombie's own health, kept full: it only exists so the game never kills it
 P.KEEP_OFF = 1.3         -- it never copies itself closer than this
+P.HAND_CARRIER = "Base.KitchenKnife"    -- any weapon will do, only its model is changed
 P.FIRE_FACTOR = 50       -- vanilla burning takes about 0.01 health a second; this makes it about 0.5
 
 function P.log(msg) T.log("mimic probe: " .. tostring(msg)) end
@@ -97,9 +98,33 @@ function P.fence(cell, x, y, x2, y2, z)
     if math.abs(ax - bx) + math.abs(ay - by) ~= 1 then return nil end
     local s, e = cell:getGridSquare(ax, ay, z), cell:getGridSquare(bx, by, z)
     if s == nil or e == nil or not e:isFree(false) then return nil end
-    local fence = s:getHoppableTo(e) or s:getWallHoppableTo(e)
-    if fence == nil then return nil end
-    return fence:isTallHoppable() and "tall" or "low", bx > ax and "E" or bx < ax and "W" or by > ay and "S" or "N"
+    local dir = bx > ax and "E" or bx < ax and "W" or by > ay and "S" or "N"
+    local fence = s:getHoppableTo(e)
+    if fence ~= nil and fence:isHoppable() and not fence:isTallHoppable() then return "low", dir end
+    -- A tall fence carries no mark of its own: to the game it is any outdoor wall with nothing built above it, whatever a
+    -- player may climb (IsoPlayer.canClimbOverWall). The wall belongs to the square south or east of it.
+    if s:getBuilding() ~= nil or e:getBuilding() ~= nil then return nil end
+    local north = dir == "N" or dir == "S"
+    local w = (dir == "N" or dir == "W") and s or e
+    local collide, hop = north and IsoFlagType.collideN or IsoFlagType.collideW, north and IsoFlagType.HoppableN or IsoFlagType.HoppableW
+    if not w:has(IsoObjectType.wall) or not w:has(collide) or w:has(hop) or w:has(IsoFlagType.CantClimb) then return nil end
+    local above = cell:getGridSquare(w:getX(), w:getY(), z + 1)
+    if above ~= nil and above:has(collide) then return nil end
+    return "tall", dir
+end
+
+-- A fence just ahead of (x, y) when it goes along (ux, uy)? Looked for a little early, before the zombie touches it: the game
+-- would start its own zombie lunge then (tests MP17, MP18).
+P.FENCE_AHEAD = 0.45
+function P.fenceAhead(cell, x, y, ux, uy, z)
+    -- a sprint covers up to a third of a tile in one frame, so its next step counts too
+    local far = math.min(0.95, P.FENCE_AHEAD + math.sqrt(ux * ux + uy * uy))
+    local ax, ay = math.abs(ux), math.abs(uy)
+    local kind, dir = nil, nil
+    -- walking slantwise it can meet a fence on either side
+    if ax >= ay or ax > 0.3 * ay then kind, dir = P.fence(cell, x, y, x + (ux > 0 and 1 or -1) * far, y, z) end
+    if kind == nil and (ay > ax or ay > 0.3 * ax) then kind, dir = P.fence(cell, x, y, x, y + (uy > 0 and 1 or -1) * far, z) end
+    return kind, dir
 end
 
 -- Can it step from (x, y) to (x2, y2) on floor z?
@@ -185,12 +210,22 @@ local function guardFishing()
     end
 end
 
--- What it holds: the player's items, or nothing while it copies eating, reading, crafting (MP8).
-function P.hands(zed, player, empty)
+-- Something in its hand that only has to look right: the game draws whatever model a weapon names, so a stand-in weapon with
+-- the burger's, saw's or book's model shows just that.
+local function showing(model)
+    if model == nil or model == "" then return nil end
+    local item = instanceItem(P.HAND_CARRIER)
+    if item then item:setWeaponSpritesByIndex(nil) item:setWeaponSprite(model) end
+    return item
+end
+
+-- What it holds: the player's items, or what the player's action puts in their hands (MP8). held = { a = , b = }: the model
+-- in the right and left hand, "" for nothing, "=" for the player's own weapon.
+function P.hands(zed, player, held)
     guardFishing()
-    if empty then
-        zed:setPrimaryHandItem(nil)
-        zed:setSecondaryHandItem(nil)
+    if held then
+        zed:setPrimaryHandItem(held.a == "=" and cloneItem(player:getPrimaryHandItem()) or showing(held.a))
+        zed:setSecondaryHandItem(held.b == "=" and cloneItem(player:getPrimaryHandItem()) or showing(held.b))
         return
     end
     local a, b = player:getPrimaryHandItem(), player:getSecondaryHandItem()
@@ -220,7 +255,7 @@ function P.dress(zed, player)
     for _, place in ipairs(places) do zed:setAttachedItem(place, nil) end
     local att = player:getAttachedItems()
     for i = 0, att:size() - 1 do zed:setAttachedItem(att:get(i):getLocation(), cloneItem(att:get(i):getItem())) end
-    P.hands(zed, player, false)
+    P.hands(zed, player, nil)
     zed:onWornItemsChanged()
     zed:resetModelNextFrame()
     return copied, worn:size()

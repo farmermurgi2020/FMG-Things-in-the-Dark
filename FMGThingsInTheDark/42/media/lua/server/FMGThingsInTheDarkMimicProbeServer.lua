@@ -7,9 +7,9 @@ local P = T.MimicProbe
 local M = nil            -- { zed, victim, hp, delay, copying, form, mode }
 local lastState, lastSweep, loadedAt = 0, 0, T.now()
 local killing = nil      -- while the game kills the zombie: the weapon its body gets
-local doubleXp = {}      -- player key -> true (MP13)
 
 -- What survives a restart or its area unloading (MP15): { rec = { victim, x, y, z, hp, delay, form }, pids = { ... } }
+local keepDouble, setDouble
 local function saved() return ModData.getOrCreate("FMGTitDMimicProbe") end
 
 local function allowed(player)
@@ -70,6 +70,13 @@ local function spawn(player, args)
     local list = addZombiesInOutfit(sq:getX(), sq:getY(), sq:getZ(), 1, nil, player:isFemale() and 100 or 0)
     local zed = list and list:size() > 0 and list:get(0) or nil
     if zed == nil then return note("the game gave no zombie", true) end
+    -- The game reuses killed zombies, and one of those can still be marked as sent to a player. It would then never be sent, and
+    -- the Mimic would exist on the server only (test MP14).
+    if isServer() then
+        if zed:getOwner() ~= nil then P.log("a reused zombie, still marked as sent: mark cleared") end
+        zed:setOwner(nil)
+        zed:setOwnerPlayer(nil)
+    end
     P.hold(zed)
     zed:setHealth(P.BODY_HP)
     -- the server puts clothes on a zombie at its death if it never did before: do it now, then take them off
@@ -185,17 +192,80 @@ local function takeBodyItem(player)
     note("took the Mimic's body item away from " .. T.playerKey(player))
 end
 
--- MP13: the event tells how much the skill really gained, every multiplier included. The same again makes it double.
-local adding = false
-Events.AddXP.Add(function(who, perk, amount)
-    if adding or not (amount and amount > 0) or not instanceof(who, "IsoPlayer") or instanceof(who, "IsoAnimal") then return end
-    if not doubleXp[T.playerKey(who)] then return end
-    adding = true
-    local before = who:getXp():getXP(perk)
-    if isServer() then addXpNoMultiplier(who, perk, amount) else who:getXp():AddXP(perk, amount, false, false, false) end
-    adding = false
-    P.log(string.format("double XP: %s gained %.2f, given %.2f more", tostring(perk), amount, who:getXp():getXP(perk) - before))
-end)
+-- MP13: double XP through the game's own multiplier, the one skill books use, so the skill tab and the number over the head show
+-- it as well. What a book gave is kept: twice as much while this is on, the book's own afterwards.
+-- saved: doubleXp[player] = { [skill] = { base = the book's, ours = what we set } }
+local function doubles() local d = saved() d.doubleXp = d.doubleXp or {} return d.doubleXp end
+
+local function skills(what)
+    for i = 0, PerkFactory.PerkList:size() - 1 do
+        local perk = PerkFactory.PerkList:get(i)
+        if perk:getParent() ~= Perks.None then what(perk, perk:getId()) end
+    end
+end
+
+-- A book's multiplier only holds for its two levels; the game doesn't tell which, but they follow from the player's own.
+local function range(player, perk, base)
+    if base <= 0 then return 1, 10 end
+    local low = math.floor(player:getPerkLevel(perk) / 2) * 2 + 1
+    return low, low + 1
+end
+
+keepDouble = function(player)
+    local mine = doubles()[T.playerKey(player)]
+    if mine == nil then return end
+    skills(function(perk, id)
+        local now, s = player:getXp():getMultiplier(perk), mine[id]
+        if s and math.abs(now - s.ours) < 0.01 then return end
+        -- first time, or a book was read or used up since
+        local low, high = range(player, perk, now)
+        s = { base = now, ours = 2 * math.max(1, now) }
+        mine[id] = s
+        addXpMultiplier(player, perk, s.ours, low, high)
+    end)
+end
+
+setDouble = function(player, on)
+    local key = T.playerKey(player)
+    P.log("double XP " .. (on and "on" or "off") .. " for " .. key)
+    if on then
+        doubles()[key] = doubles()[key] or {}
+        return keepDouble(player)
+    end
+    local mine = doubles()[key]
+    doubles()[key] = nil
+    if mine == nil then return end
+    skills(function(perk, id)
+        local s = mine[id]
+        if s == nil or math.abs(player:getXp():getMultiplier(perk) - s.ours) > 0.01 then return end
+        local low, high = range(player, perk, s.base)
+        addXpMultiplier(player, perk, s.base, low, high)
+    end)
+end
+
+-- FMG-RNGesus items: their XP goes past the game's, so the item's own multiplier counts double while the XP is added.
+local function hookRNGesus()
+    local R = FMG_RNGesus
+    if R == nil or R.Core == nil or R.Core.addXP == nil or R.Registry == nil or R.Registry.xpMult == nil or R.Core.fmgMimicDouble then return end
+    R.Core.fmgMimicDouble = true
+    local addXP, xpMult, twice = R.Core.addXP, R.Registry.xpMult, false
+    R.Registry.xpMult = function(item, activity)
+        local m = xpMult(item, activity)
+        return twice and m and m * 2 or m
+    end
+    R.Core.addXP = function(item, track, amount, player)
+        local before = twice
+        twice = player ~= nil and track ~= "debug" and doubles()[T.playerKey(player)] ~= nil
+        local ok, result = pcall(addXP, item, track, amount, player)
+        if twice then P.log("double XP: FMG-RNGesus " .. tostring(track)) end
+        twice = before
+        if not ok then error(result) end
+        return result
+    end
+    P.log("FMG-RNGesus found: its XP doubles too")
+end
+Events.OnServerStarted.Add(hookRNGesus)
+Events.OnGameStart.Add(hookRNGesus)
 
 -- MP12: the nearest closed door on this floor
 local function knock(player)
@@ -218,6 +288,17 @@ local function knock(player)
     tellAll("knock", { x = sq:getX(), y = sq:getY(), z = sq:getZ() })
 end
 
+-- A player's game says it can't find the Mimic it was told about: make a new one on the same spot, three times at most.
+local function noShow(player, args)
+    if M == nil or M.dying or T.playerKey(player) ~= M.victim or args.id ~= M.zed:getOnlineID() then return end
+    local tries = (M.tries or 0) + 1
+    note("your game never got the Mimic (id " .. tostring(args.id) .. "), try " .. tries, true)
+    if tries > 3 then return remove("it never arrived") end
+    local again = { x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form }
+    spawn(player, again)
+    if M then M.tries = tries end
+end
+
 function P.onServer(player, command, args)
     if player == nil then return end
     if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "bodyitem" then
@@ -226,9 +307,9 @@ function P.onServer(player, command, args)
     if command == "spawn" then return spawn(player, { x = args.x, y = args.y, form = args.form == "true" and "true" or "copy" }) end
     if command == "knock" then return knock(player) end
     if command == "xp" then
-        doubleXp[T.playerKey(player)] = args.on == true or nil
-        return P.log("double XP " .. (args.on and "on" or "off") .. " for " .. T.playerKey(player))
+        return setDouble(player, args.on == true)
     end
+    if command == "noshow" then return noShow(player, args) end
     if command == "bodyitem" then
         local item = player:getInventory():AddItem("Base." .. P.BODY)
         if item and isServer() then sendAddItemToContainer(player:getInventory(), item) end
@@ -296,7 +377,10 @@ Events.OnTick.Add(function()
     local now = T.now()
     if now - lastSweep >= 1000 then
         lastSweep = now
-        for _, p in ipairs(T.players()) do takeBodyItem(p) end
+        for _, p in ipairs(T.players()) do
+            takeBodyItem(p)
+            keepDouble(p)
+        end
         sweep(now)
     end
     if M == nil then return end

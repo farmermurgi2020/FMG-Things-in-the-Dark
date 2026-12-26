@@ -8,11 +8,12 @@ local P = T.MimicProbe
 local S = nil                    -- last state from the server
 local zed, look = nil, nil       -- this game's zombie, and the look it wears
 local anchor = nil               -- the mirror: { px, py, mx, my, nx, ny }
-local shots, attackUntil, attackKey, attackTurn = {}, 0, nil, 1
+local shots, attackUntil, attackKey, attackTurn, attackFrom, attackMoves = {}, 0, nil, 1, 0, false
 local pose, lastPoseMs, lastPoseSig = nil, 0, ""
 local climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
 local lastLookMs, fireLoss, lastFireMs, ownerNote = 0, 0, 0, nil
-local handsEmpty, lastTickMs, trueKey = false, 0, nil
+local holds, lastTickMs, trueKey = "", 0, nil    -- holds: what the player's action put in its hands
+local lostSince = nil            -- since when this game can't find the zombie it was told about
 local pin = nil                  -- my own struggle: { step, t, meter, key, right }
 local pinned = nil               -- the player this game shows lying down
 local dying = nil                -- its zombie while the server lets it die
@@ -35,7 +36,7 @@ end
 local function forget()
     zed, look, anchor, pose, shots, attackUntil, fireLoss, ownerNote = nil, nil, nil, nil, {}, 0, 0, nil
     climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
-    handsEmpty, trueKey = false, nil
+    holds, trueKey = "", nil
     P.endPin()
 end
 
@@ -138,9 +139,12 @@ local function moveName(me, moving, mx, my, fx, fy)
     return me:isSneaking() and "sneakwalk" or "walk"
 end
 
-local function fireShot(s, me, fx, fy)
+-- On the move its legs keep walking under the swing or shot (test MP17: it slid along on still legs).
+local function fireShot(s, me, fx, fy, moving, sx, sy)
     attackTurn = 3 - attackTurn
-    attackKey = "attack" .. attackTurn .. "_" .. s.class
+    attackMoves = moving and s.class ~= "barehand" and s.class ~= "knife"
+    attackKey = "attack" .. (attackMoves and P.strafe(sx, sy, fx, fy) or "") .. attackTurn .. "_" .. s.class
+    attackFrom = T.now()
     attackUntil = T.now() + (s.ranged and 450 or 900)
     local x, y = spot()
     if s.sound then P.shotSound(s.sound, x, y, zed:getZ()) end
@@ -151,41 +155,30 @@ local function fireShot(s, me, fx, fy)
     else zed:addLineChatElement("missed: " .. why, 0.7, 0.7, 0.7) end
 end
 
--- Fences: a low one is climbed the zombie's own way (it lunges over; owner likes it, 2026-12-26); a tall one, which no
--- zombie can climb, with the player's climbing clips, moved across by us.
+-- Fences: over them the player's way, with the player's clips, moved across by us (owner, 2026-12-26).
 local STEP = { N = { 0, -1 }, S = { 0, 1 }, E = { 1, 0 }, W = { -1, 0 } }
-local TALL_START, TALL_OVER = 830, 1830          -- how long the two clips last at vanilla's speed
-local function startClimb(kind, dir, x, y, now)
+local function startClimb(kind, dir, x, y, now, me)
     local d = STEP[dir]
-    climb = { kind = kind, dir = dir, x = x, y = y, t = now, dx = d[1], dy = d[2],
-        tx = math.floor(x) + 0.5 + d[1], ty = math.floor(y) + 0.5 + d[2] }
-    P.log("climbs a " .. kind .. " fence to the " .. dir)
+    local gait = kind == "tall" and "tall" or me:isSprinting() and "sprint" or me:isRunning() and "run" or "walk"
+    climb = { gait = gait, t = now, x = x, y = y, dx = d[1], dy = d[2],
+        tail = kind == "low" and "_" .. P.weaponClass(me:getVariableString("Weapon")) or "",
+        tx = d[1] ~= 0 and math.floor(x) + 0.5 + d[1] or x, ty = d[2] ~= 0 and math.floor(y) + 0.5 + d[2] or y }
+    P.log("climbs a " .. kind .. " fence to the " .. dir .. ", " .. gait)
 end
 
 local function climbing(now)
-    local ms = now - climb.t
-    local p = { x = climb.x, y = climb.y, z = zed:getZ(), dx = climb.dx, dy = climb.dy }
-    if climb.kind == "low" then
-        p.climb = climb.dir
-        p.k = "idle_one"
-        if ms > 8000 or (ms > 600 and P.busy(zed) == nil) then climb = nil return nil end
-        return p
-    end
-    p.k = "climbstart"
-    if ms >= TALL_START then
-        local f = math.min(1, (ms - TALL_START) / (TALL_OVER * 0.7))
-        p.x, p.y, p.k = climb.x + (climb.tx - climb.x) * f, climb.y + (climb.ty - climb.y) * f, "climbover"
-    end
-    if ms >= TALL_START + TALL_OVER then climb = nil end
-    return p
+    local k, f = P.climbAt(climb.gait, now - climb.t)
+    local c = climb
+    if k == nil then climb = nil return { x = c.tx, y = c.ty, z = zed:getZ(), dx = c.dx, dy = c.dy, k = "idle_one" } end
+    return { x = c.x + (c.tx - c.x) * f, y = c.y + (c.ty - c.y) * f, z = zed:getZ(), dx = c.dx, dy = c.dy, k = k .. c.tail }
 end
 
 local function sendPose(now, snd)
     if not isClient() then return end
-    local sig = string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v))
+    local sig = string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb))
     if snd or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
         lastPoseSig, lastPoseMs = sig, now
-        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, climb = pose.climb, h = pose.h, v = pose.v, snd = snd })
+        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, ha = pose.ha, hb = pose.hb, v = pose.v, snd = snd })
     end
 end
 
@@ -196,7 +189,7 @@ local function copyVictim(now)
     if math.floor(me:getZ()) ~= math.floor(zed:getZ()) or me:getVehicle() ~= nil then anchor = nil return end
     if climb ~= nil then
         anchor = nil
-        pose = climbing(now)          -- nil once a low fence is done: go on from where the game put it down
+        pose = climbing(now)
         if pose then return sendPose(now) end
     end
     if P.busy(zed) then anchor, pose = nil, nil return end
@@ -211,8 +204,12 @@ local function copyVictim(now)
     if step > 0.0005 then
         local tooClose = T.dist(tx, ty, me:getX(), me:getY()) < P.KEEP_OFF and T.dist(tx, ty, me:getX(), me:getY()) < T.dist(x, y, me:getX(), me:getY())
         local kind, dir = nil, nil
-        if step <= 0.9 and not tooClose then kind, dir = P.fence(cell, x, y, tx, ty, math.floor(zed:getZ())) end
-        if kind then return startClimb(kind, dir, x, y, now) end
+        if step > 0.003 and step <= 0.9 and not tooClose then kind, dir = P.fenceAhead(cell, x, y, sx, sy, math.floor(zed:getZ())) end
+        if kind then
+            startClimb(kind, dir, x, y, now, me)
+            anchor, pose = nil, climbing(now)
+            return sendPose(now)
+        end
         if step > 0.9 or tooClose or not P.canStep(cell, x, y, tx, ty, math.floor(zed:getZ())) then
             tx, ty = x, y            -- something is in its way (or you were moved): it stays, the mirror is set again
             setAnchor(me)
@@ -227,16 +224,19 @@ local function copyVictim(now)
     local snd = nil
     while shots[1] and now >= shots[1].due do
         local s = table.remove(shots, 1)
-        fireShot(s, me, fx, fy)
+        fireShot(s, me, fx, fy, moving, sx, sy)
         snd = s.sound
     end
+    -- a swing begun standing still ends when you start to walk, one begun walking when you stop
+    if now < attackUntil and moving ~= attackMoves and now - attackFrom > 150 then attackUntil = 0 end
     local class = P.weaponClass(me:getVariableString("Weapon"))
     local key = now < attackUntil and attackKey or moveName(me, moving, sx, sy, fx, fy) .. "_" .. class
     local act = not moving and now >= attackUntil and P.actionOf(me) or nil
     if act then key = act.k end
     if key ~= trueKey and (act or string.sub(trueKey or "", 1, 4) == "act_") then P.log("copies: " .. key) end
     trueKey = key
-    pose = { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key, h = act ~= nil and not act.hands }
+    local held = P.heldNow(me)       -- also while walking: a burger stays in hand
+    pose = { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key, ha = held and held.a, hb = held and held.b }
     sendPose(now, snd)
 end
 
@@ -274,8 +274,8 @@ local function struggling(now, ms, me)
         for _, k in ipairs(pressed()) do
             if k == pin.key then
                 right, pin.right = right + 1, pin.right + 1
-                if pin.right % 5 == 0 then pin.key = pin.key % 3 + 1 end
-            else wrong = wrong + 1 end
+                if pin.right % 5 == 0 then pin.key, pin.keyAt = pin.key % 3 + 1, now end
+            elseif now - (pin.keyAt or 0) > P.PIN_GRACE_MS then wrong = wrong + 1 end
         end
         pin.meter = P.struggle(pin.meter, ms, right, wrong)
         if pin.meter > 0 and pin.meter < 100 and now - pin.t < P.PIN_MAX_MS then
@@ -342,9 +342,14 @@ end
 Events.OnPostUIDraw.Add(function()
     if pin == nil or pin.step ~= "choke" then return end
     local x, y = getCore():getScreenWidth() / 2, getCore():getScreenHeight() * 0.7
-    local n = math.floor(pin.meter / 2.5)
     getTextManager():DrawStringCentre(UIFont.Large, x, y, "Tap fast: " .. PIN_KEYS[pin.key], 1, 1, 1, 1)
-    getTextManager():DrawStringCentre(UIFont.Large, x, y + 34, "[" .. string.rep("|", n) .. string.rep(".", 40 - n) .. "]", 1, 0.3, 0.3, 1)
+    -- 20 blocks, always the same length; plain until the owner has picked a look (Workbench, Approvals > UI)
+    local w, h, gap = 18, 22, 4
+    local left, full = math.floor(x - (20 * (w + gap) - gap) / 2), math.floor(pin.meter / 5)
+    for i = 0, 19 do
+        local on = i < full
+        getRenderer():renderRect(left + i * (w + gap), math.floor(y) + 40, w, h, on and 0.85 or 0.12, on and 0.15 or 0.12, on and 0.15 or 0.12, on and 1 or 0.8)
+    end
 end)
 
 -- Its body: the server says it is dead. The game's own fall would pull the long body out of shape, so its body is made at
@@ -401,7 +406,17 @@ local function tick()
     local now = T.now()
     local ms = math.min(200, now - lastTickMs)
     lastTickMs = now
-    if findZed() == nil then return end
+    if findZed() == nil then
+        -- told about a Mimic that never came (test MP14): ask for another one
+        lostSince = lostSince or now
+        if isClient() and iAmVictim() and not S.dying and now - lostSince > 3000 then
+            lostSince = now
+            P.log("the Mimic (id " .. tostring(P.id) .. ") never arrived here, asking again")
+            P.toServer("noshow", { id = P.id })
+        end
+        return
+    end
+    lostSince = nil
     P.hold(zed)
     local victim = victimPlayer()
     if S.form == "true" then
@@ -423,7 +438,7 @@ local function tick()
         if sig ~= look then
             look = sig
             dressedMs = now
-            handsEmpty = false
+            holds = ""
             local copied, worn = P.dress(zed, victim)
             P.log("dressed as " .. S.victim .. ": " .. copied .. " of " .. worn .. " clothes, weapon type " .. tostring(victim:getVariableString("Weapon")))
             P.log("your look: " .. sig)
@@ -452,16 +467,16 @@ local function tick()
     end
     if busy then return end
     showPinned(victim, pose and pose.v or nil)
-    if S.form == "copy" and victim and (pose ~= nil and pose.h == true) ~= handsEmpty then
-        handsEmpty = not handsEmpty
-        P.hands(zed, victim, handsEmpty)
+    local want = pose and pose.ha and pose.ha .. "|" .. (pose.hb or "") or ""
+    if S.form == "copy" and victim and want ~= holds then
+        holds = want
+        P.hands(zed, victim, want ~= "" and { a = pose.ha, b = pose.hb } or nil)
         zed:resetModelNextFrame()
+        P.log("in its hands: " .. (want == "" and "your own items" or want))
     end
-    if mine and pose and pose.climb then
-        zed:climbOverFence(IsoDirections[pose.climb])
-        pose = nil          -- one order, one climb; the old spot must not pull it back over
-        return
-    end
+    -- while it climbs our way the fence must not stop it or start the game's own zombie lunge
+    local over = pose ~= nil and (string.sub(pose.k, 1, 5) == "vault" or string.sub(pose.k, 1, 5) == "climb")
+    if mine then zed:setCollidable(not over) end
     if pose == nil then
         zed:setVariable("fmgTitDMimicAnim", S.form == "true" and "true_idle" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon")))
         return
@@ -474,6 +489,7 @@ local function tick()
     end
 end
 
+Events.OnGameStart.Add(P.watchHands)
 local failed = nil
 Events.OnTick.Add(function()
     local ok, err = pcall(tick)

@@ -56,7 +56,8 @@ Days count only while the victim is online.
 ### Seen: it copies you
 - The moment the victim sees it, on the same floor, it stops and copies everything they do, like a mirror: walking, turning,
   crouching, aiming, swinging, shooting.
-- Eating, crafting, reading and so on: it plays the same animation with empty hands.
+- Eating, crafting, reading, reloading and so on: it plays the same animation with the same item in its hand (owner, 2026-12-26; was empty-handed). A weapon mod's own reload shows as the closest vanilla one.
+- Fences, low and tall: it goes over them the way a player does, never with the zombie's lunge (owner, 2026-12-26).
 - Its shots hurt. They come **MimicDelay** after the victim's (sandbox, 0 to 3 seconds, default 0.5). Walls and cover stop them.
 - A headshot on it while it copies kills both.
 - The Mimic never heals. The victim heals the normal vanilla way, and that is their edge (owner, 2026-12-26); MimicDelay is
@@ -149,12 +150,12 @@ files named `FMGThingsInTheDarkMimicProbe*.lua`; **remove them before the next W
 | MP5 | Same for fire? | Burning at 11 tiles costs no health | Put the fire out when out of range |
 | MP6 | Does a long-armed body work? | Rough grey body stands, walks, runs with arms bending right | Human proportions |
 | MP7 | Can it change from the copy to the true form in place? | No flash of a naked zombie | Hide the change in smoke |
-| MP8 | Do eating, reading, crafting, bandaging show on it? | The same animation with empty hands | Plain idle |
+| MP8 | Do eating, reading, crafting, bandaging show on it? | The same animation, the same item in hand | Plain idle |
 | MP9 | Can it pin me on the ground? | Both line up, keys register, I can get up after | A grab standing up |
 | MP10 | Does M.A.D. shorten vision and spoil aim? | Clear difference with it on and off, gone after | Lower aim only |
 | MP11 | Can a player get hold of the body item? | Not by loot, body, or inventory | Remove it at death |
 | MP12 | Can a closed door shake 3 times with a knock? | Seen and heard, door not damaged | Sound only |
-| MP13 | Does double XP work and stack? | Exactly 2x, also with FMG-RNGesus on | Fixed XP bonus |
+| MP13 | Does double XP work and stack? | Exactly 2x, shown in the skill tab and over the head, also on FMG-RNGesus items | Fixed XP bonus |
 | MP14 | Mimic body with a copy of my weapon? | Right body, right weapon with its FMG-RNGesus gems, one only | Weapon drops on the floor |
 | MP15 | What if its area unloads or the game restarts? | No plain zombie or second copy left | Remove it before unloading |
 
