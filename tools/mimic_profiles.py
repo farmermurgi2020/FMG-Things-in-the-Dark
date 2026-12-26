@@ -338,7 +338,7 @@ def head_back(v):
 
 
 # ---- side view, looking to the left; x = depth, front is negative ----
-def side(v, arm=True):
+def side(v, arm=True, face=True):
     f = lambda p: p
     # far arm and leg peek out a little, darker
     # leg
@@ -374,10 +374,13 @@ def side(v, arm=True):
     v.shape(smooth([(-96, 214), (10, 176), (70, 236), (60, 316), (-20, 350), (-108, 330)], True), shade=18,
             strands=[smooth([(-70 + i * 22, 214 - i * 2), (-86 + i * 24, 326 - i * 3)]) for i in range(6)])
     v.shape(smooth([(-112, 306), (-60, 330), (10, 326), (62, 280), (74, 296), (18, 346), (-60, 354), (-122, 330)], True), base=DARK, shade=6, outline=3)
-    head_side(v)
-    if not arm:
-        return
-    # near arm, hanging straight, over the body
+    head_side(v, face)
+    if arm:
+        near_arm(v)
+
+
+# near arm, hanging straight, over the body
+def near_arm(v):
     v.finger([(-6, 1452), (-34, 1510), (-46, 1580), (-40, 1645)], 13)
     for x0, x1, tip in ((40, 46, 1718), (26, 26, 1764), (10, 6, 1774), (-6, -14, 1736)):
         v.finger([(x0, KNU - 25), (x0 + (x1 - x0) * .4, KNU + 70), (x1 + 3, KNU + 145), (x1 - 8, tip)], 11.5)
@@ -393,13 +396,15 @@ def side(v, arm=True):
             strands=[smooth([(-26 + i * 18, 306 - i * 2), (-8 + i * 12, 400), (16 + i * 5, 500)]) for i in range(7)])
 
 
-def head_side(v):
+def head_side(v, face=True):
     ox, oy = -84, 0
     p = lambda q: [(x + ox, y + oy) for x, y in q]
     # skull with an open jaw; the gape reaches far back, as in the picture
     v.shape(smooth(p([(-44, -22), (4, -34), (30, -22), (66, -26), (108, 6), (132, 60), (132, 122), (108, 182), (72, 226), (30, 262), (-30, 290), (-82, 292), (-112, 276), (-104, 254),
                       (-60, 226), (-20, 186), (-6, 158), (-54, 160), (-112, 166), (-128, 150), (-124, 118), (-132, 98), (-120, 74), (-116, 34), (-88, 0)]), True), shade=30, rough=2.6,
             strands=[smooth(p([(20 + i * 18, -14 + i * 6), (62 + i * 10, 50 + i * 10), (58 + i * 8, 130 + i * 10), (24 + i * 10, 214 + i * 4)])) for i in range(6)])
+    if not face:
+        return
     # mouth
     v.shape(smooth(p([(-116, 160), (-60, 152), (0, 146), (26, 160), (22, 196), (-10, 236), (-60, 266), (-104, 268), (-98, 250), (-108, 220), (-104, 188)]), True), base=(14, 2, 2), shade=3, outline=4)
     v.shape(smooth(p([(-118, 158), (-60, 150), (0, 146), (8, 156), (-56, 166), (-112, 172)]), True), base=(120, 34, 24), shade=4, outline=2)

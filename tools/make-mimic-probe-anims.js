@@ -201,8 +201,10 @@ write("recover", "Bob_AttackHandgun", 8, false, HIT);
 // Part 2 -------------------------------------------------------------------------------------------
 // The true form on its own long skeleton (clips from make-mimic-probe-body.js)
 write("true_idle", "FMGTitDMimicProbe_Idle", 1, true);
-write("true_walk", "FMGTitDMimicProbe_Walk", 1, true);
-write("true_run", "FMGTitDMimicProbe_Run", 1, true);
+// steps at the pace it really moves (SPEED in the client file: 0.8 and 3.5 tiles a second), so the feet don't slide: one step
+// cycle of vanilla's walk covers 0.551 and of its sprint 1.890 units (a unit is 1.5 tiles), on legs 1.35x as long
+write("true_walk", "FMGTitDMimicProbe_Walk", 0.8 / (0.551 * 1.5 * 1.35 / 0.667), true);
+write("true_run", "FMGTitDMimicProbe_Run", 3.5 / (1.890 * 1.5 * 1.35 / 0.667), true);
 write("true_choke", "FMGTitDMimicProbe_Choke", 1.6, true);
 write("true_lunge", "FMGTitDMimicProbe_Lunge", 1.3, false);
 write("true_death", "FMGTitDMimicProbe_Death", 1, false);

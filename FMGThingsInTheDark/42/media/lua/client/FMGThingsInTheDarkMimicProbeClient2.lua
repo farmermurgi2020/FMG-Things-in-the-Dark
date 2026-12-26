@@ -91,3 +91,18 @@ function P.menu2(menu)
         end)
     end
 end
+
+-- The Mimic's skin: the game shrinks body and clothing pictures to the player's Maximum Texture Size (256 unless changed),
+-- which wipes out the drawn lines. The first one to load a picture decides its size, so this loads it first, in full
+-- (4 = compressed, 64 = smaller copies for when it's drawn small, so the lines don't shimmer).
+local skin
+local function loadSkin()
+    skin = Texture and Texture.getSharedTexture and Texture.getSharedTexture("media/textures/fmg_titd_mimicprobe/FMGTitDMimicProbeSkin.png", 68)
+end
+Events.OnInitWorld.Add(loadSkin)
+Events.OnGameStart.Add(loadSkin)
+local function skinSize()
+    Events.EveryOneMinute.Remove(skinSize)
+    P.log(skin and ("Mimic skin " .. skin:getWidth() .. " x " .. skin:getHeight()) or "Mimic skin not found")
+end
+Events.EveryOneMinute.Add(skinSize)

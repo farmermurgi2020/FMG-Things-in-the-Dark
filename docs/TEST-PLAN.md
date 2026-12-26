@@ -439,7 +439,7 @@ As batch 15: hosted game, disposable world, admin, right-click > "Mimic test". *
 - Progress (owner, 2026-12-26, hosted, v0.5.15 on 42.23.0): MP13, MP14, MP18, MP9 pass; MP17, MP8 fail
 - Result: batch closed. MP17 no longer slides, but the walk started over after every shot; MP8 the same, and eating or reloading began again whenever the player stopped or started walking. Cause: the game starts every animation at its first frame. Fixed in v0.5.16, retests in batch 17. MP9 passes for the smooth push back; choke and kick-off animations wait for the 3D model. New: settings for the XP multipliers, item XP for killing a Mimic or trapping an Angel (RM-30).
 
-## Batch 17: Smooth steps and XP settings (v0.5.16, RM-24, RM-30)
+## Batch 17: Smooth steps, XP settings and the Mimic's real body (v0.5.17, RM-24, RM-27, RM-30)
 
 Hosted game, disposable world, admin, FMG-RNGesus on, **god mode, invisible and ghost mode off** for IX2 and IX3. **Quit to desktop and start the game again first** (new animations). Settings: Sandbox > FMG Things in the Dark.
 
@@ -451,3 +451,8 @@ Hosted game, disposable world, admin, FMG-RNGesus on, **god mode, invisible and 
 | IX2 | Same items: trap an Angel with a mirror while it hunts you | "Angel trapped: +20% XP on N items" |
 | IX3 | Take the mirror away, trap the same Angel again the same day | Nothing more; it pays again after 1 in-game day |
 | IX4 | Set the skill multiplier to 16 and the FMG-RNGesus one to 3, kill a Mimic, gain skill XP and weapon XP | Skill tab shows 16x, the weapon gains 3 times as much |
+| TF1 | "Mimic test", true form, let it stand near you; zoom all the way in and out | The approved model instead of the boxes, about 2.35 m beside your 1.8 m; drawn lines sharp close up, no flickering dots far away, a dark line round it |
+| TF2 | Watch it stand for 10 seconds | The mouth slowly opens and closes, the long fingers curl and open; jaw and fingertips stay attached |
+| TF3 | Let it walk, then run at you | Long steps, feet don't slide much, mouth wide open while running; no torn or stretched skin |
+| TF4 | Let it leap and pin you | Arms out, mouth snaps, fingers close. The choke itself is still the old kneeling pose with its hands in the floor: its own animation comes next |
+| TF5 | Kill it in its true form, then look at it in a dark room and in daylight | It falls on its back without breaking apart; its face can be made out in both |

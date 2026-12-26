@@ -116,6 +116,15 @@ A matched headshot that kills both gives the next character Fear of My Reflectio
 - Learn from that mod, copy none of its files.
 
 - **Profiles** (owner, 2026-12-26): front, side and back pictures first, approved on the Workbench, then the 3D model over them. `tools/mimic_profiles.py` draws them.
+- **Model** (owner, 2026-12-26, approved): 2.35 m, 13,251 triangles, drawn like a sketch with an ink line round it.
+  `tools/mimic_model.py` builds it (measurements in `mimic_shape.py`, skin by `mimic_paint.py` + `mimic_skin.py`),
+  `mimic_export.py` writes `content/blender/mimic_mesh.json`, `make-mimic-probe-body.js` adds the skeleton and makes the
+  clips, `mimic_preview.py` draws posed frames from the finished game files (`--poses`).
+- **Jaw and fingers move** (owner's wish, 2026-12-26). The game ignores bones its own body doesn't have, so three it has and the
+  Mimic doesn't need do the work: BackPack = jaw, Prop1 / Prop2 = outer halves of the right / left fingers. The four fingers of a
+  hand move together, the thumb by itself. Every clip has to place these three bones itself in every frame.
+- **Skin size**: the game shrinks clothing pictures to the player's Maximum Texture Size (256 by default). The client Lua loads
+  the skin first with `Texture.getSharedTexture(path, 68)`, which keeps all 2048 pixels.
 
 ### The copy
 - A zombie dressed as the victim: skin, hair, beard, clothing, blood and dirt, held items. Each player's game has to apply

@@ -1,4 +1,4 @@
-/* Mimic risk test (RM-24). TEST CODE, not for upload: the hidden item that carries the stand-in body. */
+/* Mimic risk test (RM-24). TEST CODE, not for upload: the hidden item that carries the Mimic's body. */
 module Base
 {
 	item FMGTitDMimicProbeBody
