@@ -375,3 +375,18 @@ Bring first aid; the copy's shots really wound you.
 | MP3 | Face it, aim and shoot, with "Shot delay" 0.5 s, then 0 and 3 s. Again with a wall between you | It fires after that delay and "its shot hit" shows with a wound on you; behind the wall "missed: stopped by a wall" |
 | MP4 | Shoot it from about 9 tiles, then from 12 tiles ("Stop copying" makes it stand still). Also hit it with a melee weapon | 9 tiles and melee: health goes down. 12 tiles: "NO damage (too far)". It never staggers, falls or dies before its 20 health are gone |
 | MP5 | "Stop copying", "Set it on fire", stand within 9 tiles, then beyond 12 tiles | Near: health drops every second. Far: "NO damage (too far)", health stays the same |
+
+- Progress (owner, 2026-12-26, hosted, v0.5.9 on 42.23.0): MP4, MP5 pass; MP1, MP2, MP3 fail
+
+- Result: batch closed. MP1: a plain zombie until a gun was equipped, then it looked right; taking a top off didn't show, and vanilla's fishing code gave an error at each weapon change. MP2: copies, but can't cross tall fences; the lunge over low fences stays (owner). When the two meet it steps back with the player: expected for now, the leap at melee range (MIMIC.md) replaces it. MP3: 11 of 12 shots came 500-508 ms after the player's at a 0.5 s delay and hit; god mode was on for all but one, so the wound is not proven; 0 s, 3 s and the wall were not in the log. After being shot it slid about in its last pose. MP4: 13 shotgun pellets from 9.9 tiles or less killed it, none of 29 from farther away counted. MP5: 0.46 health a second near, nothing beyond 10 tiles.
+
+## Batch 14: The Mimic, risk test part 1 again (v0.5.10, RM-24)
+
+As batch 13. **Turn god mode off after becoming admin** (debug mode switches it on). If a look doesn't change, note whether you were in Viewpoint's first-person view.
+
+| ID | Steps | Expected |
+|---|---|---|
+| MP16 | Empty hands: spawn the copy. Take a top off, put it back on, equip a gun | Looks like you from the start, each change shows within 2 seconds, no error |
+| MP17 | Gun in hand, "Stop copying" off: shoot it several times, also with a melee weapon, then walk and run about | It keeps copying with moving legs, no sliding in a fixed pose |
+| MP18 | Lead it to a tall fence and to a low one by walking away from it | It climbs the tall one like a player and lunges over the low one, then copies on |
+| MP19 | Shoot at it with the delay at 0.5 s, 0 s and 3 s, then with a wall between you | It fires after that delay and wounds you ("your health" goes down); the wall stops it |

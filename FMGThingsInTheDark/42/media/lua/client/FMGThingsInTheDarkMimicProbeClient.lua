@@ -10,6 +10,7 @@ local zed, look = nil, nil       -- this game's zombie, and the look it wears
 local anchor = nil               -- the mirror: { px, py, mx, my, nx, ny }
 local shots, attackUntil, attackKey, attackTurn = {}, 0, nil, 1
 local pose, lastPoseMs, lastPoseSig = nil, 0, ""
+local climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
 local lastLookMs, fireLoss, lastFireMs, ownerNote = 0, 0, 0, nil
 
 local function victimPlayer()
@@ -29,6 +30,7 @@ end
 
 local function forget()
     zed, look, anchor, pose, shots, attackUntil, fireLoss, ownerNote = nil, nil, nil, nil, {}, 0, 0, nil
+    climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
 end
 
 local function findZed()
@@ -107,11 +109,55 @@ local function fireShot(s, me, fx, fy)
     else zed:addLineChatElement("missed: " .. why, 0.7, 0.7, 0.7) end
 end
 
+-- Fences: a low one is climbed the zombie's own way (it lunges over; owner likes it, 2026-12-26); a tall one, which no
+-- zombie can climb, with the player's climbing clips, moved across by us.
+local STEP = { N = { 0, -1 }, S = { 0, 1 }, E = { 1, 0 }, W = { -1, 0 } }
+local TALL_START, TALL_OVER = 830, 1830          -- how long the two clips last at vanilla's speed
+local function startClimb(kind, dir, x, y, now)
+    local d = STEP[dir]
+    climb = { kind = kind, dir = dir, x = x, y = y, t = now, dx = d[1], dy = d[2],
+        tx = math.floor(x) + 0.5 + d[1], ty = math.floor(y) + 0.5 + d[2] }
+    P.log("climbs a " .. kind .. " fence to the " .. dir)
+end
+
+local function climbing(now)
+    local ms = now - climb.t
+    local p = { x = climb.x, y = climb.y, z = zed:getZ(), dx = climb.dx, dy = climb.dy }
+    if climb.kind == "low" then
+        p.climb = climb.dir
+        p.k = "idle_one"
+        if ms > 8000 or (ms > 600 and P.busy(zed) == nil) then climb = nil return nil end
+        return p
+    end
+    p.k = "climbstart"
+    if ms >= TALL_START then
+        local f = math.min(1, (ms - TALL_START) / (TALL_OVER * 0.7))
+        p.x, p.y, p.k = climb.x + (climb.tx - climb.x) * f, climb.y + (climb.ty - climb.y) * f, "climbover"
+    end
+    if ms >= TALL_START + TALL_OVER then climb = nil end
+    return p
+end
+
+local function sendPose(now, snd)
+    if not isClient() then return end
+    local sig = string.format("%.2f %.2f %.2f %.2f %s", pose.x, pose.y, pose.dx, pose.dy, pose.k)
+    if snd or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
+        lastPoseSig, lastPoseMs = sig, now
+        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, climb = pose.climb, snd = snd })
+    end
+end
+
 local function copyVictim(now)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() then return end
     local cell = getCell()
     if math.floor(me:getZ()) ~= math.floor(zed:getZ()) or me:getVehicle() ~= nil then anchor = nil return end
+    if climb ~= nil then
+        anchor = nil
+        pose = climbing(now)          -- nil once a low fence is done: go on from where the game put it down
+        if pose then return sendPose(now) end
+    end
+    if P.busy(zed) then anchor, pose = nil, nil return end
     if anchor == nil then setAnchor(me) end
     -- where it should be: your steps since the mirror was set, turned round
     local rx, ry = P.reflect(me:getX() - anchor.px, me:getY() - anchor.py, anchor.nx, anchor.ny)
@@ -119,9 +165,12 @@ local function copyVictim(now)
     local x, y = spot()
     local sx, sy = tx - x, ty - y
     local step = math.sqrt(sx * sx + sy * sy)
-    local moving = me:isPlayerMoving()
+    local moving = me:isPlayerMoving() or step > 0.003      -- you also move while you climb
     if step > 0.0005 then
         local tooClose = T.dist(tx, ty, me:getX(), me:getY()) < P.KEEP_OFF and T.dist(tx, ty, me:getX(), me:getY()) < T.dist(x, y, me:getX(), me:getY())
+        local kind, dir = nil, nil
+        if step <= 0.9 and not tooClose then kind, dir = P.fence(cell, x, y, tx, ty, math.floor(zed:getZ())) end
+        if kind then return startClimb(kind, dir, x, y, now) end
         if step > 0.9 or tooClose or not P.canStep(cell, x, y, tx, ty, math.floor(zed:getZ())) then
             tx, ty = x, y            -- something is in its way (or you were moved): it stays, the mirror is set again
             setAnchor(me)
@@ -142,13 +191,7 @@ local function copyVictim(now)
     local class = P.weaponClass(me:getVariableString("Weapon"))
     local key = now < attackUntil and attackKey or moveName(me, moving, sx, sy, fx, fy) .. "_" .. class
     pose = { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key }
-    if isClient() then
-        local sig = string.format("%.2f %.2f %.2f %.2f %s", tx, ty, fx, fy, key)
-        if snd or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
-            lastPoseSig, lastPoseMs = sig, now
-            P.toServer("pose", { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key, snd = snd })
-        end
-    end
+    sendPose(now, snd)
 end
 
 -- Your attacks, to be copied after the delay.
@@ -192,15 +235,23 @@ local function tick()
     local now = T.now()
     if findZed() == nil then return end
     P.hold(zed)
-    zed:setHitReaction("")
     local victim = victimPlayer()
     if victim and now - lastLookMs >= 500 then
         lastLookMs = now
         local sig = P.lookOf(victim)
+        local same, what = P.wears(zed, victim)
+        if sig == look and not same and redress < 5 then
+            redress = redress + 1
+            P.log("lost its look (" .. what .. "), dressing it again, time " .. redress)
+            look = nil
+        end
+        if dressedMs > 0 and now - dressedMs > 1000 then dressedMs = 0 zed:resetModelNextFrame() end     -- once more, in case the picture lagged
         if sig ~= look then
             look = sig
+            dressedMs = now
             local copied, worn = P.dress(zed, victim)
             P.log("dressed as " .. S.victim .. ": " .. copied .. " of " .. worn .. " clothes, weapon type " .. tostring(victim:getVariableString("Weapon")))
+            P.log("your look: " .. sig)
         end
     end
     local mine = not isClient() or not zed:isRemoteZombie()
@@ -210,9 +261,20 @@ local function tick()
     end
     watchFire(now, victim)
     if iAmVictim() then
-        if S.copying then copyVictim(now) else anchor, shots, pose = nil, {}, nil end
+        if S.copying then copyVictim(now) else anchor, shots, pose, climb = nil, {}, nil, nil end
     end
     zed:setVariable("fmgTitDMimicProbe", true)
+    local busy = P.busy(zed)
+    if busy ~= lastBusy then
+        lastBusy = busy
+        P.log("the game's own move: " .. (busy or "over"))
+    end
+    if busy then return end
+    if mine and pose and pose.climb then
+        zed:climbOverFence(IsoDirections[pose.climb])
+        pose = nil          -- one order, one climb; the old spot must not pull it back over
+        return
+    end
     if pose == nil then
         zed:setVariable("fmgTitDMimicAnim", "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon")))
         return

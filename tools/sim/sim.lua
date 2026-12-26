@@ -598,10 +598,19 @@ do
         function zed:getOnlineID() return -1 end function zed:getEmitter() return { stopAll = function() end } end
         function zed:getItemVisuals() return list({}) end function zed:getHumanVisual() return visual end
         function zed:getAttachedItems() return list({}) end
+        function zed:setHitReaction(v) self.reaction = v end
+        function zed:getCurrentActionContextStateName() return self.state or "idle" end
+        function zed:climbOverFence(d) self.climbed, self.state = d, "climbfence" end
         function zed:removeFromWorld() listed[self] = nil end
         listed[zed] = true
         return list({ zed })
     end
+    IsoDirections = { N = "N", S = "S", E = "E", W = "W" }
+    local fences = {}
+    function SM:getHoppableTo(n) local k = fences[K(self.x, self.y, 0) .. ">" .. K(n.x, n.y, 0)] return k and { isTallHoppable = function() return k == "tall" end } or nil end
+    function SM:getWallHoppableTo() return nil end
+    local fished = 0
+    Fishing = { Handler = { handleFishing = function() fished = fished + 1 end } }
     runFile("shared/FMGThingsInTheDarkMimicProbe.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeServer.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient.lua")
@@ -631,7 +640,7 @@ do
         me.moving = dx ~= nil
         for _ = 1, n do NOW = NOW + 20 me.x, me.y = me.x + (dx or 0), me.y + (dy or 0) fire("OnTick") end
     end
-    local function hit(w) zed.avoid = nil fire("OnWeaponHitCharacter", me, zed, w or gun, 1) end
+    local function hit(w) zed.avoid = nil zed.reaction = "ShotChest" fire("OnWeaponHitCharacter", me, zed, w or gun, 1) end
     local function said(p) for _, l in ipairs(logs) do if string.find(l, p) then return true end end return false end
     local near = function(a, b) return math.abs(a - b) < 0.05 end
 
@@ -643,6 +652,19 @@ do
     run(100, 0, -0.04) check(T.dist(me.x, me.y, zed.x, zed.y) > 0 and zed.y < 57.5, "it doesn't walk into me")
     fresh() run(5) me.fx, me.fy = 1, 0 run(3) check(near(zed.fx, 1) and near(zed.fy, 0), "I turn east, so does it")
     me.fx, me.fy, me.aim = 0, -1, true run(10, 0.04, 0) check(zed.vars.fmgTitDMimicAnim == "aimleft_handgun", "aiming, stepping east: its left, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    Fishing.Handler.handleFishing(zed) check(fished == 0, "fishing code leaves the zombie alone")
+    Fishing.Handler.handleFishing(me) check(fished == 1, "and still works for players")
+    fresh() run(60) hit() check(zed.reaction == "", "a hit: the flinch is taken back at once")
+    fresh() fences[K(50, 52, 0) .. ">" .. K(50, 51, 0)] = "tall"
+    run(5) run(60, 0, 0.04) check(zed.vars.fmgTitDMimicAnim == "climbstart" or zed.vars.fmgTitDMimicAnim == "climbover", "tall fence: climbs, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    run(150) check(near(zed.y, 51.5) and zed.vars.fmgTitDMimicAnim == "idle_handgun", "tall fence: over it: " .. zed.y)
+    fences = {}
+    fresh() fences[K(50, 52, 0) .. ">" .. K(50, 51, 0)] = "low"
+    run(5) run(20, 0, 0.04) check(zed.climbed == "N", "low fence: climbs the zombie's way")
+    zed.y = 50.6 run(20) check(zed.y == 50.6, "hands off while the game moves it")
+    run(30) zed.state = "idle" run(3) check(near(zed.y, 50.6), "low fence: goes on from where it landed: " .. zed.y)
+    run(10, 0, 0.04) check(near(zed.y, 50.2), "and copies again: " .. zed.y)
+    fences = {}
     fresh() for x = 40, 60 do solid[K(x, 51, 0)] = true end
     run(5) run(100, 0, 0.04) check(zed.y >= 52, "stops at furniture: " .. zed.y)
 

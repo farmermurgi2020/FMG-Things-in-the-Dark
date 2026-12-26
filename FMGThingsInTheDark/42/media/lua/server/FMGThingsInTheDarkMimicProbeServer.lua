@@ -106,7 +106,8 @@ local function shot(player, args)
     local before = body:getOverallBodyHealth()
     body:DamageFromWeapon(weapon, PARTS[ZombRand(#PARTS) + 1])
     if isServer() then sendDamage(player) end
-    note(string.format("its shot hit %s (%s): health %.0f before, %.0f right after", M.victim, tostring(args.why), before, body:getOverallBodyHealth()))
+    M.wound = { who = player, before = before, at = T.now() + 1000 }     -- the game works out the new health a little later
+    note("its shot hit " .. M.victim .. " (" .. tostring(args.why) .. ")")
 end
 
 function P.onServer(player, command, args)
@@ -145,5 +146,9 @@ Events.OnTick.Add(function()
     if not P.alive(M.zed) then return remove("its area unloaded") end
     P.hold(M.zed)
     if isServer() then M.zed:setHealth(P.BODY_HP) end    -- single player: the client part reads the fire damage first
+    if M.wound and now >= M.wound.at then
+        note(string.format("your health: %.0f before that shot, %.0f now", M.wound.before, M.wound.who:getBodyDamage():getOverallBodyHealth()))
+        M.wound = nil
+    end
     if now - lastState >= 500 then state(now) end
 end)

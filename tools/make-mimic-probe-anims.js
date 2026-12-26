@@ -7,10 +7,13 @@ const fs = require("fs"), path = require("path");
 const GAME = process.env.PZ_DIR || "D:/SteamLibrary/steamapps/common/ProjectZomboid";
 const SETS = GAME + "/media/AnimSets/player/", CLIPS = GAME + "/media/anims_X/Bob";
 const OUT = path.join(__dirname, "../FMGThingsInTheDark/42/media/AnimSets/zombie/idle");
+const HIT = path.join(__dirname, "../FMGThingsInTheDark/42/media/AnimSets/zombie/hitreaction");
 const PRE = "fmg_titd_mimicprobe_";
 
-fs.mkdirSync(OUT, { recursive: true });
-for (const f of fs.readdirSync(OUT)) if (f.startsWith(PRE)) fs.unlinkSync(path.join(OUT, f));
+for (const dir of [OUT, HIT]) {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of fs.readdirSync(dir)) if (f.startsWith(PRE)) fs.unlinkSync(path.join(dir, f));
+}
 if (process.argv.includes("--remove")) { console.log("removed"); process.exit(0); }
 
 const clips = new Map(fs.readdirSync(CLIPS).map(f => { const n = f.replace(/\.[^.]+$/, ""); return [n.toLowerCase(), n]; }));
@@ -30,11 +33,11 @@ const C = {
 const SPEED = { idle: 0.48, walk: 1.0, run: 1.0, sprint: 0.96, sneak: 0.48, sneakwalk: 1.0, aim: 0.48 };
 
 let made = 0;
-function write(key, clip, speed, looped) {
+function write(key, clip, speed, looped, dir = OUT) {
   const real = clips.get(clip.toLowerCase());
   if (!real) throw Error(`${key}: vanilla has no clip ${clip}`);
   const id = key.replace(/_/g, "");
-  fs.writeFileSync(path.join(OUT, PRE + key + ".xml"), `<?xml version="1.0" encoding="utf-8"?>
+  fs.writeFileSync(path.join(dir, PRE + key + ".xml"), `<?xml version="1.0" encoding="utf-8"?>
 <animNode>
 	<m_Name>FMGTitDMimicProbe${id}</m_Name>
 	<m_AnimName>${real}</m_AnimName>
@@ -47,8 +50,8 @@ function write(key, clip, speed, looped) {
 	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
 	<m_useDeferredMovement>false</m_useDeferredMovement>
 	<m_Conditions><m_Name>fmgTitDMimicProbe</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>
-	<m_Conditions><m_Name>fmgTitDMimicAnim</m_Name><m_Type>STRING</m_Type><m_Value>${key}</m_Value></m_Conditions>
-</animNode>
+${dir === HIT ? "" : `	<m_Conditions><m_Name>fmgTitDMimicAnim</m_Name><m_Type>STRING</m_Type><m_Value>${key}</m_Value></m_Conditions>
+`}</animNode>
 `);
   made++;
 }
@@ -60,4 +63,8 @@ for (const [cls, c] of Object.entries(C)) {
   for (const n of [1, 2]) write(`attack${n}_${cls}`, c.hit, 1, false);
 }
 for (const n of [1, 2]) { write(`attack${n}_barehand`, "Bob_Shove", 1, false); write(`attack${n}_knife`, "Bob_AttackKnife01_Hit", 1, false); }
+write("climbstart", "Bob_ClimbFence_Start", 1.2, false);
+write("climbover", "Bob_ClimbFence_Success", 1.2, false);
+// a flinch that starts anyway: over in a moment, or the zombie stays stuck in it
+write("recover", "Bob_AttackHandgun", 8, false, HIT);
 console.log(made + " entries written");

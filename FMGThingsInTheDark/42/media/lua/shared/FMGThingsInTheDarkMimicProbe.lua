@@ -57,6 +57,11 @@ end
 Events.OnWeaponHitCharacter.Add(function(wielder, target, weapon, damage)
     if not P.isMimic(target) then return end
     target:setAvoidDamage(true)
+    -- The game has already picked its flinch by now. Taken back later, it is stuck in that state with nothing to play and
+    -- slides about in its last pose (test MP3), so it has to go here, before the zombie's own update.
+    target:setHitReaction("")
+    target:setStaggerBack(false)
+    target:setKnockedDown(false)
     if P.onHit and not isServer() then P.onHit(wielder, target, weapon, damage) end
 end)
 
@@ -77,6 +82,25 @@ end
 
 local CLASS = { ["2handed"] = "two", heavy = "heavy", spear = "spear", handgun = "handgun", firearm = "firearm", chainsaw = "chainsaw" }
 function P.weaponClass(weaponVar) return CLASS[weaponVar or ""] or "one" end
+
+-- States in which the game itself moves the zombie (climbing, falling, getting up): hands off until it is done.
+local BUSY = { "climb", "fall", "onground", "getup", "hitreaction", "stagger", "knocked", "bumped" }
+function P.busy(zed)
+    local s = string.lower(tostring(zed:getCurrentActionContextStateName()))
+    for _, b in ipairs(BUSY) do if string.sub(s, 1, #b) == b then return s end end
+    return nil
+end
+
+-- A fence between the squares of (x, y) and (x2, y2)? "low" (a zombie can climb it), "tall" or nil, and the direction.
+function P.fence(cell, x, y, x2, y2, z)
+    local ax, ay, bx, by = math.floor(x), math.floor(y), math.floor(x2), math.floor(y2)
+    if math.abs(ax - bx) + math.abs(ay - by) ~= 1 then return nil end
+    local s, e = cell:getGridSquare(ax, ay, z), cell:getGridSquare(bx, by, z)
+    if s == nil or e == nil or not e:isFree(false) then return nil end
+    local fence = s:getHoppableTo(e) or s:getWallHoppableTo(e)
+    if fence == nil then return nil end
+    return fence:isTallHoppable() and "tall" or "low", bx > ax and "E" or bx < ax and "W" or by > ay and "S" or "N"
+end
 
 -- Can it step from (x, y) to (x2, y2) on floor z?
 function P.canStep(cell, x, y, x2, y2, z)
@@ -138,8 +162,32 @@ function P.lookOf(player)
     return table.concat(t, "|")
 end
 
+-- Does the zombie still wear what it was given? The game dresses a new zombie itself, sometimes after us (test MP1).
+function P.wears(zed, player)
+    local a, b = zed:getHumanVisual(), player:getHumanVisual()
+    if tostring(a:getSkinTexture()) ~= tostring(b:getSkinTexture()) then return false, "skin" end
+    if tostring(a:getHairModel()) ~= tostring(b:getHairModel()) then return false, "hair" end
+    local n, worn = 0, player:getWornItems()
+    for i = 0, worn:size() - 1 do if worn:get(i):getItem():getVisual() then n = n + 1 end end
+    if zed:getItemVisuals():size() ~= n then return false, "clothes" end
+    return true
+end
+
+-- Vanilla's fishing code takes everyone who equips something for a player and errors on a zombie.
+local function guardFishing()
+    local H = Fishing and Fishing.Handler
+    if H == nil or H.fmgMimicProbeGuard or H.handleFishing == nil then return end
+    H.fmgMimicProbeGuard = true
+    local original = H.handleFishing
+    H.handleFishing = function(who, item)
+        if instanceof(who, "IsoZombie") then return end
+        return original(who, item)
+    end
+end
+
 -- Dress the zombie as the player. Returns how many clothes were copied and how many the player wears.
 function P.dress(zed, player)
+    guardFishing()
     zed:setFemaleEtc(player:isFemale())
     local from, to = player:getHumanVisual(), zed:getHumanVisual()
     to:copyFrom(from)
