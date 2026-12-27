@@ -12,7 +12,7 @@ sc = bpy.context.scene
 mt = bpy.data.materials.new("m"); mt.use_nodes = True; nt = mt.node_tree; nt.nodes.clear()
 o, e, t = nt.nodes.new("ShaderNodeOutputMaterial"), nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeTexImage")
 nt.nodes.active = t; nt.links.new(t.outputs[0], e.inputs[0]); nt.links.new(e.outputs[0], o.inputs[0]); mt.use_backface_culling = True
-skins = {k: bpy.data.images.load(os.path.join(out, "skin_" + k + ".png")) for k in ("now", "shadow", "glow")}
+skins = {k: bpy.data.images.load(os.path.join(out, "skin_" + k + ".png")) for k in (os.environ.get("SKINS") or "shadow,glow,blood,blood2,bloodglow").split(",")}
 f = [(a, c, b) for a, b, c in D["f"]]
 obs = []
 for p in D["poses"]:

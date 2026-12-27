@@ -32,6 +32,7 @@ Current version: 0.5.8
 - [ ] RM-28 Mimic choke: change at melee range, leap, hold by weapon, key tapping, kick-off (3 tiles, a copy again; the third time it flees), losing ending, the body it takes over (feature) – all moves approved 2026-12-26; test version v0.5.18, batch 18 CH1-CH11; the real one after RM-26 and RM-27; batch 18: CH2, CH3, CH5, CH11 pass, fixes in v0.5.23, retests in batch 19; fence moves and the new ending approved 2026-12-27, in v0.5.24 (FN1, FN2, CH7)
 - [ ] RM-29 Mimic endings: Fought off Death, Fear of My Reflection, dead body with the weapon copy, sounds (all 12 picked and in test version v0.5.22, SN1-SN6), smoke, data sheet (feature) – after RM-26; no sound played in v0.5.22 (wrong call), fixed in v0.5.23, batch 19; voice lines: generated ones dropped, the owner records them (2026-12-27); copy and taken body use the Mimic's sounds in v0.5.25, batch 19 CV1
 ## Ideas
+- [ ] RM-32 Living shadow: a second version of the Mimic, all black with shining eyes and smile, larger (feature) – owner, 2026-12-27; look approved on the Workbench, saved in content/mimic_versions/living_shadow
 - [ ] RM-21 Entity 002: the Death Angel, from A Quiet Place (feature) – owner, 2026-12-25; silhouette on the thumbnail, not named on the Workshop page yet
 - [ ] RM-31 Mimic zones: rectangles in the Things In The Dark Zone Manager that decide where Mimics spawn (feature) – owner, 2026-12-27; after RM-26
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked

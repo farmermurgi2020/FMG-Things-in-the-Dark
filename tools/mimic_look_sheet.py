@@ -1,5 +1,5 @@
 # Puts the rendered Mimic (tools/mimic_look.py) into one of the owner's own screenshots, in two looks, as moving pictures (.png that move):
-# "void" = the skin of now in a darkness that follows it and eats the ground, "shadow" = all black, only eyes and teeth shine.
+# "void" / "void2" = dark blood red with big / small shining eyes in a darkness that follows it and eats the ground, "shadow" = all black, only eyes and teeth shine.
 # Everything drawn here can be made in the game: ragged pool and shreds = part of its hidden body item, trail = the game's own ground
 # circles in black, smoke = drawn like the change's smoke, shine = its own shader.
 import os, sys, numpy as np
@@ -17,6 +17,8 @@ def noise(w, h, cells, seed):
         n = max(2, int(cells * 2 ** k)); g = (r.random((n * h // w + 2, n)) * 255).astype(np.uint8)
         out += amp * np.asarray(Image.fromarray(g).resize((w, h), Image.BICUBIC), np.float32) / 255; amp *= .5
     return (out - out.min()) / (out.max() - out.min())
+SKIN = {"void": ("blood", "bloodglow"), "void2": ("blood2", "glow"), "shadow": ("shadow", "glow")}
+LOOKS = (os.environ.get("LOOKS") or "void,void2").split(",")
 def step(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 G1, G2 = noise(W, H, 9, 1), noise(W, H * 2, 16, 2)
 def ground(night, size=(W, H)):
@@ -49,16 +51,17 @@ def smoke(cx, cy, t, wide, tall, n, size, seed):
     for i in range(n):
         p = (t * (1 + i % 2) + r.random()) % 1; a = r.random() * 6.283; d = np.sqrt(r.random())
         x = cx + np.cos(a) * d * wide + 14 * np.sin(p * 5 + i); y = cy + np.sin(a) * d * wide * .5 - p * tall * (.5 + r.random()); s = size * (.6 + .8 * r.random()) * (.7 + .6 * p)
-        k = np.exp(-(((xx - x) / s) ** 2 + ((yy - y) / s) ** 2) * 2) * np.sin(np.pi * p) * .5
-        keep *= 1 - k * (.45 + .55 * G1)
+        q = np.s_[max(0, int(y - 2 * s)):max(0, int(y + 2 * s)), max(0, int(x - 2 * s)):max(0, int(x + 2 * s))]       # only where it is
+        k = np.exp(-(((xx[q] - x) / s) ** 2 + ((yy[q] - y) / s) ** 2) * 2) * np.sin(np.pi * p) * .5
+        keep[q] *= 1 - k * (.45 + .55 * G1[q])
     return 1 - keep
 def over(img, rgb, a): return img * (1 - a[..., None]) + np.asarray(rgb, np.float32) * a[..., None]
 def frame(job):
-    look, night, i = job; t = i / N; img = ground(night)
+    name, night, i = job; look = name[:4] if name[:4] == "void" else name; t = i / N; img = ground(night)
     show = step(0, .1, t) * (1 - step(.92, 1, t))
     path = lambda u: (W * .3 + u * 300, H * .40 + u * 150)               # the way it walks, middle of the body; its feet are lower
     x, y = path(t); feet = .5 * 1.2351 * .866 * UNIT; n = "Walk_%d" % (i * 64 // N % 32)
-    body = place(load("now" if look == "void" else "shadow", n), x, y); body[..., 3] *= show; m = body[..., 3]
+    body = place(load(SKIN[name][0], n), x, y); body[..., 3] *= show; m = body[..., 3]
     # the ground: black where it stands and where it walked, eaten away at the edges, closing again behind it
     pool = np.zeros((H, W), np.float32); big = 1 if look == "void" else .5
     for k in range(9):
@@ -73,26 +76,28 @@ def frame(job):
         img = over(img, (0, 0, .004), smoke(x, y + feet * .75, t, 95, 230, 60, 52, 7) * show)
         img = over(img, (0, 0, 0), np.clip(shreds(blur(m, 5), t, 70, 1) * 1.1, 0, 1))
         img = over(img, (0, 0, 0), blur(m, 7) * .8)
-        img = img * (1 - m[..., None]) + body[..., :3] * m[..., None]
+        img = img * (1 - m[..., None]) + body[..., :3] * (.55 if night else 1) * m[..., None]
         img = over(img, (0, 0, 0), smoke(x, y + feet * 1.02, t, 80, 45, 34, 30, 8) * .95 * show)       # its feet sink into it
     else:
         img = over(img, (0, 0, .004), pool * .92 * show)
         img = over(img, (0, 0, 0), np.clip(shreds(m, t, 78, 2) + .9 * shreds(m, t, 34, 5, -.25), 0, 1))
         img = over(img, (0, 0, .004), smoke(x, y + feet * .3, t, 42, 170, 46, 26, 9) * .75 * show)
         img = img * (1 - m[..., None]) + body[..., :3] * (.35 if night else .85) * m[..., None]
-        g = place(load("glow", n), x, y); s = g[..., :3].max(2) * g[..., 3] * show
-        img = np.clip(img * (1 - s[..., None]) + s[..., None] * np.array((.97, .98, 1)) + (blur(s, 3) * 1.0 + blur(s, 10) * 1.3)[..., None] * np.array((.8, .88, 1)), 0, 1)
+    g = place(load(SKIN[name][1], n), x, y); s = g[..., :3].max(2) * g[..., 3] * show
+    tone, halo = (np.array((.97, .98, 1)), np.array((.8, .88, 1))) if look == "shadow" else (np.array((1, .96, .86)), np.array((1, .8, .55)))
+    img = np.clip(img * (1 - s[..., None]) + s[..., None] * tone + (blur(s, 3) * 1.0 + blur(s, 10) * 1.3)[..., None] * halo, 0, 1)
+    if look == "shadow":
         if i % 24 in (9, 10, 13):                        # now and then its head tears for an instant
             r = np.random.default_rng(i)
             for _ in range(5):
                 hy = int(y - feet * .98 + r.random() * 42); dx = int(r.integers(-18, 19)); q = slice(max(0, hy), hy + int(r.integers(3, 9)))
                 x0, x1 = max(0, int(x - 70)), min(W, int(x + 90)); img[q, x0:x1] = np.roll(img[q, x0:x1], dx, 1)
     return (np.clip(img, 0, 1) * 255).astype(np.uint8) & 0xFC        # fewer shades: a smaller file, and white stays white
-def close(look):                                          # three stills: whole, face, side
-    big = Image.new("RGB", (W * 3 // 2 * 1, H)); tiles = []
+def close(kind):                                          # three stills: whole, face, side
+    look = kind[:4] if kind[:4] == "void" else kind; tiles = []
     for name, seed in (("full", 1), ("face", 2), ("side", 3)):
         base = np.ones((H, W, 3), np.float32) * np.array((.27, .28, .29)) * (1.12 - .5 * np.hypot((xx - W / 2) / W, (yy - H / 2) / H))[..., None]
-        body = place(load("now" if look == "void" else "shadow", name, (H, H)), W / 2, H / 2); m = body[..., 3]
+        body = place(load(SKIN[kind][0], name, (H, H)), W / 2, H / 2); m = body[..., 3]
         if look == "void":
             d = np.hypot((xx - W / 2) / 340, (yy - H / 2) / 330); base = over(base, (0, 0, 0), step(1.15, .2, d + .6 * (G1 - .5)))
             base = over(base, (0, 0, 0), np.clip(shreds(blur(m, 4), .3, 90, seed) * 1.2, 0, 1)); img = base * (1 - m[..., None]) + body[..., :3] * m[..., None]
@@ -100,14 +105,15 @@ def close(look):                                          # three stills: whole,
         else:
             base = over(base, (0, 0, 0), np.clip(shreds(m, .3, 95, seed) + .9 * shreds(m, .6, 50, seed + 3, -.2), 0, 1))
             base = over(base, (0, 0, 0), smoke(W / 2, H * .7, .4, 120, 260, 40, 36, seed) * .5); img = base * (1 - m[..., None]) + body[..., :3] * .8 * m[..., None]
-            g = place(load("glow", name, (H, H)), W / 2, H / 2); s = g[..., :3].max(2) * g[..., 3]
-            img = np.clip(img * (1 - s[..., None]) + s[..., None] + (blur(s, 4) * .7 + blur(s, 16) * .9)[..., None] * np.array((.8, .88, 1)), 0, 1)
+        g = place(load(SKIN[kind][1], name, (H, H)), W / 2, H / 2); s = g[..., :3].max(2) * g[..., 3]
+        tone, halo = (1, np.array((.8, .88, 1))) if look == "shadow" else (np.array((1, .96, .86)), np.array((1, .8, .55)))
+        img = np.clip(img * (1 - s[..., None]) + s[..., None] * tone + (blur(s, 4) * .7 + blur(s, 16) * .9)[..., None] * halo, 0, 1)
         tiles.append((np.clip(img, 0, 1) * 255).astype(np.uint8)[:, W // 2 - 260:W // 2 + 260])
     return np.concatenate(tiles, 1)
 if __name__ == "__main__":
     only = sys.argv[3:]                                   # frame numbers = just look at those, in the source folder
     with Pool(6) as p:
-        for look in ("void", "shadow"):
+        for look in LOOKS:
             Image.fromarray(close(look)).save(os.path.join(SRC if only else OUT, "mimic_look_%s_close.png" % look))
             for night in (0, 1):
                 fr = [Image.fromarray(f) for f in p.map(frame, [(look, night, int(i)) for i in (only or range(N))], 2)]
