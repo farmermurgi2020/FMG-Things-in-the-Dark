@@ -7,8 +7,10 @@ require "ISUI/ISUIElement"
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-P.VOID = { REACH = 1.7, DARK = 0.42, RISE = 250, CLOSE = 3500, WISPS = 9, CYCLE = 1800 }      -- tiles, darkness of one patch, ms, ms, smoke, ms
+P.VOID = { REACH = 1.7, DARK = 0.42, RISE = 250, CLOSE = 3500, WISPS = 9, CYCLE = 1800,      -- tiles, darkness of one patch, ms, ms, smoke, ms
+    REST = 90000, GO = 15000 }                 -- its shadow on the ground after its death: stays, then fades, ms (owner, 2026-12-27: a minute or two)
 local patches, seen, place, view, lastMs = {}, 0, nil, nil, 0
+local rests, wasDying = {}, false            -- the shadows of its deaths: { x, y, z, at, patches }
 
 -- The ground: one torn black patch, two tiles across, per square it was on, all together a trail. The game stands such a picture on the
 -- point it is put at, so it goes one square further to the front; with a wall in between it would show on the wall's other side.
@@ -21,7 +23,7 @@ local function front(sq)
     end
     return se
 end
-local function ground(x, y, z, ms, want)
+local function ground(patches, x, y, z, ms, want, close)
     local V = P.VOID
     if want > 0 then
         for sx = math.floor(x - V.REACH), math.floor(x + V.REACH) do
@@ -40,7 +42,7 @@ local function ground(x, y, z, ms, want)
     local over = {}
     for key, p in pairs(patches) do
         local goal = p.z == z and want * math.max(0, math.min(1, 1.6 * (1 - T.dist(p.x, p.y, x, y) / V.REACH))) or 0
-        if p.a < goal then p.a = math.min(goal, p.a + ms / V.RISE) else p.a = math.max(goal, p.a - ms / V.CLOSE) end
+        if p.a < goal then p.a = math.min(goal, p.a + ms / V.RISE) else p.a = math.max(goal, p.a - ms / (close or V.CLOSE)) end
         p.m:setAlpha(p.a * V.DARK)
         if p.a <= 0 then over[#over + 1] = key end
     end
@@ -53,7 +55,7 @@ end
 -- The smoke: only behind and beside it, this is drawn over the whole world and must not hide its face.
 local View = ISUIElement:derive("FMGTitDMimicVoid")
 function View:render()
-    if place == nil or seen <= 0 then return end
+    if place == nil or seen <= 0 or T.cfg("MimicFlames") == false then return end          -- the flames beside it (sandbox; owner, 2026-12-27)
     local V, now, tile = P.VOID, T.now(), 128 / getCore():getZoom(0)
     for i = 0, V.WISPS - 1 do
         local u = (now / V.CYCLE + i / V.WISPS * 3.7) % 1
@@ -68,16 +70,33 @@ function View:render()
     end
 end
 
+-- Its flames die with it; the black ground stays a while. The one on its body would be cut off square by the game (test MD3).
+local function restTick(now, ms)
+    local x, y, z = P.dyingAt()
+    if x and not wasDying then rests[#rests + 1] = { x = x, y = y, z = math.floor(z), at = now, patches = {} } P.log("its shadow stays") end
+    wasDying = x ~= nil
+    for i = #rests, 1, -1 do
+        local r, me = rests[i], getSpecificPlayer(0)
+        local want = math.max(0, math.min(1, 1 - (now - r.at - P.VOID.REST) / P.VOID.GO))
+        if me == nil or T.dist(me:getX(), me:getY(), r.x, r.y) > 60 then want = 0 end          -- far away: that ground is not loaded any more
+        ground(r.patches, r.x, r.y, r.z, ms, want, 1000)
+        local left = false
+        for _ in pairs(r.patches) do left = true end
+        if want == 0 and not left then table.remove(rests, i) P.log("its shadow is gone") end
+    end
+end
+
 function P.voidTick(now)
     local ms = math.max(0, math.min(200, now - lastMs))
     lastMs = now
+    restTick(now, ms)
     local zed, x, y, z = P.trueBody()
     if zed then place = { x = x, y = y, z = math.floor(z) } end
     if place == nil then return end
     -- only as visible as it is itself: behind a wall nothing gives it away
     local want = zed and math.max(0, math.min(1, zed:getAlpha(0) or 1)) or 0
     if seen < want then seen = math.min(want, seen + ms / 400) else seen = math.max(want, seen - ms / 700) end
-    ground(place.x, place.y, place.z, ms, zed and seen or 0)
+    ground(patches, place.x, place.y, place.z, ms, zed and seen or 0)
     if seen > 0 and view == nil then
         view = ISUIElement.new(View, 0, 0, 1, 1)         -- one pixel, so it never takes a click; it draws outside itself
         view:initialise() view:addToUIManager() view:backMost()
@@ -93,6 +112,7 @@ function P.voidTick(now)
     end
 end
 
+function P.restPatches() local n, most = 0, 0 for _, r in ipairs(rests) do for _, p in pairs(r.patches) do n, most = n + 1, math.max(most, p.a) end end return n, most end
 function P.voidPatches() local n, most = 0, 0 for _, p in pairs(patches) do n, most = n + 1, math.max(most, p.a) end return n, most end
 
 local failed = nil

@@ -125,6 +125,11 @@ option FMGThingsInTheDark.MimicItemXp = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicItemXp,
 }
 
+option FMGThingsInTheDark.MimicFlames = {
+    type = boolean, default = true,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicFlames,
+}
+
 option FMGThingsInTheDark.DebugLog = {
     type = boolean, default = false,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.DebugLog,

@@ -66,6 +66,30 @@ local function send(key, b, now, snd)
     end
 end
 
+-- A blow makes it flinch the way a player does (owner, 2026-12-27, test TB1). Single player: the health the game would take is taken here and
+-- its zombie flinch left out. A shove, a blow on the ground and the last blow stay the game's own; in multiplayer all of them do.
+local CLASS = { barehand = "one", spear = "two", chainsaw = "two" }
+Events.OnWeaponHitCharacter.Add(function(wielder, target, weapon, damage)
+    if isClient() or wielder ~= getSpecificPlayer(0) or wielder:isDoShove() or not instanceof(target, "IsoZombie") then return end
+    for _, b in pairs(bodies) do
+        if b.zed == target and b.pose and not target:isDead() and P.busy(target) == nil and not b.climb then
+            local left = target:getHealth() - P.fairDamage(weapon, damage or 0)
+            if left <= 0 then target:setHealth(0.01) return end
+            target:setHealth(left)
+            target:setAvoidDamage(true)
+            target:setHitReaction("")
+            target:setStaggerBack(false)
+            target:setKnockedDown(false)
+            local front = (wielder:getX() - b.pose.x) * b.pose.dx + (wielder:getY() - b.pose.y) * b.pose.dy >= 0
+            b.turn = 3 - b.turn
+            local k = "hurt" .. (front and "" or "back") .. b.turn .. "_" .. (CLASS[b.cls] or b.cls or "one")
+            b.act, b.calm, b.reach, b.way = { what = "hurt", k = k, t = T.now(), ms = P.moveMs(k) }, 0, nil, nil
+            P.log(string.format("the taken body is hit, %.2f health left", left))
+            return
+        end
+    end
+end)
+
 local function act(b, what, target, now)
     b.turn = 3 - b.turn
     local name = what == "stomp" and "stomp" .. b.turn or "attack" .. b.turn .. "_" .. (what == "shove" and "barehand" or b.cls)
@@ -112,7 +136,7 @@ local function drive(key, b, z, now, ms)
         x, y, ux, uy, k = cx, cy, cdx, cdy, ck or k
     elseif now < (b.calm or 0) then b.reach = nil           -- just hit, or just on its feet
     elseif b.act then
-        local a, times = b.act, SWING[b.act.what]
+        local a, times = b.act, SWING[b.act.what] or { b.act.ms }
         if a.target and not a.target:isDead() then
             local len = math.max(0.01, T.dist(a.target:getX(), a.target:getY(), x, y))
             ux, uy = (a.target:getX() - x) / len, (a.target:getY() - y) / len
@@ -129,7 +153,10 @@ local function drive(key, b, z, now, ms)
             end
         end
         k = a.k
-        if now - a.t >= times[1] then b.act = nil end
+        if now - a.t >= times[1] then
+            b.act = nil
+            if a.what == "hurt" then b.calm = now + P.HUSK_REACT end
+        end
     elseif gx then
         local d = T.dist(x, y, gx, gy)
         local free = P.freeWay(cell, x, y, gx, gy, fz)

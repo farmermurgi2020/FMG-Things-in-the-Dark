@@ -40,12 +40,13 @@ end
 -- and swings; an action keeps its place when the player stops or starts walking. Every game does this for each body it sees.
 local function part(v) return v - math.floor(v) end
 function P.animator()
-    local legs, stride, clockAt, showing, strike, strikeShows, hands, move, moveAt = 0, nil, 0, nil, nil, nil, nil, nil, 0
-    return function(body, key, now, skip)       -- skip: a move that begins later in its clip, in ms
+    local legs, stride, clockAt, showing, strike, strikeShows, hands, move, moveAt, pace = 0, nil, 0, nil, nil, nil, nil, nil, 0, 1
+    return function(body, key, now, skip, rate)       -- skip: a move that begins later in its clip, in ms; rate: how fast it walks, 1 = as made
         local c, slots = (T.MimicProbeClips or {})[key], T.MimicProbeSlots or 6
         local ms, before = math.max(0, math.min(500, now - clockAt)), legs
         clockAt = now
-        if stride then legs = part(legs + ms / stride) end
+        if stride then legs = part(legs + ms / stride * pace) end
+        pace = c and c.kind == "walk" and rate or 1
         if c == nil or c.kind ~= "attack" then strike = nil end
         if c == nil or c.kind ~= "move" then move = nil end
         if c == nil or c.kind == "still" then

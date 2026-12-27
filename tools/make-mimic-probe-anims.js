@@ -203,8 +203,12 @@ write("recover", "Bob_AttackHandgun", 8, false, HIT);
 write("true_idle", "FMGTitDMimicProbe_Idle", 1, true);
 // steps at the pace it really moves (SPEED in the client file: 3.0 and 8.0 tiles a second), so the feet don't slide: one step
 // cycle of vanilla's walk covers 0.551 and of its sprint 1.890 units (a unit is 1.5 tiles), on legs 1.35x as long
-write("true_walk", "FMGTitDMimicProbe_Walk", 3.0 / (0.551 * 1.5 * 1.35 / 0.667), true);
-write("true_run", "FMGTitDMimicProbe_Run", 8.0 / (1.890 * 1.5 * 1.35 / 0.667), true);
+// the mod sets where in the stride they are, so the steps can follow a slower player (test VD3); ms = at those speeds
+const TRUE = path.join(__dirname, "../FMGThingsInTheDark/common/media/anims_X/fmg_titd_mimicprobe/");
+for (const [key, clip, rate] of [["true_walk", "Walk", 3.0 / (0.551 * 1.5 * 1.35 / 0.667)], ["true_run", "Run", 8.0 / (1.890 * 1.5 * 1.35 / 0.667)]]) {
+  write(key, "FMGTitDMimicProbe_" + clip, 1, true, OUT, undefined, LEGTIME);
+  info[key] = `{ ms = ${Math.round(length(fs.readFileSync(TRUE + "FMGTitDMimicProbe_" + clip + ".x", "utf8")) / TICKS / rate * 1000)}, kind = "walk" }`;
+}
 // its flight: planted feet go back at FLEE tiles a second in the clip
 const FLEE = 7.11;
 write("true_flee", "FMGTitDMimicProbe_Flee", 8.0 / FLEE, true);
@@ -233,6 +237,12 @@ own("mv_copy_changeback", OURS + "P_Copy_Change", false, 0.05, ", from = 1, to =
 for (const d of PINSTATES) write("pin_up", "Bob_GetUp_Back", 1, false, PLAYER + d, PIN, null, 0.25);
 info.pin_up = `{ ms = ${Math.round(length(read("Bob_GetUp_Back")) / TICKS * 1000)}, kind = "still" }`;
 // the victim's body on its feet again, with nothing in hand
+// and hit by a weapon, as a player takes a blow (owner, 2026-12-27): from the front and from behind
+for (const [cls, w] of Object.entries({ one: "", two: "2H", heavy: "2H_Heavy", handgun: "Hgun", firearm: "Rifle" })) for (const [side, name] of [["", "Bob_HitReact"], ["back", "Bob_HitReactBehind"]]) for (const n of [1, 2]) {
+  const clip = name + w + "_01", key = `hurt${side}${n}_${cls}`;
+  write(key, clip, 1, false);
+  info[key] = `{ ms = ${Math.round(length(read(clip)) / TICKS * 1000)}, kind = "still" }`;
+}
 for (const n of [1, 2]) write("stomp" + n, "Bob_AttackFloorStamp", 1.28, false);
 
 // Everything the player does with their hands (eating, reading, crafting ...): one entry each, and a table that tells the

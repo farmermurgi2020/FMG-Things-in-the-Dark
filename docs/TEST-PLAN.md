@@ -517,3 +517,27 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 | SN3 | "Show a move": Laugh; then "Knock at the nearest closed door" | Loud laugh; 3 knocks with a quiet laugh behind them |
 | SN4 | Shoot it in its true form, then kill it | A short sound with each hit, a longer one as it dies |
 | SN5 | God mode off, lose, stay a minute on the death screen, then a new character | The losing sound goes round until you click for a new character |
+
+- Result: batch closed, 2026-12-27, v0.5.27, single player. 23 pass, 5 fail. MD3: the shadow left after its death has sharp cut-offs, flames should go out. VD2: flames too sharp. VD3: slides behind a slower player, running sound starts over. IC1: other texts, and the fear does nothing at a mirror. CH7: face still stretched in god mode; should only follow in god mode. VD4 was marked fail with "not sure what you meant" and counts as pass: a killed copy leaves a Mimic's body on purpose. New asks: zombies keep 10 tiles away from a fight, the taken body flinches like a player, moodles as large as our icons.
+
+## Batch 20: Soft flames, own voice, fear, fight without zombies (v0.5.28, RM-25, RM-27, RM-28, RM-29)
+
+**Quit to desktop and start the game again first** (22 new or changed animations). God mode, invisible and ghost mode **off**, except in GM1. Batch 17 can be done in the same session.
+
+| ID | Steps | Expected |
+|---|---|---|
+| FL1 | "True form, 8 tiles ahead", look at it standing, walking and running, by day and at night | The flames on its body are soft and smoky, no spikes; never over its face, no hard lines between them, no flicker |
+| FL2 | Sandbox: "Black flames beside the Mimic" off, look again; then on | Off: no tall flames beside it, those on its body and the ground stay. On: they are back |
+| DD1 | Kill it in its true form, then once as a copy. Wait 2 minutes by the body | The flames go out as it falls, only the body is left. The shadow under it has soft edges, stays about a minute and a half and fades away |
+| DD2 | Try to pick up its body: right click and the grab key; then an ordinary zombie's | The Mimic's can't be grabbed (greyed out in the menu), the zombie's can |
+| RN1 | True form, run at me: walk away from it, jog, sprint, stop and go | Its steps match its speed, no sliding; it stays close behind; the running sound goes on without starting over |
+| VO1 | As a copy: swing a few times, shove, press Q to shout, whisper while sneaking. Stand within 10 tiles | It makes the same noise in your character's voice, half a second later, from where it stands; its quiet growl goes on beneath |
+| VO2 | The same in front of a taken body | Only the Mimic's sounds |
+| GM1 | **God mode on**: walk up to a copy; then "true form, run at me" | It copies and follows, never changes up close, never leaps |
+| GM2 | God mode off, let it pin you, switch god mode on during the struggle | It lets go of you; your face is normal |
+| CH7 | God mode off, lose a struggle, make a new character and look at both: your old body and yourself | No stretched face on either, hair and beard are there |
+| ZO1 | Fight a Mimic with 5 to 10 zombies about; also let it kill you, and kill it | Zombies come up to about 10 tiles and wait; nearer ones walk off. Nobody interrupts. A few seconds after it is over they come again |
+| TB1 | Hit a taken body with a weapon from the front and from behind, then shove it | It flinches like a player taking a blow, then waits half a second; a shove still pushes it back |
+| FR1 | "Fear of Reflections on"; stand up to 5 tiles in front of a bathroom cabinet or wall mirror, look at it, turn your back; "off" | Full panic at once while you face it; none with your back to it (it fades). Off: nothing. Not with a Desensitized character |
+| FR2 | Lose to a Mimic, make a new character | It has the Fear of Reflections icon at once |
+| IC1 | Point at the icons | "You Fought Yourself and Won!" and Fear of Reflections: "Can't Look at a Mirror, Anymore." |

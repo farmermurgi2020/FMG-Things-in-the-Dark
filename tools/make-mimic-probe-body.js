@@ -12,6 +12,8 @@ const fs = require("fs"), path = require("path"), rig = require("./mimic_rig.js"
 const { GAME, S, mul, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, toQuat, FLIP, n6, frames, clip, pose, readMesh, skinned, vanillaBody, V, vMesh, TALL, J, U, TIPS, MIDS, CARRY, BIND, LEGS, carry, reach, basis, refit } = rig;
 const ROOT = path.join(__dirname, "../"), MEDIA = ROOT + "FMGThingsInTheDark/common/media/";
 const NAME = "FMGTitDMimicProbeBody", GUID = "6b0f5a52-7c1e-4d0b-9a35-1f4d5c0e7a11", SHADER = "FMGTitDMimicProbe";
+// the body it leaves behind: the same without flames and pool, which the game would cut off square (a corpse is drawn into a small picture)
+const DEAD = "FMGTitDMimicProbeDead", GUID_DEAD = "c3e58d17-4a92-4b6e-a0f1-27d96b84e5f2";
 const TAU = Math.PI * 2, wave = (u, n = 1) => 0.5 - 0.5 * Math.cos(TAU * n * u);
 const ramp = (u, rows) => { let i = 0; while (i < rows.length - 2 && u > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return a[1] + (b[1] - a[1]) * S(u, a[0], b[0]); };
 // clip: from, times it repeats (for slow movements of jaw and fingers), and per moment u (0-1) in degrees: how far the jaw is
@@ -38,6 +40,8 @@ const CLIPS = {
 };
 const FILES = {
   body: "models_X/Skinned/fmg_titd_mimicprobe/" + NAME + ".x",
+  dead: "models_X/Skinned/fmg_titd_mimicprobe/" + DEAD + ".x",
+  deadClothing: "clothing/clothingItems/" + DEAD + ".xml",
   skin: "textures/fmg_titd_mimicprobe/FMGTitDMimicProbeSkin.png",
   clothing: "clothing/clothingItems/" + NAME + ".xml",
   item: "scripts/fmg_titd_mimicprobe_items.txt",
@@ -137,26 +141,26 @@ const place = (D, i) => { const p = [0, 0, 0]; for (const [n, w] of Object.entri
 // ---- writing ----------------------------------------------------------------------------------------------------------------
 function write(file, text) { fs.mkdirSync(path.dirname(MEDIA + file), { recursive: true }); fs.writeFileSync(MEDIA + file, text); }
 // ---- the void round it (owner, 2026-12-27) -------------------------------------------------------------------------------------
-// A second, black skin just outside the body, seen from the inside only, so it always stays behind it; here and there a point the shader
-// pulls up into a shred. Its points say what they are by their place on the skin: u = 2 + how far it rises, v = its own number.
+// Soft black flames behind the body (round 2, owner, 2026-12-27: "50% smoother, very sharp"; before that a black skin pulled up into
+// spikes): small upright pictures that the shader turns to the camera, sways and fades at every edge. Each hangs on one point of the body.
+// Its corners say what they are by their place on the skin: u = 6 + 2 x size + across (0 or 1), v = its own number + 0 at the foot, 0.5 at the tip.
 const VOID = (() => {
-  const o = model.Outline, key = v => v.slice(0, 3).map(x => x.toFixed(1)).join(), seen = new Map(), all = [], to = [], out = { v: [], n: [], uv: [], w: [], f: [] };
-  o.v.forEach((v, i) => { const k = key(v); if (!seen.has(k)) { seen.set(k, all.length); all.push({ p: v.slice(0, 3), n: [0, 0, 0] }); } to[i] = seen.get(k); const a = all[to[i]]; for (let j = 0; j < 3; j++) a.n[j] -= v[3 + j]; });
-  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (const { p: [x, y, d], n } of all) {
-    const m = Math.hypot(...n) || 1, [nx, ny, nd] = n.map(q => q / m), thin = S(y, 1400, 1500), a = [rnd(), rnd(), rnd()];
-    const out1 = (17 + 14 * a[0]) * (1 - .6 * thin), at1 = [x + nx * out1, y + ny * out1, d + nd * out1];
-    // high up and behind they rise far, at arms and legs hardly
-    const place = line([[-120, 560], [240, 560], [420, 460], [900, 320], [1300, 160], [2300, 90]], y)[0] * (.45 + .55 * Math.max(0, nd)) * (1 - .7 * thin);
-    const rise = .8 * (a[1] < .3 ? place * (.45 + .55 * a[2]) : place * .06 * a[2]);
-    out.v.push(U(...at1)); out.n.push(unit([nx, -ny, nd])); out.uv.push([2 + rise * rig.PX, a[2]]); out.w.push(weights([x, y, d]));
+  const o = model.Outline, key = v => v.slice(0, 3).map(x => x.toFixed(1)).join(), seen = new Map(), all = [], out = { v: [], n: [], uv: [], w: [], f: [] };
+  for (const v of o.v) { const k = key(v); if (!seen.has(k)) { seen.set(k, all.length); all.push({ p: v.slice(0, 3), n: [0, 0, 0] }); } const a = all[seen.get(k)]; for (let j = 0; j < 3; j++) a.n[j] -= v[3 + j]; }
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, put = [];
+  // size 3 on the head, 2 on shoulders and back, 1 on the rest of the trunk, 0 along arms and legs; how far apart they are, in the drawing's pixels
+  const APART = [66, 80, 84, 70];
+  for (const { p, n } of all.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1])) {
+    const [x, y, d] = p, back = n[2] / (Math.hypot(...n) || 1), limb = Math.abs(x) > 200 || y > 1000;
+    const size = limb ? 0 : y < 200 ? 3 : y < 560 && back > -.3 ? 2 : 1;
+    if (put.some(q => q.size === size && Math.hypot(...sub(q.p, p)) < APART[size])) continue;
+    put.push({ size, p });
+    const o1 = out.v.length, own = Math.floor(rnd() * 64), w = weights(p);
+    for (const [across, tip] of [[0, 0], [1, 0], [0, .5], [1, .5]]) { out.v.push(U(...p)); out.n.push([0, 1, 0]); out.uv.push([6 + 2 * size + across, own + tip]); out.w.push(w); }
+    // both ways round, so it shows whichever way the camera stands
+    out.f.push([o1, o1 + 1, o1 + 2], [o1 + 1, o1 + 3, o1 + 2], [o1, o1 + 2, o1 + 1], [o1 + 1, o1 + 2, o1 + 3]);
   }
-  for (const f of o.f) {
-    const t = f.slice(0, 3).map(i => to[i]); if (new Set(t).size < 3) continue;
-    // its normals point inwards (the drawn outline is turned inside out), so they are taken the other way above; the triangles look inwards
-    const n = [0, 1, 2].map(k => t.reduce((s, i) => s + out.n[i][k], 0)), up = dot(cross(sub(out.v[t[1]], out.v[t[0]]), sub(out.v[t[2]], out.v[t[0]])), n) * WINDING;
-    out.f.push(up > 0 ? t.reverse() : t);
-  }
+  out.flames = put.length;
   // the pool on the ground under it: a flat square round its feet, u = 4 to 5 and v = 0 to 1 across it; the shader draws the torn edge
   const o1 = out.v.length, N = 8, R = 1.3;
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { out.v.push([(i / N * 2 - 1) * R, .004, (j / N * 2 - 1) * R]); out.n.push([0, 1, 0]); out.uv.push([4 + i / N, j / N]); out.w.push({ Bip01_Pelvis: 1 }); }
@@ -167,6 +171,7 @@ const VOID = (() => {
 })();
 const BODY_POINTS = M.v.length, join = k => M[k].concat(VOID[k]);
 write(FILES.body, refit(vanillaBody, { v: join("v"), n: join("n"), uv: join("uv"), w: join("w"), f: M.f.map(t => t.i).concat(VOID.f.map(t => t.map(i => i + BODY_POINTS))) }, BIND));
+write(FILES.dead, refit(vanillaBody, { v: M.v, n: M.n, uv: M.uv, w: M.w, f: M.f.map(t => t.i) }, BIND));
 for (const k of ["vert", "frag"]) write(FILES[k], fs.readFileSync(__dirname + "/shaders/mimic." + k, "utf8").replace(/\r\n/g, "\n").replace("PELVIS", J.Bip01_Pelvis.map(x => x.toFixed(5)).join(", ")));
 
 // the clip files only need the skeleton: one tiny triangle per bone as their mesh
@@ -215,11 +220,11 @@ fs.copyFileSync(ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.sk
 for (const k in FILES) if (/^icon_/.test(k)) { fs.mkdirSync(path.dirname(MEDIA + FILES[k]), { recursive: true }); fs.copyFileSync(ROOT + "content/sprites/" + k + ".png", MEDIA + FILES[k]); }
 for (const f of fs.existsSync(MEDIA + VOIDS) ? fs.readdirSync(MEDIA + VOIDS) : []) fs.unlinkSync(MEDIA + VOIDS + f);
 require("child_process").execFileSync("py", [__dirname + "/mimic_void.py", MEDIA + VOIDS]);
-write(FILES.clothing, `<?xml version="1.0" encoding="utf-8"?>
+for (const [file, name, guid] of [[FILES.clothing, NAME, GUID], [FILES.deadClothing, DEAD, GUID_DEAD]]) write(file, `<?xml version="1.0" encoding="utf-8"?>
 <clothingItem>
-	<m_MaleModel>Skinned/fmg_titd_mimicprobe/${NAME}</m_MaleModel>
-	<m_FemaleModel>Skinned/fmg_titd_mimicprobe/${NAME}</m_FemaleModel>
-	<m_GUID>${GUID}</m_GUID>
+	<m_MaleModel>Skinned/fmg_titd_mimicprobe/${name}</m_MaleModel>
+	<m_FemaleModel>Skinned/fmg_titd_mimicprobe/${name}</m_FemaleModel>
+	<m_GUID>${guid}</m_GUID>
 	<m_Static>false</m_Static>
 	<m_AllowRandomHue>false</m_AllowRandomHue>
 	<m_AllowRandomTint>false</m_AllowRandomTint>
@@ -231,28 +236,28 @@ ${[...Array(16).keys()].map(i => `	<m_Masks>${i}</m_Masks>`).join("\n")}
 `);
 write(FILES.guid, `<?xml version="1.0" encoding="utf-8"?>
 <fileGuidTable>
-	<files>
-		<path>media/clothing/clothingItems/${NAME}.xml</path>
-		<guid>${GUID}</guid>
+${[[NAME, GUID], [DEAD, GUID_DEAD]].map(([n, g]) => `	<files>
+		<path>media/clothing/clothingItems/${n}.xml</path>
+		<guid>${g}</guid>
 	</files>
-</fileGuidTable>
+`).join("")}</fileGuidTable>
 `);
 write(FILES.item, `/* Mimic risk test (RM-24). TEST CODE, not for upload: the hidden item that carries the Mimic's body.
    Never base:zeddmg: the game dresses its own zombies in anything from there at random (test of 2026-12-27). */
 module Base
 {
-	item ${NAME}
+${[NAME, DEAD].map(n => `	item ${n}
 	{
 		ItemType = base:clothing,
 		DisplayCategory = Hidden,
-		ClothingItem = ${NAME},
+		ClothingItem = ${n},
 		BodyLocation = base:wound,
 		Weight = 0.0,
 		WorldRender = false,
 		hidden = true,
 		CanHaveHoles = false,
 		Tags = base:noragdoll,
-	}
+	}`).join("\n")}
 }
 `);
 
@@ -261,6 +266,7 @@ let bad = 0;
 const check = (ok, what) => { if (!ok) { bad++; console.error("FAIL " + what); } };
 const near = (a, b, e) => Math.abs(a - b) <= e, bodyText = fs.readFileSync(MEDIA + FILES.body, "utf8"), mesh = readMesh(bodyText), rest = frames(bodyText);
 const G0 = Object.fromEntries(Object.entries(rest).map(([n, b]) => [n, b.global]));
+{ const d = readMesh(fs.readFileSync(MEDIA + FILES.dead, "utf8")); check(d.v.length === BODY_POINTS && d.f.length === M.f.length && d.uv.every(t => t[0] < 1.5), "the dead body has flames or misses a part"); }
 check(Math.max(...skinned(mesh, G0).map((p, i) => Math.hypot(...sub(p, mesh.v[i])))) < 2e-4, "the model changes shape when nothing moves");
 const sum = mesh.v.map(() => [0, 0]); for (const b of mesh.bones) b.ids.forEach((id, i) => { sum[id][0] += b.w[i]; sum[id][1]++; });
 check(sum.every(s => near(s[0], 1, 1e-4) && s[1] <= 4), "weights");
@@ -282,4 +288,4 @@ for (const [key, spec] of Object.entries(CLIPS)) {
   }
 }
 if (bad) process.exit(1);
-console.log(`Mimic body: ${mesh.v.length} points, ${mesh.f.length} triangles (the void ${VOID.v.length} and ${VOID.f.length}), ${mesh.bones.length} bones, winding ${WINDING}, vanilla mesh ${TALL.toFixed(3)} tall, steps ${LEGS.toFixed(2)}x as long; ${report.join(", ")}`);
+console.log(`Mimic body: ${mesh.v.length} points, ${mesh.f.length} triangles (${VOID.flames} flames), ${mesh.bones.length} bones, winding ${WINDING}, vanilla mesh ${TALL.toFixed(3)} tall, steps ${LEGS.toFixed(2)}x as long; ${report.join(", ")}`);

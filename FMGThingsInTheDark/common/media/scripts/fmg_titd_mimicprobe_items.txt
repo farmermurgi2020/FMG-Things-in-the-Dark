@@ -14,4 +14,16 @@ module Base
 		CanHaveHoles = false,
 		Tags = base:noragdoll,
 	}
+	item FMGTitDMimicProbeDead
+	{
+		ItemType = base:clothing,
+		DisplayCategory = Hidden,
+		ClothingItem = FMGTitDMimicProbeDead,
+		BodyLocation = base:wound,
+		Weight = 0.0,
+		WorldRender = false,
+		hidden = true,
+		CanHaveHoles = false,
+		Tags = base:noragdoll,
+	}
 }

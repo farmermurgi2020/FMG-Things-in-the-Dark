@@ -87,6 +87,7 @@ local DEFAULTS = {
     MimicKillXp = 75,      -- the same for killing your own Mimic
     MimicSkillXp = 2,      -- "Fought off Death": skill XP multiplier, 1-16
     MimicItemXp = 2,       -- the same for FMG-RNGesus items
+    MimicFlames = true,    -- black flames on the ground beside the Mimic (owner, 2026-12-27)
     DebugLog = false,
 }
 

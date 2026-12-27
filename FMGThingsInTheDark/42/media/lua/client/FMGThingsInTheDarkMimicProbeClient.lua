@@ -42,6 +42,7 @@ local function forget()
     zed, look, anchor, pose, shots, attackUntil, fireLoss, ownerNote = nil, nil, nil, nil, {}, 0, 0, nil
     climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
     holds, trueKey, scene, chase = "", nil, nil, {}
+    if P.echoReset then P.echoReset() end
     P.endPin()
 end
 
@@ -125,6 +126,10 @@ function P.onClient(command, args)
     elseif command == "xp" then
         P.xpOn = args.on == true
         if args.t then getSpecificPlayer(0):Say(args.t) end
+    elseif command == "fear" then
+        P.fearOn = args.on == true
+    elseif command == "undress" then
+        P.undress(getSpecificPlayer(0), args)
     elseif command == "note" then
         P.log(args.t)
         if args.hurt then P.hurtSound() end
@@ -133,6 +138,7 @@ function P.onClient(command, args)
     elseif command == "pose" then
         pose = args
         if args.snd and type(args.snd) == "string" then P.shotSound(args.snd, args.x, args.y, args.z) end
+        if args.say then P.sayAs(args.say, args.pitch, args.x, args.y, args.z or 0) end
     end
 end
 
@@ -202,18 +208,19 @@ local function climbing(now)
     return { x = c.x + (c.tx - c.x) * f, y = c.y + (c.ty - c.y) * f, z = zed:getZ(), dx = c.dx, dy = c.dy, k = k .. c.tail }
 end
 
-local function sendPose(now, snd)
+local function sendPose(now, snd, say, pitch)
     if not isClient() then return end
-    local sig = string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb))
-    if snd or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
+    local sig = string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb) .. (pose.r and string.format("%.1f", pose.r) or ""))
+    if snd or say or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
         lastPoseSig, lastPoseMs = sig, now
-        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, s = pose.s, ha = pose.ha, hb = pose.hb, v = pose.v, snd = snd })
+        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, s = pose.s, ha = pose.ha, hb = pose.hb, v = pose.v, r = pose.r, snd = snd, say = say, pitch = pitch })
     end
 end
 
 local function copyVictim(now)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() then return end
+    P.echoTick(me, now, shots, S.delay * 1000)
     local cell = getCell()
     if math.floor(me:getZ()) ~= math.floor(zed:getZ()) or me:getVehicle() ~= nil then anchor = nil return end
     if climb ~= nil then
@@ -227,7 +234,7 @@ local function copyVictim(now)
     local rx, ry = P.reflect(me:getX() - anchor.px, me:getY() - anchor.py, anchor.nx, anchor.ny)
     local tx, ty = anchor.mx + rx, anchor.my + ry
     local x, y = spot()
-    if S.fight and T.dist(x, y, me:getX(), me:getY()) < P.CHANGE_TILES and T.clearLine(cell, math.floor(x), math.floor(y), math.floor(zed:getZ()), math.floor(me:getX()), math.floor(me:getY())) then
+    if S.fight and not P.immune(me) and T.dist(x, y, me:getX(), me:getY()) < P.CHANGE_TILES and T.clearLine(cell, math.floor(x), math.floor(y), math.floor(zed:getZ()), math.floor(me:getX()), math.floor(me:getY())) then
         return P.startChange()
     end
     local sx, sy = tx - x, ty - y
@@ -253,11 +260,15 @@ local function copyVictim(now)
     local fx, fy = P.reflect(lx, ly, anchor.nx, anchor.ny)
     local len = math.sqrt(fx * fx + fy * fy)
     if len < 0.01 then fx, fy = -anchor.nx, -anchor.ny else fx, fy = fx / len, fy / len end
-    local snd = nil
+    local snd, say, pitch = nil, P.callDue(now), nil
     while shots[1] and now >= shots[1].due do
         local s = table.remove(shots, 1)
         fireShot(s, me, fx, fy, moving, sx, sy)
-        snd = s.sound
+        snd, say = s.sound, s.voice or say
+    end
+    if say then                      -- your own voice, from where it stands
+        say, pitch = P.voiceOf(me, say)
+        P.sayAs(say, pitch, x, y, zed:getZ())
     end
     -- a swing begun standing still ends when you start to walk, one begun walking when you stop
     if now < attackUntil and moving ~= attackMoves and now - attackFrom > 150 then attackUntil = 0 end
@@ -275,7 +286,7 @@ local function copyVictim(now)
     trueKey = key
     local held = P.heldNow(me)       -- also while walking: a burger stays in hand
     pose = { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key, ha = held and held.a, hb = held and held.b }
-    sendPose(now, snd)
+    sendPose(now, snd, say, pitch)
 end
 
 -- The true form (victim's game only) ---------------------------------------------------------------
@@ -331,8 +342,8 @@ local function kickOff(me, mx, my, now)
     P.log(string.format("kicked it %.1f tiles away", T.dist(bx, by, pin.px, pin.py)))
 end
 
-local function setPose(x, y, dx, dy, k, v, now, skip)
-    pose = { x = x, y = y, z = zed:getZ(), dx = dx, dy = dy, k = k, v = v, s = skip, ha = S.form == "copy" and "" or nil, hb = S.form == "copy" and "" or nil }
+local function setPose(x, y, dx, dy, k, v, now, skip, rate)         -- rate: how fast its steps go, 1 = as made
+    pose = { x = x, y = y, z = zed:getZ(), dx = dx, dy = dy, k = k, v = v, s = skip, r = rate, ha = S.form == "copy" and "" or nil, hb = S.form == "copy" and "" or nil }
     sendPose(now)
 end
 
@@ -366,7 +377,7 @@ local function held(now, ms, me)
                 if pin.right % 5 == 0 then pin.key, pin.keyAt = pin.key % 3 + 1, now end
             elseif now - (pin.keyAt or 0) > P.PIN_GRACE_MS then wrong = wrong + 1 end
         end
-        pin.meter = P.struggle(pin.meter, ms, right, wrong)
+        pin.meter = P.immune(me) and 100 or P.struggle(pin.meter, ms, right, wrong)         -- god mode switched on meanwhile: kicked off
         if pin.meter > 0 and pin.meter < 100 and el < P.PIN_MAX_MS then return setPose(mx, my, dx, dy, m.hold, m.phold, now) end
         pin.won = pin.meter >= 100
         P.log(string.format("struggle %s after %.1f s, %d right keys", pin.won and "WON" or "LOST", el / 1000, pin.right))
@@ -514,6 +525,25 @@ local function upClose(now, ms)
     else scene = nil end
 end
 
+-- How fast it goes after you, in tiles a second (0 = it stands). Close by it keeps your pace: flat out it caught up, stopped and started
+-- again every few frames, so it slid along behind a slower player and its running sound never got past its beginning (test VD3).
+-- c keeps: v = its speed, mine = yours away from it, run = which of its two gaits.
+P.STAY = { TILES = 1.5, AGAIN = 0.6, RUN = 4.6, WALK = 3.8 }
+function P.pace(c, px, py, ux, uy, len, top, ms)
+    local K = P.STAY
+    if c.px and ms > 0 then
+        local s = math.max(0, math.min(10, ((px - c.px) * ux + (py - c.py) * uy) * 1000 / ms))
+        c.mine = (c.mine or 0) + (s - (c.mine or 0)) * math.min(1, ms / 200)
+    end
+    c.px, c.py = px, py
+    local gap = len - K.TILES
+    if (c.v or 0) == 0 and gap < K.AGAIN then return 0 end
+    local want = math.max(0, math.min(top, (c.mine or 0) + 6 * gap))
+    c.v = want >= 0.25 and want or 0
+    c.run = c.v > (c.run and K.WALK or K.RUN)
+    return c.v
+end
+
 -- Runs with nothing to do up close: stands, shows a move, comes at you, or leaps.
 local function trueForm(now, ms)
     local me = getSpecificPlayer(0)
@@ -528,15 +558,16 @@ local function trueForm(now, ms)
         local nx, ny, wx, wy, k, skip = goOn(chase, x, y, z, 0, now)
         return setPose(nx, ny, wx, wy, k or "true_run", nil, now, skip)
     end
-    if S.mode == "pin" and sameFloor and len <= P.LEAP_TILES and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
+    if S.mode == "pin" and not P.immune(me) and sameFloor and len <= P.LEAP_TILES and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
         return leap(me, now, x, y, ux, uy)
     end
     local speed = SPEED[S.mode == "pin" and "run" or S.mode]
-    local k, skip = S.mode == "show" and S.show or "mv_stand", nil
-    if speed and sameFloor and len > 1.6 then
+    local k, skip, rate = S.mode == "show" and S.show or "mv_stand", nil, nil
+    speed = speed and sameFloor and P.pace(chase, me:getX(), me:getY(), ux, uy, len, speed, ms) or 0
+    if speed > 0 then
         local nx, ny, wx, wy
         if P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
-            local step = math.min(speed * ms / 1000, len - 1.5)
+            local step = math.max(0, math.min(speed * ms / 1000, len - P.STAY.TILES + 0.2))
             nx, ny, wx, wy, chase.way = x + ux * step, y + uy * step, ux, uy, nil
         else                                 -- something in between: round it
             if chase.way == nil or now - chase.at > (chase.whole and 700 or 2000) then
@@ -547,10 +578,13 @@ local function trueForm(now, ms)
             nx, ny, wx, wy, jumps, skip = goOn(chase, x, y, z, speed * ms / 1000, now)
             if jumps then return setPose(nx, ny, wx, wy, jumps, nil, now, skip) end
         end
-        if nx then x, y, ux, uy, k = nx, ny, wx, wy, speed > 4 and "true_run" or "true_walk" end
+        if nx then
+            x, y, ux, uy, k = nx, ny, wx, wy, chase.run and "true_run" or "true_walk"
+            rate = speed / SPEED[chase.run and "run" or "walk"]
+        end
     end
     x, y = P.offWalls(getCell(), x, y, z, ms)
-    setPose(x, y, ux, uy, k, nil, now)
+    setPose(x, y, ux, uy, k, nil, now, nil, rate)
 end
 
 -- For the screen (FMGThingsInTheDarkMimicProbeStruggle.lua).
@@ -568,6 +602,7 @@ Events.OnZombieUpdate.Add(function(z)
     if not z:isDead() then return end
     dying = nil
     if z:isOnDeathDone() then return end
+    z:getModData().fmgTitDMimicBody = true
     z:setRagdollFall(true)
     z:setDoDeathSound(false)
     z:die()
@@ -584,7 +619,7 @@ Events.OnWeaponSwingHitPoint.Add(function(who, weapon)
     if who:isDoShove() or var == "barehand" or var == "" or var == nil then class = "barehand" elseif var == "knife" then class = "knife" end
     local sound = weapon and not who:isDoShove() and weapon:getSwingSound() or nil
     if sound == "" then sound = nil end
-    shots[#shots + 1] = { at = now, due = now + S.delay * 1000, ranged = ranged, class = class, sound = sound, range = ranged and weapon:getMaxRange(who) or 0 }
+    shots[#shots + 1] = { voice = P.takeGrunt(now), at = now, due = now + S.delay * 1000, ranged = ranged, class = class, sound = sound, range = ranged and weapon:getMaxRange(who) or 0 }
 end)
 
 -- Hits on it: this player's own only; the shared part has already refused the damage.
@@ -630,14 +665,16 @@ local function tick()
     P.hold(zed)
     local victim = victimPlayer()
     if S.form == "true" then
-        local want = pose and pose.k == P.THIN_POSE and P.THIN or P.BODY
+        local want = S.dying and P.DEAD or pose and pose.k == P.THIN_POSE and P.THIN or P.BODY
         if look ~= want or not P.isTrue(zed, want) then
             if look == want then P.log("lost its body, putting it back")
             elseif want == P.THIN then P.log("its thin body, for the way in")
+            elseif want == P.DEAD then P.log("dying: its flames go out")
             else
                 P.log("takes its true form")
                 -- loaded now, or it would be missing for a moment in the middle of the ending
                 loadZomboidModel(P.THIN, "Skinned/fmg_titd_mimicprobe_thin/" .. P.THIN, "fmg_titd_mimicprobe/FMGTitDMimicProbeSkin", "FMGTitDMimicProbe", false)
+                loadZomboidModel(P.DEAD, "Skinned/fmg_titd_mimicprobe/" .. P.DEAD, "fmg_titd_mimicprobe/FMGTitDMimicProbeSkin", "FMGTitDMimicProbe", false)
             end
             look = want
             P.dressTrue(zed, want)
@@ -723,7 +760,7 @@ local function tick()
         playAnim(zed, k, now)
         return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim())
     end
-    playAnim(zed, pose.k, now, pose.s)
+    playAnim(zed, pose.k, now, pose.s, pose.r)
     if pose.k ~= smoked then
         smoked = pose.k
         -- thickest at the moment the body changes: at the end of these two
@@ -743,6 +780,18 @@ function P.trueBody()
     if S == nil or S.dying or S.form ~= "true" or zed == nil or not (P.isTrue(zed) or P.isTrue(zed, P.THIN)) then return nil end
     if pose then return zed, pose.x, pose.y, pose.z or zed:getZ() end
     return zed, zed:getX(), zed:getY(), zed:getZ()
+end
+
+-- Where it dies, while it does (its shadow stays there a while), and round whom zombies keep out of the way.
+function P.dyingAt()
+    if S == nil or not S.dying or zed == nil then return nil end
+    if pose then return pose.x, pose.y, pose.z or zed:getZ() end
+    return zed:getX(), zed:getY(), zed:getZ()
+end
+function P.fightSpot()
+    local v = S and S.fought and victimPlayer() or nil
+    if v == nil then return nil end
+    return v:getX(), v:getY(), v:getZ()
 end
 
 function P.nearMimic()

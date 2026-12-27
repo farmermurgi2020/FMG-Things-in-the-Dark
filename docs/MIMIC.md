@@ -65,6 +65,11 @@ Days count only while the victim is online.
 - The Mimic never heals. The victim heals the normal vanilla way, and that is their edge (owner, 2026-12-26); MimicDelay is
   there to tune the balance.
 
+- It has the victim's voice too (owner, 2026-12-27): swing grunts, shouts and whispers, same voice and pitch, over its own quiet undertone.
+  The taken body doesn't: that one makes the Mimic's sounds.
+- God mode, invisible or ghost mode: it follows and copies but never changes or leaps (owner, 2026-12-27).
+- While a victim fights it, zombies come up to 10 tiles and no closer (owner, 2026-12-27).
+
 ### Not seen: it comes
 - Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again.
 
@@ -97,15 +102,15 @@ Days count only while the victim is online.
 | Killed while fleeing | Dead body in true form, with the copy of the victim's weapon too (owner, 2026-12-27) |
 | Any of the three above | Stage 2 ends, panic and stress fade, and **"Fought off Death"**: all XP gains doubled for 5 in-game days, on top of other multipliers (settings: skills and FMG-RNGesus items separately, 1 to 16). Killing it also gives every item in hand or worn 75% of its level's XP (setting) |
 | Both die from a matched headshot | Counts as killed by the Mimic |
-| It kills the victim, in any way | The next character gets **"Fear of My Reflection"** for 5 days: full panic in a mirror's view |
+| It kills the victim, in any way | The next character gets **"Fear of Reflections"** for 5 days: full panic in a mirror's view, bathroom cabinets included |
 
-A matched headshot that kills both gives the next character Fear of My Reflection too (owner, 2026-12-26).
+A matched headshot that kills both gives the next character Fear of Reflections too (owner, 2026-12-26).
 
 ### The body it took over (owner, 2026-12-26)
 - Killed in the choke, the player's body lies still until **any player comes within 10 tiles**. Then it gets up and hunts the nearest player.
 - It first takes the weapon it dropped (**Claude**: if someone took that one, any other weapon within 5 tiles) and uses it. With no weapon on the
   floor it shoves the player down and stomps. **Claude**: a gun works until it is empty, then it shoves and stomps too.
-- Anyone can kill it, for good. That gives no reward and doesn't take Fear of My Reflection away.
+- Anyone can kill it, for good. That gives no reward and doesn't take Fear of Reflections away.
 - It follows you into buildings (owner, 2026-12-27): opens doors that aren't locked or whose key it carries, breaks locked ones in (about 4
   blows), beats boards off, smashes windows and climbs through, goes over low and tall fences. **Claude**: another floor still stops it.
 - It gives you a chance (owner, 2026-12-27): half a second in reach before it strikes, half a second after each blow it takes before it does
@@ -174,6 +179,23 @@ After the model is final, approved by the owner in the live Blender.
   `FMGTitDMimicProbeThin`). In the frame they are exchanged both look the same in either clip.
   Camera: the game's own view stays flat ISO. A close-up from the side is possible as a full-screen picture with both bodies, flat too.
 
+### What the owner changed about its look (for the Elder Mimic, RM-32)
+The Elder Mimic will be built from the living shadow draft (`content/mimic_versions/living_shadow/`). Start it with all of this, so nothing
+has to be asked twice.
+
+| Version | Asked for | What was done |
+|---|---|---|
+| Draft round 1 | The bright red looks cartoonish the longer you see it | Skin darkened to blood red; two drafts: void round it, living shadow |
+| Draft round 2 | Only eyes and teeth may shine | Own shader: just those two ignore the light. Small eyes picked |
+| v0.5.27 | Shreds smaller and fewer, softer edges | 20% smaller and fewer |
+| v0.5.27 | Pool on the ground larger | About a third larger, soft edge |
+| v0.5.27 | Smoke, trail and body must match | One black torn look for all three, no grey |
+| v0.5.27 | No bandages of the player on it | Bandages cleared with each change |
+| v0.5.28 | Flames on the body 50% smoother, they look very sharp | Spikes replaced by 233 soft flame pictures that always face the camera and lie behind the body; edges measured 58% less sharp |
+| v0.5.28 | The tall black flames beside it are nice but look out of place | Kept, with a sandbox switch "Black flames beside the Mimic" |
+| v0.5.28 | Dead: flames go out, only the body stays; its shadow seamless, for a minute or two | Body without flames or pool; the shadow is drawn on the ground, 90 s, then fades over 15 s |
+| v0.5.28 | Its steps slide behind a slower player | Steps follow its real speed, and it keeps the player's pace close behind |
+
 ### Sounds (owner, 2026-12-26)
 Dark, distorted, low; only the true form makes them, plus the laugh with the knocks. CC0 recordings from freesound.org, options on the
 Workbench (Approvals > Sounds). All picked and in the mod (v0.5.22): idle, run, laugh, knock laugh, leap, choke, kicked off (its bang 0.31 s in, on
@@ -227,7 +249,7 @@ Two-player checks: MP1-MP3, MP6, MP7 and MP9 seen from the second player's scree
 | 3 | RM-26 | Stage 2: mirrors, the copy, sprint / copy, shootout, damage rules | RM-24 |
 | 4 | RM-27 | True form model and animations | RM-24 (MP6), owner approval in Blender |
 | 5 | RM-28 | The choke: leap, pin, key tapping, escape | RM-26, RM-27 |
-| 6 | RM-29 | Endings: Fought off Death, Fear of My Reflection, dead body and weapon; sounds, smoke, data sheet | RM-26 |
+| 6 | RM-29 | Endings: Fought off Death, Fear of Reflections, dead body and weapon; sounds, smoke, data sheet | RM-26 |
 
 Reused: the Angel's mirror area, unseen travel, who counts, fear code and pretend-map checks; the buff column from FMG-RNGesus.
 

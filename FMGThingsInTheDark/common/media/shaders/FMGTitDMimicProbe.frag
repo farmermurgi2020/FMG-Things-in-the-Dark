@@ -56,8 +56,14 @@ void main()
 	}
 	if(theVoid.x > 0.5)
 	{
-		float a = 0.94 * (1.0 - smoothstep(0.35, 1.0, theVoid.y));
-		if(a < 0.03)
+		// a flame: full at the foot, narrower and thinner towards the tip, nowhere an edge
+		vec2 p = texCoords;
+		float t = theVoid.z * 0.25;
+		p.x += (cloud(vec2(p.y * 2.2 - t, theVoid.y)) - 0.5) * 1.1 * p.y;
+		float d = abs(p.x) / (1.0 - 0.55 * p.y);
+		float a = 0.62 * (1.0 - smoothstep(0.0, 1.0, d)) * smoothstep(0.0, 0.35, p.y) * (1.0 - smoothstep(0.35, 1.0, p.y));
+		a *= 0.6 + 0.6 * cloud(vec2(p.x * 1.6 + theVoid.y, p.y * 2.4 - t));
+		if(a < 0.008)
 			discard;
 		gl_FragColor = vec4(0.0, 0.0, 0.0, Alpha * a);
 		return;

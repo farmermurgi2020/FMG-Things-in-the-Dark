@@ -64,7 +64,9 @@ end
 -- turned = the change up close, which shows in the other form from the first moment
 local function state(now, turned)
     lastState = now
-    tellAll("state", { turned = turned, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, dying = M.dying ~= nil })
+    -- fought: zombies keep out of it (FMGThingsInTheDarkMimicProbeCrowd.lua); a shootout with the copy counts for half a minute
+    local fought = M.form == "true" or (M.foughtAt ~= nil and now - M.foughtAt < 30000)
+    tellAll("state", { turned = turned, fought = fought, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, dying = M.dying ~= nil })
 end
 
 local function spawn(player, args)
@@ -130,6 +132,7 @@ local function turn(to)
         M.form = "copy"
         setMode("stand")
     else return end
+    M.foughtAt = T.now()
     puff()
     state(T.now(), true)
 end
@@ -154,18 +157,23 @@ local function dropWeapon(player, id)
 end
 
 -- The head with a mouth that opens: on for the ending, off again after it.
-local function headOff(player)
-    local inv = player:getInventory()
-    local item = inv:getFirstTypeRecurse(P.HEAD)
-    if item == nil then return end
-    player:removeWornItem(item)
-    inv:Remove(item)
-    if isServer() then
-        sendClothing(player, item:getBodyLocation(), nil)
-        sendRemoveItemFromContainer(inv, item)
+local HEADS, BODIES = { [P.HEAD] = true }, { [P.BODY] = true, [P.THIN] = true, [P.DEAD] = true }
+local function strip(player, types)
+    local inv, n = player:getInventory(), P.undress(player, types)
+    for what in pairs(types) do
+        for _ = 1, 10 do
+            local item = inv:getFirstTypeRecurse(what)
+            if item == nil then break end
+            local from = item:getContainer() or inv
+            from:Remove(item)
+            if isServer() then sendRemoveItemFromContainer(from, item) end
+            n = n + 1
+        end
     end
-    player:resetModelNextFrame()
+    if n > 0 and isServer() then P.toClient(player, "undress", types) end        -- the player's own game has to do it too
+    return n
 end
+local function headOff(player) strip(player, HEADS) end
 
 local function headOn(player)
     headOff(player)
@@ -181,6 +189,7 @@ end
 
 local function pinOver(player, args)
     if M.mode ~= "pin" then return end
+    M.foughtAt = T.now()
     if args.won == true then
         M.kicks = M.kicks + 1
         note("kicked off, " .. M.kicks .. " of " .. P.KICKS)
@@ -201,6 +210,7 @@ local function taken(player)
         note("here you would die, but god mode is on")
         return remove("it lost interest (god mode)")
     end
+    P.setFear(player, true)              -- for the next character
     P.addHusk(player, M.weapon)
     player:setRagdollFall(true)          -- single player: the body keeps the pose it has
     player:die()
@@ -217,7 +227,8 @@ end
 local function finishDying()
     local zed, loot = M.zed, M.loot
     local sq = zed:getCurrentSquare()
-    P.dressTrue(zed)
+    P.dressTrue(zed, P.DEAD)
+    zed:getModData().fmgTitDMimicBody = true          -- goes with the body: nobody can drag it away
     killing = { zed = zed, loot = loot }
     zed:setAvoidDamage(false)
     zed:setRagdollFall(true)            -- the body keeps the pose it has: the game's own fall would bend the long arms
@@ -242,7 +253,7 @@ Events.OnZombieDead.Add(function(zed)
     local inv = zed:getInventory()
     local items = inv:getItems()
     for i = items:size() - 1, 0, -1 do
-        if items:get(i):getType() ~= P.BODY then inv:Remove(items:get(i)) end
+        if items:get(i):getType() ~= P.DEAD then inv:Remove(items:get(i)) end
     end
     if killing.loot then inv:AddItem(killing.loot) end
     inv:setExplored(true)
@@ -264,6 +275,7 @@ local function hit(player, args)
     end
     local dmg = math.min(args.dmg, 5)
     M.hp = M.hp - dmg
+    M.foughtAt = T.now()
     note(string.format("%s: -%.2f%s, %.1f of %d left", where, dmg, args.limb == true and " (arm or leg)" or "", math.max(0, M.hp), P.HP), false, M.form == "true" and M.hp > 0)
     if M.hp <= 0 then
         note("KILLED by its victim")
@@ -281,6 +293,8 @@ local function shot(player, args)
     if not instanceof(weapon, "HandWeapon") or not weapon:isRanged() then return note("its shot hit, but you hold no gun", true) end
     local body = player:getBodyDamage()
     local before = body:getOverallBodyHealth()
+    M.shotAt = T.now()
+    M.foughtAt = M.shotAt
     body:DamageFromWeapon(weapon, PARTS[ZombRand(#PARTS) + 1])
     if isServer() then sendDamage(player) end
     M.wound = { who = player, before = before, at = T.now() + 1000 }     -- the game works out the new health a little later
@@ -289,13 +303,7 @@ end
 
 -- MP11: the body item must not stay with anyone
 local function takeBodyItem(player)
-    local inv = player:getInventory()
-    local item = inv:getFirstTypeRecurse(P.BODY) or inv:getFirstTypeRecurse(P.THIN)
-    if item == nil then return end
-    local from = item:getContainer() or inv
-    player:removeWornItem(item)
-    from:Remove(item)
-    if isServer() then sendRemoveItemFromContainer(from, item) end
+    if strip(player, BODIES) == 0 then return end
     note("took the Mimic's body item away from " .. T.playerKey(player))
 end
 
@@ -429,7 +437,7 @@ end
 function P.onServer(player, command, args)
     if player == nil then return end
     if string.sub(command, 1, 4) == "husk" then return P.huskCommand(player, command, args) end
-    if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "bodyitem" then
+    if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "fear" or command == "bodyitem" then
         if not allowed(player) then return P.log(command .. " refused: " .. T.playerKey(player) .. " is not an admin") end
     end
     if command == "spawn" then return spawn(player, { x = args.x, y = args.y, form = args.form == "true" and "true" or "copy" }) end
@@ -438,6 +446,7 @@ function P.onServer(player, command, args)
         if args.on == true then ends()[T.playerKey(player)] = nil end
         return setDouble(player, args.on == true)
     end
+    if command == "fear" then return P.setFear(player, args.on == true) end
     if command == "noshow" then return noShow(player, args) end
     if command == "bodyitem" then
         local item = player:getInventory():AddItem("Base." .. P.BODY)
@@ -541,7 +550,10 @@ Events.OnTick.Add(function()
         keepRecord()
         return remove("its victim is " .. (victim and "too far away" or "gone") .. ", it waits", true)
     end
-    if victim:isDead() then return remove("its victim died another way") end
+    if victim:isDead() then
+        if M.shotAt and now - M.shotAt < 10000 then P.setFear(victim, true) end          -- its shot did it (a matched headshot too)
+        return remove("its victim died another way")
+    end
     -- the victim's game went quiet in the middle of a scene: end it
     if (M.mode == "back" or M.mode == "lost" or M.mode == "flee") and now - M.modeAt > (M.mode == "flee" and 40000 or 15000) then
         note("the scene never ended, it stands still", true)

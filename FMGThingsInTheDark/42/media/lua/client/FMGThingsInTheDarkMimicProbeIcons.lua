@@ -14,8 +14,8 @@ local SIZES = { 32, 48, 64, 80, 96, 128 }
 local ICONS = {
     { id = "mad", name = "M.A.D.", bad = true, lines = { "Your Mimic is after you.", "The closer it is, the less you see and the worse you aim.", "Kill it or drive it off." },
         on = function() return P.madLevel and P.madLevel() or 0 end },
-    { id = "death", name = "Fought off Death", lines = { "You beat your own Mimic.", "Skills go up faster." }, on = function() return P.xpOn and 1 or 0 end },
-    { id = "fear", name = "Fear of My Reflection", bad = true, lines = { "The last one died looking at themselves.", "Stay away from mirrors." }, on = function() return P.fearOn and 1 or 0 end },
+    { id = "death", name = "Fought off Death", lines = { "You Fought Yourself and Won!" }, on = function() return P.xpOn and 1 or 0 end },
+    { id = "fear", name = "Fear of Reflections", bad = true, lines = { "Can't Look at a Mirror, Anymore." }, on = function() return P.fearOn and 1 or 0 end },
 }
 
 local function size() return SIZES[getCore():getOptionMoodleSize()] or 48 end
