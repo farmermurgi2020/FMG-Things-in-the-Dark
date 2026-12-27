@@ -111,7 +111,7 @@ function clipFile(c) {
   });
   report.push(name);
 }
-for (const c of all.clips) if (!OLD.test(c.name)) clipFile(c);
+for (const c of all.clips) if (!OLD.test(c.name) && !all.wait.includes(c.name)) clipFile(c);
 if (worst.place > 2e-3 || worst.turn > 2e-3) throw Error("the files don't match the moves: " + JSON.stringify(worst));
 
 // ---- the head that can open its mouth ----------------------------------------------------------------------------------------------

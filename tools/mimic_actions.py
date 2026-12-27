@@ -56,12 +56,13 @@ bag = D["player"]["bag"]; dark = bpy.data.materials.new("Mouth"); nt = dark.node
 im = bpy.data.images.new("Mouth", 4, 4); im.pixels = [.05, .004, .006, 1] * 16; im.pack()
 o, e, t = (nt.nodes.new("ShaderNode" + k) for k in ("OutputMaterial", "Emission", "TexImage")); t.image = im; nt.nodes.active = t; nt.links.new(t.outputs[0], e.inputs[0]); nt.links.new(e.outputs[0], o.inputs[0]); dark.diffuse_color = (.1, .008, .01, 1)
 mesh("Player_mouth", {"v": bag["v"], "f": bag["f"], "uv": [(.5, .5)] * len(bag["v"])}, dark, col["Player"], rp, bag["w"])
+rs = rig("Squeeze_Rig", D["squeeze"], col["Mimic"]); mesh("Mimic_thin", D["squeeze"], bpy.data.materials["Mimic"], col["Mimic"], rs, D["squeeze"]["w"]); rs.rotation_euler = (0, 0, 3.141592653589793); rs.location = (0, D["offset"] * SC, 0); rs.show_in_front = False
 # the Mimic faces the player: turned round, a step towards their head
 rm.rotation_euler = (0, 0, 3.141592653589793); rm.location = (0, D["offset"] * SC, 0)
 
 worst = 0
 for c in D["clips"]:
-    who, ob = (D["mimic"], rm) if c["who"] == "mimic" else (D["player"], rp)
+    who, ob = {"mimic": (D["mimic"], rm), "player": (D["player"], rp), "squeeze": (D["squeeze"], rs)}[c["who"]]
     act = bpy.data.actions.new(c["name"]); act.use_fake_user = True; act.use_frame_range = True
     ob.animation_data_create().action = act
     n = len(c["frames"]); act.frame_start, act.frame_end = 0, n - 1; act.use_cyclic = c["loop"]
@@ -101,6 +102,14 @@ for c in D["clips"]:
             fc.keyframe_points.add(2)
             for k, (t, v) in zip(fc.keyframe_points, ((0, first), (D["swap"], not first))): k.co = (t, float(v)); k.interpolation = "CONSTANT"
             fc.update()
+    if c.get("until") or c.get("from"):     # the thin body takes over from the normal one
+        for b in (D["squeeze"]["joints"] if c.get("from") else ["Bip01_Pelvis"]):
+            for i in range(3):
+                fc = act.fcurve_ensure_for_datablock(ob, f'pose.bones["{b}"].scale', index=i, group_name=b)
+                while len(fc.keyframe_points): fc.keyframe_points.remove(fc.keyframe_points[0], fast=True)
+                when = ((0, 0), (c["from"], 1), (c["gone"], 0)) if c.get("from") else ((0, 1), (c["until"], 0)); fc.keyframe_points.add(len(when))
+                for k, (t, v) in zip(fc.keyframe_points, when): k.co = (t, float(v)); k.interpolation = "CONSTANT"
+                fc.update()
     if c.get("travel"):          # only to see it here: in the game the mod moves the Mimic itself
         fc = act.fcurve_ensure_for_datablock(ob, "location", index=1, group_name="Way (the mod does this)")
         fc.keyframe_points.add(n); fc.keyframe_points.foreach_set("co", [x for t in range(n) for x in (t, (D["offset"] + c["travel"][t]) * SC)]); fc.update()
@@ -114,7 +123,7 @@ PAIRS = %r
 HOME = %r
 def show(i, keep=None):
     a, p, w = PAIRS[i]; O = bpy.data.objects; sc = bpy.context.scene
-    for rig, act in (("Mimic_Rig", a), ("Player_Rig", p)):
+    for rig, act in (("Mimic_Rig", a), ("Player_Rig", p), ("Squeeze_Rig", "Squeeze_Ending_New" if a == "Mimic_Ending_New" else "")):
         o = O[rig]; o.animation_data_create()
         for b in o.pose.bones: b.location = (0, 0, 0); b.rotation_quaternion = (1, 0, 0, 0); b.scale = (1, 1, 1)
         if o.animation_data.action != bpy.data.actions.get(act): o.animation_data.action = bpy.data.actions.get(act)
@@ -125,6 +134,8 @@ def show(i, keep=None):
     for o in O:
         if o.name in ("Player", "Player_mouth", "Player_Rig"): o.hide_viewport = o.hide_render = not p
         if o.name.startswith("Weapon_"): o.hide_viewport = o.hide_render = o.name != "Weapon_" + w
+        if o.name in ("Mimic_thin", "Squeeze_Rig"): o.hide_viewport = o.hide_render = a != "Mimic_Ending_New"
+        if o.name.startswith("Stage_"): o.hide_viewport = o.hide_render = o.name[6:] not in a
         if o.name == "Door": o.hide_viewport = o.hide_render = "Knock" not in a
     act = bpy.data.actions[a]; loop = act.use_cyclic
     sc.frame_start, sc.frame_end = 0, int(act.frame_end) - (1 if loop else 0)
@@ -147,10 +158,11 @@ class FMG_PT_clips(bpy.types.Panel):
     bl_label = "Clips"; bl_idname = "FMG_PT_clips"; bl_space_type = "VIEW_3D"; bl_region_type = "UI"; bl_category = "Mimic"
     def draw(self, c):
         l = self.layout; l.operator("screen.animation_play", text="Play / stop", icon="PLAY"); now = c.scene.get("fmg_clip", -1)
-        for title, test in (("Two-handed weapon", lambda x: x[2] == "Bat"), ("One-handed, blunt", lambda x: x[2] == "Hammer"), ("One-handed, blade", lambda x: x[2] == "Knife"), ("Empty hands", lambda x: x[1] and not x[2] and "Change" not in x[0] and "Ending" not in x[0]), ("Mimic alone", lambda x: not x[1] or "Change" in x[0] or "Ending" in x[0])):
+        new = lambda x: "Fence" in x[0] or "Ending_New" in x[0]
+        for title, test in (("New, to approve", new), ("Two-handed weapon", lambda x: x[2] == "Bat"), ("One-handed, blunt", lambda x: x[2] == "Hammer"), ("One-handed, blade", lambda x: x[2] == "Knife"), ("Empty hands", lambda x: x[1] and not x[2] and "Change" not in x[0] and "Ending" not in x[0]), ("Mimic alone", lambda x: not new(x) and (not x[1] or "Change" in x[0] or "Ending" in x[0]))):
             b = l.box(); b.label(text=title)
             mine = [(i, x[0]) for i, x in enumerate(PAIRS) if test(x)]
-            if title == "Mimic alone":
+            if title in ("Mimic alone", "New, to approve"):
                 for i, n in mine: b.operator("fmg.mimic_clip", text=n.replace("Mimic_", "").replace("_", " "), depress=i == now).i = i
                 continue
             for part, has in (("1 Land", lambda n: "Land_" in n), ("2 Hold", lambda n: "Land_" not in n and "Thrown" not in n and "Lose_" not in n), ("3 Kick-off", lambda n: "Thrown" in n), ("4 Lose, then Ending", lambda n: "Lose_" in n)):
@@ -172,6 +184,12 @@ fl = bpy.data.meshes.new("Floor"); fl.from_pydata([(-3 * T, -3 * T, -.004), (3 *
 fm = bpy.data.materials.new("Floor"); fm.diffuse_color = (.16, .17, .15, 1); fl.materials.append(fm); fo = bpy.data.objects.new("Floor", fl); col["Stage"].objects.link(fo); fo.hide_select = True
 dw, dh, dy = .42, 2.05, (D["offset"] - D["door"]) * SC      # a plain door, only there for the knock
 do = bpy.data.meshes.new("Door"); do.from_pydata([(x * dw, dy + y, z) for x in (-1, 1) for y in (0, .05) for z in (0, dh)], [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3), (0, 2, 6, 4)])
+for n, h in D.get("fences", {}).items():       # a rail or a wire fence, only there for these moves
+    y0 = D["offset"] * SC; h *= SC; bars = [(-T, T, h - .04, h)] + ([(-T, T, h * .5, h * .5 + .03)] if h < 1.5 else []) + [(x * T / (2 if h < 1.5 else 8) - .012, x * T / (2 if h < 1.5 else 8) + .012, 0, h) for x in (range(-2, 3) if h < 1.5 else range(-8, 9))]
+    v, fa = [], []
+    for a, b, lo, hi in bars:
+        k = len(v); v += [(x, y0 + y, z) for x in (a, b) for y in (-.012, .012) for z in (lo, hi)]; fa += [tuple(k + i for i in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3), (0, 2, 6, 4))]
+    me = bpy.data.meshes.new(n); me.from_pydata(v, [], fa); m = bpy.data.materials.new(n); m.diffuse_color = (.42, .4, .36, 1); me.materials.append(m); fob = bpy.data.objects.new("Stage_" + n, me); col["Stage"].objects.link(fob); fob.hide_select = True
 dm = bpy.data.materials.new("Door"); dm.diffuse_color = (.3, .2, .12, 1); do.materials.append(dm); dob = bpy.data.objects.new("Door", do); col["Stage"].objects.link(dob); dob.hide_select = True
 cam = bpy.data.objects.new("Game_view", bpy.data.cameras.new("Game_view")); col["Stage"].objects.link(cam); sc.camera = cam; cam.data.type = "ORTHO"; cam.rotation_mode = "QUATERNION"
 def look(view, big, mid):
@@ -180,7 +198,7 @@ def look(view, big, mid):
 sc.render.fps = 30; sc.view_settings.view_transform = "Standard"; sc.render.engine = "BLENDER_WORKBENCH"
 sh = sc.display.shading; sh.light, sh.color_type, sh.show_backface_culling = "FLAT", "TEXTURE", True
 sc.world = bpy.data.worlds.new("World")
-look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_Choke_BothHands"))
+look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_FenceLow"))
 if OUT != "-":
     for screen in bpy.data.screens:        # flat, as drawn: no light, no shine
         for a in screen.areas:
@@ -194,6 +212,6 @@ if SHEET:
         G["show"](i); last = sc.frame_end
         low = "Hold" in x[1] or "_vs_" in x[1]
         for v in VIEWS.split(","):
-            look(v, 2.5 if low else 3.6, (0, .45, .5) if low else (0, -.4, 1.1))
+            look(v, 5.6 if "Fence" in name else 2.2 if "Ending" in name else 2.5 if low else 3.6, (0, .3, 1.7) if "Fence" in name else (0, .3, .75) if "Ending" in name else (0, .45, .5) if low else (0, -.4, 1.1))
             for k in range(int(MANY)):
                 sc.frame_set(round(last * k / (int(MANY) - (0 if bpy.data.actions[x[0]].use_cyclic else 1)))); sc.render.filepath = os.path.join(SHEET, f"{name}__{v}__{k:02d}.png"); bpy.ops.render.render(write_still=True)

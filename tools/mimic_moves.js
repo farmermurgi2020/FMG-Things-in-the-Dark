@@ -409,6 +409,10 @@ for (const [kind, [tag, thing]] of Object.entries(KINDS)) {
   }
 }
 
+// ---- over fences; not in the game before the owner says yes (WAIT) -----------------------------------------------------------------------
+const FENCE = require("./mimic_fences.js")({ hermite, tween, change, strip, STAND }), WAIT = ["Mimic_FenceLow", "Mimic_FenceTall", "Mimic_Ending_New", "Squeeze_Ending_New"];
+Object.assign(MOVES, FENCE.moves); Object.assign(TRAVEL, FENCE.travel);
+
 // ---- the change: the copy breaks down onto its hands, the Mimic unfolds out of the same pose --------------------------------------------
 // Two clips on two skeletons. Frame SWAP is the one where the bodies are exchanged: hips, hands and feet are in the same places.
 const SWAP = 22, CHANGE = 56, FEET = { L: [.1, 0, -.02], R: [-.09, 0, .1] }, PALMS = { L: [.15, 0, -.29], R: [-.14, 0, -.24] };
@@ -517,12 +521,17 @@ PJ[END.JAW] = END.HINGE; bonesP.push(END.JAW);
 clips.push({ name: "Mimic_Ending", who: "mimic", loop: false, full: true, frames: even(even(END.mimic().map(D => whole(D, bonesM, J)), 3, 125), 98, 125) }, { name: "Player_Ending", who: "player", loop: false, full: true, weapon: "", frames: END.victim().map(D => whole(D, bonesP, PJ)) });
 const HEAD = END.openHead();
 const M = readMesh(fs.readFileSync(MEDIA + "models_X/Skinned/fmg_titd_mimicprobe/FMGTitDMimicProbeBody.x", "utf8"));
+// the ending the game can show: from frame 44 on the body that can get thin (mimic_squeeze.js)
+const THIN = 44, old = clips.find(c => c.name === "Mimic_Ending"), Q = require("./mimic_squeeze.js")(M, old.frames, THIN, 126, END.victim().map(D => [at(PJ.Bip01_Head, D.Bip01_Head), at([.003, .74, .02], D.Bip01_Spine1), at([.003, .6, .01], D.Bip01_Spine)].map(toM)));
+clips.push({ ...old, name: "Mimic_Ending_New", until: THIN }, { name: "Squeeze_Ending_New", who: "squeeze", loop: false, from: THIN, gone: 126, frames: Q.frames.map(f => Object.fromEntries(Object.entries(f).map(([n, v]) => [n, num(v)]))) });
+PAIRS.push(["Mimic_Ending_New", "Player_Ending", ""]);
 const weightsOf = m => Object.fromEntries(m.bones.map(b => [b.name, b.ids.map((id, i) => [id, b.w[i]])]));
 const dress = new Set(); for (const b of vMesh.bones) if (/Dress/.test(b.name)) b.ids.forEach((id, i) => { if (b.w[i] > .3) dress.add(id); });
 const wm = f => { const t = fs.readFileSync(GAME + "models_X/weapons/" + f + ".x", "utf8").replace(/^(\s*)Mesh \S* ?\{/m, "$1Mesh Body {"), m = readMesh(t), F = frames(t), g = Object.values(F)[0]; return { v: m.v.map(p => num(g && g.global ? at(p, g.global) : p)), f: m.f, uv: m.uv.map(x => num(x, 4)) }; };
 const out = {
-  fps: FPS, offset: OFF, door: DOOR, swap: SWAP, clips, pairs: PAIRS,
+  fps: FPS, wait: WAIT, fences: FENCE.fences, offset: OFF, door: DOOR, swap: SWAP, clips, pairs: PAIRS,
   mimic: { v: M.v, f: M.f, uv: M.uv, w: weightsOf(M), joints: Object.fromEntries(bonesM.map(n => [n, J[n]])), parents: parentsM, outline: M.v.length },
+  squeeze: { v: Q.v.map(p => num(p)), f: M.f, uv: M.uv, w: Q.w, joints: Q.joints, parents: {} },
   player: { v: HEAD.v.map(p => num(p)), f: HEAD.f.filter(f => !f.every(i => dress.has(i))), uv: HEAD.uv, w: HEAD.w, bag: HEAD.bag, joints: Object.fromEntries(bonesP.map(n => [n, PJ[n]])), parents: { ...CARRY, [END.JAW]: "Bip01_Head" } },
   weapons: { Bat: wm("2handed/Baseballbat"), Hammer: wm("1handed/ClubHammer"), Knife: wm("1handed/HuntingKnife") },
 };
