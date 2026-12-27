@@ -49,7 +49,7 @@ for (const k of Object.keys(CLIPS)) FILES["clip" + k] = "anims_X/fmg_titd_mimicp
 if (process.argv.includes("--poses")) {
   const theirs = process.argv.includes("--vanilla"), file = theirs ? GAME + "models_X/Skinned/MaleBody.x" : MEDIA + FILES.body;
   const mesh = readMesh(fs.readFileSync(file, "utf8")), out = { f: mesh.f, uv: mesh.uv, poses: [] };
-  for (const [k, n] of Object.entries({ Idle: 5, Walk: 6, Run: 5, Lunge: 6, Choke: 3, Death: 5 })) {
+  for (const [k, n] of Object.entries(process.env.POSES ? JSON.parse(process.env.POSES) : { Idle: 5, Walk: 6, Run: 5, Lunge: 6, Choke: 3, Death: 5 })) {
     const t = fs.readFileSync(theirs ? GAME + "anims_X/" + CLIPS[k].from + ".x" : MEDIA + FILES["clip" + k], "utf8"), c = clip(t), F = frames(t);
     const end = theirs ? c.end * (CLIPS[k].repeat || 1) : c.end;
     for (let i = 0; i < n; i++) out.poses.push({ name: k + " " + i, v: skinned(mesh, pose(c, F, k === "Death" || k === "Lunge" ? end * i / (n - 1) : end * i / n % c.end)).map(p => p.map(x => +x.toFixed(4))) });

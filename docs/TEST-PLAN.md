@@ -483,12 +483,16 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 
 - Result: batch closed, 2026-12-27, v0.5.22, single player. CH2, CH3, CH5, CH11 pass. CH1, CH4: the smoke has to hide the change itself. CH6: got stuck on the run, errors at fences, should give the weapon copy. CH7: the face stretched, then bald. CH8, CH9, CH10: the body vanished when coming close. SN1 to SN6: no sound at all, 1,217 errors. SN5: the Mimic doesn't shrink on the way in. Also: random zombies in Mimic skin, half its skull missing beside a wall, the taken body too fast, stopped by doors, zombie noises, lost items. Fixes in v0.5.23.
 
-## Batch 19: Fight and taken body, retests (v0.5.24, RM-28, RM-29)
+## Batch 19: Fight and taken body, retests (v0.5.25, RM-25, RM-28, RM-29)
 
 **Quit to desktop and start the game again first.** God mode, invisible and ghost mode **off**, except where a step says so. Batch 17 can be done in the same session. Screenshots: point at a test and press Ctrl+V.
 
 | ID | Steps | Expected |
 |---|---|---|
+| MD1 | Spawn a copy 15 tiles ahead and let it come close, then walk away from it | The screen gets M.A.D. at once and stronger the closer it is: smaller clear circle, blur, dark, red edges beating like a heart, shaking. Weaker again when you walk away |
+| MD2 | Stand next to it, aim with the right mouse button and look round; open your inventory | Still playable: the picture shakes but doesn't drift or jump, people and ground shake together, menus stay still and clear |
+| MD3 | Kill it; spawn another and kick it off 3 times; spawn another and die | The screen is normal again within about 3 seconds each time, and after a new character |
+| CV1 | Listen to the copy: stand, run, swing at it, hit it | It growls quietly while it stands or walks, the running sound when it runs, a grunt with each blow it strikes. No gap, no double sounds |
 | SK1 | Walk or drive through a town with many zombies | No ordinary zombie wears the Mimic's skin (ones already in an old save can still have it: use a new world) |
 | CH1 | Spawn a copy, walk up to it; watch it change back after a kick too | Thick dark smoke grows round it, the body changes unseen inside, then it clears |
 | CH6 | Kick it off 3 times and hit it while it runs, also near fences | It keeps running, over fences and through doors. Killed: a copy of your weapon is on its body. No errors |
@@ -499,10 +503,10 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 | CH8 | God mode off, carry several weapons and things, lose. Come back with the new character, walk up to your body slowly, back off a few tiles, come closer again | It doesn't vanish; it gets up within 10 tiles, takes its weapon and comes for you |
 | TB1 | Fight it hand to hand | Half a second before it strikes and after each blow you land; you can fight back |
 | TB2 | Run into a house: door shut, door locked, windows only; also over a low and a tall fence | Opens the shut door, breaks the locked one, smashes a window and climbs in, goes over both fences |
-| TB3 | Listen to it, then kill it and open its body | No zombie noises, a quiet laugh now and then. Everything you carried when you died is there |
+| TB3 | Listen to it, then kill it and open its body | No zombie noises: the Mimic's growl, its running sound, a grunt when it strikes or is hit, a quiet laugh now and then. Everything you carried when you died is there |
 | CH9 | "Taken body 14 tiles ahead, my weapon beside it", once with a loaded gun; then the one without a weapon | Uses that weapon, shoots until empty; without one shoves and stomps. Its body also has a hammer and a can of soup |
 | SN1 | True form: stand, walk, run, walk away from it and back | Growl without a gap, panting while it runs, quieter with distance |
-| SN2 | Let a copy change, leap, choke you, kick it off; let it get away after the third kick | A sound for each, silent as a copy, the running sound fades when it is gone |
+| SN2 | Let a copy change, leap, choke you, kick it off; let it get away after the third kick | A sound for each, growling quietly as a copy, the running sound fades when it is gone |
 | SN3 | "Show a move": Laugh; then "Knock at the nearest closed door" | Loud laugh; 3 knocks with a quiet laugh behind them |
 | SN4 | Shoot it in its true form, then kill it | A short sound with each hit, a longer one as it dies |
 | SN5 | God mode off, lose, stay a minute on the death screen, then a new character | The losing sound goes round until you click for a new character |

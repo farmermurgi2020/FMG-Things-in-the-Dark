@@ -41,6 +41,8 @@ Days count only while the victim is online.
   laughs, and runs, dodging every attack.
 - The victim is fully panicked and stressed at once; both then fade at the normal pace.
 - Shooting at it in this stage gives the **M.A.D.** debuff for 1 in-game day: shorter vision and worse aim.
+- While it is after the victim the screen is M.A.D. too, stronger the closer it is (15% at 30 tiles, 100% at 2), until it is killed or
+  driven off (owner, 2026-12-27; v0.5.25).
 
 ### Stage 2
 - While in stage 1, the victim hears spirits wailing near any mirror. Coming into a mirror's view (the Angel's area: 1 tile to each side at

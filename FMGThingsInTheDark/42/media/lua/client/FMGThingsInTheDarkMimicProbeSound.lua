@@ -18,12 +18,20 @@ local STARTS = { { "mv_choke_", { "Choke" } }, { "mv_weapon2h_", { "Choke" } }, 
 function P.soundsOf(key)
     if SOUNDS[key] then return SOUNDS[key] end
     for _, s in ipairs(STARTS) do if string.sub(key, 1, #s[1]) == s[1] then return s[2] end end
-    return nil                       -- a copy makes no sound of its own
+    for _, quiet in ipairs({ "true_", "mv_", "pv_", "pin_" }) do if string.sub(key, 1, #quiet) == quiet then return nil end end
+    -- the copy and the taken body: its own idle and running sounds, a grunt with each blow (owner, 2026-12-27; replaces the silent copy)
+    if string.sub(key, 1, 6) == "attack" or key == "husk_busy" then return { "Idle", "Hurt" } end
+    if string.sub(key, 1, 4) == "run_" or string.sub(key, 1, 7) == "sprint_" then return { "Run" } end
+    return { "Idle" }
 end
 
-local loop, shots = nil, {}          -- a voice: { name, e, ref, vol, out = fades out, ms = how fast }
-local fading = {}
-local lastKey, heardAt, lastMs, at = nil, 0, 0, { 0, 0, 0 }
+-- One mouth for the Mimic and one for each body it took: { loop, shots, fading, key = what it shows, heardAt, at = where }.
+-- A voice: { name, e, ref, vol, out = fades out, ms = how fast }
+local mouths, lastMs = {}, 0
+local function mouth(id)
+    if mouths[id] == nil then mouths[id] = { shots = {}, fading = {}, heardAt = 0, at = { 0, 0, 0 }, gruntAt = 0 } end
+    return mouths[id]
+end
 
 -- The game has two calls with this name; with (name, nil) it takes the one that wants a map square and fails (1,217 errors in the
 -- test of 2026-12-27). With three arguments there is only one.
@@ -39,7 +47,8 @@ local function start(e, name)
     return ref
 end
 
-local function begin(name, round, ms)
+local function begin(m, name, round, ms)
+    local at = m.at
     if failedAt[name] and T.now() - failedAt[name] < 5000 then return nil end      -- not again every frame
     -- one emitter each: the Mimic's own is silenced all the time, and the game takes one back once it is empty
     local e = getWorld():getFreeEmitter(at[1], at[2], at[3])
@@ -53,41 +62,49 @@ end
 
 local function fade(v, ms) v.out, v.ms = true, ms return v end
 
-local function endLoop(ms)
-    if loop then fading[#fading + 1] = fade(loop, ms) end
-    loop = nil
+local function endLoop(m, ms)
+    if m.loop then m.fading[#m.fading + 1] = fade(m.loop, ms) end
+    m.loop = nil
 end
 
-function P.hurtSound() if P.VOICE_ON and lastKey then shots[#shots + 1] = begin("Hurt") end end
+local function grunt(m, now)
+    if now - m.gruntAt < 500 then return end                    -- a blow and its hit come together
+    m.gruntAt = now
+    m.shots[#m.shots + 1] = begin(m, "Hurt")
+end
+function P.hurtSound() local m = mouth("mimic") if P.VOICE_ON and m.key then grunt(m, T.now()) end end
 
--- Told every frame what this game shows, and where.
-function P.voice(key, x, y, z, now, victim)
+-- Told every frame what this game shows, and where. id: which body it took, nil = the Mimic.
+function P.voice(key, x, y, z, now, victim, id)
     if not P.VOICE_ON then return end
-    at[1], at[2], at[3], heardAt = x, y, z, now
+    local m = mouth(id or "mimic")
+    m.at[1], m.at[2], m.at[3], m.heardAt = x, y, z, now
     local s = P.soundsOf(key)
-    if key ~= lastKey then
-        lastKey = key
-        if s and s[2] then shots[#shots + 1] = begin(s[2]) end
-        if s == nil then for _, v in ipairs(shots) do fade(v, 1000) end end
+    if key ~= m.key then
+        m.key = key
+        if s and s[2] == "Hurt" then grunt(m, now) elseif s and s[2] then m.shots[#m.shots + 1] = begin(m, s[2]) end
+        if s == nil then for _, v in ipairs(m.shots) do fade(v, 1000) end end
     end
     local want = s and s[1] or nil
-    if loop and loop.name ~= want then endLoop(want and 250 or 400) end
-    if want and loop == nil then
-        loop = begin(want, true, 250)
-        if loop then loop.victim = victim end
+    if m.loop and m.loop.name ~= want then endLoop(m, want and 250 or 400) end
+    if want and m.loop == nil then
+        m.loop = begin(m, want, true, 250)
+        if m.loop then m.loop.victim = victim end
     end
 end
 
 -- The losing sound goes on for the one it killed until they leave the death screen (owner, 2026-12-26).
-local function staysOn(now)
-    if loop == nil or loop.name ~= "Lose" or not loop.victim then return false end
+local function staysOn(m, now)
+    local loop = m.loop
+    if loop.name ~= "Lose" or not loop.victim then return false end
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() then loop.died = true return true end
-    return not loop.died and now - heardAt < 2000      -- on a server the death takes a moment to arrive
+    return not loop.died and now - m.heardAt < 2000      -- on a server the death takes a moment to arrive
 end
 
 -- Returns false when it is over.
-local function update(v, ms)
+local function update(m, v, ms)
+    local at = m.at
     if not v.e:isPlaying(v.ref) then
         if not v.round or v.out then return false end
         v.e = getWorld():getFreeEmitter(at[1], at[2], at[3])            -- a loop that ended all the same: again
@@ -101,26 +118,33 @@ local function update(v, ms)
     return true
 end
 
-local function sweep(list, ms)
-    for i = #list, 1, -1 do if not update(list[i], ms) then table.remove(list, i) end end
+local function sweep(m, list, ms)
+    for i = #list, 1, -1 do if not update(m, list[i], ms) then table.remove(list, i) end end
 end
 
 function P.voiceTick()
     local now = T.now()
     local ms = math.max(0, math.min(200, now - lastMs))
     lastMs = now
-    if lastKey and now - heardAt > 300 then lastKey = nil end           -- it is gone; what plays once plays out
-    if lastKey == nil and loop and not staysOn(now) then endLoop(loop.name == "Lose" and 1000 or 500) end
-    if loop and not update(loop, ms) then loop = nil end
-    sweep(shots, ms)
-    sweep(fading, ms)
+    local over = {}
+    for id, m in pairs(mouths) do
+        if m.key and now - m.heardAt > 300 then m.key = nil end           -- it is gone; what plays once plays out
+        if m.key == nil and m.loop and not staysOn(m, now) then endLoop(m, m.loop.name == "Lose" and 1000 or 500) end
+        if m.loop and not update(m, m.loop, ms) then m.loop = nil end
+        sweep(m, m.shots, ms)
+        sweep(m, m.fading, ms)
+        if m.key == nil and m.loop == nil and #m.shots == 0 and #m.fading == 0 then over[#over + 1] = id end
+    end
+    for _, id in ipairs(over) do mouths[id] = nil end
 end
 
 -- Silence, at once or nearly.
 function P.quiet(ms)
-    if ms then return endLoop(ms) end
-    for _, list in ipairs({ { loop }, shots, fading }) do for _, v in ipairs(list) do if v.ref then v.e:stopSoundLocal(v.ref) end end end
-    loop, shots, fading = nil, {}, {}
+    for _, m in pairs(mouths) do
+        if ms then endLoop(m, ms)
+        else for _, list in ipairs({ { m.loop }, m.shots, m.fading }) do for _, v in ipairs(list) do if v.ref then v.e:stopSoundLocal(v.ref) end end end end
+    end
+    if not ms then mouths = {} end
 end
 
 local failed = nil

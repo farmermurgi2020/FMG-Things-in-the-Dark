@@ -2,6 +2,185 @@
   "intro": "RM-8 art. Each row shows the four facings (S, E, N, W) next to the vanilla Angelic Gravestone they are made from. 'Game size' is how big it is on screen at default zoom; the larger copies are blown up with hard pixels so you can see detail. Mark keep or redo; a redo note says what to change. Pictures come from content/sprites (local only, rebuilt by tools/angel_sprites.py in Blender).",
   "groups": [
     {
+      "title": "The Mimic's true form: new look (keep one)",
+      "items": [
+        {
+          "id": "art:mimic-look-void-1",
+          "name": "Proposal 1: in its own void",
+          "status": "round 1",
+          "when": "The skin of now. Darkness goes with it, the ground turns black where it walks and closes again behind it.",
+          "how": "The real model and walk, over one of your screenshots. In the game: a torn black pool and shreds as part of its body, black patches left on the ground, smoke like at its change. At night the red has to shine by itself, or it goes dark like everything else.",
+          "pictures": [
+            {
+              "label": "Close up",
+              "file": "mimic_look_void_close.png"
+            },
+            {
+              "label": "Walking, day (moves)",
+              "file": "mimic_look_void_day.png"
+            },
+            {
+              "label": "Walking, night (moves)",
+              "file": "mimic_look_void_night.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-look-shadow-1",
+          "name": "Proposal 2: living shadow, after your picture",
+          "status": "round 1",
+          "when": "All black, torn edges that rise like smoke. Only the eyes and the smile shine.",
+          "how": "The same model with a new skin: a trace of ribs and muscles, small white eyes, white teeth. For an instant now and then its head tears sideways. In the game: a new skin, shreds as part of its body and an own shader that keeps eyes and teeth bright at night.",
+          "pictures": [
+            {
+              "label": "Close up",
+              "file": "mimic_look_shadow_close.png"
+            },
+            {
+              "label": "Walking, day (moves)",
+              "file": "mimic_look_shadow_day.png"
+            },
+            {
+              "label": "Walking, night (moves)",
+              "file": "mimic_look_shadow_night.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Icon: M.A.D. (keep one)",
+      "items": [
+        {
+          "id": "art:mimic-icon-mad-a-1",
+          "name": "A: half you, half it",
+          "status": "round 1",
+          "when": "In the column beside the game's own moodles.",
+          "how": "A face split by a crack: scared on one side, the Mimic on the other.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_mad_a.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-mad-b-1",
+          "name": "B: its smile on your face",
+          "status": "round 1",
+          "when": "In the column beside the game's own moodles.",
+          "how": "One eye spinning, one staring, the Mimic's teeth.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_mad_b.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-mad-c-1",
+          "name": "C: eyes in the dark",
+          "status": "round 1",
+          "when": "In the column beside the game's own moodles.",
+          "how": "Only eyes and smile. Goes with the living shadow.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_mad_c.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Icon: Fought off Death, double XP (keep one)",
+      "items": [
+        {
+          "id": "art:mimic-icon-death-a-1",
+          "name": "A: cracked skull with an arrow up",
+          "status": "round 1",
+          "when": "In the column beside the game's own moodles.",
+          "how": "Death beaten, skills up.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_death_a.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-death-b-1",
+          "name": "B: boot in its face",
+          "status": "round 1",
+          "when": "In the column beside the game's own moodles.",
+          "how": "Your kick, on the Mimic.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_death_b.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-death-c-1",
+          "name": "C: beating heart",
+          "status": "round 1",
+          "when": "In the column beside the game's own moodles.",
+          "how": "Still alive.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_death_c.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Icon: Fear of My Reflection (keep one)",
+      "items": [
+        {
+          "id": "art:mimic-icon-fear-a-1",
+          "name": "A: the Mimic in a cracked mirror",
+          "status": "round 1",
+          "when": "In the column beside the game's own moodles.",
+          "how": "Red, as it looks now.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_fear_a.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-fear-b-1",
+          "name": "B: the shadow in a mirror",
+          "status": "round 1",
+          "when": "In the column beside the game's own moodles.",
+          "how": "Goes with the living shadow.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_fear_b.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-fear-c-1",
+          "name": "C: hiding behind your hands",
+          "status": "round 1",
+          "when": "In the column beside the game's own moodles.",
+          "how": "One eye peeking out.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_fear_c.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "The Mimic's true form: profiles for the 3D model (RM-27)",
       "items": [
         {

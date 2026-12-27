@@ -680,7 +680,8 @@ do
         local e = { x = x, y = y }
         function e:playSoundImpl(name, world, parent) if world == nil then playFails = playFails + 1 error("NullPointerException: square") end self.name, self.ref = string.gsub(name, "FMGTitDMimicProbe_", ""), 5 playing[self] = true everPlayed[self.name] = (everPlayed[self.name] or 0) + 1 return 5 end
         function e:setVolume(_, v) self.vol = v end function e:setPos(a, b) self.x, self.y = a, b end
-        function e:isPlaying() return playing[self] == true end function e:stopSoundLocal() playing[self] = nil muted = muted + 1 end
+        local born, round = NOW, { Idle = true, Run = true, Laugh = true, Choke = true, Lose = true } -- the others play once, 2.9 s
+        function e:isPlaying() if not round[self.name] and NOW - born > 2900 then playing[self] = nil end return playing[self] == true end function e:stopSoundLocal() playing[self] = nil muted = muted + 1 end
         return e
     end } end
     local function heard(name) local n, one = 0, nil for e in pairs(playing) do if e.name == name then n, one = n + 1, e end end return n, one end
@@ -908,6 +909,40 @@ do
     ISUIElement.backMost = function() end
     getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 1080 end, getZoom = function() return 1 end } end
     runFile("client/FMGThingsInTheDarkMimicProbeSmoke.lua") smokeReady()
+    -- M.A.D. on the screen: grows as it comes, beats, shakes, ends with it
+    local function value() return { setTargets = function(s, a, b) s.v = a if a ~= b then s.odd = true end end } end
+    local sm = { on = false, own = false, r = value(), g = value(), b = value(), d = value(), k = value() }
+    function sm:setOverrideSearchManager(_, v) self.own = v end function sm:isOverrideSearchManager() return self.own end function sm:setEnabled(_, v) self.on = v end function sm:isEnabled() return self.on end
+    function sm:getRadius() return self.r end function sm:getGradientWidth() return self.g end function sm:getBlur() return self.b end function sm:getDesat() return self.d end function sm:getDarkness() return self.k end
+    getSearchMode = function() return sm end
+    local dice = 7 ZombRandFloat = function(a, b) dice = (dice * 16807) % 2147483647 return a + (b - a) * dice / 2147483647 end
+    local cam = { x = 500, y = 300, rx = 20, ry = -10 }
+    IsoCamera = { getOffX = function() return math.floor(cam.x + cam.rx) end, getOffY = function() return math.floor(cam.y + cam.ry) end, getRightClickOffX = function() return cam.rx end, getRightClickOffY = function() return cam.ry end,
+        setOffX = function(v) cam.x = v end, setOffY = function(v) cam.y = v end }
+    local edges, wrong = 0, 0 ISUIElement.drawRect = function(_, x, y, w, h, a) edges = edges + 1 if not (a >= 0 and a <= 1) then wrong = wrong + 1 end end
+    runFile("client/FMGThingsInTheDarkMimicProbeMad.lua")
+    do
+        check(P.madAt(nil) == 0 and near(P.madAt(200), 0.15) and P.madAt(2) == 1 and P.madAt(10) > P.madAt(20), "M.A.D.: none without it, faint far away, all of it up close")
+        local function shook(ticks) local most = 0 for _ = 1, ticks do cam.x, cam.y = 500, 300 run(1) if shown then shown:render() end most = math.max(most, math.abs(cam.x - 500), math.abs(cam.y - 300)) end return most end
+        fresh() run(200) shook(1) local far, r1, away = P.madLevel(), sm.r.v, shook(60)
+        check(sm.on and sm.own and far > 0.15, "the screen is M.A.D. while it is after me: " .. far)
+        check(P.nearMimic() ~= nil and near(far, P.madAt(P.nearMimic()), 0.02), "as strong as it is near")
+        P.toServer("set", { form = "true" }) P.toServer("set", { mode = "run" }) shook(150)
+        local close, close2 = P.madLevel(), shook(60)
+        check(close == 1 and close > far and sm.r.v < r1 and close2 > away and close2 <= 9.01, "right at me: narrower, shaking harder, never by more than 9: " .. close2)
+        check(edges > 0 and wrong == 0 and not sm.r.odd and not sm.k.odd, "its edges can be drawn, the same indoors and out")
+        check(near(cam.rx, 20), "looking round with the right mouse button still works")
+        P.toServer("set", { kill = true }) run(250) check(P.madLevel() == 0 and not sm.on and not sm.own, "it is dead: my sight is back")
+        fresh() run(60) check(sm.on, "another one: M.A.D. again") P.toServer("remove", {}) run(250) check(not sm.on, "it is gone: over")
+        -- voices: the copy and a taken body each their own
+        playing, everPlayed = {}, {} local now = T.now
+        local t = now() for i = 1, 20 do NOW = NOW + 16 P.voice("run_one", 1, 2, 0, T.now(), true) P.voice("idle_two", 9, 9, 0, T.now(), false, "b1") P.voiceTick() end
+        local _, r = heard("Run") local _, s = heard("Idle") check(heard("Run") == 1 and heard("Idle") == 1 and r.x == 1 and s.x == 9, "the copy runs, the taken body stands: two voices, each from its own place")
+        P.voice("attack1_two", 9, 9, 0, T.now(), false, "b1") P.voice("attack2_two", 9, 9, 0, T.now(), false, "b1") check(everPlayed.Hurt == 1, "a grunt with a blow, not two at once")
+        NOW = NOW + 900 P.voice("husk_busy", 9, 9, 0, T.now(), false, "b1") check(everPlayed.Hurt == 2, "and when it is hit")
+        check(P.soundsOf("pv_choked") == nil and P.soundsOf("true_x") == nil and P.soundsOf("sprint_one")[1] == "Run" and P.soundsOf("act_eat")[1] == "Idle", "which sound for which animation")
+        run(200) local left = 0 for _ in pairs(playing) do left = left + 1 end check(left == 0, "they end with the bodies: " .. left)
+    end
     check(P.smokeAt(-600) == 0 and P.smokeAt(-100) == 1 and P.smokeAt(500) == 1 and P.smokeAt(1500) == 0, "smoke: thick from before the change until after it")
     check(P.struggleHue(5) == 0 and P.struggleHue(45) == 50 and P.struggleHue(100) == 120, "red when losing, yellow at the start, green at the end")
     WeaponCategory = { SMALL_BLADE = "blade" }
@@ -924,7 +959,7 @@ do
         for i = 1, 1100 do
             drawn = {} if shown then shown:render() local n = 0 for k in pairs(drawn) do if string.find(k, "^fill") then n = n + 1 end end if n ~= 24 and n ~= 0 then check(false, "the ring changes length: " .. n) end end
             if i == 2 then check(drawn.ring and drawn.ring.x == 335 and drawn.ring.w == 330 and (drawn.key0_label or drawn.key1_label or drawn.key2_label or {}).y == 699 and drawn.fill5 and drawn.fill5.r > 0.7 and drawn.fill5.g > 0.5 and drawn.fill23.r < 0.1, "ring and button on screen, yellow") end
-            if i == 20 then check(heard("Choke") == 1 and heard("Idle") == 0 and heard("Leap") == 1, "leap and choking sounds") end
+            if i == 20 then check(heard("Choke") == 1 and heard("Idle") == 0 and heard("Leap") == 1, "leap and choking sounds: " .. heard("Choke") .. heard("Idle") .. heard("Leap")) end
             tapKeys(tapEvery and i % tapEvery == 0)
             run(1)
             if not string.find(anim(), "^mv_choke") and not string.find(anim(), "^mv_weapon2h") then break end
@@ -965,7 +1000,7 @@ do
     check(near(T.dist(me.x, me.y, zed.x, zed.y), 3), "3 tiles away: " .. T.dist(me.x, me.y, zed.x, zed.y))
     check(seen.mv_windup and seen.mv_changeback and seen.mv_copy_changeback and not seen.true_idle, "kneels, changes back")
     check(anim() == "idle_handgun" and not P.isTrue(zed) and zed.hand == gun and not me.blocked, "and copies me again, got " .. anim())
-    check(everPlayed.ChangeBack == 1, "changing back is heard") run(80) local left = 0 for _ in pairs(playing) do left = left + 1 end check(left == 0, "a copy is silent, still playing: " .. left)
+    check(everPlayed.ChangeBack == 1, "changing back is heard") run(160) check(heard("Idle") == 1 and heard("Choke") == 0 and heard("ChangeBack") == 0, "the copy has the Mimic's idle sound")
     fresh() run(5) whenHeld = function() for x = 40, 60 do solid[K(x, 58, 0)] = true end end pinMe(8) run(100)
     check(T.dist(me.x, me.y, zed.x, zed.y) < 2.7, "a wall behind it: it stops there, " .. T.dist(me.x, me.y, zed.x, zed.y))
     for x = 40, 60 do solid[K(x, 58, 0)] = nil end

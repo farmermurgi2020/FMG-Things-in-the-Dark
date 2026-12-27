@@ -204,11 +204,13 @@ local function tick()
             z:setDoDeathSound(false)
             local busy = P.busy(z)
             if busy ~= b.busy then P.log("the taken body: " .. (busy or "on its feet")) b.busy = busy end
+            if busy then P.voice("husk_busy", z:getX(), z:getY(), z:getZ(), now, false, key) end
             if busy then b.pose, b.act, b.way, b.climb, b.calm = nil, nil, nil, nil, now + P.HUSK_REACT              -- getting up, hit or falling: the game's own moves
             else
                 local mine = not isClient() or not z:isRemoteZombie()
                 if mine then drive(key, b, z, now, ms) end
                 show(b, z, now)
+                P.voice(b.pose and b.pose.k or "idle_one", z:getX(), z:getY(), z:getZ(), now, false, key)
                 local p = b.pose
                 if p then
                     if p.dx ~= 0 or p.dy ~= 0 then z:setTargetAndCurrentDirection(p.dx, p.dy) end

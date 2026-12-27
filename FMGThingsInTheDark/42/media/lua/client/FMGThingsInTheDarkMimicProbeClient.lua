@@ -737,6 +737,15 @@ local function tick()
     end
 end
 
+-- How far off the Mimic is that is after me, nil when there is none (dead, driven off, or somebody else's).
+function P.nearMimic()
+    if S == nil or S.dying or not iAmVictim() then return nil end
+    local me = getSpecificPlayer(0)
+    if zed == nil then return P.MAD.FAR end                     -- on its way
+    local x, y = spot()
+    return T.dist(x, y, me:getX(), me:getY()) + 4 * math.abs(math.floor(zed:getZ()) - math.floor(me:getZ()))
+end
+
 Events.OnGameStart.Add(P.watchHands)
 local failed = nil
 Events.OnTick.Add(function()

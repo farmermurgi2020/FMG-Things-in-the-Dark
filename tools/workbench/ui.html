@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>UI drafts</title>
-<!-- Things in the Dark Workbench, UI page: the Mimic's choke struggle, playable drafts (list: ui.json). Same numbers as in the
+<!-- Things in the Dark Workbench, UI page: the Mimic's choke struggle, and its M.A.D. screen, playable drafts (list: ui.json). Same numbers as in the
      game (FMGThingsInTheDarkMimicProbe2.lua: start 45, fall 14 a second, +8 right key, -4 wrong key, key changes every 5, 20 s). -->
 <style>
 :root{--bg:#16181b;--card:#1f2226;--ink:#e6e6e3;--mute:#9aa0a7;--line:#33373d;--acc:#f0b429;--keep:#4cc57e;--redo:#ff7468}
@@ -30,6 +30,11 @@ textarea{width:100%;min-height:34px;resize:vertical;font:inherit;font-size:13px;
 .key .face{transition:transform .05s}.key.down .face{transform:translateY(9px)}
 .key .glow{opacity:.85}.key.down .glow{opacity:1}
 .key .loose{transition:transform .05s;transform-box:fill-box;transform-origin:center}.key.down .loose{transform:translate(var(--jx),var(--jy)) rotate(7deg)}
+/* M.A.D.: the owner's own screenshot, a blurred copy over it with a hole round the player */
+.mad{position:relative;aspect-ratio:16/9;max-height:620px;width:100%;overflow:hidden;border-radius:6px;background:#000}
+.mad .cam{position:absolute;inset:-14px}.mad .lay{position:absolute;inset:0;background-size:cover;background-position:center}
+.mad .who{position:absolute;width:26%;transform:translate(-50%,-88%)}.mad .me{position:absolute;left:50%;top:52%;width:12px;height:12px;border-radius:50%;background:#5fd07a;border:2px solid #fff;transform:translate(-50%,-50%)}
+.mad .far{filter:blur(6px)}.mad .dark,.mad .edge{position:absolute;inset:0}.madctl{display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap}.madctl input{flex:1;min-width:200px}
 </style></head><body><main id="main">Loading…</main>
 <svg width="0" height="0" style="position:absolute"><defs>
 <filter id="rock" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".055 .08" numOctaves="4" seed="7" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.7 1.2 0 0 -1.05" result="d"/><feComposite in="d" in2="SourceGraphic" operator="in" result="g"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge></filter>
@@ -94,6 +99,35 @@ function ringOf(){
   return '<g fill="#1f1c19" stroke="#1f1c19">'+side+'</g><g fill="#a39d91" stroke="#4b4740" filter="url(#rock)">'+stones+'</g><g class="cover">'+covers+'</g><g class="cracks">'+marks+"</g>";
 }
 const LOOKS={stone};
+// M.A.D. on the screen: the same numbers as in the game (FMGThingsInTheDarkMimicProbeMad.lua: P.MAD, P.madAt, P.madBeat, P.madLook).
+function makeMad(d,box){
+  const sec=document.createElement("section"),marks=data.approvals,im=f=>"url(/art-img/"+f+".png)";
+  const world='<div class="lay" style="background-image:'+im("mimic_mad_scene")+'"></div><img class="who" alt="">';
+  sec.innerHTML="<h2>"+esc(d.title)+'</h2><p class="what">'+esc(d.what)+'</p><div class="mad"><div class="cam"><div class="lay sharp">'+world+'</div><div class="lay far">'+world+'</div><div class="dark"></div><div class="me" title="you"></div></div><div class="edge"></div></div>'+
+   '<div class="madctl"><button class="ctl auto">It comes at you</button><button class="ctl kill">Kill it</button><input type="range" min="1" max="40" step=".1" value="20" aria-label="How far away the Mimic is"><span class="d"></span></div>'+
+   '<div class="under"><div class="btns"><button class="ctl keep">keep</button><button class="ctl redo">redo</button></div><textarea aria-label="Note" placeholder="What to change: blur, dark, shaking, heartbeat, red edges"></textarea></div>';
+  box.appendChild(sec);const $s=c=>sec.querySelector(c),bar=$s("input"),who=[...sec.querySelectorAll(".who")],walk=[0,1,2,3,4,5,6,7].map(i=>"/art-img/mimic_mad_walk"+i+".png");
+  walk.forEach(u=>{new Image().src=u});let level=0,phase=0,auto=false,dead=false,step=0;
+  const madAt=t=>.15+.85*Math.max(0,Math.min(1,(30-t)/28)),beat=u=>Math.min(1,Math.max(0,1-u/.2)**2+.6*Math.max(0,1-Math.abs(u-.32)/.13));
+  const look=(s,b)=>{const m=(a,z)=>a+(z-a)*s;return{radius:m(11,3.4)*(1-.2*s*b),soft:m(6,2.5),blur:Math.min(1,m(.25,1)+.15*s*b),desat:m(.25,.85),dark:Math.min(.97,m(.3,.88)+.09*s*b),shake:9*s*s*(.35+.65*b),edge:s*(.15+.5*b),bpm:m(55,140)}};
+  $s(".auto").onclick=()=>{auto=!auto;dead=false;if(auto)bar.value=30};$s(".kill").onclick=()=>{dead=!dead;auto=false};bar.oninput=()=>{auto=false;dead=false};
+  games.push({on:false,stop(){},tick(now,ms){
+    if(sec.offsetParent===null)return;
+    if(auto){bar.value=Math.max(1,bar.value-3*ms/1000);if(+bar.value<=1)auto=false}
+    const t=+bar.value,want=dead?0:madAt(t);level=level<want?Math.min(want,level+ms/700):Math.max(want,level-ms/2500);
+    phase=(phase+ms*look(level,0).bpm/60000)%1;const L=look(level,beat(phase)),w=$s(".mad").clientWidth,tile=w/20,r=L.radius*tile,g=L.soft*tile,at="50% 52%";
+    step+=auto?ms/90:0;who.forEach(e=>{e.src=walk[Math.floor(step)%8];e.style.left=50-t*2.4+"%";e.style.top=52-t*2+"%";e.style.opacity=dead?0:1});
+    const hole="radial-gradient(circle at "+at+",transparent "+(r-g/2)+"px,#000 "+(r+g/2)+"px)";
+    const far=$s(".far");far.style.maskImage=far.style.webkitMaskImage=hole;far.style.opacity=level?1:0;far.style.filter="blur("+(9*L.blur*(level>0))+"px) saturate("+(1-L.desat)+")";
+    $s(".dark").style.background="radial-gradient(circle at "+at+",transparent "+(r-g/2)+"px,rgba(0,0,0,"+(level>0?L.dark:0)+") "+(r+g/2)+"px)";
+    const j=()=>(Math.random()*2-1)*L.shake;$s(".cam").style.transform=level>0?"translate("+j()+"px,"+j()+"px)":"";
+    $s(".edge").style.boxShadow="inset 0 0 "+w*.1+"px "+w*.02*level+"px rgba(70,0,0,"+(level>0?L.edge*1.3:0)+")";
+    $s(".d").textContent=dead?"dead: your sight comes back in 2.5 s":t.toFixed(0)+" tiles away, M.A.D. "+Math.round(level*100)+"%";
+  },showKey(){},draw(){}});
+  const ta=$s("textarea");ta.value=(marks[d.id]||{}).note||"";let tm;const show=()=>{for(const v of ["keep","redo"])$s("."+v).classList.toggle("on",(marks[d.id]||{}).verdict===v)};
+  for(const v of ["keep","redo"])$s("."+v).onclick=()=>{const m=marks[d.id]=marks[d.id]||{};m.verdict=m.verdict===v?"":v;m.note=ta.value;show();save(d.id)};
+  ta.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{(marks[d.id]=marks[d.id]||{}).note=ta.value;save(d.id)},500)};show();
+}
 
 let data=null,active=null;const games=[];
 async function save(id){const m=data.approvals[id]||{};await fetch("/api/approvals",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:id,verdict:m.verdict||"",note:m.note||""})});
@@ -134,8 +168,8 @@ setInterval(()=>{const now=performance.now(),ms=Math.min(200,now-last);last=now;
 fetch("/api/ui").then(r=>r.json()).then(d=>{data=d;
   const main=$("#main"),kept=i=>(d.approvals[i.id]||{}).verdict==="keep",open=d.items.filter(i=>!kept(i)),done=d.items.filter(kept);
   main.innerHTML='<p class="intro">'+(open.length?esc(d.intro):"Nothing waiting for your approval here.")+' <span id="saved"></span></p>';
-  open.forEach(i=>make(i,main));
-  if(done.length){const o=document.createElement("details");o.innerHTML="<summary>Approved ("+done.length+")</summary>";main.appendChild(o);done.forEach(i=>make(i,o));}
-  const q=new URLSearchParams(location.search);if(q.has("show"))games.forEach(g=>{g.meter=+q.get("show");g.key=+q.get("key")||0;g.showKey();g.draw();});
+  const put=(i,b)=>(i.look==="mad"?makeMad:make)(i,b);open.forEach(i=>put(i,main));
+  if(done.length){const o=document.createElement("details");o.innerHTML="<summary>Approved ("+done.length+")</summary>";main.appendChild(o);done.forEach(i=>put(i,o));}
+  const q=new URLSearchParams(location.search);if(q.has("mad"))document.querySelectorAll(".madctl input").forEach(e=>e.value=q.get("mad"));if(q.has("show"))games.forEach(g=>{g.meter=+q.get("show");g.key=+q.get("key")||0;g.showKey();g.draw();});
 }).catch(e=>{$("#main").textContent="Couldn't load the drafts: "+e.message;});
 </script></body></html>

@@ -1,6 +1,17 @@
 {
-  "intro": "The Mimic's choke, round 3: your broken gravestone button, now with a ring of broken stone pieces to match. Ring, cracks and glow share one colour: yellow at the start, red as you lose, green as you win. Click the screen to play it with Space, left click and right click at the game's speed. Mark keep, or redo with a note.",
+  "intro": "The M.A.D. screen: the closer the Mimic gets, the stronger. Press \"It comes at you\" or drag the bar. The green dot is you. The same numbers are in the game from v0.5.25. Mark keep, or redo with a note.",
   "items": [
-    { "id": "ui-struggle-C3-stone", "look": "stone", "title": "Broken gravestone with a stone ring", "what": "24 chipped, cracked stone pieces, no two alike in a row. A lit piece glows from its crack; an unlit one is dead, dark stone." }
+    {
+      "id": "ui-struggle-C3-stone",
+      "look": "stone",
+      "title": "Broken gravestone with a stone ring",
+      "what": "24 chipped, cracked stone pieces, no two alike in a row. A lit piece glows from its crack; an unlit one is dead, dark stone."
+    },
+    {
+      "id": "ui-mad-1",
+      "look": "mad",
+      "title": "M.A.D. screen while your Mimic is after you",
+      "what": "From faint at 30 tiles to full at 2: a smaller clear circle, more blur and darkness, blood-dark edges beating like a heart (55 to 140 beats a minute) and a shaking picture. It ends within 2.5 seconds when you kill it or drive it off. Drawn over one of your own screenshots."
+    }
   ]
 }
