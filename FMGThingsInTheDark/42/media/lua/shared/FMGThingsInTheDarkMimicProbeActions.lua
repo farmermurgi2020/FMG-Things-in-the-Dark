@@ -315,7 +315,7 @@ FMGThingsInTheDark.MimicProbeActions = {
     { k = "act_scythe1hand", hands = false, { "PerformingAction", "scything" }, { "Weapon", "1handed" } },
 }
 -- the ones that also exist on walking legs
-FMGThingsInTheDark.MimicProbeWalks = { act_bandageleftarm_fwd = true, act_bandagerightarm_fwd = true, act_drinkbottle_fwd = true, act_drinkfromcan_fwd = true, act_drinkpopcan_fwd = true, act_dropwhilemoving_fwd = true, act_eat1hand_fwd = true, act_eat2hands_fwd = true, act_eatfromcan_fwd = true, act_insertbullets_fwd = true, act_insertbullets_back = true, act_loadchamberhandgun_fwd = true, act_loadchamberhandgun_back = true, act_loadchamberleveraction_fwd = true, act_loadchamberleveraction_back = true, act_loadchamberm16_fwd = true, act_loadchamberm16_back = true, act_loadchamberrifle_fwd = true, act_loadchamberrifle_back = true, act_loaddblbarrel_fwd = true, act_loaddblbarrel_back = true, act_loadhandgun_fwd = true, act_loadhandgun_back = true, act_loadleveraction_fwd = true, act_loadleveraction_back = true, act_loadrevolver_fwd = true, act_loadrevolver_back = true, act_loadrifle_fwd = true, act_loadrifle_back = true, act_loadriflenomag_fwd = true, act_loadriflenomag_back = true, act_loadshotgun_fwd = true, act_loadshotgun_back = true, act_rackdblbarrel_fwd = true, act_rackdblbarrel_back = true, act_rackhandgun_fwd = true, act_rackhandgun_back = true, act_rackleveraction_fwd = true, act_rackleveraction_back = true, act_rackrevolver_fwd = true, act_rackrevolver_back = true, act_rackrifle_fwd = true, act_rackrifle_back = true, act_rackshotgun_fwd = true, act_rackshotgun_back = true, act_smoke_fwd = true, act_takepills_fwd = true }
+FMGThingsInTheDark.MimicProbeWalks = { act_bandageleftarm_fwd = true, act_bandagerightarm_fwd = true, act_drinkbottle_fwd = true, act_drinkfromcan_fwd = true, act_drinkpopcan_fwd = true, act_dropwhilemoving_fwd = true, act_eat1hand_fwd = true, act_eat2hands_fwd = true, act_eatfromcan_fwd = true, act_insertbullets_fwd = true, act_insertbullets_back = true, act_loadchamberhandgun_fwd = true, act_loadchamberhandgun_back = true, act_loadchamberleveraction_fwd = true, act_loadchamberleveraction_back = true, act_loadchamberm16_fwd = true, act_loadchamberm16_back = true, act_loadchamberrifle_fwd = true, act_loadchamberrifle_back = true, act_loaddblbarrel_fwd = true, act_loaddblbarrel_back = true, act_loadhandgun_fwd = true, act_loadhandgun_back = true, act_loadleveraction_fwd = true, act_loadleveraction_back = true, act_loadrevolver_fwd = true, act_loadrevolver_back = true, act_loadrifle_fwd = true, act_loadrifle_back = true, act_loadriflenomag_fwd = true, act_loadriflenomag_back = true, act_loadshotgun_fwd = true, act_loadshotgun_back = true, act_rackdblbarrel_fwd = true, act_rackdblbarrel_back = true, act_rackhandgun_fwd = true, act_rackhandgun_back = true, act_rackleveraction_fwd = true, act_rackleveraction_back = true, act_rackrevolver_fwd = true, act_rackrevolver_back = true, act_rackrifle_fwd = true, act_rackrifle_back = true, act_rackshotgun_fwd = true, act_rackshotgun_back = true, act_smoke_fwd = true, act_takepills_fwd = true, act_call1_fwd = true, act_call1_back = true, act_call1_run = true, act_call2_fwd = true, act_call2_back = true, act_call2_run = true, act_callsneak1_fwd = true, act_callsneak2_fwd = true }
 -- how long each animation is that takes its time from us (P.animate)
 FMGThingsInTheDark.MimicProbeSlots = 6
 FMGThingsInTheDark.MimicProbeClips = {
@@ -431,6 +431,16 @@ FMGThingsInTheDark.MimicProbeClips = {
     attackright2_chainsaw = { ms = 667, kind = "attack" },
     attackleft1_chainsaw = { ms = 667, kind = "attack" },
     attackleft2_chainsaw = { ms = 667, kind = "attack" },
+    strike1_one = { ms = 409, kind = "attack" },
+    strike2_one = { ms = 409, kind = "attack" },
+    strike1_two = { ms = 409, kind = "attack" },
+    strike2_two = { ms = 409, kind = "attack" },
+    strike1_heavy = { ms = 409, kind = "attack" },
+    strike2_heavy = { ms = 409, kind = "attack" },
+    strike1_spear = { ms = 409, kind = "attack" },
+    strike2_spear = { ms = 409, kind = "attack" },
+    strike1_barehand = { ms = 409, kind = "attack" },
+    strike2_barehand = { ms = 409, kind = "attack" },
     true_walk = { ms = 743, kind = "walk" },
     true_run = { ms = 478, kind = "walk" },
     mv_change = { ms = 1133, kind = "move", loop = false, var = "fmgTitDMv_change" },
@@ -802,4 +812,16 @@ FMGThingsInTheDark.MimicProbeClips = {
     act_photo = { ms = 833, kind = "act", of = "act_photo", loop = true },
     act_reading = { ms = 2222, kind = "act", of = "act_reading", loop = true },
     act_scythe1hand = { ms = 1333, kind = "act", of = "act_scythe1hand", loop = true },
+    act_call1 = { ms = 2292, kind = "act", of = "act_call1", loop = false },
+    act_call1_fwd = { ms = 2292, kind = "act", of = "act_call1", loop = false, steps = 3.4375 },
+    act_call1_back = { ms = 2292, kind = "act", of = "act_call1", loop = false, steps = 3.4375 },
+    act_call1_run = { ms = 2292, kind = "act", of = "act_call1", loop = false, steps = 3.4375 },
+    act_call2 = { ms = 2292, kind = "act", of = "act_call2", loop = false },
+    act_call2_fwd = { ms = 2292, kind = "act", of = "act_call2", loop = false, steps = 3.4375 },
+    act_call2_back = { ms = 2292, kind = "act", of = "act_call2", loop = false, steps = 3.4375 },
+    act_call2_run = { ms = 2292, kind = "act", of = "act_call2", loop = false, steps = 3.4375 },
+    act_callsneak1 = { ms = 2292, kind = "act", of = "act_callsneak1", loop = false },
+    act_callsneak1_fwd = { ms = 2292, kind = "act", of = "act_callsneak1", loop = false, steps = 3.4375 },
+    act_callsneak2 = { ms = 2292, kind = "act", of = "act_callsneak2", loop = false },
+    act_callsneak2_fwd = { ms = 2292, kind = "act", of = "act_callsneak2", loop = false, steps = 3.4375 },
 }

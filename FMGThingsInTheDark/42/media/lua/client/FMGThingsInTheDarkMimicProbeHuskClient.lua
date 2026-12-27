@@ -13,6 +13,11 @@ local REACH = 1.2                -- how close it comes
 -- or you can't get a blow in (owner, 2026-12-27).
 local SWING = { melee = { 900, 350, 2000 }, shot = { 450, 100, 2100 }, shove = { 700, 300, 3000 }, stomp = { 900, 450, 1800 }, bash = { 900, 350, 1100 } }
 P.HUSK_REACT = 500
+-- At your side it keeps your pace in a fighting stance and swings as it goes. It used to stop and run by turns there, and slid along
+-- (owner, 2026-12-27, batch 20). STAY: see P.pace. NATURAL: tiles a second its steps cover as made, measured on vanilla's clips.
+-- STRIDE: the same for a swing on the move (make-mimic-probe-anims.js); somebody running gets away from that.
+local STAY = { TILES = 1.0, AGAIN = 0.15, RUN = 2.9, WALK = 2.5 }
+local NATURAL, STRIDE = { run = 4.57, aim = 1.35 }, 2.2
 local CAN = { door = true, window = true, low = true, tall = true }        -- it follows you into houses and over fences
 
 function P.onHusk(command, args)
@@ -59,10 +64,10 @@ end
 local function send(key, b, now, snd)
     if not isClient() then return end
     local p = b.pose
-    local sig = string.format("%.2f %.2f %.2f %.2f %s", p.x, p.y, p.dx, p.dy, p.k)
+    local sig = string.format("%.2f %.2f %.2f %.2f %s %.1f", p.x, p.y, p.dx, p.dy, p.k, p.r or 1)
     if snd or (sig ~= b.sig and now - (b.sent or 0) >= 100) then
         b.sig, b.sent = sig, now
-        P.toServer("huskpose", { key = key, x = p.x, y = p.y, z = p.z, dx = p.dx, dy = p.dy, k = p.k, snd = snd })
+        P.toServer("huskpose", { key = key, x = p.x, y = p.y, z = p.z, dx = p.dx, dy = p.dy, k = p.k, r = p.r, snd = snd })
     end
 end
 
@@ -92,8 +97,9 @@ end)
 
 local function act(b, what, target, now)
     b.turn = 3 - b.turn
-    local name = what == "stomp" and "stomp" .. b.turn or "attack" .. b.turn .. "_" .. (what == "shove" and "barehand" or b.cls)
-    b.act = { what = what, k = name, t = now, who = T.playerKey(target), target = target }
+    local moves = (what == "melee" or what == "shove") and b.pace ~= nil and (b.pace.v or 0) >= 1        -- its legs go on under the swing
+    local name = what == "stomp" and "stomp" .. b.turn or (moves and "strike" or "attack") .. b.turn .. "_" .. (what == "shove" and "barehand" or b.cls)
+    b.act = { what = what, k = name, t = now, who = T.playerKey(target), target = target, moves = moves }
     b.next = now + SWING[what][3]
 end
 
@@ -130,7 +136,8 @@ local function drive(key, b, z, now, ms)
     if b.wx then gx, gy, near = b.wx + 0.5, b.wy + 0.5, 0.6           -- its weapon first
     elseif target then gx, gy = target:getX(), target:getY() end
     local ux, uy = b.pose and b.pose.dx or z:getForwardDirectionX(), b.pose and b.pose.dy or z:getForwardDirectionY()
-    local k, snd = "idle_" .. cls, nil
+    local k, snd, rate = "idle_" .. cls, nil, nil
+    if b.climb or now < (b.calm or 0) or (b.act and not b.act.moves) then b.pace = nil end
     if b.climb then
         local cx, cy, cdx, cdy, ck = P.climbNow(b, now)
         x, y, ux, uy, k = cx, cy, cdx, cdy, ck or k
@@ -140,6 +147,12 @@ local function drive(key, b, z, now, ms)
         if a.target and not a.target:isDead() then
             local len = math.max(0.01, T.dist(a.target:getX(), a.target:getY(), x, y))
             ux, uy = (a.target:getX() - x) / len, (a.target:getY() - y) / len
+            if a.moves then
+                local step = math.min(STRIDE * ms / 1000, math.max(0, len - 0.7))
+                local nx, ny = x + ux * step, y + uy * step
+                if P.canStep(cell, x, y, nx, ny, fz, true) then x, y = nx, ny end
+                if b.pace then b.pace.px, b.pace.py = a.target:getX(), a.target:getY() end
+            end
             if not a.landed and now - a.t >= times[2] then
                 a.landed = true
                 local hits, why = len < REACH + 0.6 and T.clearLine(cell, math.floor(x), math.floor(y), fz, math.floor(a.target:getX()), math.floor(a.target:getY())), ""
@@ -162,7 +175,8 @@ local function drive(key, b, z, now, ms)
         local free = P.freeWay(cell, x, y, gx, gy, fz)
         local gun = b.gun and (b.ammo or 0) > 0
         local shoots = not b.wx and gun and d <= math.min(b.range * 0.7, 9) and T.clearLine(cell, math.floor(x), math.floor(y), fz, math.floor(gx), math.floor(gy))
-        if shoots or (not b.wx and d <= REACH and free) then b.reach = b.reach or now else b.reach = nil end
+        local close = not b.wx and free and d <= REACH + (b.reach and 0.4 or 0)
+        if shoots or close then b.reach = b.reach or now else b.reach = nil end
         local ready = b.reach and now - b.reach >= P.HUSK_REACT and now >= b.next
         if d > 0.01 and free then ux, uy = (gx - x) / d, (gy - y) / d end
         if b.wx and (d <= near or b.stuck and now - b.stuck > 4000) then
@@ -171,10 +185,18 @@ local function drive(key, b, z, now, ms)
             ux, uy = (gx - x) / math.max(d, 0.01), (gy - y) / math.max(d, 0.01)
             k = "aim_" .. cls
             if ready then act(b, "shot", target, now) end
-        elseif not b.wx and d <= REACH and free then
+        elseif not b.wx and free then
+            b.pace, b.way, b.stuck = b.pace or {}, nil, nil
+            local v = P.pace(b.pace, gx, gy, ux, uy, d, RUN, ms, STAY)
+            if v > 0 then
+                local step = math.min(v * ms / 1000, math.max(0, d - 0.7))
+                local gait = b.pace.run and "run" or "aim"
+                x, y, k, rate = x + ux * step, y + uy * step, (gait == "run" and "run_" or "aimfwd_") .. cls, v / NATURAL[gait]
+            elseif d <= 3 then k = "aim_" .. cls end
             local armed = b.type ~= nil and not b.gun
-            if ready then act(b, armed and "melee" or target:isOnFloor() and "stomp" or "shove", target, now) end
+            if close and ready then act(b, armed and "melee" or target:isOnFloor() and "stomp" or "shove", target, now) end
         else
+            b.pace = nil
             local step, nx, ny, wx, wy = RUN * ms / 1000, nil, nil, nil, nil
             if free then
                 local go = math.min(step, math.max(0, d - near + 0.05))
@@ -200,7 +222,7 @@ local function drive(key, b, z, now, ms)
         b.laughAt, snd = now + 15000 + ZombRand(10) * 1000, "FMGTitDMimicProbe_KnockLaugh"
         P.shotSound(snd, x, y, fz)
     end
-    b.pose = { x = x, y = y, z = z:getZ(), dx = ux, dy = uy, k = k }
+    b.pose = { x = x, y = y, z = z:getZ(), dx = ux, dy = uy, k = k, r = rate }
     send(key, b, now, snd)
 end
 
@@ -214,7 +236,7 @@ local function show(b, z, now)
         b.sound = item and b.gun and item:getSwingSound() or nil
     end
     z:setVariable("fmgTitDMimicProbe", true)
-    b.play(z, b.pose and b.pose.k or "idle_one", now)
+    b.play(z, b.pose and b.pose.k or "idle_one", now, nil, b.pose and b.pose.r)
 end
 
 local lastMs, failed = 0, nil

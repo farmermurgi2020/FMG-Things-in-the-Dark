@@ -116,14 +116,14 @@ function cut(text, end) {            // the first part of a clip only (a heavy s
     return head + kept.length + mid + kept.map(([t, v], i) => `   ${t};${v.length};${v.map(x => x.toFixed(6)).join(",")};;${i === kept.length - 1 ? ";" : ","}`).join("\n") + "\n" + tail;
   });
 }
-// from: where in the stride the steps begin (0 to 1). end: cut the action off after so many ticks.
-function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity) {
+// from: where in the stride the steps begin (0 to 1). end: cut the action off after so many ticks. quick: steps this much faster.
+function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, quick = 1) {
   let source = read(action);
   if (length(source) > end) source = cut(source, end);
   const legs = keys(read(walk)), top = keys(source), W = legs.Bip01.R[legs.Bip01.R.length - 1][0];
   const L = Math.max(...Object.values(top).map(b => Math.max(...Object.values(b).map(k => k.length ? k[k.length - 1][0] : 0))));
   // the steps keep their own speed whatever speed the action plays at; a looping action gets a whole number of them
-  const rate = looped ? Math.max(1, Math.round(L / speed / W)) * W / L : 1 / speed;
+  const rate = looped ? Math.max(1, Math.round(L / speed / W)) * W / L : quick / speed;
   const step = t => t * rate + from * W;
   const count = Math.max(8, Math.round(L * rate / W * 20));
   const made = (list, value) => {
@@ -182,6 +182,16 @@ for (const [cls, c] of Object.entries(C)) {
     }
     for (const n of [1, 2]) info[`attack${d}${n}_${cls}`] = `{ ms = ${Math.round(length(read(s[i + 2])) / TICKS * 1000)}, kind = "attack" }`;
   });
+}
+// The taken body swings while it keeps pace with you (owner, 2026-12-27): forward only, on legs fast enough for STRIDE tiles a second
+// (FMGThingsInTheDarkMimicProbeHuskClient.lua). Vanilla's fighting walk covers 0.6 units a stride (measured), a unit is 1.5 tiles.
+const STRIDE = 2.2, QUICK = STRIDE / (0.6 * 1.5 / 0.667);
+for (const [cls, legs, hit] of [["one", "one"], ["two", "two"], ["heavy", "heavy"], ["spear", "spear"], ["barehand", "one", "Bob_Shove"]].map(([k, l, h]) => [k, names(C[l].strafe + ".xml")[2], h || C[k].hit])) {
+  for (let slot = 0; slot < SLOTS; slot++) {
+    const clip = mix(`FMGTitDMimicProbe_strike_${cls}_${slot}`, legs, hit, 1, false, 1, slot / SLOTS, 1.15 * TICKS, QUICK);
+    for (const n of [1, 2]) write(`strike${n}_${cls}_${slot}`, clip, 1, false);
+  }
+  for (const n of [1, 2]) info[`strike${n}_${cls}`] = `{ ms = ${Math.round(length(read(legs)) / TICKS / QUICK * 1000)}, kind = "attack" }`;
 }
 for (const n of [1, 2]) { write(`attack${n}_barehand`, "Bob_Shove", 1, false); write(`attack${n}_knife`, "Bob_AttackKnife01_Hit", 1, false); }
 // low fences, as the player does it: hands on the fence at a walk, a leap over it at a run or sprint (vanilla's speeds)
@@ -292,6 +302,22 @@ for (const file of [...files.values()].sort()) {
     if (s.some(c => c.Type !== "STRING" && c.Type !== "BOOL")) throw Error("new kind of condition in " + file);
     const lua = s.map(c => `{ "${c.Name}", ${c.Type === "BOOL" ? c.Value.toLowerCase() === "true" : JSON.stringify((c.Value || "").toLowerCase())} }`);
     rows.push(`    { k = "${seen.get(sig)}", hands = ${s.some(c => /^is(Loading|Racking|Unloading)$/.test(c.Name))}, ${lua.join(", ")} },`);
+  }
+}
+// Hand to the mouth for a shout or a whisper (test VO1), standing and on the move; two of each, used in turn (P.gestureOf).
+for (const [key, clip, ways] of [["call", "Bob_EmoteShout", { fwd: "Bob_Walk", back: names(C.handgun.strafe + ".xml")[3], run: names(C.one.run + ".xml")[0] }], ["callsneak", "Bob_StealthEmoteShout", { fwd: names(C.one.sneakwalk + ".xml")[0] }]]) {
+  const speed = 0.8, ms = Math.round(length(read(clip)) / TICKS / speed * 1000), made = {};      // vanilla's speed (emote/default.xml)
+  if (Math.abs(ms - 2292) > 5) throw Error("P.CALL_MS should be " + ms);
+  for (const [d, legs] of Object.entries(ways)) made[d] = [mix(`FMGTitDMimicProbe_${key}_${d}`, legs, clip, speed, false, 0.6), mix.steps];
+  for (const n of [1, 2]) {
+    const act = "act_" + key + n;
+    write(act, clip, speed, false, OUT, undefined, HANDTIME, 0.2);
+    info[act] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = false }`;
+    for (const [d, [name, steps]] of Object.entries(made)) {
+      write(act + "_" + d, name, speed, false, OUT, undefined, HANDTIME, 0.2);
+      info[act + "_" + d] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = false, steps = ${steps.toFixed(4)} }`;
+      walks[act + "_" + d] = true;
+    }
   }
 }
 fs.writeFileSync(TABLE, `-- FMG Things in the Dark: MIMIC RISK TEST (RM-24, MP8). TEST CODE, written by tools/make-mimic-probe-anims.js, don't edit.

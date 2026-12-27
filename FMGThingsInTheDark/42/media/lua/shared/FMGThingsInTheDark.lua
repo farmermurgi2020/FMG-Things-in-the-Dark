@@ -91,7 +91,14 @@ local DEFAULTS = {
     DebugLog = false,
 }
 
+-- The game's own settings panel changes only its list of options in single player; SandboxVars gets the new values at the next start
+-- (owner, 2026-12-27, test FL2). So the list is asked first.
+local fullName = {}
 function T.cfg(name)
+    if fullName[name] == nil then fullName[name] = "FMGThingsInTheDark." .. name end
+    local all = getSandboxOptions and getSandboxOptions()
+    local option = all and all:getOptionByName(fullName[name])
+    if option then return option:getValue() end
     local sv = SandboxVars and SandboxVars.FMGThingsInTheDark
     local v = sv and sv[name]
     if v == nil then return DEFAULTS[name] end

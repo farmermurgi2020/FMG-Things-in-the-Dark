@@ -11,6 +11,7 @@ local anchor = nil               -- the mirror: { px, py, mx, my, nx, ny }
 local shots, attackUntil, attackKey, attackTurn, attackFrom, attackMoves = {}, 0, nil, 1, 0, false
 local pose, lastPoseMs, lastPoseSig = nil, 0, ""
 local climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
+local call, callUntil = nil, 0   -- hand to its mouth, as you do when you shout or whisper
 local lastLookMs, fireLoss, lastFireMs, ownerNote = 0, 0, 0, nil
 local holds, lastTickMs, trueKey = "", 0, nil    -- holds: what the player's action put in its hands
 local lostSince = nil            -- since when this game can't find the zombie it was told about
@@ -42,6 +43,7 @@ local function forget()
     zed, look, anchor, pose, shots, attackUntil, fireLoss, ownerNote = nil, nil, nil, nil, {}, 0, 0, nil
     climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
     holds, trueKey, scene, chase = "", nil, nil, {}
+    call, callUntil = nil, 0
     if P.echoReset then P.echoReset() end
     P.endPin()
 end
@@ -181,6 +183,7 @@ local function fireShot(s, me, fx, fy, moving, sx, sy)
     attackKey = "attack" .. (attackMoves and P.strafe(sx, sy, fx, fy) or "") .. attackTurn .. "_" .. s.class
     attackFrom = T.now()
     attackUntil = T.now() + (s.ranged and 450 or 900)
+    callUntil = 0
     local x, y = spot()
     if s.sound then P.shotSound(s.sound, x, y, zed:getZ()) end
     if not s.ranged then return end
@@ -220,7 +223,7 @@ end
 local function copyVictim(now)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() then return end
-    P.echoTick(me, now, shots, S.delay * 1000)
+    P.echoTick(me, now, S.delay * 1000)
     local cell = getCell()
     if math.floor(me:getZ()) ~= math.floor(zed:getZ()) or me:getVehicle() ~= nil then anchor = nil return end
     if climb ~= nil then
@@ -261,6 +264,10 @@ local function copyVictim(now)
     local len = math.sqrt(fx * fx + fy * fy)
     if len < 0.01 then fx, fy = -anchor.nx, -anchor.ny else fx, fy = fx / len, fy / len end
     local snd, say, pitch = nil, P.callDue(now), nil
+    if say and now >= callUntil then
+        call = P.gestureOf(say, me:isSneaking())
+        callUntil = call and now + P.CALL_MS or 0
+    end
     while shots[1] and now >= shots[1].due do
         local s = table.remove(shots, 1)
         fireShot(s, me, fx, fy, moving, sx, sy)
@@ -274,10 +281,10 @@ local function copyVictim(now)
     if now < attackUntil and moving ~= attackMoves and now - attackFrom > 150 then attackUntil = 0 end
     local class = P.weaponClass(me:getVariableString("Weapon"))
     local key = now < attackUntil and attackKey or moveName(me, moving, sx, sy, fx, fy) .. "_" .. class
-    local act = now >= attackUntil and P.actionOf(me) or nil
+    local act = now >= attackUntil and (now < callUntil and { k = call } or P.actionOf(me)) or nil
     local actKey = act and act.k
     if act and moving then       -- on walking legs, where there is such an animation (test MP8)
-        actKey = act.k .. "_" .. (P.strafe(sx, sy, fx, fy) == "back" and "back" or "fwd")
+        actKey = act.k .. "_" .. (P.strafe(sx, sy, fx, fy) == "back" and "back" or (me:isRunning() or me:isSprinting()) and "run" or "fwd")
         if not P.walks(actKey) then actKey = act.k .. "_fwd" end
         if not P.walks(actKey) then actKey = nil end
     end
@@ -529,8 +536,8 @@ end
 -- again every few frames, so it slid along behind a slower player and its running sound never got past its beginning (test VD3).
 -- c keeps: v = its speed, mine = yours away from it, run = which of its two gaits.
 P.STAY = { TILES = 1.5, AGAIN = 0.6, RUN = 4.6, WALK = 3.8 }
-function P.pace(c, px, py, ux, uy, len, top, ms)
-    local K = P.STAY
+function P.pace(c, px, py, ux, uy, len, top, ms, stay)
+    local K = stay or P.STAY
     if c.px and ms > 0 then
         local s = math.max(0, math.min(10, ((px - c.px) * ux + (py - c.py) * uy) * 1000 / ms))
         c.mine = (c.mine or 0) + (s - (c.mine or 0)) * math.min(1, ms / 200)
@@ -619,7 +626,7 @@ Events.OnWeaponSwingHitPoint.Add(function(who, weapon)
     if who:isDoShove() or var == "barehand" or var == "" or var == nil then class = "barehand" elseif var == "knife" then class = "knife" end
     local sound = weapon and not who:isDoShove() and weapon:getSwingSound() or nil
     if sound == "" then sound = nil end
-    shots[#shots + 1] = { voice = P.takeGrunt(now), at = now, due = now + S.delay * 1000, ranged = ranged, class = class, sound = sound, range = ranged and weapon:getMaxRange(who) or 0 }
+    shots[#shots + 1] = { voice = P.gruntOf(class, ranged, who:isDoShove() and who:isAimAtFloor()), at = now, due = now + S.delay * 1000, ranged = ranged, class = class, sound = sound, range = ranged and weapon:getMaxRange(who) or 0 }
 end)
 
 -- Hits on it: this player's own only; the shared part has already refused the damage.
@@ -788,10 +795,17 @@ function P.dyingAt()
     if pose then return pose.x, pose.y, pose.z or zed:getZ() end
     return zed:getX(), zed:getY(), zed:getZ()
 end
+-- Not only in a fight: whenever it is within 20 tiles of its victim, in either form (owner, 2026-12-27, test ZO1).
+P.CROWD_NEAR = 20
 function P.fightSpot()
-    local v = S and S.fought and victimPlayer() or nil
-    if v == nil then return nil end
-    return v:getX(), v:getY(), v:getZ()
+    local v = S and victimPlayer() or nil
+    if v == nil or v:isDead() then return nil end
+    if not S.fought and not S.dying then
+        if zed == nil then return nil end
+        local x, y = spot()
+        if T.dist(x, y, v:getX(), v:getY()) > P.CROWD_NEAR then return nil end
+    end
+    return v:getX(), v:getY(), v:getZ(), v
 end
 
 function P.nearMimic()

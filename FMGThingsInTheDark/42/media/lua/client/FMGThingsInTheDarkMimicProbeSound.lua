@@ -27,7 +27,7 @@ function P.soundsOf(key)
     for _, s in ipairs(STARTS) do if string.sub(key, 1, #s[1]) == s[1] then return s[2] end end
     for _, quiet in ipairs({ "true_", "mv_", "pv_", "pin_" }) do if string.sub(key, 1, #quiet) == quiet then return nil end end
     -- the copy and the taken body: its own idle and running sounds, a grunt with each blow (owner, 2026-12-27; replaces the silent copy)
-    if string.sub(key, 1, 6) == "attack" or key == "husk_busy" or string.sub(key, 1, 4) == "hurt" then return { "Idle", "Hurt" } end
+    if string.sub(key, 1, 6) == "attack" or string.sub(key, 1, 6) == "strike" or key == "husk_busy" or string.sub(key, 1, 4) == "hurt" then return { "Idle", "Hurt" } end
     if string.sub(key, 1, 4) == "run_" or string.sub(key, 1, 7) == "sprint_" then return { "Run" } end
     return { "Idle" }
 end

@@ -1,11 +1,12 @@
 -- FMG Things in the Dark: MIMIC RISK TEST, zombies keep out of the fight (owner, 2026-12-27). TEST CODE, remove before an upload.
--- While somebody fights their Mimic, zombies come up to 10 tiles and no closer; the ones already nearer walk away. Each game holds back
--- the zombies it runs itself.
+-- While a Mimic is within 20 tiles of its victim, zombies come up to 10 tiles of that player and no closer; the ones already nearer walk
+-- away. Out there they wait as they do for somebody they see but can't reach: turned to the player, shuffling about. Each game holds
+-- back the zombies it runs itself.
 if isServer() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-P.CROWD = { RING = 10, EDGE = 12, OUT = 11.5, LOOK = 250, AGAIN = 2000, AFTER = 4000 }     -- tiles, tiles, tiles, ms, ms, ms after the fight
+P.CROWD = { RING = 10, EDGE = 12, OUT = 11.5, LOOK = 250, AGAIN = 2000, AFTER = 4000, SHUFFLE = 4000 }     -- tiles, tiles, tiles, ms, ms, ms after it, ms
 local held, zone, ends, lastLook = {}, nil, 0, 0
 
 local function ours(z) return not isClient() or not z:isRemoteZombie() end
@@ -16,11 +17,11 @@ local function release(z)
     z:setUseless(false)
 end
 
--- A free spot outside the ring, straight away from the fight or as near to that as there is.
-local function outside(z, d)
+-- A free spot outside the ring, straight away from the player or as near to that as there is. side: a bit further round the ring.
+local function outside(z, d, side)
     local cell, C = getCell(), P.CROWD
     local dx, dy = z:getX() - zone.x, z:getY() - zone.y
-    local turn = d > 0.1 and math.atan2(dy, dx) or 0
+    local turn = (d > 0.1 and math.atan2(dy, dx) or 0) + (side or 0)
     for i = 0, 11 do
         local a = turn + math.ceil(i / 2) * (i % 2 == 0 and 1 or -1) * math.pi / 6
         local x, y = zone.x + math.cos(a) * C.OUT, zone.y + math.sin(a) * C.OUT
@@ -34,10 +35,10 @@ function P.crowdTick(now)
     local C = P.CROWD
     if now - lastLook < C.LOOK then return end
     lastLook = now
-    local x, y, fz = P.fightSpot()
+    local x, y, fz, who = P.fightSpot()
     if x then
-        if zone == nil then P.log("zombies keep " .. C.RING .. " tiles away from the fight") end
-        zone, ends = { x = x, y = y, z = math.floor(fz) }, now + C.AFTER
+        if zone == nil then P.log("zombies keep " .. C.RING .. " tiles away from the player") end
+        zone, ends = { x = x, y = y, z = math.floor(fz), who = who }, now + C.AFTER
     elseif zone and now >= ends then
         zone = nil
         P.log("zombies are free again")
@@ -59,6 +60,13 @@ function P.crowdTick(now)
                     local tx, ty = outside(z, d)
                     h.sent, h.told = now, true
                     if tx then z:pathToLocationF(tx, ty, z:getZ()) end
+                    h.shuffle = now + C.SHUFFLE + ZombRand(5000)
+                elseif d >= C.RING and now - h.sent > 500 and string.lower(tostring(z:getCurrentActionContextStateName())) == "idle" then
+                    if now >= (h.shuffle or 0) then
+                        h.shuffle = now + C.SHUFFLE + ZombRand(5000)
+                        local tx, ty = outside(z, d, (ZombRand(2) == 0 and 1 or -1) * (0.08 + ZombRand(8) / 100))
+                        if tx then z:pathToLocationF(tx, ty, z:getZ()) h.sent = now end
+                    elseif zone.who then z:faceThisObject(zone.who) end
                 end
             end
         end

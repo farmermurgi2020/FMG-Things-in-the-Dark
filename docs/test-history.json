@@ -260,6 +260,15 @@
       "fail": 5,
       "open": 0,
       "summary": "Passed: sounds, M.A.D. by distance, dark skin, icons, quiet copy, black smoke, fences, the taken body in houses and with weapons. Failed: sharp shadow after its death (MD3), flames too sharp (VD2), sliding and restarting running sound (VD3), icon texts and no fear at mirrors (IC1), stretched face in god mode (CH7). VD4 counted as pass: a killed copy leaves a Mimic's body on purpose. Fixes in v0.5.28, retest in batch 20. New asks: the copy uses the player's voice, zombies keep away from the fight, its body can't be picked up, switch for the flames beside it."
+    },
+    {
+      "at": "2026-12-27 12:45 EST",
+      "section": "Batch 20: Soft flames, own voice, fear, fight without zombies",
+      "version": "0.5.28",
+      "pass": 13,
+      "fail": 2,
+      "open": 0,
+      "summary": "Passed: soft flames, dead body without them and the shadow that stays, its body can't be picked up, no sliding of the true form, god mode, faces, flinching taken body, Fear of Reflections. Failed: no hand to the mouth and hardly any grunts from the copy (VO1), zombies kept away only during the fight (ZO1). Fixes in v0.5.29, retest in batch 21. Also fixed: settings count at once in single player (FL2), icon texts say what the effects do (IC1), the taken body fights on the move instead of sliding."
     }
   ]
 }

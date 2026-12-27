@@ -65,10 +65,10 @@ Days count only while the victim is online.
 - The Mimic never heals. The victim heals the normal vanilla way, and that is their edge (owner, 2026-12-26); MimicDelay is
   there to tune the balance.
 
-- It has the victim's voice too (owner, 2026-12-27): swing grunts, shouts and whispers, same voice and pitch, over its own quiet undertone.
+- It has the victim's voice too (owner, 2026-12-27): swing grunts, shouts and whispers with the hand to the mouth, same voice and pitch, over its own quiet undertone.
   The taken body doesn't: that one makes the Mimic's sounds.
 - God mode, invisible or ghost mode: it follows and copies but never changes or leaps (owner, 2026-12-27).
-- While a victim fights it, zombies come up to 10 tiles and no closer (owner, 2026-12-27).
+- While it is within 20 tiles of its victim, zombies come up to 10 tiles of them and no closer, and wait there facing them (owner, 2026-12-27).
 
 ### Not seen: it comes
 - Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again.

@@ -1,15 +1,17 @@
 -- FMG Things in the Dark: MIMIC RISK TEST, the copy has your voice (owner, 2026-12-27). TEST CODE, remove before an upload.
--- The grunt of a swing, a shout, a whisper: the game plays them from your character's own voice and pitch, and tells no mod. So this
--- looks which of them starts, and the copy makes the same one from where it stands. Its quiet undertone goes on beneath.
+-- A shout, a whisper, a jump: the game plays them from your character's own voice and pitch, and tells no mod. So this looks which of them
+-- starts, and the copy makes the same one from where it stands. A grunt is still fading out when the next one begins, so looking missed
+-- most of them (test VO1: 3 of more than 20); the game plays one with every blow, so the blow itself says which. Its quiet undertone
+-- goes on beneath.
 if isServer() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-local BLOWS = { "MeleeAttack", "MeleeAttackHeavy", "MeleeShove", "MeleeStab", "MeleeStabOnGround", "MeleeStomp" }
+-- as in vanilla's swing animations (PlayerVoiceSound in AnimSets/player/melee, shove, stomp); no grunt with guns and chainsaws
+local BLOWS = { one = "MeleeAttack", two = "MeleeAttack", spear = "MeleeAttack", heavy = "MeleeAttackHeavy", knife = "MeleeStab", barehand = "MeleeShove" }
 local CALLS = { "ShoutHey", "ShoutMegaphoneHey", "WhisperPsst", "WhisperHey", "WhisperMegaphonePsst", "WhisperMegaphoneHey", "LureCmon", "LureTsk",
     "JumpLow", "JumpHigh", "ClimbWindow", "Exercise" }
-local on, grunt, waiting = {}, nil, {}
-P.GRUNT_MS = 1500                    -- a grunt and the blow it belongs to are never further apart
+local on, waiting = {}, {}
 
 local function started(emitter, voice, name)
     local now = emitter:isPlaying(voice .. name) == true
@@ -18,28 +20,30 @@ local function started(emitter, voice, name)
     return fresh
 end
 
-function P.echoReset() on, grunt, waiting = {}, nil, {} end
+function P.echoReset() on, waiting = {}, {} end
 
--- Every frame while it copies. shots: your blows it still has to copy; delay: how long after you, in ms.
-function P.echoTick(me, now, shots, delay)
+-- Every frame while it copies. delay: how long after you, in ms.
+function P.echoTick(me, now, delay)
     local emitter, voice = me:getEmitter(), me:getDescriptor():getVoicePrefix()
-    for _, name in ipairs(BLOWS) do
-        if started(emitter, voice, name) then
-            local last = shots[#shots]
-            if last and last.voice == nil and now - last.at < 300 then last.voice = name       -- the grunt came after the blow
-            else grunt = { name = name, at = now } end
-        end
-    end
     for _, name in ipairs(CALLS) do
         if started(emitter, voice, name) then waiting[#waiting + 1] = { name = name, due = now + delay } end
     end
 end
 
--- The grunt for the blow that lands now.
-function P.takeGrunt(now)
-    local g = grunt
-    grunt = nil
-    return g and now - g.at <= P.GRUNT_MS and g.name or nil
+-- The grunt that goes with a blow: class = the kind of weapon, stomp = at somebody on the ground.
+function P.gruntOf(class, ranged, stomp)
+    if ranged then return nil end
+    return stomp and "MeleeStomp" or BLOWS[class]
+end
+
+-- Hand to the mouth, as you do it (test VO1): which gesture goes with a call, nil = none. Two of each, or a second call right after the
+-- first would stay on its last frame.
+P.CALL_MS = 2292
+local turn = 1
+function P.gestureOf(name, sneaking)
+    if string.sub(name, 1, 5) ~= "Shout" and string.sub(name, 1, 7) ~= "Whisper" then return nil end
+    turn = 3 - turn
+    return "act_call" .. (sneaking and "sneak" or "") .. turn
 end
 
 -- The next shout or whisper that is due.

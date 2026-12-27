@@ -1002,6 +1002,12 @@ do
         for _, k in ipairs({ "getCore", "getTexture", "getTextManager", "UIFont", "getMouseX", "getMouseY" }) do _G[k] = before[k] end
         for k, v in pairs(ui) do ISUIElement[k] = v end
     end
+    -- test FL2: a setting changed in the game's own panel counts at once
+    do
+        local flames = false getSandboxOptions = function() return { getOptionByName = function(_, n) if n == "FMGThingsInTheDark.MimicFlames" then return { getValue = function() return flames end } end end } end
+        check(T.cfg("MimicFlames") == false and T.cfg("GraceSeconds") == 30, "settings: the panel's value first, else the default") flames = true check(T.cfg("MimicFlames") == true, "changed: at once") getSandboxOptions = nil
+        check(P.xpText() == "Double XP for your skills.", "the icon says what it gives: " .. P.xpText())
+    end
     -- after the tests of 2026-12-27 (v0.5.28)
     do
         -- VD3: a player slower than it: one speed, one gait, one running sound
@@ -1032,16 +1038,25 @@ do
         -- my voice from the copy
         fresh() run(5) everPlayed = {} local shout, heave = "VoiceMaleShoutHey", "VoiceMaleMeleeAttack"
         me.says[shout] = true run(20) check(everPlayed[shout] == nil, "a shout: not at once") run(10) check(everPlayed[shout] == 1, "half a second later from the copy") run(60) check(everPlayed[shout] == 1, "once") me.says[shout] = nil run(3) me.says[shout] = true run(30) check(everPlayed[shout] == 2, "the next one again") me.says = {}
-        me.says[heave] = true run(3) fire("OnWeaponSwingHitPoint", me, gun) run(28) check(everPlayed[heave] == 1, "a grunt with its blow, got " .. tostring(everPlayed[heave])) me.says = {} run(5)
-        me.says[heave] = true run(80) check(everPlayed[heave] == 1, "a grunt without a blow: none") me.says = {} check(heard("Idle") == 1, "its undertone goes on")
+        -- test VO1: a grunt with every blow, though mine is still fading out when the next one comes; hand to the mouth with a call
+        local realRanged, bat = gun.isRanged, function() return false end gun.isRanged = bat me.str.Weapon = "2handed" me.says[heave] = true
+        for i = 1, 5 do fire("OnWeaponSwingHitPoint", me, gun) run(50) end check(everPlayed[heave] == 5, "five blows, five grunts, got " .. tostring(everPlayed[heave]))
+        gun.isRanged = realRanged me.str.Weapon = "handgun" fire("OnWeaponSwingHitPoint", me, gun) run(50) check(everPlayed[heave] == 5, "a shot: no grunt") me.says = {} check(heard("Idle") == 1, "its undertone goes on")
+        check(P.gruntOf("heavy") == "MeleeAttackHeavy" and P.gruntOf("knife") == "MeleeStab" and P.gruntOf("barehand") == "MeleeShove" and P.gruntOf("barehand", false, true) == "MeleeStomp" and P.gruntOf("chainsaw") == nil, "each kind of blow its own grunt")
+        run(60) me.says[shout] = true run(20) check(not string.find(zed.vars.fmgTitDMimicAnim, "^act_call"), "a call: the hand stays down at first") run(10) local one = zed.vars.fmgTitDMimicAnim check(string.find(one, "^act_call%d$"), "then goes to the mouth, got " .. one)
+        run(20, 0, 0.03) check(string.find(zed.vars.fmgTitDMimicAnim, "^act_call%d_fwd$") or string.find(zed.vars.fmgTitDMimicAnim, "^act_call%d_back$"), "on walking legs too, got " .. zed.vars.fmgTitDMimicAnim) me.says = {} run(120) check(not string.find(zed.vars.fmgTitDMimicAnim, "^act_call"), "and down again")
+        me.says[shout] = true run(30) check(string.find(zed.vars.fmgTitDMimicAnim, "^act_call%d$") and zed.vars.fmgTitDMimicAnim ~= one and zed.vars.fmgTitDMimicHands < 0.2, "the next call from its beginning") me.says = {} run(130)
+        me.isSneaking = function() return true end me.says.VoiceMaleWhisperPsst = true run(30) check(string.find(zed.vars.fmgTitDMimicAnim, "^act_callsneak"), "a whisper: the crouched one, got " .. zed.vars.fmgTitDMimicAnim) me.says = {} me.isSneaking = function() return false end
+        for _, k in ipairs({ "act_call1", "act_call2_run", "act_callsneak1_fwd", "strike1_two", "strike2_barehand" }) do check(T.MimicProbeClips[k], "an animation for " .. k) end check(math.abs(T.MimicProbeClips.act_call1.ms - P.CALL_MS) <= 1, "its length")
         P.toServer("set", { form = "true" }) run(5) everPlayed = {} me.says[shout] = true run(60) check(everPlayed[shout] == nil, "its true form doesn't have my voice")
         -- zombies keep away from the fight
         local function zombie(dx, dy) local z = body({ kind = "IsoZombie", x = me.x + dx, y = me.y + dy, useless = false }) function z:getX() return self.x end function z:getY() return self.y end function z:getZ() return 0 end function z:isDead() return false end function z:getPersistentOutfitID() return 999 end
             z.data = {} function z:getModData() return self.data end function z:setUseless(v) self.useless = v end function z:isUseless() return self.useless end function z:getOnlineID() return -1 end function z:getEmitter() return { stopAll = function() end } end
-            function z:pathToLocationF(x, y) self.go = { x, y } end function z:getCurrentActionContextStateName() return "idle" end listed[z] = true return z end
+            function z:pathToLocationF(x, y) self.go = { x, y } end function z:getCurrentActionContextStateName() return "idle" end listed[z] = true function z:faceThisObject(o) self.faces = o end return z end
         fresh() run(300) local a, b, c = zombie(4, 0), zombie(0, 11), zombie(20, 0) local lazy = zombie(3, 3) lazy.useless = true run(60)
-        check(not a.useless and not b.useless and P.fightSpot() == nil, "it only copies: zombies do as they like")
-        hit() run(40) check(a.useless and b.useless and not c.useless and P.crowdHeld() == 2, "a fight: the near ones are held, " .. P.crowdHeld()) check(a.go and T.dist(a.go[1], a.go[2], me.x, me.y) > 10.4, "and sent out of 10 tiles") check(rawget(lazy, "go") == nil, "another mod's still ones are left alone")
+        check(P.fightSpot() ~= nil, "a copy 8 tiles away counts, no fight needed (test ZO1)")
+        check(a.useless and b.useless and not c.useless and P.crowdHeld() == 2, "a fight: the near ones are held, " .. P.crowdHeld()) check(a.go and T.dist(a.go[1], a.go[2], me.x, me.y) > 10.4, "and sent out of 10 tiles") check(rawget(lazy, "go") == nil, "another mod's still ones are left alone")
+        a.x, a.y, a.go = a.go[1], a.go[2], nil run(130) check(rawget(a, "faces") == me and a.useless, "out there it turns to me and waits") run(500) check(a.go and T.dist(a.go[1], a.go[2], me.x, me.y) > 10.4 and T.dist(a.go[1], a.go[2], a.x, a.y) < 5, "and shuffles about")
         P.toServer("remove", {}) run(150) check(a.useless, "for 4 s after it") run(120) check(not a.useless and not b.useless and lazy.useless, "then they are free") for _, z in ipairs({ a, b, c, lazy }) do listed[z] = nil end
         -- Fear of Reflections
         fresh() run(5) local PANIC = CharacterStat.PANIC cell:getGridSquare(50, 58, 0):AddTileObject(IsoObject.new(cell, nil, "mirror")) me.x, me.y, me.fx, me.fy = 50.5, 60.5, 0, -1
@@ -1273,6 +1288,18 @@ do
     me.floored = false me.x, me.y = zed.x + 5, zed.y local since, first = nil, nil
     for _ = 1, 300 do run(1) if T.dist(me.x, me.y, zed.x, zed.y) <= 1.2 then since = since or NOW end if since and string.find(anim(), "^attack") then first = NOW - since break end end
     check(first and first >= 480, "half a second in reach before it strikes: " .. tostring(first)) run(80)
+    -- batch 20: beside somebody who walks away it slid, standing and running by turns
+    do
+        local was, ammoWas = gun.isRanged, gun.ammo local flips, last, strikes, lo, hi, runs, hitsWas = 0, nil, 0, 9, 0, 0, hits
+        me.floored = false run(100)
+        local calm = 0 for i = 1, 500 do local bx, t0 = zed.x, NOW run(1, 0.044, 0) calm = NOW - t0 > 20 and 0 or calm + 1      -- a sound costs 70 ms here: not its fault
+            me.floored = false local k = string.match(anim(), "^%a+") if last and k ~= last then flips = flips + 1 if k == "strike" then strikes = strikes + 1 end end last = k
+            if i > 150 then if calm > 15 then lo, hi = math.min(lo, zed.x - bx), math.max(hi, zed.x - bx) end if k == "run" or k == "idle" then runs = runs + 1 end end end
+        check(flips <= 14 and runs == 0, "I walk away: no stop and go, " .. flips .. " changes, " .. runs .. " frames of running or standing") check(strikes >= 3, "swings as it goes: " .. strikes)
+        check(lo > 0.03 and hi < 0.07, "at my pace all the time: " .. lo .. " to " .. hi) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.7, "at my side: " .. T.dist(me.x, me.y, zed.x, zed.y))
+        for i = 1, 200 do run(1, 0.098, 0) end check(string.find(anim(), "^run_") or string.find(anim(), "^strike"), "I run: it runs, got " .. anim()) me.moving = false run(100)
+        check(string.find(anim(), "^aim_") or string.find(anim(), "^attack") or string.find(anim(), "^stomp"), "I stop: a fighting stance, got " .. anim()) me.floored = false
+    end
     zed.state = "hitreaction" run(20) zed.state = nil local calm = NOW for _ = 1, 100 do run(1) if string.find(anim(), "^attack") or string.find(anim(), "^stomp") then break end end check(NOW - calm >= 480, "and half a second after a blow: " .. NOW - calm)
     check(zed.silent and zed.silent > 100, "its zombie voice is cut all the time")
     -- hit with a weapon it flinches like a player (test TB1)
@@ -1332,7 +1359,7 @@ do
     fresh() run(60) local first = zed
     me.x = me.x + 200 run(60) check(not listed[first], "200 tiles away: taken out")
     local plain = zed listed[plain] = true run(60) check(not listed[plain] and said("leftover plain zombie"), "a leftover plain zombie is removed")
-    local taken = { getModData = function() return {} end, getEmitter = function() return { stopAll = function() end } end, kind = "IsoZombie", getPersistentOutfitID = function() return 0 end, isDead = function() return false end, getX = function() return 50 end, getY = function() return 52 end }
+    local taken = { getModData = function() return {} end, getEmitter = function() return { stopAll = function() end } end, kind = "IsoZombie", getPersistentOutfitID = function() return 0 end, isDead = function() return false end, getX = function() return 50 end, getY = function() return 52 end, getZ = function() return 0 end, isUseless = function() return true end }
     P.savedProbe().pids = { ["0"] = true, ["5"] = true } P.savedProbe().left["0"] = { x = 50, y = 52 }
     listed[taken] = true run(60) check(listed[taken], "a taken body (look number 0) stays (tests CH8 to CH10)") listed[taken] = nil
     local far = { kind = "IsoZombie", getPersistentOutfitID = function() return first.pid end, isDead = function() return false end, getX = function() return 250 end, getY = function() return 52 end, getModData = function() return {} end }

@@ -541,3 +541,20 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 | FR1 | "Fear of Reflections on"; stand up to 5 tiles in front of a bathroom cabinet or wall mirror, look at it, turn your back; "off" | Full panic at once while you face it; none with your back to it (it fades). Off: nothing. Not with a Desensitized character |
 | FR2 | Lose to a Mimic, make a new character | It has the Fear of Reflections icon at once |
 | IC1 | Point at the icons | "You Fought Yourself and Won!" and Fear of Reflections: "Can't Look at a Mirror, Anymore." |
+
+- Result: batch closed, 2026-12-27, v0.5.28, single player. 13 pass, 2 fail. VO1: no hand to the mouth with a shout or whisper, hardly any grunts (3 of more than 20). ZO1: zombies kept away in the struggle only, not whenever the Mimic is near. Notes: FL2 a changed setting counted only after a restart; IC1 texts should say again what the effects do; the taken body slides beside a moving player instead of fighting.
+
+## Batch 21: Shouts and grunts, zombies that wait, a taken body that fights on the move (v0.5.29, RM-25, RM-28, RM-29)
+
+**Quit to desktop and start the game again first** (72 new animations). God mode, invisible and ghost mode **off**. Batch 17 can be done in the same session.
+
+| ID | Steps | Expected |
+|---|---|---|
+| VO1 | As a copy, within 10 tiles: press Q standing, walking and running, then sneaking; once with a two-handed weapon | Half a second after you it puts its hand to its mouth the same way, with the sound, and goes on walking if you walk |
+| VO3 | As a copy: swing 10 times quickly, shove, stomp; try a one-handed, a two-handed and a heavy weapon | It grunts with every blow it copies. A gun: no grunt |
+| ZO1 | 5 to 10 zombies about, then "Copy of me, 8 tiles ahead", no fight. Walk around, also towards the zombies | Within 20 tiles of the Mimic none attacks you: they come up to about 10 tiles, nearer ones walk off. Go on into a fight and lose or win it: the same |
+| ZO2 | Stand still and watch the ones that wait; then "Remove it" | Turned to you, shuffling about now and then, like zombies that see you but can't reach you. About 4 seconds after the Mimic is gone they come for you |
+| TB4 | "Taken body 14 tiles ahead, my weapon beside it" with a melee weapon: let it reach you, then walk away from it, sideways and in circles | No sliding: it keeps beside you in a fighting stance, steps at its own speed, and swings while it walks |
+| TB5 | Run from it, stop, run again; then the same with "no weapon" | Runs after you, takes up its stance as you stop, waits half a second before the first blow. Without a weapon it shoves on the move too |
+| FL2 | True form ahead, then change "Black flames beside the Mimic" in the game's settings panel without restarting | The tall flames go and come back at once |
+| IC1 | "Double XP on" and "Fear of Reflections on", point at the icons | The texts of batch 20 plus what they do: double XP for skills (and gear with FMG-RNGesus), panic at mirrors |

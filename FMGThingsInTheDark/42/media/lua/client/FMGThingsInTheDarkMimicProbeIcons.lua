@@ -14,11 +14,20 @@ local SIZES = { 32, 48, 64, 80, 96, 128 }
 local ICONS = {
     { id = "mad", name = "M.A.D.", bad = true, lines = { "Your Mimic is after you.", "The closer it is, the less you see and the worse you aim.", "Kill it or drive it off." },
         on = function() return P.madLevel and P.madLevel() or 0 end },
-    { id = "death", name = "Fought off Death", lines = { "You Fought Yourself and Won!" }, on = function() return P.xpOn and 1 or 0 end },
-    { id = "fear", name = "Fear of Reflections", bad = true, lines = { "Can't Look at a Mirror, Anymore." }, on = function() return P.fearOn and 1 or 0 end },
+    { id = "death", name = "Fought off Death", lines = { "You Fought Yourself and Won!", "Double XP for your skills." },
+        update = function(i) i.lines[2] = P.xpText() end, on = function() return P.xpOn and 1 or 0 end },
+    { id = "fear", name = "Fear of Reflections", bad = true, lines = { "Can't Look at a Mirror, Anymore.", "Facing a mirror makes you panic." }, on = function() return P.fearOn and 1 or 0 end },
 }
 
 local function size() return SIZES[getCore():getOptionMoodleSize()] or 48 end
+
+-- What it gives, with the numbers of the settings (sandbox MimicSkillXp, MimicItemXp).
+function P.xpText()
+    local skill, item = T.cfg("MimicSkillXp"), T.cfg("MimicItemXp")
+    local function times(n) return n == 2 and "Double XP" or string.format("%d times the XP", n) end
+    if FMG_RNGesus == nil or skill == item then return times(skill) .. " for your skills" .. (FMG_RNGesus and " and gear." or ".") end
+    return times(skill) .. " for your skills, " .. string.lower(times(item)) .. " for your gear."
+end
 
 function P.iconsShown()
     local list = {}
@@ -46,6 +55,7 @@ function Column:render()
         if mx >= x0 and mx < x0 + s and my >= y and my < y + s then over, overY = i, y end
     end
     if over then
+        if over.update then over.update(over) end
         local tall, wide = getTextManager():getFontHeight(UIFont.Small), getTextManager():MeasureStringX(UIFont.Small, over.name)
         for _, l in ipairs(over.lines) do wide = math.max(wide, getTextManager():MeasureStringX(UIFont.Small, l)) end
         self:drawRect(x0 - 16 - wide, overY - 2, wide + 12, tall * (#over.lines + 1) + 4, 0.6, 0, 0, 0)
