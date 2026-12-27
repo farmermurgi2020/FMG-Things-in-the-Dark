@@ -5,7 +5,7 @@ local P = T.MimicProbe
 
 P.CHANGE_TILES = 2.2                  -- melee range: closer than this the copy changes
 P.LEAP_TILES = 2.9                    -- it leaps from here
-P.THROW_TILES = 3                     -- a kick sends it up to this far from you (owner, 2026-12-26)
+P.THROW_TILES = 5                     -- a kick sends it up to this far from you (owner, 2026-12-27; 3 until then)
 P.KICKS = 3                           -- after this many it runs away (owner, 2026-12-26)
 P.HEAD = "FMGTitDMimicProbeHead"      -- the hidden head with a mouth that opens, worn only while it climbs in
 
@@ -294,14 +294,42 @@ function P.offWalls(cell, x, y, z, ms)
     return sx + ax, sy + ay
 end
 
--- Where to run to: the nearest square the player can't see, at least so many tiles from them, else the one farthest from them.
-function P.hideaway(cell, x, y, z, px, py, can, least)
+-- Running off for good: the reachable square farthest from everybody (list = { { x, y } }). Nil when there is nothing better near.
+function P.nearestOf(list, x, y)
+    local d = 1e9
+    for _, p in ipairs(list) do d = math.min(d, T.dist(p.x, p.y, x, y)) end
+    return d
+end
+function P.runFrom(cell, x, y, z, list, can)
+    local far, best = nil, P.nearestOf(list, x, y) + 2
+    flood(cell, x, y, z, 600, function(n)
+        local d = P.nearestOf(list, n.x + 0.5, n.y + 0.5)
+        if d > best then far, best = n, d end
+        return false
+    end, can)
+    return far and wayTo(far) or nil
+end
+-- The same for a few steps, away from one spot: { { x, y }, ... } with the start.
+function P.awayWay(cell, x, y, z, px, py, most)
+    local far, best = nil, -1
+    flood(cell, x, y, z, 260, function(n)
+        local d = T.dist(n.x + 0.5, n.y + 0.5, px, py)
+        if (n.d or 0) <= most and T.dist(n.x + 0.5, n.y + 0.5, x, y) <= most and d > best then far, best = n, d end
+        return false
+    end)
+    local way = { { x = x, y = y } }
+    for _, p in ipairs(wayTo(far)) do way[#way + 1] = { x = p.x, y = p.y } end
+    return way
+end
+
+-- Where to hide: the nearest square the player can't see, else the one farthest from them.
+function P.hideaway(cell, x, y, z, px, py, can)
     local ax, ay = math.floor(px), math.floor(py)
     local far, best = nil, -1
     local hit = flood(cell, x, y, z, 600, function(n)
         local d = T.dist(n.x, n.y, ax, ay)
         if d > best and (n.d or 0) > 0 then far, best = n, d end
-        return (n.d or 0) > 1 and d > (least or 3) and not T.clearLine(cell, ax, ay, z, n.x, n.y)
+        return (n.d or 0) > 1 and d > 3 and not T.clearLine(cell, ax, ay, z, n.x, n.y)
     end, can)
     return wayTo(hit or far), hit ~= nil
 end

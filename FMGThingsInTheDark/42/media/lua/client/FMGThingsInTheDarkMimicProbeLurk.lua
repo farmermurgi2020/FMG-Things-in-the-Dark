@@ -4,46 +4,69 @@ if isServer() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-P.LURK = { WAIT = 4000, LOCK = 900, LAUGH = 2200, SIGHT = 25, SHOWN = 1500, OFF = 10, AIM = 20 }       -- ms, tiles, degrees; OFF = runs at least this far
-P.MAD_CURSE = 0.35                   -- how strong the M.A.D. of shooting at it is
-P.hauntStage, P.cursed = -1, false
+P.LURK = { WAIT = 4000, LOCK = 900, LAUGH = 4300, SIGHT = 25, NOTICE = 250, AIM = 20 }       -- ms, tiles, degrees; LAUGH = its laugh once through (test HA3)
+P.hauntStage = -1
 local coughs = nil
 
 function P.onHaunt(command, args)
     local me = getSpecificPlayer(0)
     if command == "haunt" then
         if args.stage ~= P.hauntStage then P.log("my stage: " .. (args.stage >= 0 and args.stage or "none")) end
-        P.hauntStage, P.cursed = args.stage, args.mad == true
+        P.hauntStage = args.stage
     elseif command == "hauntsay" then
         if me then me:Say(args.t) end
     elseif command == "boo" then     -- the first door is opened: smoke, its sound, you cough
         P.smoke(args.x, args.y, args.z, 0)
+        P.ghostRun(args.way, args.z)
         if P.VOICE_ON then P.shotSound("FMGTitDMimicProbe_Change", args.x, args.y, args.z) end
         if me and T.playerKey(me) == args.victim then coughs = { left = 2, at = T.now() + 500 } end
     end
 end
 
--- Does the victim see it at (x, y)? The same rule as for its flight.
+-- Nothing but fences, windows and air between me and that spot? The game's own sight, what is lit up on the screen; it was only a line that no
+-- wall may cross, and to that a tall fence and some windows are walls (test RU2).
+function P.openView(me, x, y, z)
+    local sq = getCell():getGridSquare(math.floor(x), math.floor(y), z)
+    if sq == nil then return false end
+    if sq.isCouldSee ~= nil and sq:isCouldSee(0) == true then return true end
+    return math.floor(me:getZ()) == z and T.clearLine(getCell(), math.floor(me:getX()), math.floor(me:getY()), z, math.floor(x), math.floor(y))
+end
+
+-- Do I see it at (x, y)? For everybody's game.
 local function seen(me, x, y, z)
     local dx, dy = x - me:getX(), y - me:getY()
     if math.floor(me:getZ()) ~= z or dx * dx + dy * dy > P.LURK.SIGHT * P.LURK.SIGHT then return false end
-    return dx * me:getForwardDirectionX() + dy * me:getForwardDirectionY() > 0 and T.clearLine(getCell(), math.floor(me:getX()), math.floor(me:getY()), z, math.floor(x), math.floor(y))
+    return dx * me:getForwardDirectionX() + dy * me:getForwardDirectionY() > 0 and P.openView(me, x, y, z)
+end
+
+-- Behind the shut door: does this game's player see it, through a window or from outside? Not in a glance of a few frames, nor when it is
+-- hidden in the dark.
+local noticing = nil
+function P.lurkWatch(zed, x, y, z, now)
+    local me = getSpecificPlayer(0)
+    if me == nil or me:isDead() or (zed:getAlpha(0) or 1) < 0.4 or not seen(me, x, y, z) then noticing = nil return end
+    noticing = noticing or now
+    if now - noticing < P.LURK.NOTICE then return end
+    noticing = now + 1000
+    P.log("I see it at the door")
+    P.toServer("lurknoticed", {})
 end
 
 -- What it does now, in the victim's game. L keeps where it is in it: { t, step, knockAt, dodgeAt }; open = the door is.
 -- Returns the clip and whether it looks at you; "flee" when it is time to run.
-function P.lurkNow(L, now, me, x, y, z, open)
+-- noticed: somebody saw it before the door was opened.
+function P.lurkNow(L, now, me, x, y, z, open, noticed)
     if not open then
         if L.knockAt and now - L.knockAt < P.moveMs("mv_knockdoor") then return "mv_knockdoor", false, now - L.knockAt end
         return "mv_stand", false
     end
     L.openAt = L.openAt or now
+    local eyes = not L.told and seen(me, x, y, z)
+    if eyes then L.told = true P.toServer("lurkseen", {}) end
     if L.step == nil then
-        local eyes = seen(me, x, y, z)
-        if not eyes and now - L.openAt < P.LURK.WAIT then return "mv_stand", false end
+        if not eyes and not noticed and now - L.openAt < P.LURK.WAIT then return "mv_stand", false end
         L.step, L.t = "lock", now
-        P.log(eyes and "its eyes are on you" or "you never looked: it laughs anyway")
-        if eyes then P.toServer("lurkseen", {}) end
+        P.log(eyes and "its eyes are on you" or noticed and "somebody saw it" or "you never looked: it laughs anyway")
     end
     if L.dodgeAt then                -- whatever comes at it: it steps aside, then runs
         if now - L.dodgeAt < P.moveMs(L.dodge) then return L.dodge, true end

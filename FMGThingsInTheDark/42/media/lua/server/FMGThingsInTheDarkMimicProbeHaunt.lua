@@ -1,17 +1,17 @@
 -- FMG Things in the Dark: MIMIC, the haunting: stages 0 and 1 (RM-25, docs/MIMIC.md section 2). Server, also single player. Still in the
 -- test files, see FMGThingsInTheDarkMimicProbe.lua.
 -- One visit a night at most, between 22:00 and 04:00, to a player who is inside a building:
---   no stage: the night's chance decides; 3 slow knocks at an outside door or window, three times over. Opened (by anyone): stage 0.
---   stage 0: every night, at an outside door without a window in it; it stands behind that door. Opened: stage 1.
+--   no stage: the night's chance decides; 3 slow knocks at an outside door you can't see through, three times over. Opened (by anyone): stage 0.
+--   stage 0: every night, at such a door again; it stands behind that door. Opened, or anyone sees it there: stage 1.
 -- 2 in-game days without that: back one stage, counted only while the player is in the game and alive.
 -- Saved per player name: { stage, quiet = hours since the last step, night = the last night looked at, due = hour of its visit,
--- rest = no new Mimic before this hour, mad = M.A.D. until this hour }
+-- rest = no new Mimic before this hour }
 if isClient() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 P.HAUNT = { FROM = 15, TO = 21,              -- hours after 7:00, when the game counts a new day: 22:00 to 04:00
-    BACK = 48, MAD = 24, REACH = 20, ROUNDS = 3, EVERY = 20000, OVER = 70000, TIRED = 0.1 }
+    BACK = 48, TRAIL = 8, REACH = 20, ROUNDS = 3, EVERY = 20000, OVER = 70000, TIRED = 0.1 }
 local H = P.HAUNT
 local visits, lastHour, lastLook, lastTell = {}, {}, 0, 0      -- visits[player] = { kind, door, rounds, at, ends }
 
@@ -21,7 +21,7 @@ local function hours() return getGameTime():getWorldAgeHours() end
 
 local function tell(p)
     local r = list()[T.playerKey(p)] or {}
-    P.toClient(p, "haunt", { stage = r.stage or -1, mad = r.mad ~= nil and hours() < r.mad })
+    P.toClient(p, "haunt", { stage = r.stage or -1 })
 end
 
 local function setStage(key, stage, why)
@@ -32,7 +32,7 @@ local function setStage(key, stage, why)
     if p then tell(p) end
 end
 
--- Doors and windows ----------------------------------------------------------------------------------
+-- Doors ----------------------------------------------------------------------------------
 -- The two squares it stands between.
 local function sides(o)
     local a = o:getSquare()
@@ -61,8 +61,8 @@ function P.isInside(p)
     return sq ~= nil and p:getVehicle() == nil and (sq:getBuilding() ~= nil or not sq:isOutside())
 end
 
--- The nearest one it can knock at. kind 1: a door or window; kind 2: a door you can't see through, or any when there is no such door.
-function P.knockSpot(p, kind)
+-- The nearest one it can knock at: a shut outside door without a window in it, garage doors too, never a window (owner, 2026-12-27).
+function P.knockSpot(p)
     local px, py, pz = math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ())
     local home = p:getCurrentSquare() and p:getCurrentSquare():getBuilding() or nil
     local best, bestD = nil, 1e9
@@ -73,16 +73,13 @@ function P.knockSpot(p, kind)
                 local objects = sq and sq:getObjects()
                 for i = 0, (objects and objects:size() or 0) - 1 do
                     local o = objects:get(i)
-                    local door = P.isDoor(o)
-                    local window = kind == 1 and instanceof(o, "IsoWindow") and not o:isSmashed() and not o:isPermaLocked()
-                    if (door or window) and not o:IsOpen() and not o:isBarricaded() then
+                    if P.isDoor(o) and not o:IsOpen() and not o:isBarricaded() and not (o:getSprite() and o:getSprite():getProperties():has("doorTrans")) then
                         local out, house = outer(o)
-                        if out and house == home and (kind == 1 or out:isFree(false)) then
+                        if out and house == home and out:isFree(false) then
                             local d = T.dist(x, y, px, py) + (z == pz and 0 or 10)
-                            if kind == 2 and o:getSprite() and o:getSprite():getProperties():has("doorTrans") then d = d + 1000 end
                             if d < bestD then
                                 local a, b = sides(o)
-                                best, bestD = { o = o, x = x, y = y, z = z, north = o:isNorth(), window = window or nil, out = out, inn = out == a and b or a }, d
+                                best, bestD = { o = o, x = x, y = y, z = z, north = o:isNorth(), out = out, inn = out == a and b or a }, d
                             end
                         end
                     end
@@ -96,7 +93,7 @@ end
 -- Open, broken in or taken away. nil: its area isn't loaded.
 local function opened(d)
     if getCell():getGridSquare(d.x, d.y, d.z) == nil then return nil end
-    return d.o:getObjectIndex() == -1 or d.o:IsOpen() or (d.window and d.o:isSmashed()) or false
+    return d.o:getObjectIndex() == -1 or d.o:IsOpen() or false
 end
 
 -- A visit --------------------------------------------------------------------------------------------
@@ -105,11 +102,11 @@ local function begin(p, kind, now)
     local key = T.playerKey(p)
     if visits[key] then return false, "it is at the door already" end
     if not P.isInside(p) then return false, "not inside a building" end
-    local d = P.knockSpot(p, kind)
-    if d == nil then return false, "no shut outside door" .. (kind == 1 and " or window" or "") .. " within " .. H.REACH .. " tiles" end
+    local d = P.knockSpot(p)
+    if d == nil then return false, "no shut outside door without a window in it within " .. H.REACH .. " tiles" end
     if kind == 2 and not P.lurkAt(p, d.out, d.inn) then return false, "a Mimic is out already" end
     visits[key] = { kind = kind, door = d, rounds = 0, at = now, ends = now + H.OVER }
-    P.log(string.format("visit %d to %s: a %s at %d,%d,%d", kind, key, d.window and "window" or "door", d.x, d.y, d.z))
+    P.log(string.format("visit %d to %s: the door at %d,%d,%d", kind, key, d.x, d.y, d.z))
     return true
 end
 
@@ -129,7 +126,9 @@ local function answer(key, p, v)
     local d = v.door
     if v.kind == 1 then
         setStage(key, 0, "opened")
-        P.tellAll("boo", { x = d.out:getX() + 0.5, y = d.out:getY() + 0.5, z = d.z, victim = key })
+        -- something runs off from the door: only its smoke and its shadow are seen
+        local x, y = d.out:getX() + 0.5, d.out:getY() + 0.5
+        P.tellAll("boo", { x = x, y = y, z = d.z, victim = key, way = P.awayWay(getCell(), x, y, d.z, d.inn:getX() + 0.5, d.inn:getY() + 0.5, H.TRAIL) })
         if not p:hasTrait(CharacterTrait.DESENSITIZED) then T.raiseStat(p, CharacterStat.PANIC, 1) end
         return finish(key, "opened")
     end
@@ -148,22 +147,22 @@ local function visit(key, v, now)
     if v.rounds < H.ROUNDS and now >= v.at then
         v.rounds, v.at = v.rounds + 1, v.at + H.EVERY
         if p:isAsleep() then p:getStats():add(CharacterStat.FATIGUE, H.TIRED) end
-        P.toClient(p, "knock", { x = v.door.x, y = v.door.y, z = v.door.z, window = v.door.window, north = v.door.north, whisper = v.kind == 1, haunt = true })
+        P.toClient(p, "knock", { x = v.door.x, y = v.door.y, z = v.door.z, north = v.door.north, low = v.kind == 1, haunt = true })
     end
 end
 
--- It saw its victim, or was shot at (FMGThingsInTheDarkMimicProbeLurk.lua reports it).
+-- Seen behind the door before anybody opened it, by whoever it is: it laughs and runs all the same (owner, 2026-12-27, test HA3).
+function P.lurkNoticed(p, key, who)
+    if visits[key] == nil or visits[key].kind ~= 2 then return end
+    visits[key] = nil
+    setStage(key, 1, "seen by " .. who)
+    P.lurkOpen({ x = p:getX(), y = p:getY() })
+end
+
+-- Its victim sees it (FMGThingsInTheDarkMimicProbeLurk.lua reports it).
 function P.lurkSeen(p)
     if not p:hasTrait(CharacterTrait.DESENSITIZED) then T.raiseStat(p, CharacterStat.PANIC, 1) end
     T.raiseStat(p, CharacterStat.STRESS, 1)
-end
-
-function P.lurkShot(p)
-    local r = record(T.playerKey(p))
-    if r.mad and hours() < r.mad then return end
-    r.mad = hours() + H.MAD
-    P.log("shot at it: M.A.D. for " .. H.MAD .. " in-game hours")
-    tell(p)
 end
 
 -- The clock ------------------------------------------------------------------------------------------
@@ -178,7 +177,6 @@ local function look(p, now)
     local r = record(key)
     local passed = lastHour[key] and math.max(0, at - lastHour[key]) or 0
     lastHour[key] = at
-    if r.mad and at >= r.mad then r.mad = nil tell(p) end
     if r.stage then
         r.quiet = r.quiet + passed
         if r.quiet >= H.BACK and visits[key] == nil then
@@ -228,7 +226,7 @@ function P.hauntMenu(p, args)
     if args.stage ~= nil then
         if visits[key] then finish(key, "menu") end
         setStage(key, (args.stage == 0 or args.stage == 1) and args.stage or nil, "menu")
-        r.night, r.due, r.rest, r.mad = nil, nil, nil, nil
+        r.night, r.due, r.rest = nil, nil, nil
         tell(p)
     elseif args.visit == 1 or args.visit == 2 then
         local ok, why = begin(p, args.visit, T.now())
@@ -238,8 +236,16 @@ function P.hauntMenu(p, args)
     end
     if text == nil and args.visit == nil then
         local at = hours()
-        text = string.format("Day %d, %s. %s", math.floor(at / 24) + 1, r.stage and string.format("stage %d, %.0f of %d hours without a step", r.stage, r.quiet, H.BACK) or "no stage",
-            r.due and string.format("It comes in %.1f hours.", math.max(0, r.due - at)) or "No visit planned.")
+        local day, hour, share = math.floor(at / 24) + 1, at % 24, chance(r, math.floor(at / 24) + 1)
+        local plan
+        if not T.counts(p) then plan = "It never comes while god mode, invisible or ghost mode is on."        -- tests HA8, HA9: it just said "no visit"
+        elseif r.due then plan = string.format("It comes in %.1f hours.", math.max(0, r.due - at))
+        elseif r.stage == 1 then plan = "No visits at this stage."
+        elseif r.night == day - 1 then plan = "Not again tonight."
+        elseif share == 0 then plan = day < T.cfg("MimicStartDay") and "It starts on day " .. T.cfg("MimicStartDay") .. "." or "The chance is 0%."
+        elseif hour < H.FROM or hour >= H.TO then plan = "Tonight's chance: " .. share .. "%, decided at 22:00."
+        else plan = "Chance " .. share .. "%, as soon as you are inside a building." end
+        text = string.format("Day %d, %02d:%02d, %s. %s", day, math.floor((hour + 7) % 24), math.floor(hour * 60 % 60), r.stage and string.format("stage %d, %.0f of %d hours without a step", r.stage, r.quiet, H.BACK) or "no stage", plan)
     end
     if text then P.toClient(p, "hauntsay", { t = text }) end
 end

@@ -20,10 +20,10 @@ function P.smokeAt(t)
     return 1 - (t - HOLD) / FADE
 end
 
--- inMs = how long until the body changes.
-function P.smoke(x, y, z, inMs)
-    clouds[#clouds + 1] = { x = x, y = y, z = z, at = T.now() + inMs, begun = T.now() }
-    P.log("thick smoke, the change in " .. inMs .. " ms")
+-- inMs = how long until the body changes. size: 1 = hides a body; the trail of the first visit is smaller.
+function P.smoke(x, y, z, inMs, size)
+    clouds[#clouds + 1] = { x = x, y = y, z = z, at = T.now() + inMs, begun = T.now(), size = size or 1 }
+    if size == nil then P.log("thick smoke, the change in " .. inMs .. " ms") end
 end
 
 local View = ISUIElement:derive("FMGTitDMimicSmoke")
@@ -34,7 +34,7 @@ function View:render()
         local t = now - c.at
         local thick = P.smokeAt(t)
         if thick > 0 then
-            local tile = 128 / zoom              -- one tile across, in pixels
+            local tile = 128 / zoom * c.size              -- one tile across, in pixels
             local cx, cy = isoToScreenX(0, c.x, c.y, c.z), isoToScreenY(0, c.x, c.y, c.z)
             local age = math.max(0, t + RISE) / 1000
             local open = 0.55 + 0.45 * math.min(1, age / 0.4)

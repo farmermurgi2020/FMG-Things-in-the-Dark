@@ -53,9 +53,14 @@ local function ground(patches, x, y, z, ms, want, close)
 end
 
 -- The smoke: only behind and beside it, this is drawn over the whole world and must not hide its face.
+local ghosts = {}                    -- what ran from the first door: { way, z, t, x, y, patches, smoked }
 local View = ISUIElement:derive("FMGTitDMimicVoid")
 function View:render()
-    if place == nil or seen <= 0 or T.cfg("MimicFlames") == false then return end          -- the flames beside it (sandbox; owner, 2026-12-27)
+    if T.cfg("MimicFlames") == false then return end          -- the flames beside it (sandbox; owner, 2026-12-27)
+    if place and seen > 0 then self:wisps(place, seen) end
+    for _, g in ipairs(ghosts) do if not g.over then self:wisps(g, 1) end end
+end
+function View:wisps(place, seen)
     local V, now, tile = P.VOID, T.now(), 128 / getCore():getZoom(0)
     for i = 0, V.WISPS - 1 do
         local u = (now / V.CYCLE + i / V.WISPS * 3.7) % 1
@@ -86,12 +91,56 @@ local function restTick(now, ms)
     end
 end
 
+-- The first door is opened: nobody there, only its shadow on the ground and a trail of smoke that run off, up to 8 tiles (owner, 2026-12-27,
+-- test HA2). way = { { x, y }, ... } from the server, the same for everybody.
+P.GHOST = { SPEED = 5, SMOKE = 0.9, SIZE = 0.5 }                 -- tiles a second, a puff every so many tiles, how big
+function P.ghostRun(way, z)
+    if type(way) ~= "table" or way[1] == nil then return end
+    ghosts[#ghosts + 1] = { way = way, z = z, t = T.now(), x = way[1].x, y = way[1].y, patches = {}, smoked = 0 }
+    P.log("something runs off, " .. #way - 1 .. " tiles")
+end
+-- Where it is after so many tiles; nil at the end.
+function P.ghostAt(way, along)
+    for i = 1, #way - 1 do
+        local a, b = way[i], way[i + 1]
+        local d = T.dist(a.x, a.y, b.x, b.y)
+        if along <= d then return a.x + (b.x - a.x) * along / d, a.y + (b.y - a.y) * along / d end
+        along = along - d
+    end
+    return nil
+end
+local function ghostTick(now, ms)
+    for i = #ghosts, 1, -1 do
+        local g = ghosts[i]
+        local along = (now - g.t) / 1000 * P.GHOST.SPEED
+        local x, y = P.ghostAt(g.way, along)
+        if x then
+            g.x, g.y = x, y
+            P.voice("true_flee", x, y, g.z, now, false, "ghost")
+            if along - g.smoked >= P.GHOST.SMOKE then g.smoked = along P.smoke(x, y, g.z, 0, P.GHOST.SIZE) end
+        else g.over = true end
+        ground(g.patches, g.x, g.y, g.z, ms, x and 1 or 0)
+        local left = false
+        for _ in pairs(g.patches) do left = true end
+        if g.over and not left then table.remove(ghosts, i) P.log("its trail is gone") end
+    end
+end
+function P.ghostCount() return #ghosts, ghosts[1] end
+
 function P.voidTick(now)
     local ms = math.max(0, math.min(200, now - lastMs))
     lastMs = now
     restTick(now, ms)
+    ghostTick(now, ms)
     local zed, x, y, z = P.trueBody()
     if zed then place = { x = x, y = y, z = math.floor(z) } end
+    local running = false
+    for _, g in ipairs(ghosts) do if not g.over then running = true end end
+    if place == nil and not running and view then view:removeFromUIManager() view = nil end
+    if running and view == nil then
+        view = ISUIElement.new(View, 0, 0, 1, 1)
+        view:initialise() view:addToUIManager() view:backMost()
+    end
     if place == nil then return end
     -- only as visible as it is itself: behind a wall nothing gives it away
     local want = zed and math.max(0, math.min(1, zed:getAlpha(0) or 1)) or 0
@@ -101,7 +150,7 @@ function P.voidTick(now)
         view = ISUIElement.new(View, 0, 0, 1, 1)         -- one pixel, so it never takes a click; it draws outside itself
         view:initialise() view:addToUIManager() view:backMost()
         P.log("the void is with it")
-    elseif seen <= 0 and view then
+    elseif seen <= 0 and view and not running then
         view:removeFromUIManager()
         view = nil
     end

@@ -234,7 +234,7 @@ local function unseen(me, x, y, now)
     local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
     local ahead = (dx * me:getForwardDirectionX() + dy * me:getForwardDirectionY()) / len
     local gone = ahead < (rush.on and 0.1 or -0.1) or len > (rush.on and P.UNSEEN.NEAR or P.UNSEEN.FAR)
-        or not T.clearLine(getCell(), math.floor(me:getX()), math.floor(me:getY()), math.floor(zed:getZ()), math.floor(x), math.floor(y))
+        or not P.openView(me, x, y, math.floor(zed:getZ()))
     if not gone then rush.unseen = nil return false end
     rush.unseen = rush.unseen or now
     return rush.on or now - rush.unseen >= P.UNSEEN.AFTER
@@ -402,7 +402,10 @@ local function held(now, ms, me)
             else
                 pin.step, pin.t, pin.meter, pin.key, pin.right = "choke", now, P.PIN_START, ZombRand(3) + 1, 0
                 pressed()
-                P.log("pinned you, the struggle starts")
+                local strength = Perks and Perks.Strength and me:getPerkLevel(Perks.Strength) or 5
+                pin.fall, pin.push = P.struggleRates(T.cfg("MimicStruggle"), (S.kicks or 0) + 1, strength)
+                P.log(string.format("pinned you, the struggle starts: difficulty %d, struggle %d, Strength %d: the ring loses %.1f a second, each key gives %.1f",
+                    T.cfg("MimicStruggle"), (S.kicks or 0) + 1, strength, pin.fall, pin.push))
             end
         end
         return
@@ -417,7 +420,7 @@ local function held(now, ms, me)
                 if pin.right % 5 == 0 then pin.key, pin.keyAt = pin.key % 3 + 1, now end
             elseif now - (pin.keyAt or 0) > P.PIN_GRACE_MS then wrong = wrong + 1 end
         end
-        pin.meter = P.immune(me) and 100 or P.struggle(pin.meter, ms, right, wrong)         -- god mode switched on meanwhile: kicked off
+        pin.meter = P.immune(me) and 100 or P.struggle(pin.meter, ms, right, wrong, pin.fall, pin.push)         -- god mode switched on meanwhile: kicked off
         if pin.meter > 0 and pin.meter < 100 and el < P.PIN_MAX_MS then return setPose(mx, my, dx, dy, m.hold, m.phold, now) end
         pin.won = pin.meter >= 100
         P.log(string.format("struggle %s after %.1f s, %d right keys", pin.won and "WON" or "LOST", el / 1000, pin.right))
@@ -552,18 +555,29 @@ runAfter = function(now, ms, me, x, y)
     show(nx, ny, wx, wy, (rush.fast and "sprint_" or "run_") .. class, speed / (rush.fast and P.RUSH.SPEED or P.RUSH.RUN))
 end
 
--- The third kick: it runs for the nearest corner and is gone as soon as you don't see it.
+-- Everybody this game knows of.
+local function everyone()
+    local list, online = {}, isClient() and getOnlinePlayers() or nil
+    for i = 0, (online and online:size() or 0) - 1 do
+        local p = online:get(i)
+        if not p:isDead() then list[#list + 1] = { x = p:getX(), y = p:getY() } end
+    end
+    if list[1] == nil then local me = getSpecificPlayer(0) list[1] = { x = me:getX(), y = me:getY() } end
+    return list
+end
+
+-- The third kick, and after its laugh at the door: it runs away from everybody, and is gone 30 tiles off and out of everybody's sight
+-- (owner, 2026-12-27). The server has the last word (watched), it knows what the others see.
 local function flee(now, ms, me, v)
     local cell, x, y, z = getCell(), scene.x, scene.y, math.floor(zed:getZ())
     local dx, dy = x - me:getX(), y - me:getY()
     local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
     local ahead = (dx * me:getForwardDirectionX() + dy * me:getForwardDirectionY()) / len
-    local seen = ahead > 0 and T.clearLine(cell, math.floor(me:getX()), math.floor(me:getY()), z, math.floor(x), math.floor(y))
+    local seen = ahead > 0 and len < 40 and P.openView(me, x, y, z)
+    local all = everyone()
     if seen then scene.unseen = nil else scene.unseen = scene.unseen or now end
-    -- behind the door: long enough in sight for the others as well (everyone sees it; owner, 2026-12-27)
-    local early = S.lurk and now - scene.t < P.LURK.SHOWN
-    if not scene.gone and not early and (scene.unseen and now - scene.unseen > 200 or len > 35 or now - scene.t > 20000) then
-        scene.gone = true
+    if scene.unseen and now - scene.unseen > 200 and now - (scene.asked or 0) > 500 and (P.nearestOf(all, x, y) >= 30 or now - scene.t > 15500) then
+        scene.asked = now
         P.log(string.format("out of your sight after %.1f s, %.0f tiles away", (now - scene.t) / 1000, len))
         P.toServer("vanish", {})
         if scene == nil then return end      -- in single player it is gone at once
@@ -572,11 +586,11 @@ local function flee(now, ms, me, v)
         if now - scene.dodgeAt < P.moveMs(scene.dodge) then return setPose(scene.x, scene.y, scene.dx, scene.dy, scene.dodge, v, now) end
         scene.dodge = nil
     end
-    if scene.jump == nil and (scene.way == nil or (scene.way[1] == nil and now - scene.planned > 500)) then
-        local corner
-        scene.way, corner = P.hideaway(cell, x, y, z, me:getX(), me:getY(), CAN, S.lurk and P.LURK.OFF)
+    if scene.jump == nil and (scene.way == nil or (scene.way[1] == nil and now - scene.planned > 300)) then
+        local way = P.runFrom(cell, x, y, z, all, CAN)
+        scene.way = way or P.hideaway(cell, x, y, z, me:getX(), me:getY(), CAN)          -- cornered: at least out of sight
         scene.planned = now
-        P.log("runs away, " .. #scene.way .. " tiles to " .. (corner and "a corner" or "the farthest spot, no corner near"))
+        P.log("runs away, " .. #scene.way .. " tiles" .. (way and "" or ", cornered"))
     end
     local nx, ny, ux, uy, k, skip = goOn(scene, x, y, z, SPEED.run * ms / 1000, now)
     if nx then scene.x, scene.y, scene.dx, scene.dy = nx, ny, ux, uy end
@@ -645,7 +659,11 @@ local function lurking(now)
     local x, y = spot()
     local dx, dy = me:getX() - x, me:getY() - y
     local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
-    local k, atYou = P.lurkNow(lurk, now, me, x, y, math.floor(zed:getZ()), S.lurk.open or lurk.dodgeAt ~= nil)
+    local k, atYou = P.lurkNow(lurk, now, me, x, y, math.floor(zed:getZ()), S.lurk.open or lurk.dodgeAt ~= nil, S.lurk.seen ~= nil)
+    if S.lurk.seen and not lurk.told then       -- it looks at the one who saw it
+        dx, dy = S.lurk.seen.x - x, S.lurk.seen.y - y
+        len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+    end
     if k == "flee" then
         P.log("runs off")
         scene = { step = "flee", t = now, x = x, y = y, dx = dx / len, dy = dy / len }
@@ -654,10 +672,9 @@ local function lurking(now)
     if atYou then setPose(x, y, dx / len, dy / len, k, nil, now) else setPose(x, y, S.lurk.dx, S.lurk.dy, k, nil, now) end
 end
 
--- Whatever comes at it then: it steps aside, and a shot makes you M.A.D.
-local function dodge(shot)
+-- Whatever comes at it then: it steps aside. Nothing hurts it at that stage.
+local function dodge()
     local now = T.now()
-    if shot then P.toServer("lurkshot", {}) end
     if zed == nil or S == nil then return end
     local which = ZombRand(2) == 0 and "mv_dodgeleft" or "mv_dodgeright"
     if scene then
@@ -737,7 +754,7 @@ Events.OnWeaponSwingHitPoint.Add(function(who, weapon)
         local x, y = spot()
         local gun = weapon ~= nil and weapon:isRanged() and not who:isDoShove()
         if T.dist(x, y, who:getX(), who:getY()) < (gun and P.LURK.SIGHT or 3) and P.aimsAt(who, x, y)
-            and T.clearLine(getCell(), math.floor(who:getX()), math.floor(who:getY()), math.floor(zed:getZ()), math.floor(x), math.floor(y)) then dodge(gun) end
+            and T.clearLine(getCell(), math.floor(who:getX()), math.floor(who:getY()), math.floor(zed:getZ()), math.floor(x), math.floor(y)) then dodge() end
         return
     end
     if S == nil or not S.copying or S.form ~= "copy" or zed == nil or who ~= getSpecificPlayer(0) or not iAmVictim() then return end
@@ -862,6 +879,11 @@ local function tick()
         scene = S.mode == "flee" and { step = "flee", t = now, x = zed:getX(), y = zed:getY(), dx = 0, dy = 1 }
             or { step = "crouch", t = now, bx = zed:getX(), by = zed:getY(), dx = 0, dy = 1 }
     end
+    if S.lurk and not S.lurk.open then
+        local x, y = spot()
+        P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now)
+        if S == nil or zed == nil then return end
+    end
     local form = S.form
     if iAmVictim() then
         if scene or pin then upClose(now, ms)
@@ -938,9 +960,8 @@ function P.fightSpot()
 end
 
 function P.nearMimic()
-    if S == nil or S.dying or S.lurk or not iAmVictim() then return nil end
+    if S == nil or S.dying or zed == nil or (S.lurk and not S.lurk.open) or not iAmVictim() then return nil end
     local me = getSpecificPlayer(0)
-    if zed == nil then return P.MAD.FAR end                     -- on its way
     local x, y = spot()
     return T.dist(x, y, me:getX(), me:getY()) + 4 * math.abs(math.floor(zed:getZ()) - math.floor(me:getZ()))
 end

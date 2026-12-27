@@ -125,6 +125,11 @@ option FMGThingsInTheDark.MimicNightChance = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicNightChance,
 }
 
+option FMGThingsInTheDark.MimicStruggle = {
+    type = enum, numValues = 3, default = 1,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicStruggle,
+}
+
 option FMGThingsInTheDark.AngelTrapXp = {
     type = integer, min = 0, max = 1000, default = 20,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.AngelTrapXp,

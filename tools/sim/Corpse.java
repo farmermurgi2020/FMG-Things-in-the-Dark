@@ -59,7 +59,7 @@ public class Corpse {
         for (String l : Files.readAllLines(Path.of(a[1]))) { String[] s = l.trim().split(" "); skin.add(new double[] { Double.parseDouble(s[0]), Double.parseDouble(s[1]), Double.parseDouble(s[2]) }); }
         double off = 9e9; int head = bones.get("Bip01_Head"); for (double[] p : skin) off = Math.min(off, Math.hypot(Math.hypot(p[0] - real[head].m03, p[1] - real[head].m13), p[2] - real[head].m23));
         System.out.printf("nearest skin to the head bone: %.3f%n", off);
-        int bad = 0;
+        int bad = 0; double spare = 9e9;
         for (int d = 0; d < 16; d++) {
             double t = d * Math.PI / 8; double[] m = none(), v = none(), rel = on(px, py, pz, t);
             for (int i = 0; i < n; i++) if (!skip[i]) { double[] p = on(seen[i].m03, seen[i].m13, seen[i].m23, t); box(m, new double[] { p[0] - rel[0], p[1] - rel[1] }); }
@@ -68,12 +68,14 @@ public class Corpse {
             for (int i = 0; i < 4; i += 2) {
                 double mid = (m[i] + m[i + 1]) / 2, half = (m[i + 1] - m[i]) / 2;
                 double from = Math.max(0, Math.floor((512 - half - 128) / 128) * 128), to = Math.min(1024, Math.ceil((512 + half + 128) / 128) * 128), lo = v[i] - mid + 512, hi = v[i + 1] - mid + 512;
-                boolean out = lo < from || hi > to; cut |= out;
+                boolean out = lo < from || hi > to; cut |= out; spare = Math.min(spare, Math.min(lo - from, to - hi));
                 s.append(String.format("   %s: body %4.0f..%4.0f in %4.0f..%4.0f%s", i == 0 ? "across" : "down", lo, hi, from, to, out ? " CUT" : ""));
             }
             if (cut) bad++;
             System.out.println(s);
         }
+        System.out.printf("least room to an edge: %.0f dots%n", spare);
+        if (spare < 80 && bad == 0) { System.out.println("FAIL: less than 80 dots of room"); System.exit(1); }      // 31 were not enough (test DD3, batch 23)
         System.out.println(bad == 0 ? "the dead body is whole in all 16 directions" : "FAIL: the dead body is cut off in " + bad + " of 16 directions");
         if (bad > 0) System.exit(1);
     }

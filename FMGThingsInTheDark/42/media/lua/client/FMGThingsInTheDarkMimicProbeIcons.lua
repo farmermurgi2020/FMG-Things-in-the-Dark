@@ -14,8 +14,7 @@ local SIZES = { 32, 48, 64, 80, 96, 128 }
 local ICONS = {
     { id = "haunt", name = "", bad = true, lines = {}, on = function() return P.STAGE_ICONS and P.STAGE_ICONS[P.hauntStage or -1] and 1 or 0 end,
         update = function(i) local s = P.STAGE_ICONS[P.hauntStage] i.name, i.lines, i.pic = s.name, s.lines, s.pic end },
-    { id = "mad", name = "M.A.D.", bad = true, lines = { "Your Mimic is after you.", "The closer it is, the less you see and the worse you aim.", "Kill it or drive it off." },
-        update = function(i) i.lines[1] = P.cursed and P.nearMimic() == nil and "You shot at it. It wears off in a day." or "Your Mimic is after you." end,
+    { id = "mad", name = "M.A.D.", bad = true, lines = { "Your Mimic is near you.", "The closer it is, the less you see and the worse you aim.", "Kill it or drive it off." },
         on = function() return P.madLevel and P.madLevel() or 0 end },
     { id = "death", name = "Fought off Death", lines = { "You Fought Yourself and Won!", "Double XP for your skills." },
         update = function(i) i.lines[2] = P.xpText() end, on = function() return P.xpOn and 1 or 0 end },

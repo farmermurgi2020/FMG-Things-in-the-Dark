@@ -1,5 +1,5 @@
 -- FMG Things in the Dark: MIMIC RISK TEST, M.A.D. on the screen (RM-25; owner, 2026-12-27). TEST CODE, remove before an upload.
--- As long as your Mimic is after you the screen is M.A.D.: faint while it is far, and the closer it gets the narrower, darker and more
+-- Within 10 tiles of your Mimic the screen is M.A.D.: faint at first, and the closer it gets the narrower, darker and more
 -- blurred the view, with a heartbeat in it and a shaking picture. Killing it or driving it off ends it. What is outside the clear circle
 -- stays visible as a strong blur, or nobody would see it come (owner, 2026-12-27).
 -- Vision: vanilla's search mode overlay, a clear circle with a blurred, dark rest. Shake: the camera is moved after the game has placed it
@@ -9,12 +9,12 @@ require "ISUI/ISUIElement"
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-P.MAD = { FAR = 30, CLOSE = 2, LEAST = 0.15, RISE = 700, FADE = 2500, SHAKE = 9, DELAY = 40 }      -- tiles, share, ms from none to full and back, pixels, aiming
+P.MAD = { FAR = 10, CLOSE = 2, LEAST = 0.15, RISE = 700, FADE = 2500, SHAKE = 9, DELAY = 40 }      -- tiles, share, ms from none to full and back, pixels, aiming
 
--- How M.A.D. you are with it d tiles away (nil = no Mimic after you), 0 to 1.
+-- How M.A.D. you are with it d tiles away (nil = no Mimic after you), 0 to 1. Only within 10 tiles (owner, 2026-12-27, test HA5).
 function P.madAt(d)
     local M = P.MAD
-    if d == nil then return 0 end
+    if d == nil or d > M.FAR then return 0 end
     local near = math.max(0, math.min(1, (M.FAR - d) / (M.FAR - M.CLOSE)))
     return M.LEAST + (1 - M.LEAST) * near
 end
@@ -72,7 +72,6 @@ function P.madTick(now)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() then if on then off(me) end return end
     local want = P.madAt(P.nearMimic())
-    if P.cursed then want = math.max(want, P.MAD_CURSE) end           -- you shot at it behind the door: for a day
     if byHand then want = math.max(want, 0.6) end
     if level < want then level = math.min(want, level + ms / P.MAD.RISE) else level = math.max(want, level - ms / P.MAD.FADE) end
     if level <= 0 then if on then off(me) end return end

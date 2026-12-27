@@ -195,6 +195,14 @@ end
 -- Test MP9: three right keys a second still lost. Now they win in about 5 seconds.
 P.PIN_START, P.PIN_FALL, P.PIN_RIGHT, P.PIN_WRONG, P.PIN_MAX_MS = 45, 14, 8, 4, 20000
 P.PIN_GRACE_MS = 400                  -- after the key changes, tapping the old one costs nothing for this long
-function P.struggle(meter, ms, right, wrong)
-    return math.max(0, math.min(100, meter - P.PIN_FALL * ms / 1000 + P.PIN_RIGHT * right - P.PIN_WRONG * wrong))
+function P.struggle(meter, ms, right, wrong, fall, push)
+    return math.max(0, math.min(100, meter - (fall or P.PIN_FALL) * ms / 1000 + (push or P.PIN_RIGHT) * right - P.PIN_WRONG * wrong))
+end
+
+-- How hard it is (owner, 2026-12-27). The numbers above are the middle: Normal, Strength 5, the 2nd struggle of the three.
+-- The setting and which struggle it is change how fast the ring runs down, your Strength how much each right key gives.
+P.HARD = { SETTING = { 0.7, 1, 1.4 }, TRY = { 0.8, 1, 1.25 }, STRENGTH = 0.06 }
+function P.struggleRates(setting, try, strength)
+    local fall = P.PIN_FALL * P.HARD.SETTING[math.max(1, math.min(3, setting))] * P.HARD.TRY[math.max(1, math.min(3, try))]
+    return fall, P.PIN_RIGHT * (1 + P.HARD.STRENGTH * (math.max(0, math.min(10, strength)) - 5))
 end

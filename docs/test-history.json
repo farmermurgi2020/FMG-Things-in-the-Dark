@@ -296,6 +296,15 @@
       "fail": 2,
       "open": 0,
       "summary": "Passed: zombies walk away and wait, both sandbox switches, calls in every direction, eating on the move, XP multipliers. Failed: stuck before and after a reload while walking (MP8), dead body without its upper half when it lies east-west (DD3). Fixes in v0.5.31, retest in batch 23."
+    },
+    {
+      "at": "2026-12-27 17:29 EST",
+      "section": "Batch 23: The haunting, a copy that runs at you, reload and dead body",
+      "version": "0.5.33",
+      "pass": 5,
+      "fail": 8,
+      "open": 1,
+      "summary": "Passed: reloads on the move, the copy running at a turned back, god mode, garage doors, stages wearing off. Failed: head cut a little on one dead body (DD3), not stopping when seen over a fence or through a window (RU2), changes to both visits (HA1 to HA4), no visits planned (HA8, HA9: god mode was on and the text didn't say so). Skipped: M.A.D. by shooting (HA5), dropped. Changes in v0.5.34, tests in batch 24."
     }
   ]
 }

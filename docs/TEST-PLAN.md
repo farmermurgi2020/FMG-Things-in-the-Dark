@@ -600,3 +600,28 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 | HA7 | "Set: stage 1", then "24 hours without a step" twice, wait 2 seconds; twice more | Icon changes to the stage 0 one, then goes away |
 | HA8 | Settings: first day 1, chance 100. "Set: no stage", be inside a house at 22:00, then "How does it stand?" | It says in how many hours it comes, and it comes, before 04:00. Outdoors: no visit |
 | HA9 | Sleep in a house on such a night | The knocks wake you, a bit more tired |
+
+- Result: batch closed, 2026-12-27, v0.5.33, single player. 5 pass, 8 fail, 1 skip. DD3: only the north-facing body, head cut a little. RU2: doesn't stop when looked at over a fence or through a window. HA1: no whisper, a lower laugh, windowless doors and garage doors only. HA2: wants a smoke and shadow trail running off. HA3, HA4: seen from outside it must laugh and run too; the laugh was cut short. HA5 skipped: a shot is no longer a condition for M.A.D. HA8, HA9: always "no visits planned"; cause: god mode was still on from RU3, and the text didn't say so. New asks: throw of 5 tiles, struggle difficulty, gone only at 30 tiles and out of everybody's sight, Fought off Death only for a kill. All in v0.5.34, tests in batch 24.
+
+## Batch 24: Second look at the haunting, struggle difficulty, driving it off (v0.5.34, RM-24, RM-25, RM-26, RM-28, RM-29)
+
+**Quit to desktop and start the game again first** (one animation changed). God mode, invisible and ghost mode **off**, all session. HA tests: right-click > Mimic test > **Haunting**; stand inside a house with its doors and windows shut, no Mimic out.
+
+| ID | Steps | Expected |
+|---|---|---|
+| DD3 | Kill the Mimic so that its head points to the top of the screen; one more the other way round | Whole head and whole body |
+| RU2 | Copy ahead, fight on: look at it over a fence, then through a window; then turn your back | Looked at, it stops and copies you, fence or window between or not. Back turned, it comes |
+| HA1 | "First visit now", don't open. Once more in a house with only windows and glass doors | 3 slow knocks and a low, quiet laugh, no whisper, only at a door without a window or a garage door. With only glass doors: no visit |
+| HA2 | "First visit now", open that door | No Mimic: a shadow and a trail of smoke run away from you, up to 8 tiles, then are gone. Cough, panic and icon as before |
+| HA3 | "Set: stage 0", "Second visit now", open the door and look out | It stares, laughs the whole laugh, then runs. It is gone only when 30 tiles away and out of sight |
+| HA4 | The same, but look away as the door opens | After about 4 seconds the whole laugh, then it runs |
+| HA10 | "Second visit now", don't open: leave by another door and look at it from outside | It laughs and runs all the same, the icon is the stage 1 one |
+| HA11 | Shoot and hit it during HA3 or HA10 | No damage, it can't be killed. The shot gives no M.A.D. |
+| MD4 | Walk towards a Mimic from 15 tiles away, then back off again | M.A.D. starts at 10 tiles, is full at 2, and fades again beyond 10 |
+| HA8 | Settings: first day 1, chance 100. "Set: no stage", be inside a house before 22:00, then "How does it stand?"; once more with god mode on | It says in how many hours it comes, and it comes before 04:00. With god mode on it says that this is why nobody comes |
+| HA9 | Sleep in a house on such a night | The knocks wake you, a bit more tired |
+| ST1 | Difficulty Easy: let it choke you three times, win each time | The ring runs down a little faster each time. The kick throws it up to 5 tiles, time enough to get up |
+| ST2 | The same on Normal and on Hard | Normal, second attempt, Strength 5: as it was until now. Hard: clearly faster |
+| ST3 | Hard, Strength 0, then Strength 10 | With Strength 10 every key fills clearly more |
+| ED1 | Win all three struggles and let it run | It runs until it is 30 tiles away and out of sight. No Fought off Death, no other effect |
+| ED2 | Kill it as a copy, another one while it runs away | Fought off Death both times |

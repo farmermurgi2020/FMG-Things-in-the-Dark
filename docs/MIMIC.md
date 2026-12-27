@@ -30,26 +30,26 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 
 ### Knocking (stages 0 and 1)
 - Always **3 slow knocks**, and the door shakes 3 times with them. That is the tell: nothing else knocks like this.
-- First encounter (gives stage 0): a door or a window, then the vanilla whisper ("Psst" / "Hey").
-  Opening it: sound effect, smoke, the player coughs and panics, icon appears. The Mimic leaves until the next night.
-- Second encounter (gives stage 1): the next night or later, a door **without** a window or a garage door, always the side the
-  player is not on.
+- Both visits: only at an outside door **without** a window, or a garage door; never a window or a glass door (owner, 2026-12-27).
+- First encounter (gives stage 0): the knocks, then its laugh, deeper and half as loud; no whisper (owner, 2026-12-27).
+  Opening it: sound effect, the player coughs and panics, icon appears. No Mimic to be seen: a shadow and a trail of smoke run away from the player,
+  up to 8 tiles, and are gone (owner, 2026-12-27). The Mimic leaves until the next night.
+- Second encounter (gives stage 1): the next night or later, always the side the player is not on. Noticed by **any** player with the door still
+  shut, it laughs and runs all the same (owner, 2026-12-27). **Claude**: that counts as stage 1 too.
 - **It counts whoever opens it** (owner, 2026-12-27), broken in or smashed too. Not opened: nothing happens, it may try another night.
 - **Claude** (v0.5.32): the 3 knocks come three times, 20 seconds apart; opening counts until 70 seconds after the first. It takes the
-  nearest shut outside door or window within 20 tiles, no boarded or locked-for-good windows. With only glass doors in the house the second
-  visit takes one of those. Houses built by players count.
-- Only the victim hears knocks, whispers and wails (owner again, 2026-12-27: so another player may open that door by accident and set it off).
+  nearest such door within 20 tiles; a house with only glass doors gets no visits (v0.5.34). Houses built by players count.
+- Only the victim hears knocks, the laugh with them and wails (owner again, 2026-12-27: so another player may open that door by accident and set it off).
 - Sleep (when enabled on the server): knocks wake the victim and tiredness builds up. With sleep off that part is skipped.
 
 ### Stage 1
 - On opening, the Mimic stands there in its **true form**, half hidden in the dark. When the victim sees it, it locks eyes,
   laughs, and runs, dodging every attack.
-- **Claude** (v0.5.32): a player who doesn't look within 4 seconds gets the laugh all the same, and it runs. It runs at least 10 tiles, so others see it
-  too. It is silent until it laughs, can't be hurt, and its flight is no win (no reward).
+- **Claude** (v0.5.32): a player who doesn't look within 4 seconds gets the laugh all the same, and it runs. It laughs the whole laugh (4.3 s) before it
+  runs. It is silent until then, can't be hurt by anything, and its flight is no win (no reward).
 - The victim is fully panicked and stressed at once; both then fade at the normal pace.
-- Shooting at it in this stage gives the **M.A.D.** debuff for 1 in-game day: shorter vision and worse aim.
-- While it is after the victim the screen is M.A.D. too, stronger the closer it is (15% at 30 tiles, 100% at 2), until it is killed or
-  driven off (owner, 2026-12-27; v0.5.25).
+- While it is after the victim the screen is M.A.D. too, stronger the closer it is, only within **10 tiles** (15% at 10, 100% at 2), until it is killed or
+  driven off; the same at stage 1, once it is seen or the door is open. Shooting at it has nothing to do with it (owner, 2026-12-27; v0.5.34).
 
 ### Stage 2
 - While in stage 1, the victim hears spirits wailing near any mirror. Coming into a mirror's view (the Angel's area: 1 tile to each side at
@@ -78,6 +78,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - While it is within 20 tiles of its victim, zombies come up to 10 tiles of them and of the Mimic and no closer, and wait there facing the victim (owner, 2026-12-27). Sandbox switch, on by default.
 
 ### Not seen: it comes
+- Seen over a fence or through a window counts as seen, by the game's own sight (v0.5.34).
 - Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again. (Owner again, 2026-12-27: back turned = it
   sprints, so nobody shakes it off by walking away.) v0.5.32: 6 tiles a second, over fences and through doors; it counts as unseen with your back to
   it, a wall between you, or more than 22 tiles away, after 0.3 seconds.
@@ -91,25 +92,29 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 ### Caught: the choke
 - If it reaches the victim, or they come within melee range, it turns into its true form, leaps, knocks them down and sits on
   them, choking.
-- Minigame: tap the shown keys fast (Space, left click, right click). **Claude**: controller buttons too, and a sandbox
-  difficulty.
+- Minigame: tap the shown keys fast (Space, left click, right click). **Claude**: controller buttons too.
+- Difficulty (owner, 2026-12-27; numbers by Claude, v0.5.34): the ring runs down by 14 points a second x setting (Easy 0.7, Normal 1, Hard 1.4;
+  sandbox MimicStruggle, default Easy) x attempt (first 0.8, second 1, third 1.25). A right key fills 8 points, 6% more or less for each Strength level
+  above or below 5. Normal, second attempt, Strength 5 is what it was before: 1.8 keys a second to hold it. Extremes: 0.8 (Easy, first,
+  Strength 10) and 4.4 (Hard, third, Strength 0).
 - The Mimic strangles with both hands; the victim holds its hands and kicks (owner, 2026-12-26). A win is a kick that throws it off,
   one smooth movement.
-- Succeed: a kick throws it up to **3 tiles** away. It goes back down on its knees and changes back into the copy, and the fight goes on.
+- Succeed: a kick throws it up to **5 tiles** away (owner, 2026-12-27; was 3). It goes back down on its knees and changes back into the copy, and the fight goes on.
   After the **third** kick it turns and runs at full speed instead (owner, 2026-12-26).
 - Fail: the weapon falls, the Mimic climbs in through the victim's mouth, and the victim dies.
 - Each change of body happens inside thick dark smoke, so the moment itself never shows (owner, 2026-12-27).
 - It jumps low fences and climbs tall ones like a player, but faster (owner, 2026-12-27; approved, in v0.5.24): 0.43 s over a low one, 1.17 s over a
   tall one. At a run it takes off 1.2 / 0.75 tiles before the fence; standing at it, it begins inside the move. A hit doesn't stop it halfway.
-- While it flees it can still be killed within 10 tiles. Out of sight, even by turning round, it is gone.
+- While it flees it can still be killed within 10 tiles. It is gone only once it is **30 tiles** from every player and none of them can see it
+  (owner, 2026-12-27), here and at stage 1. **Claude**: cornered for 15 seconds it goes as soon as nobody sees it; beyond 40 tiles counts as out of sight.
 
 ### How it ends
 | Ending | Result |
 |---|---|
 | Killed as the copy | Bursts into smoke and leaves a **Mimic's dead body** that rots away like any other. It holds an exact copy of the victim's primary weapon, FMG-RNGesus gems included (owner, 2026-12-26) |
-| Kicked off three times and it got away | Gone |
+| Kicked off three times and it got away | Gone; stage 2 ends, no buff and no debuff (owner, 2026-12-27) |
 | Killed while fleeing | Dead body in true form, with the copy of the victim's weapon too (owner, 2026-12-27) |
-| Any of the three above | Stage 2 ends, panic and stress fade, and **"Fought off Death"**: all XP gains doubled for 5 in-game days, on top of other multipliers (settings: skills and FMG-RNGesus items separately, 1 to 16). Killing it also gives every item in hand or worn 75% of its level's XP (setting) |
+| Killed, either way | Stage 2 ends, panic and stress fade, and **"Fought off Death"**: all XP gains doubled for 5 in-game days, on top of other multipliers (settings: skills and FMG-RNGesus items separately, 1 to 16). Killing it also gives every item in hand or worn 75% of its level's XP (setting) |
 | Both die from a matched headshot | Counts as killed by the Mimic |
 | It kills the victim, in any way | The next character gets **"Fear of Reflections"** for 5 days: full panic in a mirror's view, bathroom cabinets included |
 

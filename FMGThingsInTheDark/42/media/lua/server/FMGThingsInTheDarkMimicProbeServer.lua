@@ -218,15 +218,28 @@ local function taken(player)
     remove("it took over " .. T.playerKey(player))
 end
 
-local function vanish(player)
-    if M.lurk then
-        if not M.lurk.open then P.visitOver(M.victim, "attacked behind the door") else remove("ran off into the dark") end
-        return
+-- Is anybody too near to it, or does anybody see it? It is gone only 30 tiles from every player and out of everybody's sight (owner,
+-- 2026-12-27). late = it had no way to get that far: then being out of sight is enough.
+P.GONE_TILES, P.SIGHT_TILES, P.LATE_MS = 30, 40, 15000
+local function watched(late)
+    local x, y, z = M.zed:getX(), M.zed:getY(), math.floor(M.zed:getZ())
+    for _, p in ipairs(T.players()) do
+        local d = T.dist(p:getX(), p:getY(), x, y)
+        if not p:isDead() and d < P.SIGHT_TILES then
+            if d < P.GONE_TILES and not late then return true end
+            local ahead = (x - p:getX()) * p:getForwardDirectionX() + (y - p:getY()) * p:getForwardDirectionY()
+            if ahead > 0 and math.floor(p:getZ()) == z and T.clearLine(getCell(), math.floor(p:getX()), math.floor(p:getY()), z, math.floor(x), math.floor(y)) then return true end
+        end
     end
-    if M.mode ~= "flee" then return end
-    note("it got away")
-    foughtOff(player)
-    remove("got away")
+    return false
+end
+
+local function vanish(player)
+    if M.lurk and not M.lurk.open then return P.visitOver(M.victim, "attacked behind the door") end
+    if not M.lurk and M.mode ~= "flee" then return end
+    if watched(T.now() - M.modeAt > P.LATE_MS) then return end
+    note(M.lurk and "it ran off into the dark" or "it got away")
+    remove("got away")                   -- no "Fought off Death": only killing it gives that (owner, 2026-12-27)
 end
 
 -- Behind the door of the second visit (FMGThingsInTheDarkMimicProbeHaunt.lua): its true form on the outer square, looking at the door.
@@ -238,9 +251,9 @@ function P.lurkAt(player, out, inn)
     return M ~= nil
 end
 
-function P.lurkOpen()
+function P.lurkOpen(seen)             -- seen = where the one stands who saw it before that
     if M == nil or not M.lurk then return end
-    M.lurk.open, M.modeAt = true, T.now()
+    M.lurk.open, M.lurk.seen, M.modeAt = true, seen, T.now()
     state(M.modeAt)
 end
 
@@ -483,7 +496,8 @@ function P.onServer(player, command, args)
     if M.dying then return end
     if command == "remove" then remove("menu")
     elseif command == "lurkseen" and T.playerKey(player) == M.victim and M.lurk then P.lurkSeen(player)
-    elseif command == "lurkshot" and T.playerKey(player) == M.victim and M.lurk then P.lurkShot(player)
+    elseif command == "lurknoticed" and M.lurk then
+        if not M.lurk.open and T.dist(player:getX(), player:getY(), M.zed:getX(), M.zed:getY()) < P.SIGHT_TILES then P.lurkNoticed(player, M.victim, T.playerKey(player)) end
     elseif command == "set" and M.lurk then note("it only stands behind the door now", true)
     elseif command == "set" then
         if P.num(args.delay, 0, 3) then M.delay = args.delay end
@@ -581,6 +595,9 @@ Events.OnTick.Add(function()
         return
     end
     local victim = T.findPlayer(M.victim)
+    if (M.mode == "flee" or (M.lurk and M.lurk.open)) and (victim == nil or now - M.modeAt > 60000 or T.dist(victim:getX(), victim:getY(), M.zed:getX(), M.zed:getY()) > P.LEAVE_TILES) then
+        return remove("got away")
+    end
     if victim == nil or math.max(math.abs(victim:getX() - M.zed:getX()), math.abs(victim:getY() - M.zed:getY())) > P.LEAVE_TILES then
         keepRecord()
         return remove("its victim is " .. (victim and "too far away" or "gone") .. ", it waits", true)
@@ -589,9 +606,8 @@ Events.OnTick.Add(function()
         if M.shotAt and now - M.shotAt < 10000 then P.setFear(victim, true) end          -- its shot did it (a matched headshot too)
         return remove("its victim died another way")
     end
-    if M.lurk and M.lurk.open and now - M.modeAt > 40000 then return remove("the visit never ended") end
     -- the victim's game went quiet in the middle of a scene: end it
-    if (M.mode == "back" or M.mode == "lost" or M.mode == "flee") and now - M.modeAt > (M.mode == "flee" and 40000 or 15000) then
+    if (M.mode == "back" or M.mode == "lost") and now - M.modeAt > 15000 then
         note("the scene never ended, it stands still", true)
         headOff(victim)
         setMode("stand")

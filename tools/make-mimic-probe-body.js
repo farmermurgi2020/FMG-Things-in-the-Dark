@@ -182,7 +182,7 @@ const report = [];
 for (const [key, spec] of Object.entries(CLIPS)) {
   const text = fs.readFileSync(GAME + "anims_X/" + spec.from + ".x", "utf8"), c = clip(text), F = frames(text), many = spec.repeat || 1, tracks = {};
   const h = spec.hand, roll = {};
-  const step = spec.step || (spec.fine ? 80 : 160), count = Math.round(c.end / step), order = Object.keys(F).filter(n => n !== "Body" && !/Nub$|DressFront/.test(n));
+  const step = spec.step || (spec.fine ? 80 : 160), count = Math.round(c.end / step), order = Object.keys(F).filter(n => n !== "Body" && !(key === "Death" ? /Nub$/ : /Nub$|DressFront/).test(n));
   let lowV = 9, lift = [9, -9];
   for (let k = 0; k <= count * many; k++) {
     const inside = k === count * many ? count : k % count, t = Math.min(c.end, inside * step), u = k / (count * many), G = pose(c, F, t);
@@ -205,7 +205,10 @@ for (const [key, spec] of Object.entries(CLIPS)) {
     // A corpse that keeps the pose it died in is measured by the game without this bone, but with turns of its own: x, y, z become
     // -x, z, y, counted from where the pelvis would be without either. With those very turns in this bone, and this place, what it
     // measures is the body as it lies (tests DD3 of batches 21 and 22; tools/sim/corpse.sh repeats the measuring).
-    if (key === "Death") { const P = pos(N.Bip01_Pelvis); N.Dummy01 = [-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, P[0] / 2, P[1], 0, 1]; }
+    if (key === "Death") { const P = pos(N.Bip01_Pelvis); N.Dummy01 = [-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, P[0] / 2, P[1], 0, 1];
+      // Head towards the top of the screen it was still cut (test DD3 of batch 23): only 31 dots were free there. The picture is as high as the
+      // bones need, so two that hold nothing of this body (a skirt's) go straight up and down: the full height from every side.
+      N.Bip01_DressFront = move([P[0], P[1] + .62, P[2]]); N.Bip01_DressFront02 = move([P[0], P[1] - .62, P[2]]); }
     for (const n of order) {
       const p = F[n].parent, global = N[n] || G[n], parent = p && (N[p] || G[p]), local = parent ? mul(global, inverse(parent)) : global;
       let q = toQuat(FLIP(local)); const tr = tracks[n] = tracks[n] || { R: [], T: [] };
