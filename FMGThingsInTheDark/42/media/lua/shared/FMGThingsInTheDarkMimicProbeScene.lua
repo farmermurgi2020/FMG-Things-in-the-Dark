@@ -41,7 +41,7 @@ end
 local function part(v) return v - math.floor(v) end
 function P.animator()
     local legs, stride, clockAt, showing, strike, strikeShows, hands, move, moveAt, pace = 0, nil, 0, nil, nil, nil, nil, nil, 0, 1
-    return function(body, key, now, skip, rate)       -- skip: a move that begins later in its clip, in ms; rate: how fast it walks, 1 = as made
+    return function(body, key, now, skip, rate)       -- skip: a move that begins later in its clip, in ms; rate: how fast it walks, or reloads standing still, 1 = as made
         local c, slots = (T.MimicProbeClips or {})[key], T.MimicProbeSlots or 6
         local ms, before = math.max(0, math.min(500, now - clockAt)), legs
         clockAt = now
@@ -74,7 +74,7 @@ function P.animator()
                 local skip = c.steps and stride and legs / c.steps or 0
                 if c.loop or skip <= 0.25 then hands.f = part(skip) end
             else
-                hands.f = hands.f + ms / c.ms
+                hands.f = hands.f + ms / c.ms * (c.steps == nil and rate or 1)
                 if c.loop then hands.f = part(hands.f) else hands.f = math.min(1, hands.f) end
             end
             hands.seen, showing = now, key

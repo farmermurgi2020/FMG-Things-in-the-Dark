@@ -646,7 +646,7 @@ do
         function zed:getItemVisuals() return self.visuals end
         function zed:getWornItems() return { setFromItemVisuals = function() end } end function zed:getHumanVisual() return visual end
         function zed:getAttachedItems() return list({}) end
-        function zed:setHitReaction(v) self.reaction = v end
+        function zed:setHitReaction(v) self.reaction = v end function zed:getPathFindBehavior2() return { pathToLocationF = function() end } end
         function zed:getCurrentActionContextStateName() return self.state or "idle" end
         function zed:climbOverFence(d) self.climbed, self.state = d, "climbfence" end
         function zed:removeFromWorld() listed[self] = nil end
@@ -663,6 +663,8 @@ do
     function SM:isVehicleIntersecting() return false end
     function SM:getBuilding() return houses[K(self.x, self.y, 0)] end
     local fished = 0
+    getActivatedMods = function() return { contains = function(_, id) return id == "GunsOfMarz" end } end
+    PathFindState = { instance = function() return "pathfind" end }
     Fishing = { Handler = { handleFishing = function() fished = fished + 1 end } }
     runFile("shared/FMGThingsInTheDarkMimicProbe.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbe2.lua")
@@ -723,6 +725,7 @@ do
         function me:isPlayerMoving() return self.moving == true end function me:isAiming() return self.aim == true end
         me.str, me.bool, me.vars, me.inv, me.xp = { Weapon = "handgun" }, {}, {}, bag(), 0
         function me:getVariableString(k) return self.str[k] or "" end function me:getVariableBoolean(k) return self.bool[k] == true end
+        me.reload = 1 function me:getVariableFloat(k, v) return k == "ReloadSpeed" and self.reload or v end
         function me:setVariable(k, v) self.vars[k] = v end function me:clearVariable(k) self.vars[k] = nil end
         function me:setBlockMovement(v) self.blocked = v end function me:setX(v) self.x = v end function me:setY(v) self.y = v end
         function me:getInventory() return self.inv end me.says = {} function me:getEmitter() local p = self return { stopSoundByName = function() end, isPlaying = function(_, n) return p.says[n] == true end } end
@@ -898,6 +901,24 @@ do
     run(10, 0, 0.02) check(zed.vars.fmgTitDMimicAnim == "act_loadhandgun_back", "reloads walking backwards, got " .. tostring(zed.vars.fmgTitDMimicAnim))
     me.str.WeaponReloadType = "MarzRevolver" run(3) check(zed.vars.fmgTitDMimicAnim == "act_loadrevolver", "another mod's revolver: the nearest reload, got " .. tostring(zed.vars.fmgTitDMimicAnim))
     me.bool.isRacking = true me.str.WeaponReloadType = "MarzPistol" run(3) check(zed.vars.fmgTitDMimicAnim == "act_rackhandgun", "racking another mod's pistol, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    -- batch 21 / 17, test MP8: Guns of Marz' own reload, no new body for the gun that is in hand anyway, legs for every way it goes
+    me.bool.isRacking, me.str.WeaponReloadType, me.reload = nil, "revolver_reload", 1.5 run(1) local f0 = zed.vars.fmgTitDMimicHands
+    check(zed.vars.fmgTitDMimicAnim == "act_gmloadactionrevolverhb", "the gun mod's own reload, got " .. tostring(zed.vars.fmgTitDMimicAnim)) run(10)
+    check(near(zed.vars.fmgTitDMimicHands - f0, 200 * 1.5 / T.MimicProbeClips.act_gmloadactionrevolverhb.ms), "at my reloading speed: " .. zed.vars.fmgTitDMimicHands - f0)
+    run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_loadrevolver_fwd", "on the move the nearest of vanilla's, got " .. tostring(zed.vars.fmgTitDMimicAnim))
+    do
+        local built = 0 zed.resetModelNextFrame = function() built = built + 1 end
+        doing(nil, nil, true) run(5) built = 0 doing(gun, nil) run(20) queue = {} run(20) check(built == 0, "the gun in hand stays: its body is never built again, got " .. built)
+        doing("OpenCan", nil) run(3) check(built > 0 and zed.hand.model == "OpenCan", "a can: it is") queue = {} run(3)
+        me.aim = true local ways = {} for _, d in ipairs({ { 0, -0.02 }, { 0, 0.02 }, { 0.02, 0 }, { -0.02, 0 } }) do run(5, d[1], d[2]) ways[#ways + 1] = string.gsub(zed.vars.fmgTitDMimicAnim, "act_loadrevolver_", "") end
+        local w = table.concat(ways, " ") check(w == "aimfwd back right left" or w == "aimfwd back left right", "aiming: legs for each way, got " .. w)
+        me.str.PerformingAction = nil me.says.VoiceMaleShoutHey = true run(40, 0.02, 0) check(string.find(zed.vars.fmgTitDMimicAnim, "^act_call%d_right$") or string.find(zed.vars.fmgTitDMimicAnim, "^act_call%d_left$"), "calls while going sideways (test MP17), got " .. zed.vars.fmgTitDMimicAnim)
+        me.says = {} run(130) me.aim = nil
+        me.bool.isLoading, me.str.PerformingAction = nil, "Eat" for food, k in pairs({ ["2handforced"] = "act_eat2hands", ["2hand"] = "act_eat2hands", plate = "act_eatfromplate", bowl = "act_drinkbowl", [""] = "act_eat1hand" }) do
+            me.str.FoodType = food run(3) check(zed.vars.fmgTitDMimicAnim == k, "eats " .. food .. " as I do, got " .. zed.vars.fmgTitDMimicAnim)
+            run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == k .. "_fwd", "and on the move, got " .. zed.vars.fmgTitDMimicAnim) run(3) end
+        me.str.FoodType = ""
+    end
     me.bool.isRacking = nil queue = {}
     me.str.PerformingAction = nil run(3) check(zed.vars.fmgTitDMimicAnim == "idle_handgun" and zed.hand == gun, "done: stands with the gun again")
 
@@ -1052,12 +1073,17 @@ do
         -- zombies keep away from the fight
         local function zombie(dx, dy) local z = body({ kind = "IsoZombie", x = me.x + dx, y = me.y + dy, useless = false }) function z:getX() return self.x end function z:getY() return self.y end function z:getZ() return 0 end function z:isDead() return false end function z:getPersistentOutfitID() return 999 end
             z.data = {} function z:getModData() return self.data end function z:setUseless(v) self.useless = v end function z:isUseless() return self.useless end function z:getOnlineID() return -1 end function z:getEmitter() return { stopAll = function() end } end
-            function z:pathToLocationF(x, y) self.go = { x, y } end function z:getCurrentActionContextStateName() return "idle" end listed[z] = true function z:faceThisObject(o) self.faces = o end return z end
+            function z:pathToLocationF() end -- refused by the game for one that is switched off (test ZO1)
+            function z:getPathFindBehavior2() return { pathToLocationF = function(_, x, y) z.goal = { x, y } end } end function z:setVariable(k, v) if k == "bPathfind" then self.path = v end end
+            function z:changeState(s) if s == "pathfind" and rawget(self, "path") then self.go = self.goal end end function z:getCurrentActionContextStateName() return "idle" end listed[z] = true function z:faceThisObject(o) self.faces = o end return z end
         fresh() run(300) local a, b, c = zombie(4, 0), zombie(0, 11), zombie(20, 0) local lazy = zombie(3, 3) lazy.useless = true run(60)
         check(P.fightSpot() ~= nil, "a copy 8 tiles away counts, no fight needed (test ZO1)")
-        check(a.useless and b.useless and not c.useless and P.crowdHeld() == 2, "a fight: the near ones are held, " .. P.crowdHeld()) check(a.go and T.dist(a.go[1], a.go[2], me.x, me.y) > 10.4, "and sent out of 10 tiles") check(rawget(lazy, "go") == nil, "another mod's still ones are left alone")
+        check(a.useless and b.useless and not c.useless and P.crowdHeld() == 2, "a fight: the near ones are held, " .. P.crowdHeld()) check(a.go and T.dist(a.go[1], a.go[2], me.x, me.y) > 10.4 and T.dist(a.go[1], a.go[2], zed.x, zed.y) > 10.4, "and sent 10 tiles away from me and from the Mimic")
+        local m = zombie(zed.x - me.x, zed.y - me.y - 5) m.x, m.y = zed.x, zed.y - 5 run(60) check(m.useless and m.go and T.dist(m.go[1], m.go[2], zed.x, zed.y) > 10.4, "one behind the Mimic, 13 tiles from me: sent away too") listed[m] = nil check(rawget(lazy, "go") == nil, "another mod's still ones are left alone")
         a.x, a.y, a.go = a.go[1], a.go[2], nil run(130) check(rawget(a, "faces") == me and a.useless, "out there it turns to me and waits") run(500) check(a.go and T.dist(a.go[1], a.go[2], me.x, me.y) > 10.4 and T.dist(a.go[1], a.go[2], a.x, a.y) < 5, "and shuffles about")
+        local cfg = SandboxVars.FMGThingsInTheDark cfg.MimicKeepAway = false run(30) check(not a.useless and P.crowdHeld() == 0, "sandbox: they attack as always, at once") cfg.MimicKeepAway = nil run(30) check(a.useless, "and keep away again")
         P.toServer("remove", {}) run(150) check(a.useless, "for 4 s after it") run(120) check(not a.useless and not b.useless and lazy.useless, "then they are free") for _, z in ipairs({ a, b, c, lazy }) do listed[z] = nil end
+        do fresh() run(5) local it, cfg = zed, SandboxVars.FMGThingsInTheDark cfg.Mimics = false run(120) check(not listed[it], "sandbox: Mimics off, it is gone") P.toServer("spawn", { x = 50.5, y = 52.5 }) run(20) check(zed == it, "and none can be made") cfg.Mimics = nil run(120) check(zed == it, "on again: none by itself") end
         -- Fear of Reflections
         fresh() run(5) local PANIC = CharacterStat.PANIC cell:getGridSquare(50, 58, 0):AddTileObject(IsoObject.new(cell, nil, "mirror")) me.x, me.y, me.fx, me.fy = 50.5, 60.5, 0, -1
         run(30) check(me.stats:get(PANIC) == 0, "a mirror without the fear: nothing") P.toServer("fear", { on = true }) run(30) check(me.stats:get(PANIC) == 100 and P.fearOn, "with it: full panic, and the icon")

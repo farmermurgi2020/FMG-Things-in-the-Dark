@@ -27,6 +27,15 @@ if (process.argv.includes("--remove")) {
 }
 
 const clips = new Map(fs.readdirSync(CLIPS).map(f => { const n = f.replace(/\.[^.]+$/, ""); return [n.toLowerCase(), n]; }));
+// Guns of Marz brings its own reload animations (owner, test MP8: a Python reloads looking ahead, vanilla's looks down at the gun). Our
+// entries only name its clips; they play from that mod, and only while it is on. Nothing of it is copied.
+const GUNS = process.env.PZ_GUNS || "D:/SteamLibrary/steamapps/workshop/content/108600/3722134990/mods/GunsOfMarz/42.16/media/", GUNMOD = "GunsOfMarz", gunClips = new Map();
+const under = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? under(d + e.name + "/") : [d + e.name]) : [];
+for (const f of under(GUNS + "anims_X/")) if (f.endsWith(".glb")) gunClips.set(path.basename(f, ".glb").toLowerCase(), f);
+function glbMs(file) {               // how long a .glb animation is
+  const b = fs.readFileSync(file), j = JSON.parse(b.toString("utf8", 20, 20 + b.readUInt32LE(12)));
+  return Math.round(Math.max(...j.animations.flatMap(a => a.samplers.map(s => j.accessors[s.input].max[0]))) * 1000);
+}
 // every clip an entry names, in order: its own first, then its blends
 const names = f => [...fs.readFileSync(SETS + f, "utf8").matchAll(/<m_AnimName>([^<]+)/g)].map(m => m[1]);
 
@@ -49,7 +58,7 @@ const LEGTIME = "fmgTitDMimicLegs", HANDTIME = "fmgTitDMimicHands", TICKS = 4800
 const SLOTS = 6;                     // attacks on the move exist with the steps starting at 6 places of the stride
 let made = 0;
 function write(key, clip, speed, looped, dir = OUT, who = ["fmgTitDMimicProbe", "fmgTitDMimicAnim"], timed = null, blendIn = looped ? 0.2 : 0.05) {
-  const real = clip.startsWith("FMGTitDMimicProbe_") ? clip : clips.get(clip.toLowerCase());
+  const real = clip.startsWith("FMGTitDMimicProbe_") || gunClips.has(clip.toLowerCase()) ? clip : clips.get(clip.toLowerCase());
   if (!real) throw Error(`${key}: vanilla has no clip ${clip}`);
   const id = key.replace(/_/g, "");
   fs.writeFileSync(path.join(dir, PRE + key + ".xml"), `<?xml version="1.0" encoding="utf-8"?>
@@ -272,9 +281,11 @@ function entry(file, depth = 0) {
   }
   return e;
 }
+// Which legs go under them, as the mod picks them (P.wayOf): walking, and while aiming at the pace of an aimed walk in all four directions.
+const AIMLEGS = (s => ({ aimfwd: s[2], back: s[3], right: s[4], left: s[5] }))(names(C.handgun.strafe + ".xml"));
 const seen = new Map(), rows = [], skipped = [], walks = {};
 // the common ones only: every clip is about 0.3 MB
-const WALKING = /^act_(eat(1hand|2hands|fromcan)|drink(bottle|fromcan|popcan)|smoke|takepills|load\w+|rack(?!.*aim$)\w+|insertbullets|bandage(left|right)arm|dropwhilemoving)$/;
+const WALKING = /^act_(eat(?!.*sitting)\w*|drink\w*|smoke\w*|takepills|load\w+|rack(?!.*aim$)\w+|insertbullets|bandage(left|right)arm|dropwhilemoving)$/;
 for (const file of [...files.values()].sort()) {
   const e = entry(file), conds = [...e.conds.values()];
   if (!e.m_AnimName || !conds.length || !clips.has(e.m_AnimName.toLowerCase())) { skipped.push(file); continue; }
@@ -287,8 +298,7 @@ for (const file of [...files.values()].sort()) {
     info[seen.get(sig)] = `{ ms = ${ms}, kind = "act", of = "${seen.get(sig)}", loop = ${looped} }`;
     // what a player can do while walking (MP8): the same on walking legs; reloading backwards too
     const act = seen.get(sig);
-    if (WALKING.test(act)) for (const [d, legs] of [["fwd", "Bob_Walk"], ["back", names(C.handgun.strafe + ".xml")[3]]]) {
-      if (d === "back" && !/^act_(load|rack|insert)/.test(act)) continue;
+    if (WALKING.test(act)) for (const [d, legs] of Object.entries({ fwd: "Bob_Walk", ...(/^act_(load|rack|insert)/.test(act) ? AIMLEGS : {}) })) {
       write(act + "_" + d, mix(`FMGTitDMimicProbe_${act.slice(4)}_${d}`, legs, e.m_AnimName, speed, looped, 0.6), speed, looped, OUT, undefined, HANDTIME);
       info[act + "_" + d] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = ${looped}, steps = ${mix.steps.toFixed(4)} }`;
       walks[act + "_" + d] = true;
@@ -297,15 +307,45 @@ for (const file of [...files.values()].sort()) {
   let set = [];                      // "OR" splits an entry's conditions into sets; one whole set has to fit
   const sets = [set];
   for (const c of conds) if (c.Type === "OR") sets.push(set = []); else set.push(c);
+  // an "OR" drops the first set's action name, and "2handforced" alone would count no more than eating with one hand (test MP8, the burger)
+  const doing = conds.find(c => c.Name === "PerformingAction");
+  if (doing) for (const s of sets) if (!s.some(c => c.Name === "PerformingAction")) s.unshift(doing);
   for (const s of sets) {
     if (!s.some(c => c.Type === "STRING")) continue;
     if (s.some(c => c.Type !== "STRING" && c.Type !== "BOOL")) throw Error("new kind of condition in " + file);
     const lua = s.map(c => `{ "${c.Name}", ${c.Type === "BOOL" ? c.Value.toLowerCase() === "true" : JSON.stringify((c.Value || "").toLowerCase())} }`);
-    rows.push(`    { k = "${seen.get(sig)}", hands = ${s.some(c => /^is(Loading|Racking|Unloading)$/.test(c.Name))}, ${lua.join(", ")} },`);
+    rows.push(`    { k = "${seen.get(sig)}", hands = ${s.some(c => /^is(Loading|Racking|Unloading)$/.test(c.Name))}${e.m_SpeedScale === "ReloadSpeed" ? ", paced = true" : ""}, ${lua.join(", ")} },`);
   }
 }
+// The reloads of Guns of Marz, standing only: walking ones would have to be mixed from its files. Conditions without a name go by their place.
+function gunEntry(file, depth = 0) {
+  const t = fs.readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, ""), from = (t.match(/<animNode[^>]*x_extends="([^"]+)"/) || [])[1], up = from && path.dirname(file) + "/" + from;
+  const e = up && depth < 6 && fs.existsSync(up) ? gunEntry(up, depth + 1) : { conds: [] };
+  const own = t.replace(/<m_Conditions\s*\/>/g, "").replace(/<m_Conditions[\s\S]*?<\/m_Conditions>/g, "").replace(/<m_(2DBlends|Events|SubStateBoneWeights)[\s\S]*?<\/m_\1>/g, "");
+  for (const k of ["m_AnimName", "m_SpeedScale", "m_Looped"]) { const m = own.match(new RegExp("<" + k + ">([^<]*)<")); if (m) e[k] = m[1]; }
+  [...t.matchAll(/<m_Conditions\s*\/>|<m_Conditions[^>]*>([\s\S]*?)<\/m_Conditions>/g)].forEach((m, i) => {
+    const c = e.conds[i] = { ...(e.conds[i] || {}) };
+    for (const k of ["Name", "Type", "Value"]) { const v = (m[1] || "").match(new RegExp("<m_(?:String|Bool)?" + k + ">([^<]*)<")); if (v) c[k] = v[1]; }
+  });
+  return e;
+}
+const gunRows = [];
+for (const file of under(GUNS + "AnimSets/player/actions/").filter(f => f.endsWith(".xml")).sort()) {
+  const e = gunEntry(file), name = (e.m_AnimName || "").toLowerCase(), theirs = gunClips.has(name);
+  if (!e.conds.length || !(theirs || clips.has(name)) || e.conds.some(c => !/^(STRING|BOOL)$/.test(c.Type))) { skipped.push(path.basename(file)); continue; }
+  const looped = e.m_Looped !== "false", sig = e.m_AnimName + 1 + looped;
+  if (!seen.has(sig)) {
+    const act = "act_gm" + path.basename(file, ".xml").replace(/[^A-Za-z0-9]/g, "").toLowerCase(), ms = theirs ? glbMs(gunClips.get(name)) : Math.round(length(read(name)) / TICKS * 1000);
+    if (info[act] || !(ms > 50 && ms < 20000)) throw Error(act + ": twice, or " + ms + " ms");
+    seen.set(sig, act);
+    write(act, e.m_AnimName, 1, looped, OUT, undefined, HANDTIME);
+    info[act] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = ${looped} }`;
+  }
+  gunRows.push(`    { k = "${seen.get(sig)}", hands = true${e.m_SpeedScale === "ReloadSpeed" ? ", paced = true" : ""}, ${e.conds.map(c => `{ "${c.Name}", ${c.Type === "BOOL" ? c.Value.toLowerCase() === "true" : JSON.stringify((c.Value || "").toLowerCase())} }`).join(", ")} },`);
+}
+if (!gunRows.length) console.log("!! Guns of Marz not found: no reloads for it");
 // Hand to the mouth for a shout or a whisper (test VO1), standing and on the move; two of each, used in turn (P.gestureOf).
-for (const [key, clip, ways] of [["call", "Bob_EmoteShout", { fwd: "Bob_Walk", back: names(C.handgun.strafe + ".xml")[3], run: names(C.one.run + ".xml")[0] }], ["callsneak", "Bob_StealthEmoteShout", { fwd: names(C.one.sneakwalk + ".xml")[0] }]]) {
+for (const [key, clip, ways] of [["call", "Bob_EmoteShout", { fwd: "Bob_Walk", ...AIMLEGS, run: names(C.one.run + ".xml")[0] }], ["callsneak", "Bob_StealthEmoteShout", { fwd: names(C.one.sneakwalk + ".xml")[0], ...AIMLEGS }]]) {
   const speed = 0.8, ms = Math.round(length(read(clip)) / TICKS / speed * 1000), made = {};      // vanilla's speed (emote/default.xml)
   if (Math.abs(ms - 2292) > 5) throw Error("P.CALL_MS should be " + ms);
   for (const [d, legs] of Object.entries(ways)) made[d] = [mix(`FMGTitDMimicProbe_${key}_${d}`, legs, clip, speed, false, 0.6), mix.steps];
@@ -326,6 +366,11 @@ FMGThingsInTheDark = FMGThingsInTheDark or {}
 FMGThingsInTheDark.MimicProbeActions = {
 ${rows.join("\n")}
 }
+-- the same for a mod that brings its own reload animations: first choice while it is on
+FMGThingsInTheDark.MimicProbeGunMod = "${GUNMOD}"
+FMGThingsInTheDark.MimicProbeGunActions = {
+${gunRows.join("\n")}
+}
 -- the ones that also exist on walking legs
 FMGThingsInTheDark.MimicProbeWalks = { ${Object.keys(walks).map(k => k + " = true").join(", ")} }
 -- how long each animation is that takes its time from us (P.animate)
@@ -334,4 +379,4 @@ FMGThingsInTheDark.MimicProbeClips = {
 ${Object.entries(info).map(([k, v]) => "    " + k + " = " + v + ",").join("\n")}
 }
 `);
-console.log(`${made} entries written, ${mixed.length} mixed clips, ${rows.length} action rules, without an animation of their own: ${skipped.join(", ")}`);
+console.log(`${made} entries written, ${mixed.length} mixed clips, ${rows.length} + ${gunRows.length} action rules, without an animation of their own: ${skipped.join(", ")}`);

@@ -269,6 +269,24 @@
       "fail": 2,
       "open": 0,
       "summary": "Passed: soft flames, dead body without them and the shadow that stays, its body can't be picked up, no sliding of the true form, god mode, faces, flinching taken body, Fear of Reflections. Failed: no hand to the mouth and hardly any grunts from the copy (VO1), zombies kept away only during the fight (ZO1). Fixes in v0.5.29, retest in batch 21. Also fixed: settings count at once in single player (FL2), icon texts say what the effects do (IC1), the taken body fights on the move instead of sliding."
+    },
+    {
+      "at": "2026-12-27 13:51 EST",
+      "section": "Batch 21: Shouts and grunts, zombies that wait, a taken body that fights on the move",
+      "version": "0.5.29",
+      "pass": 7,
+      "fail": 1,
+      "open": 0,
+      "summary": "Passed: hand to the mouth, a grunt with every blow, zombies that wait, the taken body on the move, settings at once, icon texts. Failed: zombies near the Mimic stand still instead of walking away (ZO1). Also seen: the dead Mimic's head is cut off. Fixes in v0.5.30, retest in batch 22, with two new sandbox switches (Mimics, zombies keep away)."
+    },
+    {
+      "at": "2026-12-27 14:06 EST",
+      "section": "Batch 17: Smooth steps, XP settings and the Mimic's real body",
+      "version": "0.5.29",
+      "pass": 8,
+      "fail": 2,
+      "open": 1,
+      "summary": "Passed: item XP for a killed Mimic and a trapped Angel, the real body standing, walking, leaping and dying. Failed: calling while walking sideways (MP17); sliding and pauses round a reload, another reload animation than a Guns of Marz revolver's, wrong or missing eating on the move (MP8). Skipped: XP multipliers (IX4), now in batch 22."
     }
   ]
 }

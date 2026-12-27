@@ -58,7 +58,7 @@ Days count only while the victim is online.
 ### Seen: it copies you
 - The moment the victim sees it, on the same floor, it stops and copies everything they do, like a mirror: walking, turning,
   crouching, aiming, swinging, shooting.
-- Eating, crafting, reading, reloading and so on: it plays the same animation with the same item in its hand (owner, 2026-12-26; was empty-handed). A weapon mod's own reload shows as the closest vanilla one.
+- Eating, crafting, reading, reloading and so on: it plays the same animation with the same item in its hand (owner, 2026-12-26; was empty-handed). A weapon mod's own reload shows as the closest vanilla one; Guns of Marz' own are played while it stands (v0.5.30).
 - Fences, low and tall: it goes over them the way a player does, never with the zombie's lunge (owner, 2026-12-26).
 - Its shots hurt. They come **MimicDelay** after the victim's (sandbox, 0 to 3 seconds, default 0.5). Walls and cover stop them.
 - A headshot on it while it copies kills both.
@@ -68,7 +68,7 @@ Days count only while the victim is online.
 - It has the victim's voice too (owner, 2026-12-27): swing grunts, shouts and whispers with the hand to the mouth, same voice and pitch, over its own quiet undertone.
   The taken body doesn't: that one makes the Mimic's sounds.
 - God mode, invisible or ghost mode: it follows and copies but never changes or leaps (owner, 2026-12-27).
-- While it is within 20 tiles of its victim, zombies come up to 10 tiles of them and no closer, and wait there facing them (owner, 2026-12-27).
+- While it is within 20 tiles of its victim, zombies come up to 10 tiles of them and of the Mimic and no closer, and wait there facing the victim (owner, 2026-12-27). Sandbox switch, on by default.
 
 ### Not seen: it comes
 - Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again.

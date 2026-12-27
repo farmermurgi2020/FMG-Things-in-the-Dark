@@ -83,6 +83,8 @@ local DEFAULTS = {
     AngelTrapDays = 1,     -- they break free after this many in-game days; 0 = never
     FearTiles = 5,         -- an awake Angel within this range: full panic, and stress builds up; 0 = off (owner, 2026-12-25, RM-23)
     FearStress = 50,       -- percent of the stress bar per real minute near it
+    Mimics = true,         -- on / off, as Enabled is for the Angels (owner, 2026-12-27)
+    MimicKeepAway = true,  -- other zombies stay out of it while a Mimic is near its victim (owner, 2026-12-27)
     AngelTrapXp = 20,      -- % of its level's XP for each item in hand or worn when an Angel is trapped (FMG-RNGesus; owner, 2026-12-26)
     MimicKillXp = 75,      -- the same for killing your own Mimic
     MimicSkillXp = 2,      -- "Fought off Death": skill XP multiplier, 1-16

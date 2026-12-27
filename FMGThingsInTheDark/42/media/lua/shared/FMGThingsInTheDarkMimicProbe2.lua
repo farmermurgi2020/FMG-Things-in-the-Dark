@@ -78,11 +78,9 @@ function P.countData(t, depth)
 end
 
 -- What the player's hands are doing: the vanilla action whose conditions all fit, the most exact one first.
-function P.actionOf(player)
-    local doing = player:getVariableString("PerformingAction")
-    if doing == nil or doing == "" then return nil end
+local function fitting(player, rules)
     local best, most = nil, 0
-    for _, rule in ipairs(T.MimicProbeActions or {}) do
+    for _, rule in ipairs(rules or {}) do
         if #rule > most then
             local fits = true
             for i = 1, #rule do
@@ -94,17 +92,36 @@ function P.actionOf(player)
             if fits then best, most = rule, #rule end
         end
     end
+    return best
+end
+
+local gunMod = nil                    -- is Guns of Marz on?
+-- moving: that mod's own reloads exist standing only, on the move it is vanilla's nearest.
+function P.actionOf(player, moving)
+    local doing = player:getVariableString("PerformingAction")
+    if doing == nil or doing == "" then return nil end
+    if gunMod == nil then
+        local on, id = getActivatedMods and getActivatedMods(), T.MimicProbeGunMod
+        gunMod = on ~= nil and id ~= nil and (on:contains(id) or on:contains("\\" .. id))
+    end
+    local best = gunMod and not moving and string.lower(doing) == "reload" and fitting(player, T.MimicProbeGunActions) or fitting(player, T.MimicProbeActions)
     -- weapon mods bring their own reload animations under their own names (test MP8): show the nearest one of vanilla's
     if best == nil and string.lower(doing) == "reload" then
         local kind = string.lower(tostring(player:getVariableString("WeaponReloadType") or ""))
         local gun = string.find(kind, "revolver") and "revolver" or player:getVariableString("Weapon") == "handgun" and "handgun" or "rifle"
-        best = { k = "act_" .. (player:getVariableBoolean("isRacking") and "rack" or "load") .. gun }
+        best = { k = "act_" .. (player:getVariableBoolean("isRacking") and "rack" or "load") .. gun, paced = true }
     end
     if best == nil and P.unknown ~= doing then
         P.unknown = doing
         P.log("no animation for the action " .. doing)
     end
     return best
+end
+
+-- Which legs go under an action on the move (tests MP8, MP17: it slid when it went sideways, and at the slower pace of an aimed walk).
+function P.wayOf(aiming, running, strafe)
+    if aiming then return strafe == "fwd" and "aimfwd" or strafe end
+    return strafe == "back" and "back" or running and "run" or "fwd"
 end
 
 -- Is there an animation of this action on walking legs?
@@ -136,7 +153,10 @@ function P.heldNow(player)
     local q = ISTimedActionQueue and ISTimedActionQueue.getTimedActionQueue(player)
     local action = q and q.queue and q.queue[1]
     if action == nil or action.fmgHeld == nil then return nil end
-    return { a = modelOf(player, action.fmgHeld.a), b = modelOf(player, action.fmgHeld.b) }
+    local a, b, second = modelOf(player, action.fmgHeld.a), modelOf(player, action.fmgHeld.b), player:getSecondaryHandItem()
+    -- the weapon that is in hand anyway: nothing to change, and building its body again made it stop and slide (test MP8)
+    if a == "=" and (b == "" or b == "=") and (second == nil or second == player:getPrimaryHandItem()) then return nil end
+    return { a = a, b = b }
 end
 
 -- Climbing: the clips a player would use, how long each lasts at vanilla's speed, and how far over it is by then (a list of

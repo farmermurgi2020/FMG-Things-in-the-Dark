@@ -72,6 +72,7 @@ end
 local function spawn(player, args)
     if not (P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000)) then return end
     if T.dist(args.x, args.y, player:getX(), player:getY()) > 40 then return end
+    if not T.cfg("Mimics") then return note("Mimics are switched off in the sandbox settings", true) end
     remove("a new one was asked for")
     local sq = freeSquare(math.floor(args.x), math.floor(args.y), math.floor(args.z or player:getZ()))
     if sq == nil then return note("no free square there", true) end
@@ -513,6 +514,11 @@ local function sweep(now)
                 if M == nil or pid ~= M.pid then data.left[tostring(pid)] = nil end
             end
         end
+    end
+    if not T.cfg("Mimics") then
+        data.rec = nil                   -- one that waits for its victim to come back is gone too
+        if M ~= nil and not M.dying then note("Mimics were switched off") remove("switched off") end
+        return
     end
     local rec = data.rec
     if M ~= nil or rec == nil or now - loadedAt < 5000 then return end

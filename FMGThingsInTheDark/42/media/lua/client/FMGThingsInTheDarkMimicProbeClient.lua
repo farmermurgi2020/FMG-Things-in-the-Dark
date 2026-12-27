@@ -281,10 +281,10 @@ local function copyVictim(now)
     if now < attackUntil and moving ~= attackMoves and now - attackFrom > 150 then attackUntil = 0 end
     local class = P.weaponClass(me:getVariableString("Weapon"))
     local key = now < attackUntil and attackKey or moveName(me, moving, sx, sy, fx, fy) .. "_" .. class
-    local act = now >= attackUntil and (now < callUntil and { k = call } or P.actionOf(me)) or nil
+    local act = now >= attackUntil and (now < callUntil and { k = call } or P.actionOf(me, moving)) or nil
     local actKey = act and act.k
     if act and moving then       -- on walking legs, where there is such an animation (test MP8)
-        actKey = act.k .. "_" .. (P.strafe(sx, sy, fx, fy) == "back" and "back" or (me:isRunning() or me:isSprinting()) and "run" or "fwd")
+        actKey = act.k .. "_" .. P.wayOf(me:isAiming(), me:isRunning() or me:isSprinting(), P.strafe(sx, sy, fx, fy))
         if not P.walks(actKey) then actKey = act.k .. "_fwd" end
         if not P.walks(actKey) then actKey = nil end
     end
@@ -292,7 +292,8 @@ local function copyVictim(now)
     if key ~= trueKey and (actKey or string.sub(trueKey or "", 1, 4) == "act_") then P.log("copies: " .. key) end
     trueKey = key
     local held = P.heldNow(me)       -- also while walking: a burger stays in hand
-    pose = { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key, ha = held and held.a, hb = held and held.b }
+    pose = { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key, ha = held and held.a, hb = held and held.b,
+        r = actKey and act.paced and not moving and math.max(0.3, math.min(3, me:getVariableFloat("ReloadSpeed", 1))) or nil }
     sendPose(now, snd, say, pitch)
 end
 
@@ -796,16 +797,20 @@ function P.dyingAt()
     return zed:getX(), zed:getY(), zed:getZ()
 end
 -- Not only in a fight: whenever it is within 20 tiles of its victim, in either form (owner, 2026-12-27, test ZO1).
+-- Returns where the victim is, the victim, and where the Mimic is.
 P.CROWD_NEAR = 20
 function P.fightSpot()
     local v = S and victimPlayer() or nil
     if v == nil or v:isDead() then return nil end
+    if not T.cfg("MimicKeepAway") then return nil end
+    local mx, my = nil, nil
+    if zed ~= nil and math.floor(zed:getZ()) == math.floor(v:getZ()) then mx, my = spot() end
     if not S.fought and not S.dying then
         if zed == nil then return nil end
         local x, y = spot()
         if T.dist(x, y, v:getX(), v:getY()) > P.CROWD_NEAR then return nil end
     end
-    return v:getX(), v:getY(), v:getZ(), v
+    return v:getX(), v:getY(), v:getZ(), v, mx, my
 end
 
 function P.nearMimic()

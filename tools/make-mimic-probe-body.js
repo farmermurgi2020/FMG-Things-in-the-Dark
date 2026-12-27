@@ -201,6 +201,9 @@ for (const [key, spec] of Object.entries(CLIPS)) {
       if (h.feet) h.feet(u, N);
     }
     N.Bip01 = mul(turnOnly(G.Bip01), move(pos(N.Bip01_Pelvis)));
+    // A corpse that keeps the pose it died in is measured by the game without this bone, whose quarter turn stands the skeleton up: a lying
+    // body is taken for a standing one, its picture comes out too narrow and the head is cut off (batch 21). Without the turn it fits.
+    if (key === "Death") N.Dummy01 = move([0, 0, 0]);
     for (const n of order) {
       const p = F[n].parent, global = N[n] || G[n], parent = p && (N[p] || G[p]), local = parent ? mul(global, inverse(parent)) : global;
       let q = toQuat(FLIP(local)); const tr = tracks[n] = tracks[n] || { R: [], T: [] };
@@ -287,5 +290,17 @@ for (const [key, spec] of Object.entries(CLIPS)) {
     check(v.flat().every(Number.isFinite), key + ": numbers");
   }
 }
+// The picture the game makes of the corpse (DeadBodyAtlas, 42.23): 1024 dots wide, cut to a box round its bones. All of it has to be inside.
+{ const text = fs.readFileSync(MEDIA + FILES.clipDeath, "utf8"), c = clip(text), F = frames(text), G = pose(c, F, c.end), v = skinned(readMesh(fs.readFileSync(MEDIA + FILES.dead, "utf8")), G);
+  const off = inverse(G.Dummy01), W = Object.fromEntries(Object.entries(G).map(([n, g]) => [n, pos(mul(g, off))])), DOTS = 1024 / (2 * 42.75 / Math.sqrt(2048));
+  for (let a = 0; a < 16; a++) {
+    const t = a * Math.PI / 8, C = Math.cos(t), Z = Math.sin(t), on = p => [-(p[0] * C + p[2] * Z) * DOTS, (p[1] * Math.cos(Math.PI / 6) - (p[2] * C - p[0] * Z) / 2) * DOTS];
+    const bones = Object.entries(W).filter(([n]) => !["Dummy01", "Bip01", "Bip01_Pelvis", "Translation_Data", "Body"].includes(n)).map(([, p]) => on(sub(p, W.Bip01_Pelvis))), body = v.map(on);
+    for (const i of [0, 1]) {
+      const lo = Math.min(...bones.map(p => p[i])), hi = Math.max(...bones.map(p => p[i])), half = (hi - lo) / 2, put = body.map(p => p[i] - (lo + hi) / 2 + 512);
+      const from = Math.max(0, Math.floor((384 - half) / 128) * 128), to = Math.min(1024, Math.ceil((640 + half) / 128) * 128);
+      check(Math.min(...put) >= from && Math.max(...put) <= to, `the dead body is cut off when it lies at ${a * 22.5} degrees: ${Math.min(...put).toFixed(0)}..${Math.max(...put).toFixed(0)} in ${from}..${to}`);
+    }
+  } }
 if (bad) process.exit(1);
 console.log(`Mimic body: ${mesh.v.length} points, ${mesh.f.length} triangles (${VOID.flames} flames), ${mesh.bones.length} bones, winding ${WINDING}, vanilla mesh ${TALL.toFixed(3)} tall, steps ${LEGS.toFixed(2)}x as long; ${report.join(", ")}`);

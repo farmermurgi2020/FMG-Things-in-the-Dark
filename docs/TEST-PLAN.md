@@ -457,6 +457,8 @@ Hosted game, disposable world, admin, FMG-RNGesus on, **god mode, invisible and 
 | TF4 | Let it leap and pin you | Arms out, mouth snaps, fingers close (the hold itself: CH2 in batch 18) |
 | TF5 | Kill it in its true form, then look at it in a dark room and in daylight | It falls on its back without breaking apart; its face can be made out in both |
 
+- Result: batch closed, 2026-12-27, v0.5.29, single player. 8 pass, 2 fail, 1 skipped (IX4, goes on in batch 22). MP17: fine except calling with Q while walking sideways. MP8: slides and pauses once before and after a reload, a Guns of Marz revolver reloads with another animation, a burger is eaten with one hand on the move, a plate is only carried on the move.
+
 ## Batch 18: The fight up close and the taken body (v0.5.18, RM-28)
 
 Same session as batch 17. **Quit to desktop and start the game again first** (75 new moves). God mode, invisible and ghost mode **off**, except where a step says so. New copies fight: come within about 2 tiles and they change. "Fight: on" in the menu switches that off.
@@ -558,3 +560,20 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 | TB5 | Run from it, stop, run again; then the same with "no weapon" | Runs after you, takes up its stance as you stop, waits half a second before the first blow. Without a weapon it shoves on the move too |
 | FL2 | True form ahead, then change "Black flames beside the Mimic" in the game's settings panel without restarting | The tall flames go and come back at once |
 | IC1 | "Double XP on" and "Fear of Reflections on", point at the icons | The texts of batch 20 plus what they do: double XP for skills (and gear with FMG-RNGesus), panic at mirrors |
+
+- Result: batch closed, 2026-12-27, v0.5.29, single player. 7 pass, 1 fail. ZO1: zombies near the Mimic no longer attack, but stand still instead of walking away. Note: the Mimic's dead body has its head cut off. New asks: a sandbox switch for Mimics, and one for whether other zombies attack while a Mimic is near.
+
+## Batch 22: Zombies that walk away, whole body, reloads and meals, two switches (v0.5.30, RM-24, RM-25, RM-27, RM-29, RM-30)
+
+**Quit to desktop and start the game again first** (new animations). God mode, invisible and ghost mode **off**.
+
+| ID | Steps | Expected |
+|---|---|---|
+| ZO1 | 5 to 10 zombies about, some close to where the Mimic will be, then "Copy of me, 8 tiles ahead". Walk around | None attacks. Those within 10 tiles of you or of the Mimic walk away and wait outside, turned to you |
+| SB1 | Settings panel: "Zombies keep away from a Mimic and its victim" off, then on again | Off: they come for you as always. On: they leave again |
+| SB2 | A copy ahead, then "Mimics" off; try "Copy of me" from the menu; "Mimics" on, try again | Off: it is gone within a second or two and no new one can be made. On: works again |
+| DD3 | Kill the Mimic 4 times, standing north, east, south and west of it, once more as a copy | The whole body lies there each time, head, hands and feet |
+| MP17 | Copy near you: hold aim, walk forward, backward and to both sides, press Q each time | Hand to the mouth, legs step the way it goes, no sliding |
+| MP8 | Reload the Python and another gun standing still, then while walking in all directions, aiming and not | Standing: the same reload as yours, at your speed. No pause and no sliding before or after. On the move a Guns of Marz gun shows the nearest vanilla reload |
+| MP8E | Eat a burger, something from a plate, from a bowl and from a can, drink, standing and walking | The same way of eating as yours, also on the move |
+| IX4 | Set the skill multiplier to 16 and the FMG-RNGesus one to 3, kill a Mimic, gain skill XP and weapon XP | Skill tab shows 16x, the weapon gains 3 times as much |

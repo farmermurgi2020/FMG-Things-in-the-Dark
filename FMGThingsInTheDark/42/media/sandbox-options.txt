@@ -105,6 +105,16 @@ option FMGThingsInTheDark.FearStress = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.FearStress,
 }
 
+option FMGThingsInTheDark.Mimics = {
+    type = boolean, default = true,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.Mimics,
+}
+
+option FMGThingsInTheDark.MimicKeepAway = {
+    type = boolean, default = true,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicKeepAway,
+}
+
 option FMGThingsInTheDark.AngelTrapXp = {
     type = integer, min = 0, max = 1000, default = 20,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.AngelTrapXp,
