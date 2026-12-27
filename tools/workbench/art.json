@@ -2,6 +2,138 @@
   "intro": "RM-8 art. Each row shows the four facings (S, E, N, W) next to the vanilla Angelic Gravestone they are made from. 'Game size' is how big it is on screen at default zoom; the larger copies are blown up with hard pixels so you can see detail. Mark keep or redo; a redo note says what to change. Pictures come from content/sprites (local only, rebuilt by tools/angel_sprites.py in Blender).",
   "groups": [
     {
+      "title": "Icon: haunting stage 0, \"I feel like I am being watched\" (keep one)",
+      "items": [
+        {
+          "id": "art:mimic-icon-stage0-a-1",
+          "name": "A: eyes in the door",
+          "status": "draft, round 1",
+          "when": "After somebody opened the first door or window it knocked on.",
+          "how": "A door ajar, two eyes in the dark gap.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_stage0_a.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-stage0-b-1",
+          "name": "B: the keyhole",
+          "status": "draft, round 1",
+          "when": "After somebody opened the first door or window it knocked on.",
+          "how": "A bloodshot eye looks through the keyhole.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_stage0_b.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-stage0-c-1",
+          "name": "C: behind you",
+          "status": "draft, round 1",
+          "when": "After somebody opened the first door or window it knocked on.",
+          "how": "Your worried face, a dark shape with eyes behind it.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_stage0_c.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Icon: haunting stage 1, \"What was that!?\" (keep one)",
+      "items": [
+        {
+          "id": "art:mimic-icon-stage1-a-1",
+          "name": "A: it in the doorway",
+          "status": "draft, round 1",
+          "when": "After the second door, when you have seen it.",
+          "how": "The open door, and the Mimic stands in it.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_stage1_a.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-stage1-b-1",
+          "name": "B: shocked",
+          "status": "draft, round 1",
+          "when": "After the second door, when you have seen it.",
+          "how": "Your face, mouth open, with !?",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_stage1_b.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-stage1-c-1",
+          "name": "C: round the frame",
+          "status": "draft, round 1",
+          "when": "After the second door, when you have seen it.",
+          "how": "It looks round the door frame, long fingers on the wood.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_stage1_c.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Icon: haunting stage 2, \"Am I going MAD?!?, is that me?\" (keep one)",
+      "items": [
+        {
+          "id": "art:mimic-icon-stage2-a-1",
+          "name": "A: two of you",
+          "status": "draft, round 1",
+          "when": "After a mirror saw you (comes with stage 2).",
+          "how": "You twice, and one of them is not you.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_stage2_a.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-stage2-b-1",
+          "name": "B: your face as a mask",
+          "status": "draft, round 1",
+          "when": "After a mirror saw you (comes with stage 2).",
+          "how": "It holds your face in front of its own.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_stage2_b.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mimic-icon-stage2-c-1",
+          "name": "C: the mirror smiles",
+          "status": "draft, round 1",
+          "when": "After a mirror saw you (comes with stage 2).",
+          "how": "Your reflection grins. Close to the Fear of Reflections icon.",
+          "pictures": [
+            {
+              "label": "From large to the smallest moodle size",
+              "file": "mimic_icon_stage2_c.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "The Mimic's true form: dark blood in its own void (keep one)",
       "items": [
         {

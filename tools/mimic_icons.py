@@ -76,8 +76,56 @@ def scared(d, im):                                        # Fear of My Reflectio
         for i in range(4): x = 63 + s * (15 + i * 7.5); L(d, [(x + s * 6, 96 - i * 3), (x, 44 + i * 4)], "#2b5f73", 9.5)
         for i in range(4): x = 63 + s * (15 + i * 7.5); L(d, [(x + s * 6, 96 - i * 3), (x, 44 + i * 4)], "#a9d6e4", 6)
 CR = [[(52, 28), (60, 44), (55, 56), (64, 68), (60, 82)], [(60, 44), (76, 38)], [(64, 68), (80, 66)]]
+# The stages of the haunting (owner, 2026-12-27; texts in docs/MIMIC.md section 1)
+WOOD, DWOOD, LWOOD, NIGHT = "#96602f", "#33200d", "#b87d44", "#0b0b10"
+def eyes(d, cx, y, gap, rx, ry, c="#f4f8ff"): [E(d, cx + s * gap, y, rx, ry, c) for s in (-1, 1)]
+def worried(d, cx=63, cy=63, r=42, look=0, mouth=True):   # your face, wide-eyed; look = where it looks, -1 to 1
+    head(d, SKIN, DSKIN, LSKIN, cx, cy, r); k = r / 42
+    for s in (-1, 1):
+        E(d, cx + s * 16 * k, cy - 7 * k, 11 * k, 13 * k, "#fff", "#2a2008", 2); E(d, cx + (s * 16 + look * 6) * k, cy - 6 * k, 3.5 * k, 4 * k, "#111")
+        L(d, [(cx + s * 9 * k, cy - 29 * k), (cx + s * 24 * k, cy - 24 * k)], "#6b5216", 3.5 * k)
+    if mouth: L(d, [(cx + x * k, cy + y * k) for x, y in ((-15, 23), (-8, 19), (0, 23), (8, 19), (15, 23))], "#2a2008", 4 * k)
+def ajar(d, im):                                          # stage 0 A: a door ajar, eyes in the gap
+    poly(d, [(27, 14), (99, 14), (99, 112), (27, 112)], WOOD, DWOOD, 5); poly(d, [(34, 21), (92, 21), (92, 112), (34, 112)], NIGHT)
+    poly(d, [(66, 21), (92, 21), (92, 112), (66, 105)], LWOOD, DWOOD, 4); poly(d, [(72, 32), (86, 32), (86, 60), (72, 59)], WOOD, DWOOD, 2.5); poly(d, [(72, 71), (86, 72), (86, 101), (72, 98)], WOOD, DWOOD, 2.5); E(d, 71, 65, 3, 3, "#e8c659", DWOOD, 1.5)
+    eyes(d, 50, 50, 7.5, 5, 7.5); eyes(d, 51, 51, 7.5, 1.8, 2.8, "#111")
+def keyhole(d, im):                                       # stage 0 B: an eye at the keyhole
+    poly(d, [(35, 12), (91, 12), (91, 114), (35, 114)], "#c39a45", "#3a2a12", 5); [E(d, x, y, 3.5, 3.5, "#7a5a1e", "#3a2a12", 1.5) for x in (43, 83) for y in (20, 106)]
+    poly(d, [(55, 60), (71, 60), (80, 101), (46, 101)], NIGHT, "#3a2a12", 4); E(d, 63, 49, 24, 24, NIGHT, "#3a2a12", 4)
+    d.polygon(P(*[(63 + 19 * math.cos(a), 49 + 12 * math.sin(a) * abs(math.sin(a)) ** .3) for a in [i * math.pi / 30 for i in range(60)]]), fill="#fff")
+    E(d, 63, 49, 9, 10, RED); E(d, 63, 49, 4, 5, "#111"); [L(d, p, "#c8392c", 1.4) for p in ([(47, 49), (53, 47)], [(79, 49), (73, 52)], [(50, 54), (55, 52)])]
+def behind(d, im):                                        # stage 0 C: you, and what stands behind you
+    E(d, 78, 47, 38, 38, "#000"); E(d, 78, 47, 35, 35, "#17171d"); eyes(d, 82, 32, 12, 6, 8); eyes(d, 80, 34, 12, 2.2, 3, "#111")
+    worried(d, 50, 74, 36, 1); d.polygon(P((25, 56), (19, 68), (31, 68)), fill="#8fd3ea"); E(d, 25, 69, 6, 6, "#8fd3ea")
+def doorway(d, im):                                       # stage 1 A: the open door, and it stands there
+    poly(d, [(24, 12), (102, 12), (102, 114), (24, 114)], WOOD, DWOOD, 5); poly(d, [(32, 20), (94, 20), (94, 114), (32, 114)], NIGHT)
+    poly(d, [(56, 70), (70, 70), (82, 80), (84, 114), (42, 114), (44, 80)], RED, DRED, 3); E(d, 63, 50, 25, 28, DRED); E(d, 63, 50, 22, 25, RED)
+    eyes(d, 63, 43, 9, 7, 9, "#fff"); eyes(d, 63, 44, 9, 2.6, 3.4, "#111"); grin(d, 63, 54, 18, 15)
+def shock(d, im):                                         # stage 1 B: your face as you see it
+    worried(d, 56, 68, 41, 0, False); E(d, 56, 92, 9, 12, "#2a0a08", "#2a2008", 2)
+    for x, tall in ((95, 1), (110, 0)):
+        for c, w in (("#1c0403", 13), ("#ffffff", 7)):
+            if tall: L(d, [(x, 17), (x, 42)], c, w); L(d, [(x, 56), (x, 56.1)], c, w)
+            else: L(d, [(x - 4, 24), (x + 1, 17), (x + 7, 22), (x + 5, 31), (x + 1, 36), (x + 1, 43)], c, w - 1); L(d, [(x + 1, 56), (x + 1, 56.1)], c, w)
+def peek(d, im):                                          # stage 1 C: it looks round the frame, long fingers on it
+    E(d, 75, 56, 34, 38, DRED); E(d, 75, 56, 31, 35, RED); d.chord([48 * K, 24 * K, 102 * K, 66 * K], 190, 350, fill=LRED)
+    E(d, 66, 48, 10, 13, "#fff", "#1c0403", 2); E(d, 90, 48, 10, 13, "#fff", "#1c0403", 2); E(d, 64, 49, 3.5, 4.5, "#111"); E(d, 88, 49, 3.5, 4.5, "#111"); grin(d, 77, 63, 26, 20)
+    poly(d, [(20, 10), (54, 10), (54, 116), (20, 116)], WOOD, DWOOD, 5); poly(d, [(27, 14), (35, 14), (35, 112), (27, 112)], LWOOD)
+    for i in range(4): y = 71 + i * 10; L(d, [(60, y + 2), (45, y), (29, y + 4)], DRED, 9.5)
+    for i in range(4): y = 71 + i * 10; L(d, [(60, y + 2), (45, y), (29, y + 4)], RED, 5.5)
+def twins(d, im):                                         # stage 2 A: you twice, one of them isn't
+    head(d, SKIN, DSKIN, LSKIN, 82, 50, 34); eyes(d, 88, 42, 11, 9, 11, "#120404"); eyes(d, 88, 42, 11, 3, 3.6, "#ff3b2a"); grin(d, 87, 53, 22, 20); worried(d, 43, 77, 33, 1)
+def mask(d, im):                                          # stage 2 B: your face is its mask
+    head(d, RED, DRED, LRED, 74, 57, 40); E(d, 90, 46, 11, 14, "#fff", "#1c0403", 2); E(d, 91, 47, 4, 5, "#111"); grin(d, 76, 64, 31, 23)
+    a, da = canvas(); worried(da, 48, 68, 35); a = a.rotate(14, Image.BICUBIC, center=(48 * K, 68 * K)); im.alpha_composite(a); d = ImageDraw.Draw(im)
+    for c, w in ((DRED, 9.5), (RED, 5.5)): [L(d, [(26 + i * 12, 118 - abs(i - 1) * 3), (31 + i * 9, 98 - (i == 1) * 4)], c, w) for i in range(4)]
+def notme(d, im):                                         # stage 2 C: the mirror smiles, you don't
+    def it(d): E(d, 63, 56, 17, 20, DSKIN); E(d, 63, 56, 15, 18, SKIN); eyes(d, 63, 50, 6.5, 5, 6, "#120404"); eyes(d, 63, 50, 6.5, 1.9, 2.3, "#ff3b2a"); grin(d, 63, 59, 12.5, 12)
+    mirror([[(44, 36), (52, 42), (48, 50)], [(82, 68), (75, 72), (78, 80)]], it)(d, im)
 ICONS = {"mad_a": (split, 1), "mad_b": (spiral, 1), "mad_c": (eyeonly, 1), "death_a": (fist, 0), "death_b": (x2, 0), "death_c": (heart, 0),
-         "fear_a": (mirror(CR, itsface), 1), "fear_b": (mirror(CR[:1], dark), 1), "fear_c": (scared, 1)}
+         "fear_a": (mirror(CR, itsface), 1), "fear_b": (mirror(CR[:1], dark), 1), "fear_c": (scared, 1),
+         "stage0_a": (ajar, 1), "stage0_b": (keyhole, 1), "stage0_c": (behind, 1), "stage1_a": (doorway, 1), "stage1_b": (shock, 1), "stage1_c": (peek, 1),
+         "stage2_a": (twins, 1), "stage2_b": (mask, 1), "stage2_c": (notme, 1)}
 for name, (f, bad) in ICONS.items():
     im, d = canvas(); f(d, im); im = im.resize((126, 126), Image.LANCZOS); im.save(os.path.join(OUT, "icon_%s.png" % name))
     sheet = Image.new("RGBA", (560, 200), "#4b5144"); x = 14; tint = (190, 52, 46) if bad else (64, 178, 76)

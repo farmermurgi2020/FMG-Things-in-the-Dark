@@ -38,7 +38,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - **Claude** (v0.5.32): the 3 knocks come three times, 20 seconds apart; opening counts until 70 seconds after the first. It takes the
   nearest shut outside door or window within 20 tiles, no boarded or locked-for-good windows. With only glass doors in the house the second
   visit takes one of those. Houses built by players count.
-- Only the victim hears knocks, whispers and wails.
+- Only the victim hears knocks, whispers and wails (owner again, 2026-12-27: so another player may open that door by accident and set it off).
 - Sleep (when enabled on the server): knocks wake the victim and tiredness builds up. With sleep off that part is skipped.
 
 ### Stage 1
