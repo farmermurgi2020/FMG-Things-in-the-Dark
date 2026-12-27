@@ -1,28 +1,34 @@
 // The Mimic's own moves for the game (RM-24, RM-28): every clip approved in Blender (mimic_moves.js, mimic_ending.js), written as
 // the game's animation files, for the Mimic's long skeleton and for the player's. Also the head whose mouth can open, a hidden item
-// the player wears during the losing scene, and how far the Mimic travels in each leap. Test code, "mimicprobe" in every name.
+// the player wears during the losing scene, the thin body it squeezes itself in with, and how far the Mimic travels in each leap and over
+// each fence. Test code, "mimicprobe" in every name.
 // Everything big is git-ignored. After a fresh checkout run, in this order:
 //   node tools/make-mimic-probe-body.js && node tools/make-mimic-probe-moves.js && node tools/make-mimic-probe-anims.js
 //   node tools/make-mimic-probe-moves.js            write, then read every file back and compare it with the approved move
 //   node tools/make-mimic-probe-moves.js --remove   delete everything it wrote
 const fs = require("fs"), path = require("path"), os = require("os"), zlib = require("zlib"), { execFileSync } = require("child_process");
 const R = require("./mimic_rig.js"), END = require("./mimic_ending.js");
-const { GAME, mul, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, fromQuat, toQuat, FLIP, n6, frames, readMesh, J, BIND, TIPS, MIDS, stand, refit } = R;
+const { pose, skinned, clip, vanillaBody, GAME, mul, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, fromQuat, toQuat, FLIP, n6, frames, readMesh, J, BIND, TIPS, MIDS, stand, refit } = R;
 const ROOT = path.join(__dirname, "../"), MEDIA = ROOT + "FMGThingsInTheDark/common/media/", LUA = ROOT + "FMGThingsInTheDark/42/media/lua/shared/FMGThingsInTheDarkMimicProbeMoves.lua";
 const DIR = "anims_X/fmg_titd_mimicprobe_moves/", HEAD = "FMGTitDMimicProbeHead", GUID = "2f6c1d0e-93ab-4c57-8e14-77d0a3c9b512";
 const MODEL = "models_X/Skinned/fmg_titd_mimicprobe_head/", SKINS = "textures/fmg_titd_mimicprobe_head/", MASKS = "textures/fmg_titd_mimicprobe_head/masks/";
 const FILES = { clothing: "clothing/clothingItems/" + HEAD + ".xml", item: "scripts/fmg_titd_mimicprobe_head.txt" };
 const JAW = "Bip01_Prop2";
+const THIN = "FMGTitDMimicProbeThin", GUID_THIN = "91d4a6be-0c27-4f3d-8b6a-5e2f7c81d3a4", THIN_DIR = "models_X/Skinned/fmg_titd_mimicprobe_thin/", BODY_FILES = { mesh: "models_X/Skinned/fmg_titd_mimicprobe/FMGTitDMimicProbeBody.x", clothing: "clothing/clothingItems/FMGTitDMimicProbeBody.xml" };
+Object.assign(FILES, { thinClothing: "clothing/clothingItems/" + THIN + ".xml", thinItem: "scripts/fmg_titd_mimicprobe_thin.txt" });
 
 // ---- the table that gives clothing files their ids is one file for the whole mod: shared with make-mimic-probe-body.js ------------
 function guidTable(add) {
   const f = MEDIA + "fileGuidTable.xml"; if (!fs.existsSync(f)) { if (add) throw Error("run make-mimic-probe-body.js first"); return; }
-  let t = fs.readFileSync(f, "utf8").replace(new RegExp(`\\t<files>\\s*<path>[^<]*${HEAD}\\.xml</path>[\\s\\S]*?</files>\\n`), "");
-  if (add) t = t.replace("</fileGuidTable>", `\t<files>\n\t\t<path>media/${FILES.clothing}</path>\n\t\t<guid>${GUID}</guid>\n\t</files>\n</fileGuidTable>`);
+  let t = fs.readFileSync(f, "utf8");
+  for (const [name, file, id] of [[HEAD, FILES.clothing, GUID], [THIN, FILES.thinClothing, GUID_THIN]]) {
+    t = t.replace(new RegExp(`\\t<files>\\s*<path>[^<]*${name}\\.xml</path>[\\s\\S]*?</files>\\n`), "");
+    if (add) t = t.replace("</fileGuidTable>", `\t<files>\n\t\t<path>media/${file}</path>\n\t\t<guid>${id}</guid>\n\t</files>\n</fileGuidTable>`);
+  }
   fs.writeFileSync(f, t);
 }
 if (fs.existsSync(MEDIA + MASKS)) fs.rmSync(MEDIA + MASKS, { recursive: true });
-for (const d of [DIR, MODEL, SKINS]) if (fs.existsSync(MEDIA + d)) { for (const f of fs.readdirSync(MEDIA + d)) if (f.startsWith("FMGTitDMimicProbe")) fs.unlinkSync(MEDIA + d + f); if (!fs.readdirSync(MEDIA + d).length) fs.rmdirSync(MEDIA + d); }
+for (const d of [DIR, MODEL, SKINS, THIN_DIR]) if (fs.existsSync(MEDIA + d)) { for (const f of fs.readdirSync(MEDIA + d)) if (f.startsWith("FMGTitDMimicProbe")) fs.unlinkSync(MEDIA + d + f); if (!fs.readdirSync(MEDIA + d).length) fs.rmdirSync(MEDIA + d); }
 for (const f of [...Object.values(FILES).map(f => MEDIA + f), LUA]) if (fs.existsSync(f)) fs.unlinkSync(f);
 guidTable(false);
 if (process.argv.includes("--remove")) { console.log("Mimic moves removed"); process.exit(0); }
@@ -48,8 +54,8 @@ for (const b of Object.values(body)) {
 const FOLLOWS = { Bip01_Prop1: "Bip01_R_Hand", Bip01_Prop2: "Bip01_L_Hand" };        // what hangs on the hands, when nobody says otherwise
 const REAL = { Bip01_L_Clavicle: "Bip01_Spine1", Bip01_R_Clavicle: "Bip01_Spine1", Bip01_L_Thigh: "Bip01_Pelvis", Bip01_R_Thigh: "Bip01_Pelvis", ...R.CARRY, [MIDS.L]: "Bip01_L_Finger1", [MIDS.R]: "Bip01_R_Finger1", [TIPS.L]: MIDS.L, [TIPS.R]: MIDS.R, Bip01_BackPack: "Bip01_Head" };
 // every bone's matrix in one frame, from its turn (and, in the ending, its place and size)
-function globals(who, f, full) {
-  const { bind, joint, F, order } = body[who], G = {}, D = {};
+function globals(who, f, full, order = body[who].order) {
+  const { bind, joint, F } = body[who], G = {}, D = {};
   const placed = n => {                 // the bone's turn away from standing, and where its joint is
     if (D[n]) return D[n];
     const v = f[n]; if (!v) return null;
@@ -74,26 +80,33 @@ const back = m => { const k = len(m.slice(0, 3)), r = inverse(m.map((x, i) => i 
 
 const TRAVEL = {}, report = [], worst = { place: 0, turn: 0, at: "" };
 function clipFile(c) {
-  const who = c.who, { head, F, order } = body[who], name = "FMGTitDMimicProbe_" + (who === "mimic" ? "M_" : "P_") + c.name.replace(/^(Mimic|Player)_/, "");
+  const who = c.who, order = c.order || body[who].order, name = "FMGTitDMimicProbe_" + (who === "mimic" ? "M_" : "P_") + c.name.replace(/^(Mimic|Player)_/, "");
   // the change is two clips that meet at one frame: the copy up to it, the Mimic from there on
   const list = c.name === "Copy_Change" ? c.frames.slice(0, SWAP + 1) : c.name === "Mimic_Change" ? c.frames.slice(SWAP) : c.frames;
-  const tracks = Object.fromEntries(order.map(n => [n, { R: [], S: [], T: [] }])), want = [];
-  list.forEach((f, i) => {
-    const G = globals(who, f, c.full); want.push(G);
+  const want = list.map((f, i) => {
+    const G = globals(who, f, c.full, order);
     // the head that opens goes on halfway through losing: its jaw sits closed on the head from then on, not on the left hand (test CH7)
     if (/^Player_Lose/.test(c.name) && i >= Math.floor(list.length / 2) - 1) G[JAW] = mul(mul(move(END.HINGE), inverse(stand.Bip01_Head)), G.Bip01_Head);
+    return G;
+  });
+  if (c.travel) TRAVEL[/^Mimic_(Leap|Land|ThrownOff|FenceLow|FenceTall)/.exec(c.name)[1]] = c.travel;
+  emit(name, want, order, body[who]);
+}
+// one clip file from every bone's place in every frame, read back and compared
+function emit(name, want, order, { head, F }, step = TICK) {
+  const tracks = Object.fromEntries(order.map(n => [n, { R: [], S: [], T: [] }]));
+  want.forEach((G, i) => {
     for (const n of order) {
       const p = F[n].parent, local = p ? mul(G[n], back(G[p])) : G[n], k = len(local.slice(0, 3)), t = tracks[n];
       let q = toQuat(FLIP(local.map((x, j) => j < 12 ? x / k : x)));
       if (i && t.R[i - 1][1].reduce((s, x, j) => s + x * q[j], 0) < 0) q = q.map(x => -x);
-      t.R.push([i * TICK, q]); t.S.push([i * TICK, [k, k, k]]); t.T.push([i * TICK, pos(local)]);
+      t.R.push([i * step, q]); t.S.push([i * step, [k, k, k]]); t.T.push([i * step, pos(local)]);
     }
   });
   const still = a => a.every(([, v]) => v.every((x, i) => Math.abs(x - a[0][1][i]) < 1e-6)) ? [a[0], a[a.length - 1]] : a;
   const keys = (type, n, a) => `  AnimationKey ${n} {\n   ${type};\n   ${a.length};\n` + a.map(([t, v], i) => `   ${t};${v.length};${v.map(n6).join(",")};;${i < a.length - 1 ? "," : ";"}`).join("\n") + "\n  }\n";
   const text = head + `AnimationSet ${name} {\n` + order.map(n => ` Animation {\n  { ${n} }\n\n${keys(0, "R", still(tracks[n].R))}\n${keys(1, "S", still(tracks[n].S))}\n${keys(2, "T", still(tracks[n].T))} }\n`).join("\n") + "}\n";
   write(DIR + name + ".x", text);
-  if (c.travel) { const k = /^Mimic_(Leap|Land|ThrownOff)/.exec(c.name)[1]; TRAVEL[k] = c.travel; }
 
   // read the file back the way the game does (bone = size, turn, place, times its parent) and compare it with the move
   const got = {}; let bone, part;
@@ -101,7 +114,7 @@ function clipFile(c) {
     if ((m = line.match(/^\s*\{ (\S+) \}/))) got[bone = m[1]] = {}; else if ((m = line.match(/^\s*AnimationKey (\S+) \{/))) got[bone][part = m[1]] = []; else if ((m = line.match(/^\s*(\d+);\d;([^;]+);;/))) got[bone][part].push([+m[1], m[2].split(",").map(Number)]); }
   if ((text.match(/\{/g) || []).length !== (text.match(/\}/g) || []).length) throw Error("brackets in " + name);
   want.forEach((G, i) => {
-    const H = {}, v = a => (a.length === 2 && list.length !== 2 ? a[0] : a[i])[1];
+    const H = {}, v = a => (a.length === 2 && want.length !== 2 ? a[0] : a[i])[1];
     for (const n of order) {
       const b = got[n], l = mul(mul(scaled(v(b.S)[0]), FLIP(fromQuat(v(b.R)))), move(v(b.T))), p = F[n].parent; H[n] = p ? mul(l, H[p]) : l;
       const d = len(sub(pos(H[n]), pos(G[n]))), a = len(sub([0, 1, 2, 4, 5, 6].map(j => H[n][j]), [0, 1, 2, 4, 5, 6].map(j => G[n][j])));
@@ -111,7 +124,46 @@ function clipFile(c) {
   });
   report.push(name);
 }
-for (const c of all.clips) if (!OLD.test(c.name) && !all.wait.includes(c.name)) clipFile(c);
+// The ending is two clips on two bodies: up to frame FROM the Mimic, from there on its thin body. The first one also says where the skirt
+// bones are, which the thin body borrows.
+const named = n => all.clips.find(c => c.name === n), ENDING = named("Mimic_Ending_New"), SQUEEZE = named("Squeeze_Ending_New"), FROM = SQUEEZE.from;
+const every = Object.keys(body.mimic.F).filter(n => n !== "Body" && !/Nub$/.test(n));
+for (const c of all.clips) if (!OLD.test(c.name) && !all.wait.includes(c.name) && !/^(Mimic_Ending|Mimic_Ending_New|Squeeze_Ending_New)$/.test(c.name)) clipFile(c);
+clipFile({ ...ENDING, name: "Mimic_Ending", frames: ENDING.frames.slice(0, FROM + 1), order: every });
+
+// ---- the thin body -------------------------------------------------------------------------------------------------------------------
+// Its 32 bones (mimic_squeeze.js) go by the names of the skeleton's own, and each stands exactly where that one stands in frame FROM: so
+// in that frame both bodies look the same in either clip, and it doesn't matter which the game changes first.
+const thin = (() => {
+  const S0 = globals("mimic", ENDING.frames[FROM], true, every), hosts = every.filter(n => !/^(Dummy01|Bip01|Translation_Data)$/.test(n)), nodes = Object.keys(all.squeeze.joints);
+  if (hosts.length !== nodes.length) throw Error(`${hosts.length} bones for ${nodes.length}`);
+  const far = (n, h) => len(sub(all.squeeze.joints[n], pos(S0[h]))) ** 2, to = [...hosts];
+  for (let again = true; again;) { again = false; for (let i = 0; i < to.length; i++) for (let j = 0; j < i; j++) if (far(nodes[i], to[j]) + far(nodes[j], to[i]) < far(nodes[i], to[i]) + far(nodes[j], to[j]) - 1e-9) { [to[i], to[j]] = [to[j], to[i]]; again = true; } }
+  const host = Object.fromEntries(nodes.map((n, i) => [n, to[i]]));
+  const since = (n, v) => mul(mul(move(all.squeeze.joints[n].map(x => -x)), fromQuat(v.slice(0, 4))), move(v.slice(4, 7)));
+  // gone means as thin as in the last frame: nothing left to see
+  // twice as many frames as drawn: the bones hang on each other but turn on their own, so the game's own in-between is off by too much
+  const drawn = SQUEEZE.frames.slice(FROM, SQUEEZE.gone), mid = (a, b) => { const s = a.slice(0, 4).reduce((t, x, i) => t + x * b[i], 0) < 0 ? -1 : 1, m = a.map((x, i) => (x + b[i] * (i < 4 ? s : 1)) / 2), l = len(m.slice(0, 4)); return m.map((x, i) => i < 4 ? x / l : x); };
+  const many = drawn.flatMap((f, i) => i ? [Object.fromEntries(nodes.map(n => [n, mid(drawn[i - 1][n], f[n])])), f] : [f]);
+  const frames = many.map(f => ({ ...S0, ...Object.fromEntries(nodes.map(n => [host[n], mul(S0[host[n]], since(n, f[n]))])) }));
+  emit("FMGTitDMimicProbe_M_Ending_In", frames, every, body.mimic, TICK / 2);
+  const M = readMesh(fs.readFileSync(MEDIA + BODY_FILES.mesh, "utf8")), Q = all.squeeze, m = { v: Q.v, uv: M.uv, f: M.f, n: M.v.map(() => [0, 0, 0]), w: Q.v.map(() => ({})) };
+  for (const b of M.bones) { const r = turnOnly(mul(inverse(BIND[b.name]), S0[b.name])); b.ids.forEach((id, i) => at(M.normal[id], r).forEach((x, k) => { m.n[id][k] += b.w[i] * x; })); }
+  m.n = m.n.map(unit);
+  for (const [n, a] of Object.entries(Q.w)) for (const [id, w] of a) m.w[id][host[n]] = w;
+  if (m.w.some(w => Object.keys(w).length > 4 || Math.abs(Object.values(w).reduce((a, b) => a + b, 0) - 1) > 1e-3)) throw Error("weights of the thin body");
+  write(THIN_DIR + THIN + ".x", refit(vanillaBody, m, S0));
+
+  // from the files: the same picture where the bodies are exchanged, the approved shape in every frame and between them, nothing left at the end
+  const text = f => fs.readFileSync(MEDIA + f, "utf8"), file = n => { const t = text(DIR + "FMGTitDMimicProbe_M_" + n + ".x"); return { c: clip(t), F: R.frames(t) }; };
+  const T = readMesh(text(THIN_DIR + THIN + ".x")), before = file("Ending"), after = file("Ending_In"), off = (a, b) => Math.max(...a.map((p, i) => len(sub(p, b[i]))));
+  const a = skinned(M, pose(before.c, before.F, before.c.end)), swap = Math.max(off(a, skinned(T, pose(before.c, before.F, before.c.end))), off(a, skinned(T, pose(after.c, after.F, 0))), off(a, skinned(M, pose(after.c, after.F, 0))));
+  const right = many.map(f => { const v = Q.v.map(() => [0, 0, 0]); for (const [n, l] of Object.entries(Q.w)) { const r = since(n, f[n]); for (const [id, w] of l) at(Q.v[id], r).forEach((x, k) => { v[id][k] += w * x; }); } return v; });
+  let frame = 0, half = 0, last; right.forEach((v, i) => { frame = Math.max(frame, off(v, skinned(T, pose(after.c, after.F, i * TICK / 2)))); if (i) half = Math.max(half, off(v.map((p, j) => p.map((x, k) => (x + right[i - 1][j][k]) / 2)), last = skinned(T, pose(after.c, after.F, (i - .5) * TICK / 2)))); });
+  const end = right[right.length - 1], left = Math.max(...M.f.map(([a, b, c]) => len(cross(sub(end[b], end[a]), sub(end[c], end[a]))) / 2));
+  if (swap > 2e-3 || frame > 2e-3 || half > .03 || left > 1e-3) throw Error("the thin body: " + JSON.stringify({ swap, frame, half, left }));
+  return { swap, frame, half, left };
+})();
 if (worst.place > 2e-3 || worst.turn > 2e-3) throw Error("the files don't match the moves: " + JSON.stringify(worst));
 
 // ---- the head that can open its mouth ----------------------------------------------------------------------------------------------
@@ -199,18 +251,42 @@ module Base
 	}
 }
 `);
+// the thin body: the Mimic's own item once more with the other model, the same skin
+const again = (t, a, b) => { if (!t.includes(a)) throw Error("the body's clothing file has changed: " + a); return t.split(a).join(b); }, old = fs.readFileSync(MEDIA + BODY_FILES.clothing, "utf8");
+write(FILES.thinClothing, again(old, "Skinned/fmg_titd_mimicprobe/FMGTitDMimicProbeBody", "Skinned/fmg_titd_mimicprobe_thin/" + THIN).replace(/<m_GUID>[^<]*/, "<m_GUID>" + GUID_THIN));
+write(FILES.thinItem, `/* Mimic risk test (RM-28). TEST CODE, not for upload: the Mimic's thin body, worn only while it squeezes itself into its victim. */
+module Base
+{
+	item ${THIN}
+	{
+		ItemType = base:clothing,
+		DisplayCategory = Hidden,
+		ClothingItem = ${THIN},
+		BodyLocation = base:wound,
+		Weight = 0.0,
+		WorldRender = false,
+		hidden = true,
+		CanHaveHoles = false,
+		Tags = base:noragdoll,
+	}
+}
+`);
 guidTable(true);
 
 // ---- for the mod's Lua: how far along its way over the player the Mimic is, per frame (1 unit = 1.5 tiles) ----------------------------
 const [start] = TRAVEL.Leap, tiles = a => a.map(x => (x * 1.5).toFixed(3)).join(", "), share = a => a.map(x => (1 - x / start).toFixed(4)).join(", ");
 fs.writeFileSync(LUA, `-- FMG Things in the Dark: MIMIC RISK TEST (RM-28). TEST CODE, written by tools/make-mimic-probe-moves.js, don't edit.
 -- Where the Mimic is in each frame of its leap (share of the way to the player) and when it is thrown off (share of the whole throw).
+-- Over a fence: tiles past the fence, minus = still before it.
 FMGThingsInTheDark = FMGThingsInTheDark or {}
 FMGThingsInTheDark.MimicProbeTravel = {
     leap = { ${share(TRAVEL.Leap)} },
     land = { ${share(TRAVEL.Land)} },
     off = { ${TRAVEL.ThrownOff.map(x => (x / TRAVEL.ThrownOff[TRAVEL.ThrownOff.length - 1]).toFixed(4)).join(", ")} },
+    low = { ${tiles(TRAVEL.FenceLow)} },
+    tall = { ${tiles(TRAVEL.FenceTall)} },
 }
 `);
 const mb = fs.readdirSync(MEDIA + DIR).reduce((s, f) => s + fs.statSync(MEDIA + DIR + f).size, 0) / 1e6;
 console.log(`${report.length} moves written (${mb.toFixed(0)} MB), read back: at most ${(worst.place * 1835).toFixed(2)} mm off (${worst.at}); heads: ${heads.join("; ")}`);
+console.log(`thin body: ${(thin.swap * 1835).toFixed(2)} mm off where the bodies are exchanged, ${(thin.frame * 1835).toFixed(2)} mm in the frames, ${(thin.half * 1835).toFixed(1)} mm between them, ${(thin.left * 1835 ** 2).toFixed(2)} mm2 left at the end`);

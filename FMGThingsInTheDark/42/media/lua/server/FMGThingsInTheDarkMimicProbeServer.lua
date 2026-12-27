@@ -290,7 +290,7 @@ end
 -- MP11: the body item must not stay with anyone
 local function takeBodyItem(player)
     local inv = player:getInventory()
-    local item = inv:getFirstTypeRecurse(P.BODY)
+    local item = inv:getFirstTypeRecurse(P.BODY) or inv:getFirstTypeRecurse(P.THIN)
     if item == nil then return end
     local from = item:getContainer() or inv
     player:removeWornItem(item)

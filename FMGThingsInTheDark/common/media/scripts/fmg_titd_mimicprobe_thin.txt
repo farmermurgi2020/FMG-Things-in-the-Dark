@@ -1,0 +1,16 @@
+/* Mimic risk test (RM-28). TEST CODE, not for upload: the Mimic's thin body, worn only while it squeezes itself into its victim. */
+module Base
+{
+	item FMGTitDMimicProbeThin
+	{
+		ItemType = base:clothing,
+		DisplayCategory = Hidden,
+		ClothingItem = FMGTitDMimicProbeThin,
+		BodyLocation = base:wound,
+		Weight = 0.0,
+		WorldRender = false,
+		hidden = true,
+		CanHaveHoles = false,
+		Tags = base:noragdoll,
+	}
+}

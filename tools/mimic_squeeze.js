@@ -37,8 +37,9 @@ module.exports = function (mesh, frames, FROM, OUT, inside) {       // inside: p
   W.forEach((x, id) => { const two = Object.entries(x).filter(e => e[1] > 1e-3).sort((a, b) => b[1] - a[1]).slice(0, 2), all = two.reduce((t, e) => t + e[1], 0); for (const [n, k] of two) for (const h of "ab") (w[n + "_" + h] ||= []).push([id, k / all / 2]); });
   const joints = Object.fromEntries(names.flatMap(n => ["a", "b"].map(h => [n + "_" + h, C0[n]])));
   // how far each point's bones have turned since that frame. A joint follows the limb above it and the one below it alike
-  const near = (a, b, t) => { let q = b; if (dot4(a, b) < 0) q = b.map(x => -x); const m = a.map((x, i) => x + (q[i] - x) * t), l = Math.hypot(...m); return m.map(x => x / l); }, dot4 = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
-  const since = (b, g) => toQuat(mul(inverse(fromQuat(S0[b].slice(0, 4))), fromQuat(g[b].slice(0, 4))));
+  const near = (a, b, t) => { const m = a.map((x, i) => x + (b[i] - x) * t), l = Math.hypot(...m); return m.map(x => x / l); }, dot4 = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  const was = {};                     // each turn follows on from the frame before, so the middle of two limbs never jumps to the other side
+  const since = (b, g) => { const q = toQuat(mul(inverse(fromQuat(S0[b].slice(0, 4))), fromQuat(g[b].slice(0, 4)))); return was[b] = dot4(q, was[b] || [1, 0, 0, 0]) < 0 ? q.map(x => -x) : q; };
   const turned = (n, g) => {
     const s = n.slice(-1), two = { knee: ["Thigh", "Calf"], elbow: ["UpperArm", "Forearm"] }[n.slice(0, -1)];
     if (two && n !== "hips") return near(since(`Bip01_${s}_${two[0]}`, g), since(`Bip01_${s}_${two[1]}`, g), .5);
@@ -46,13 +47,14 @@ module.exports = function (mesh, frames, FROM, OUT, inside) {       // inside: p
     return since(N[n][0], g);
   };
   const swallowed = (p, path) => { let d = 9; for (let i = 0; i + 1 < path.length; i++) { const v = sub(path[i + 1], path[i]), t = Math.min(1, Math.max(0, dot(sub(p, path[i]), v) / dot(v, v))); d = Math.min(d, Math.hypot(...p.map((x, k) => x - path[i][k] - v[k] * t))); } return 1 - R.S(d, .02, .06); };
+  const way = {};                     // which way along the spine each piece lies: chosen once, or it flips over between two frames
   const out = frames.map((f, i) => {
     const g = f, o = {};
     if (i < FROM || i >= OUT) { for (const n of names) for (const h of "ab") o[n + "_" + h] = [1, 0, 0, 0, 0, -2, 0]; return o; }        // not there yet, or gone
     for (const n of names) {
       const p = c(n, g), down = swallowed(p, inside[i]), k = Math.min(1, g[N[n][0]][7]) * (1 - down), turn = k < .06 ? 90 : Math.acos(k) * 180 / Math.PI, path = inside[i];
       let rel = fromQuat(turned(n, g));
-      if (down > 0) { const a = unit(at(axis[n], rel)), d = unit(sub(path[path.length - 1], path[0])), w = dot(a, d) < 0 ? d.map(x => -x) : d; rel = mul(rel, R.swing(a, unit(a.map((x, j) => x + (w[j] - x) * down)))); }      // inside: along the player's spine, so nothing sticks out
+      if (down > 0) { const a = unit(at(axis[n], rel)), d = unit(sub(path[path.length - 1], path[0])), w = d.map(x => x * (way[n] ||= dot(a, d) < 0 ? -1 : 1)); rel = mul(rel, R.swing(a, unit(a.map((x, j) => x + (w[j] - x) * down)))); }      // inside: along the player's spine, so nothing sticks out
       for (const [h, s] of [["a", 1], ["b", -1]]) o[n + "_" + h] = [...toQuat(mul(around(axis[n], s * turn), rel)), ...p];
     }
     return o;

@@ -747,6 +747,8 @@ do
             end
         end
     end
+    local preloaded = nil
+    loadSkinnedZomboidModel = function(name, mesh) preloaded = name .. " " .. mesh end
     local function hit(w) zed.avoid = nil zed.reaction = "ShotChest" fire("OnWeaponHitCharacter", me, zed, w or gun, 1) end
     local function said(p) for _, l in ipairs(logs) do if string.find(l, p) then return true end end return false end
     local near = function(a, b) return math.abs(a - b) < 0.05 end
@@ -987,6 +989,41 @@ do
     end
     check(seen.true_flee and not seen.mv_changeback, "the third time it runs") check(not listed[zed] and said("it got away") and said("out of your sight"), "and is gone once I don't see it") check(P.xpOn == true, "Fought off Death")
     for x = 40, 60 do solid[K(x, 40, 0)] = nil end run(200) freed(1)
+    -- its own way over fences (owner, 2026-12-27): it comes at me from y = 60 to 50.5, the fence between the rows 55 and 54
+    for _, kind in ipairs({ "low", "tall" }) do
+        local move = "mv_fence" .. kind
+        local function row() for x = 30, 70 do
+            if kind == "low" then fences[K(x, 55, 0) .. ">" .. K(x, 54, 0)] = "low" fences[K(x, 54, 0) .. ">" .. K(x, 55, 0)] = "low"
+            else tall[K(x, 55, 0)] = "cN" walls[K(x, 55, 0) .. ">" .. K(x, 54, 0)] = true walls[K(x, 54, 0) .. ">" .. K(x, 55, 0)] = true end
+        end end
+        local function over(ticks, wrong)
+            local s = { most = 0, n = 0 }
+            for i = 1, ticks do
+                local by = zed.y run(1) if not listed[zed] then break end
+                s.most = math.max(s.most, math.abs(zed.y - by))
+                if anim() == move then s.n = s.n + 1 s.from = s.from or by s.to = zed.y s.at = s.at or zed.vars["fmgTitDMv_fence" .. kind] s.off = zed.collidable == false
+                elseif s.n > 0 then s.after = anim() break end
+            end
+            return s
+        end
+        fresh() row() me.y, zed.y = 48.5, 62.5 P.toServer("set", { form = "true" }) run(3) P.toServer("set", { mode = "run" })
+        local s = over(300) local take = P.JUMP[kind] and -T.MimicProbeTravel[kind][1]
+        check(s.n > 0 and s.off and s.to < 54.6 and s.to > 54.3, kind .. " fence, at a run: over it, lands at " .. tostring(s.to))
+        check(s.from and s.from <= 55 + take + 0.01 and s.from > 55 + take - 0.35, kind .. " fence: takes off from " .. tostring(s.from) .. ", made for " .. 55 + take)
+        check(math.abs(s.n * 20 - P.moveMs(move)) < 150, kind .. " fence: the whole move, " .. s.n * 20 .. " of " .. P.moveMs(move) .. " ms") check(s.after == "true_run", "and runs on, got " .. tostring(s.after)) check(s.most < 0.35, kind .. " fence: no jump in between, " .. s.most)
+        run(100) check(zed.y < 51, kind .. " fence: reaches me, " .. zed.y)
+        -- standing right at it: starts inside the move
+        fresh() row() me.y, zed.y = 50.5, 55.5 P.toServer("set", { form = "true" }) run(3) P.toServer("set", { mode = "run" }) s = over(100)
+        check(s.n > 0 and s.at > 0.05 and s.to < 54.6 and s.most < 0.35, kind .. " fence, from right before it: begins " .. tostring(s.at) .. " into the move, " .. s.most)
+        -- hit on the fence: it still gets down on the other side
+        fresh() row() me.y, zed.y = 48.5, 62.5 P.toServer("set", { form = "true" }) run(3) P.toServer("set", { mode = "run" })
+        for _ = 1, 300 do run(1) if anim() == move then break end end run(8) zed.state = "hitreaction" run(20) zed.state = nil run(120) check(anim() == "mv_stand" and zed.y < 51, kind .. " fence: hit on it, comes down all the same, " .. zed.y .. " " .. anim())
+        -- its flight: the only hiding place lies behind the fence
+        fresh() row() me.x, me.y, me.fx, me.fy = 50.5, 62.5, 0, -1 zed.y = 58.5 for x = 30, 70 do if x % 6 ~= 0 then solid[K(x, 51, 0)] = true end end
+        local state, told = nil, P.onClient P.onClient = function(c, a) if c == "state" then state = a end return told(c, a) end
+        P.toServer("set", { form = "true" }) run(3) P.onClient = function(c, a) if c ~= "state" or a.mode == "flee" then return told(c, a) end end local flees = {} for k, v in pairs(state) do flees[k] = v end flees.mode = "flee" logs = {} P.onClient("state", flees) s = over(300) check(s.n > 0 and s.to < 54.6, kind .. " fence: flees over it, " .. tostring(s.to)) run(300) check(said("out of your sight"), "and out of my sight") P.onClient = told
+        fences, tall, walls, solid = {}, {}, {}, {}
+    end
     -- other weapons
     fresh() me.off = gun run(5) h, v = pinMe(16) check(string.find(h, "^mv_weapon2h_") and v == "pv_2h_hold" and said("struggle WON"), "two hands: my weapon across, 3 keys a second win") run(200)
     fresh() me.hand = nil run(5) h, v = pinMe(8) check(string.find(v, "^pv_bare_vs_"), "empty hands: " .. v) run(200)
@@ -1021,9 +1058,11 @@ do
         end
         run(5) pinMe(nil) check(said("struggle LOST"), "no keys lose") check(string.find(anim(), "^mv_lose_choke") and string.find(me.vars.fmgTitDPinAnim, "^pv_lose_"), "the grip opens")
         check(untilAnim("^mv_ending", 60) ~= nil and me.vars.fmgTitDPinAnim == "pv_ending", "it opens my mouth")
+        check(P.isTrue(zed) and preloaded and string.find(preloaded, P.THIN), "still its own body, the thin one is loaded")
+        check(untilAnim("^mv_ending_in$", 90) ~= nil and me.vars.fmgTitDPinAnim == "pv_ending", "its second part, mine goes on") run(1) check(P.isTrue(zed, P.THIN) and rawget(zed, "hand") == nil, "on its thin body") logs = {} run(5) check(not said("lost its body") and not said("true form"), "which stays on")
         check(rawget(me, "hand") == nil and #me.inv.items == 1 and me.inv.items[1].t == P.HEAD and headWorn == 2, "my weapon is gone from my hands, the head is on, skin " .. tostring(headWorn))
         local n = 0 for _ in pairs(floor) do n = n + 1 end check(n == 1, "the weapon lies on the floor, once")
-        run(150) check(died == 0 and me.blocked, "not dead yet halfway") run(140) check(headWorn ~= false and died == 0, "the ending is over, the head still on")
+        run(70) check(died == 0 and me.blocked, "not dead yet halfway") run(140) check(headWorn ~= false and died == 0, "the ending is over, the head still on")
         run(6) check(headWorn == false and died == 0 and me.vars.fmgTitDPinAnim == "pv_ending", "my own head is back before I die, still in the same pose") run(40)
         check(headWorn == false and #me.inv.items == 0, "the head is off again") check(not me.blocked and me.vars.fmgTitDPinned == nil, "the scene is over")
         local left = 0 for _ in pairs(listed) do left = left + 1 end check(left == 0, "the Mimic is gone")

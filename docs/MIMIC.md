@@ -83,7 +83,8 @@ Days count only while the victim is online.
   After the **third** kick it turns and runs at full speed instead (owner, 2026-12-26).
 - Fail: the weapon falls, the Mimic climbs in through the victim's mouth, and the victim dies.
 - Each change of body happens inside thick dark smoke, so the moment itself never shows (owner, 2026-12-27).
-- It jumps low fences and climbs tall ones like a player, but faster (owner, 2026-12-27; moves to be approved in Blender first).
+- It jumps low fences and climbs tall ones like a player, but faster (owner, 2026-12-27; approved, in v0.5.24): 0.43 s over a low one, 1.17 s over a
+  tall one. At a run it takes off 1.2 / 0.75 tiles before the fence; standing at it, it begins inside the move. A hit doesn't stop it halfway.
 - While it flees it can still be killed within 10 tiles. Out of sight, even by turning round, it is gone.
 
 ### How it ends
@@ -108,8 +109,8 @@ A matched headshot that kills both gives the next character Fear of My Reflectio
 - It gives you a chance (owner, 2026-12-27): half a second in reach before it strikes, half a second after each blow it takes before it does
   anything, and half a second more between its own attacks.
 - No zombie noises. It keeps everything the player carried, and all of it is on its body when it is killed (owner, 2026-12-27).
-- It should speak ("I'm coming to get ya", "Here comes your doom") and laugh in the player's own kind of voice (owner, 2026-12-27; voice tool
-  not picked yet). Until then it laughs the quiet knock laugh.
+- It should speak ("I'm coming to get ya", "Here comes your doom") and laugh in the player's own kind of voice (owner, 2026-12-27; made with
+  Chatterbox, samples on the Workbench). Until then it laughs the quiet knock laugh.
 - **Claude, in the test version**: as tough as a normal zombie, runs at a player's running speed (4.9 tiles a second), goes round walls and furniture.
 
 ## 4. Look
@@ -166,7 +167,9 @@ After the model is final, approved by the owner in the live Blender.
   then one ending for all (5.9 s): the Mimic pulls the player up by the head, tears the mouth open wider than a jaw goes, squeezes in
   head first, feet last; the player jerks, falls back and dies.
   **Claude**: for the game this needs a head with a mouth that opens, worn as a hidden item (vanilla's face can't move; its jaw hangs on
-  the bone of the left hand's item). The game's animation code does use bone sizes, so shrinking should work; not tried in the game yet.
+  the bone of the left hand's item). The game ignores bone sizes (batch 18), so since v0.5.24 a second body takes over
+  after 1.5 s: the same Mimic, hung on 32 bones that turn against each other and make it thin (`tools/mimic_squeeze.js`; hidden item
+  `FMGTitDMimicProbeThin`). In the frame they are exchanged both look the same in either clip.
   Camera: the game's own view stays flat ISO. A close-up from the side is possible as a full-screen picture with both bodies, flat too.
 
 ### Sounds (owner, 2026-12-26)

@@ -409,8 +409,8 @@ for (const [kind, [tag, thing]] of Object.entries(KINDS)) {
   }
 }
 
-// ---- over fences; not in the game before the owner says yes (WAIT) -----------------------------------------------------------------------
-const FENCE = require("./mimic_fences.js")({ hermite, tween, change, strip, STAND }), WAIT = ["Mimic_FenceLow", "Mimic_FenceTall", "Mimic_Ending_New", "Squeeze_Ending_New"];
+// ---- over fences (approved 2026-12-27; WAIT = names of moves the owner hasn't approved yet, they stay out of the game) -----------------------------------------------------------------------
+const FENCE = require("./mimic_fences.js")({ hermite, tween, change, strip, STAND }), WAIT = [];
 Object.assign(MOVES, FENCE.moves); Object.assign(TRAVEL, FENCE.travel);
 
 // ---- the change: the copy breaks down onto its hands, the Mimic unfolds out of the same pose --------------------------------------------

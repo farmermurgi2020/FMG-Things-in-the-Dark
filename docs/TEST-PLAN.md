@@ -483,7 +483,7 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 
 - Result: batch closed, 2026-12-27, v0.5.22, single player. CH2, CH3, CH5, CH11 pass. CH1, CH4: the smoke has to hide the change itself. CH6: got stuck on the run, errors at fences, should give the weapon copy. CH7: the face stretched, then bald. CH8, CH9, CH10: the body vanished when coming close. SN1 to SN6: no sound at all, 1,217 errors. SN5: the Mimic doesn't shrink on the way in. Also: random zombies in Mimic skin, half its skull missing beside a wall, the taken body too fast, stopped by doors, zombie noises, lost items. Fixes in v0.5.23.
 
-## Batch 19: Fight and taken body, retests (v0.5.23, RM-28, RM-29)
+## Batch 19: Fight and taken body, retests (v0.5.24, RM-28, RM-29)
 
 **Quit to desktop and start the game again first.** God mode, invisible and ghost mode **off**, except where a step says so. Batch 17 can be done in the same session. Screenshots: point at a test and press Ctrl+V.
 
@@ -491,9 +491,11 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 |---|---|---|
 | SK1 | Walk or drive through a town with many zombies | No ordinary zombie wears the Mimic's skin (ones already in an old save can still have it: use a new world) |
 | CH1 | Spawn a copy, walk up to it; watch it change back after a kick too | Thick dark smoke grows round it, the body changes unseen inside, then it clears |
-| CH6 | Kick it off 3 times and hit it while it runs, also near fences | It keeps running, goes round fences for now, through doors. Killed: a copy of your weapon is on its body. No errors |
+| CH6 | Kick it off 3 times and hit it while it runs, also near fences | It keeps running, over fences and through doors. Killed: a copy of your weapon is on its body. No errors |
 | HD1 | True form: look at the back of its head beside a wall, then in the open | A whole skull in both places |
-| CH7 | **God mode on**, lose a struggle | No stretched face, you keep your hair and beard. (It still goes in at full size: the new ending is waiting in Blender) |
+| CH7 | **God mode on**, lose a struggle | It gets thin and slides into your mouth, as in Blender. No flicker or odd shapes after about 1.5 s, when its body is exchanged for the thin one. No stretched face, you keep your hair and beard |
+| FN1 | True form: run at me, a **low** fence between you and it, first with 5 tiles of run-up for it, then with it standing right at the fence | Over it in its stride with one hand on the rail, lands and runs on; no zombie lunge, no sliding |
+| FN2 | The same with a **tall** fence. Hit it once while it is on top | Climbs up, crouches on top, comes down the other side; the hit doesn't leave it hanging |
 | CH8 | God mode off, carry several weapons and things, lose. Come back with the new character, walk up to your body slowly, back off a few tiles, come closer again | It doesn't vanish; it gets up within 10 tiles, takes its weapon and comes for you |
 | TB1 | Fight it hand to hand | Half a second before it strikes and after each blow you land; you can fight back |
 | TB2 | Run into a house: door shut, door locked, windows only; also over a low and a tall fence | Opens the shut door, breaks the locked one, smashes a window and climbs in, goes over both fences |

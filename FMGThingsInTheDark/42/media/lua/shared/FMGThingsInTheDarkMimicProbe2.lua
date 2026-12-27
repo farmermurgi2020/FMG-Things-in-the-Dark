@@ -4,11 +4,14 @@ local T = FMGThingsInTheDark
 local P = T.MimicProbe
 
 P.BODY = "FMGTitDMimicProbeBody"      -- the hidden item that carries the body (common/media/scripts)
+P.THIN = "FMGTitDMimicProbeThin"      -- the same body able to get thin, for the end of a lost struggle
+P.THIN_POSE = "mv_ending_in"          -- the one animation made for it
 P.DYING_MS = 1100                     -- the death clip, before it becomes a corpse
 P.RESUME_TILES, P.LEAVE_TILES = 38, 44   -- taken out beyond 44 tiles from its victim, put back within 38
 
 -- The true form: nothing on but the one item whose model is the whole body (it masks every part of the human one).
-function P.dressTrue(zed)
+function P.dressTrue(zed, body)
+    body = body or P.BODY
     local visual = zed:getHumanVisual()
     visual:setHairModel("")
     visual:setBeardModel("")
@@ -21,17 +24,17 @@ function P.dressTrue(zed)
     visuals:clear()
     zed:clearWornItems()
     local v = ItemVisual.new()
-    v:setItemType("Base." .. P.BODY)
-    v:setClothingItemName(P.BODY)
+    v:setItemType("Base." .. body)
+    v:setClothingItemName(body)
     visuals:add(v)
     zed:getWornItems():setFromItemVisuals(visuals)      -- the item is tagged noragdoll, which counts only when worn
     zed:onWornItemsChanged()
     zed:resetModelNextFrame()
 end
 
-function P.isTrue(zed)
+function P.isTrue(zed, body)
     local visuals = zed:getItemVisuals()
-    return visuals:size() == 1 and visuals:get(0):getClothingItemName() == P.BODY
+    return visuals:size() == 1 and visuals:get(0):getClothingItemName() == (body or P.BODY)
 end
 
 -- An exact copy of a weapon, other mods' data (FMG-RNGesus gems) included. The game's own createCloneItem only works in

@@ -41,7 +41,7 @@ end
 local function part(v) return v - math.floor(v) end
 function P.animator()
     local legs, stride, clockAt, showing, strike, strikeShows, hands, move, moveAt = 0, nil, 0, nil, nil, nil, nil, nil, 0
-    return function(body, key, now)
+    return function(body, key, now, skip)       -- skip: a move that begins later in its clip, in ms
         local c, slots = (T.MimicProbeClips or {})[key], T.MimicProbeSlots or 6
         local ms, before = math.max(0, math.min(500, now - clockAt)), legs
         clockAt = now
@@ -53,7 +53,7 @@ function P.animator()
         elseif c.kind == "move" then
             -- each move has a time of its own, so one that fades out stays on its last frame
             stride, showing = nil, key
-            if move ~= key then move, moveAt = key, now end
+            if move ~= key then move, moveAt = key, now - (skip or 0) end
             body:setVariable(c.var, P.moveAt(c, now - moveAt))
         elseif c.kind == "walk" then
             stride, showing = c.ms, key
@@ -226,6 +226,41 @@ function P.climbNow(w, now)
     local k, f = P.climbAt(c.gait, now - c.t)
     if k == nil then w.climb = nil return c.tx, c.ty, c.dx, c.dy, nil end
     return c.x + (c.tx - c.x) * f, c.y + (c.ty - c.y) * f, c.dx, c.dy, k .. c.tail
+end
+
+-- The true form over a fence, with moves of its own (owner, 2026-12-27). They begin a run-up before the fence; closer than that it starts
+-- as far into the move as it is near. w keeps it; done when P.jumpNow gives no clip.
+P.JUMP = { low = "mv_fencelow", tall = "mv_fencetall" }
+function P.jumpFrom(w, kind, x, y, from, to, now)
+    local dx, dy = to.x - from.x, to.y - from.y
+    local line = dx ~= 0 and (from.x + to.x) / 2 or (from.y + to.y) / 2
+    local before = dx ~= 0 and (line - x) * dx or (line - y) * dy
+    local way, ms = T.MimicProbeTravel[kind], P.moveMs(P.JUMP[kind])
+    local i = 1
+    while i < #way and way[i] < -before do i = i + 1 end
+    w.jump = { kind = kind, x = x, y = y, line = line, dx = dx, dy = dy, skip = math.floor(ms * (i - 1) / (#way - 1)) }
+    w.jump.t = now - w.jump.skip
+end
+function P.jumpNow(w, now)
+    local j = w.jump
+    local k = P.JUMP[j.kind]
+    local f = (now - j.t) / P.moveMs(k)
+    local at = P.travel(j.kind, f)
+    if f >= 1 then w.jump, k = nil, nil end
+    local x, y = j.x, j.y
+    if j.dx ~= 0 then x = j.line + j.dx * at else y = j.line + j.dy * at end
+    return x, y, j.dx, j.dy, k, j.skip
+end
+
+-- Is the next thing on its way a fence it runs straight at, near enough to take off? Returns the squares before and behind it.
+function P.takeOff(cell, way, x, y, z)
+    local a, b = way[1], way[2]
+    if a and a.cross then a, b = { x = math.floor(x) + 0.5, y = math.floor(y) + 0.5 }, a end
+    if b == nil or P.JUMP[b.cross or ""] == nil then return nil end
+    local dx, dy = b.x - a.x, b.y - a.y
+    local ahead, aside = (a.x - x) * dx + (a.y - y) * dy + 0.5, math.abs((a.x - x) * dy + (a.y - y) * dx)
+    if aside > 0.35 or ahead > -T.MimicProbeTravel[b.cross][1] or ahead < 0 or not P.freeWay(cell, x, y, a.x, a.y, z) then return nil end
+    return a, b
 end
 
 -- Its head hangs up to 0.4 tiles ahead of its feet, so right at a wall its skull would stick into it (half of it was gone in the

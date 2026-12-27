@@ -9,7 +9,7 @@ P.VOICE_ON = true
 
 -- Animation -> what goes round while it lasts, what plays once as it begins.
 local SOUNDS = {
-    mv_stand = { "Idle" }, true_walk = { "Idle" }, true_run = { "Run" }, true_flee = { "Run" }, mv_laugh = { "Laugh" }, mv_ending = { "Lose" },
+    mv_stand = { "Idle" }, true_walk = { "Idle" }, true_run = { "Run" }, true_flee = { "Run" }, mv_laugh = { "Laugh" }, mv_ending = { "Lose" }, mv_ending_in = { "Lose" }, mv_fencelow = { "Run" }, mv_fencetall = { "Run" },
     mv_copy_change = { nil, "Change" }, mv_change = {}, mv_windup = {}, mv_changeback = { nil, "ChangeBack" }, mv_copy_changeback = {},
     mv_leap = { nil, "Leap" }, mv_knockdoor = { nil, "KnockLaugh" }, mv_dodgeleft = { nil, "Hurt" }, mv_dodgeright = { nil, "Hurt" },
     true_hitleft = { nil, "Hurt" }, true_hitright = { nil, "Hurt" }, true_fall = { nil, "Hurt" }, true_getup = { nil, "Change" }, true_death = { nil, "Death" },

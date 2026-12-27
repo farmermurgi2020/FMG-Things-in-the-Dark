@@ -20,7 +20,8 @@ local pinned = nil               -- the player this game shows lying down
 local dying = nil                -- its zombie while the server lets it die
 local smoked = nil               -- the animation the smoke was last looked up for
 local busyAt, busyTold = nil, false      -- since when the game itself moves its true form
-local CAN = { door = true }      -- what its true form goes through; fences once it has moves of its own for them
+local CAN = { door = true, low = true, tall = true }      -- what its true form goes through or over
+local chase = {}                 -- its way to you, and the fence it is going over
 
 local function victimPlayer()
     if S == nil then return nil end
@@ -40,7 +41,7 @@ end
 local function forget()
     zed, look, anchor, pose, shots, attackUntil, fireLoss, ownerNote = nil, nil, nil, nil, {}, 0, 0, nil
     climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
-    holds, trueKey, scene = "", nil, nil
+    holds, trueKey, scene, chase = "", nil, nil, {}
     P.endPin()
 end
 
@@ -98,7 +99,7 @@ function P.onClient(command, args)
             -- on every game the other half of the change starts at once, on the spot
             local half = args.turned and (args.form == "true" and "mv_change" or "mv_copy_changeback")
             pose = half and pose and { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = half, v = pose.v, ha = "", hb = "" } or nil
-            anchor, climb, shots, look, redress = nil, nil, {}, nil, 0
+            anchor, climb, shots, look, redress, chase = nil, nil, {}, nil, 0, {}
             if scene and half then scene.step, scene.t = args.form == "true" and "unfold" or "stand", T.now() else scene = nil P.endPin() end
         end
         -- the menu can end it at any time
@@ -206,7 +207,7 @@ local function sendPose(now, snd)
     local sig = string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb))
     if snd or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
         lastPoseSig, lastPoseMs = sig, now
-        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, ha = pose.ha, hb = pose.hb, v = pose.v, snd = snd })
+        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, s = pose.s, ha = pose.ha, hb = pose.hb, v = pose.v, snd = snd })
     end
 end
 
@@ -330,8 +331,8 @@ local function kickOff(me, mx, my, now)
     P.log(string.format("kicked it %.1f tiles away", T.dist(bx, by, pin.px, pin.py)))
 end
 
-local function setPose(x, y, dx, dy, k, v, now)
-    pose = { x = x, y = y, z = zed:getZ(), dx = dx, dy = dy, k = k, v = v, ha = S.form == "copy" and "" or nil, hb = S.form == "copy" and "" or nil }
+local function setPose(x, y, dx, dy, k, v, now, skip)
+    pose = { x = x, y = y, z = zed:getZ(), dx = dx, dy = dy, k = k, v = v, s = skip, ha = S.form == "copy" and "" or nil, hb = S.form == "copy" and "" or nil }
     sendPose(now)
 end
 
@@ -389,14 +390,16 @@ local function held(now, ms, me)
         if el >= P.moveMs(m.lose) then pin.step, pin.t = "ending", now P.log("it opens your mouth") end
         return
     end
-    setPose(mx, my, dx, dy, "mv_ending", "pv_ending", now)
+    -- the second part belongs to its thin body (tick changes the two; in the frame between them they look the same)
+    local whole = P.moveMs("pv_ending")
+    setPose(mx, my, dx, dy, el < P.moveMs("mv_ending") and "mv_ending" or P.THIN_POSE, "pv_ending", now)
     -- your own head comes back first, while you still lie there: dying takes the pose away, and the jaw of the other one would hang on
     -- your hand (test CH7)
-    if el >= P.moveMs("mv_ending") and not pin.headOff then
+    if el >= whole and not pin.headOff then
         pin.headOff = true
         P.toServer("headoff", {})
     end
-    if el >= P.moveMs("mv_ending") + P.HEAD_MS and not pin.taken then
+    if el >= whole + P.HEAD_MS and not pin.taken then
         pin.taken = true
         P.log("it is inside you")
         P.toServer("taken", {})
@@ -412,16 +415,42 @@ local function rising(now)
     return nil
 end
 
--- A shut door on its way: the server opens it or breaks it in.
+-- Something in its way: a shut door, which the server opens or breaks in, or a fence. True: it needs another way.
 local askedAt = 0
-local function shutDoor(x, y, z, node, now)
+local function getThrough(w, x, y, z, node, now)
     local bx, by = math.floor(node.x), math.floor(node.y)
     local kind = P.crossing(getCell(), math.floor(x), math.floor(y), bx, by, z)
     if kind == nil then node.cross = nil return end
+    if P.JUMP[kind] then
+        P.log("jumps a " .. kind .. " fence")
+        P.jumpFrom(w, kind, x, y, { x = math.floor(x) + 0.5, y = math.floor(y) + 0.5 }, node, now)
+        return
+    end
     if kind ~= "door" then return true end           -- changed meanwhile: another way, please
     if now - askedAt < 300 then return end
     askedAt = now
     P.toServer("cross", { x = math.floor(x), y = math.floor(y), x2 = bx, y2 = by, z = z })
+end
+
+-- One step along its way, over fences as well: from a run it takes off early. Returns where it is, its direction and, during a jump, the
+-- clip and how much of it was skipped; nothing when it can't move just now.
+local function goOn(w, x, y, z, step, now)
+    if w.jump == nil and w.way then
+        local a, b = P.takeOff(getCell(), w.way, x, y, z)
+        if a and P.crossing(getCell(), math.floor(a.x), math.floor(a.y), math.floor(b.x), math.floor(b.y), z) == b.cross then
+            P.log("jumps a " .. b.cross .. " fence")
+            P.jumpFrom(w, b.cross, x, y, a, b, now)
+            while w.way[1] ~= b do table.remove(w.way, 1) end
+            table.remove(w.way, 1)
+        end
+    end
+    if w.jump then
+        local nx, ny, ux, uy, k, skip = P.jumpNow(w, now)
+        return nx, ny, ux, uy, k, skip
+    end
+    local nx, ny, ux, uy, node = P.follow(getCell(), w.way, x, y, z, step)
+    if node and getThrough(w, x, y, z, node, now) then w.way = nil end
+    return nx, ny, ux, uy
 end
 
 -- The third kick: it runs for the nearest corner and is gone as soon as you don't see it.
@@ -438,17 +467,16 @@ local function flee(now, ms, me, v)
         P.toServer("vanish", {})
         if scene == nil then return end      -- in single player it is gone at once
     end
-    if scene.way == nil or (scene.way[1] == nil and now - scene.planned > 500) then
+    if scene.jump == nil and (scene.way == nil or (scene.way[1] == nil and now - scene.planned > 500)) then
         local corner
         scene.way, corner = P.hideaway(cell, x, y, z, me:getX(), me:getY(), CAN)
         scene.planned = now
         P.log("runs away, " .. #scene.way .. " tiles to " .. (corner and "a corner" or "the farthest spot, no corner near"))
     end
-    local nx, ny, ux, uy, node = P.follow(cell, scene.way, x, y, z, SPEED.run * ms / 1000)
-    if node and shutDoor(x, y, z, node, now) then scene.way = nil end
+    local nx, ny, ux, uy, k, skip = goOn(scene, x, y, z, SPEED.run * ms / 1000, now)
     if nx then scene.x, scene.y, scene.dx, scene.dy = nx, ny, ux, uy end
-    scene.x, scene.y = P.offWalls(cell, scene.x, scene.y, z, ms)
-    setPose(scene.x, scene.y, scene.dx, scene.dy, nx and "true_flee" or "mv_stand", v, now)
+    if k == nil then scene.x, scene.y = P.offWalls(cell, scene.x, scene.y, z, ms) end
+    setPose(scene.x, scene.y, scene.dx, scene.dy, k or nx and "true_flee" or "mv_stand", v, now, skip)
 end
 
 local function upClose(now, ms)
@@ -487,7 +515,6 @@ local function upClose(now, ms)
 end
 
 -- Runs with nothing to do up close: stands, shows a move, comes at you, or leaps.
-local chase = {}
 local function trueForm(now, ms)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() or P.busy(zed) then return end
@@ -497,11 +524,15 @@ local function trueForm(now, ms)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
     local ux, uy, z = dx / len, dy / len, math.floor(zed:getZ())
     local sameFloor = math.floor(me:getZ()) == z
+    if chase.jump then                       -- over the fence first, whatever comes next
+        local nx, ny, wx, wy, k, skip = goOn(chase, x, y, z, 0, now)
+        return setPose(nx, ny, wx, wy, k or "true_run", nil, now, skip)
+    end
     if S.mode == "pin" and sameFloor and len <= P.LEAP_TILES and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
         return leap(me, now, x, y, ux, uy)
     end
     local speed = SPEED[S.mode == "pin" and "run" or S.mode]
-    local k = S.mode == "show" and S.show or "mv_stand"
+    local k, skip = S.mode == "show" and S.show or "mv_stand", nil
     if speed and sameFloor and len > 1.6 then
         local nx, ny, wx, wy
         if P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
@@ -512,15 +543,14 @@ local function trueForm(now, ms)
                 chase.way, chase.whole = P.wayThrough(getCell(), x, y, me:getX(), me:getY(), z, CAN)
                 chase.at = now
             end
-            local node
-            nx, ny, wx, wy, node = P.follow(getCell(), chase.way, x, y, z, speed * ms / 1000)
-            if node and shutDoor(x, y, z, node, now) then chase.way = nil end
+            local jumps
+            nx, ny, wx, wy, jumps, skip = goOn(chase, x, y, z, speed * ms / 1000, now)
+            if jumps then return setPose(nx, ny, wx, wy, jumps, nil, now, skip) end
         end
         if nx then x, y, ux, uy, k = nx, ny, wx, wy, speed > 4 and "true_run" or "true_walk" end
     end
     x, y = P.offWalls(getCell(), x, y, z, ms)
-    pose = { x = x, y = y, z = zed:getZ(), dx = ux, dy = uy, k = k }
-    sendPose(now)
+    setPose(x, y, ux, uy, k, nil, now)
 end
 
 -- For the screen (FMGThingsInTheDarkMimicProbeStruggle.lua).
@@ -600,10 +630,17 @@ local function tick()
     P.hold(zed)
     local victim = victimPlayer()
     if S.form == "true" then
-        if look ~= "true" or not P.isTrue(zed) then
-            if look == "true" then P.log("lost its body, putting it back") else P.log("takes its true form") end
-            look = "true"
-            P.dressTrue(zed)
+        local want = pose and pose.k == P.THIN_POSE and P.THIN or P.BODY
+        if look ~= want or not P.isTrue(zed, want) then
+            if look == want then P.log("lost its body, putting it back")
+            elseif want == P.THIN then P.log("its thin body, for the way in")
+            else
+                P.log("takes its true form")
+                -- loaded now, or it would be missing for a moment in the middle of the ending
+                loadSkinnedZomboidModel(P.THIN, "Skinned/fmg_titd_mimicprobe_thin/" .. P.THIN, "fmg_titd_mimicprobe/FMGTitDMimicProbeSkin")
+            end
+            look = want
+            P.dressTrue(zed, want)
         end
     elseif victim and (look == nil or now - lastLookMs >= 500) then
         lastLookMs = now
@@ -648,7 +685,9 @@ local function tick()
         zed:setHitReaction("") zed:setStaggerBack(false) zed:setKnockedDown(false)
         if scene then scene.t = scene.t + ms end
         if pin then pin.t = pin.t + ms end
-        if scene and scene.step == "flee" then scene.x, scene.y, scene.way = zed:getX(), zed:getY(), nil end
+        if chase.jump then chase.jump.t = chase.jump.t + ms end
+        if scene and scene.jump then scene.jump.t = scene.jump.t + ms
+        elseif scene and scene.step == "flee" then scene.x, scene.y, scene.way = zed:getX(), zed:getY(), nil end
         return
     end
     busyAt, busyTold = nil, false
@@ -684,7 +723,7 @@ local function tick()
         playAnim(zed, k, now)
         return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim())
     end
-    playAnim(zed, pose.k, now)
+    playAnim(zed, pose.k, now, pose.s)
     if pose.k ~= smoked then
         smoked = pose.k
         -- thickest at the moment the body changes: at the end of these two

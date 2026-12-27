@@ -8,4 +8,8 @@
 		<path>media/clothing/clothingItems/FMGTitDMimicProbeHead.xml</path>
 		<guid>2f6c1d0e-93ab-4c57-8e14-77d0a3c9b512</guid>
 	</files>
+	<files>
+		<path>media/clothing/clothingItems/FMGTitDMimicProbeThin.xml</path>
+		<guid>91d4a6be-0c27-4f3d-8b6a-5e2f7c81d3a4</guid>
+	</files>
 </fileGuidTable>
