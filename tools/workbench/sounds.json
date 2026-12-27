@@ -392,6 +392,88 @@
           "source": "\"dyingBeast\", freesound.org/s/734841, CC0"
         }
       ]
+    },
+    {
+      "title": "Voice lines of the taken body, \"I'm coming to get ya\": runs at you (keep the kind of voice you like, one or more)",
+      "sounds": [
+        {
+          "id": "voice-coming-A",
+          "file": "voice_coming_a.ogg",
+          "when": "Option A: a man",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-coming-B",
+          "file": "voice_coming_b.ogg",
+          "when": "Option B: a woman",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-coming-C",
+          "file": "voice_coming_c.ogg",
+          "when": "Option C: a man, something else speaking along",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-coming-D",
+          "file": "voice_coming_d.ogg",
+          "when": "Option D: a woman, something else speaking along",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-coming-E",
+          "file": "voice_coming_e.ogg",
+          "when": "Option E: a woman, laughs first, something else speaking along",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-coming-F",
+          "file": "voice_coming_f.ogg",
+          "when": "Option F: E much deeper",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        }
+      ]
+    },
+    {
+      "title": "Voice lines of the taken body, \"Here comes your doom\": gets up, or reaches you (keep the kind of voice you like, one or more)",
+      "sounds": [
+        {
+          "id": "voice-doom-A",
+          "file": "voice_doom_a.ogg",
+          "when": "Option A: a man",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-doom-B",
+          "file": "voice_doom_b.ogg",
+          "when": "Option B: a woman",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-doom-C",
+          "file": "voice_doom_c.ogg",
+          "when": "Option C: a man, something else speaking along",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-doom-D",
+          "file": "voice_doom_d.ogg",
+          "when": "Option D: a woman, something else speaking along",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-doom-E",
+          "file": "voice_doom_e.ogg",
+          "when": "Option E: a woman, laughs first, something else speaking along",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        },
+        {
+          "id": "voice-doom-F",
+          "file": "voice_doom_f.ogg",
+          "when": "Option F: E much deeper",
+          "source": "Chatterbox, its own built-in voice (MIT licence)"
+        }
+      ]
     }
   ]
 }
