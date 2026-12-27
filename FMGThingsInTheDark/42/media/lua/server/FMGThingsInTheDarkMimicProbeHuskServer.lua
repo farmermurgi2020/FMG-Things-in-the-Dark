@@ -113,6 +113,54 @@ local function forget(key, why)
     P.tellAll("huskgone", { key = key })
 end
 
+local function listOf(inv)
+    local t, items = {}, inv:getItems()
+    for i = 0, items:size() - 1 do t[#t + 1] = items:get(i) end
+    return t
+end
+
+-- A shut door or window in its way (the taken body and the Mimic itself). try = only the handle. Opened when it isn't locked or the
+-- body has the key, else broken: power off the door's health at each blow, barricades first.
+function P.breach(who, args, power)
+    for _, k in ipairs({ "x", "y", "x2", "y2" }) do if not P.num(args[k], 0, 100000) then return end end
+    if not P.num(args.z, -32, 32) or math.abs(args.x - args.x2) + math.abs(args.y - args.y2) ~= 1 then return end
+    if T.dist(who:getX(), who:getY(), args.x + 0.5, args.y + 0.5) > 4 then return end
+    local kind, thing = P.crossing(getCell(), args.x, args.y, args.x2, args.y2, args.z)
+    if thing == nil or (kind ~= "door" and kind ~= "window") then return end
+    local function sound(name) P.tellAll("bang", { snd = name, x = args.x, y = args.y, z = args.z }) end
+    local boards = thing:isBarricaded() and (thing:getBarricadeOnSameSquare() or thing:getBarricadeOnOppositeSquare()) or nil
+    if boards then
+        if args.try then return end
+        boards:Damage(350)
+        return sound("ZombieThumpWood")
+    end
+    if kind == "window" then
+        if args.try or thing:isInvincible() or thing:IsOpen() or thing:isSmashed() then return end
+        P.log("a window is smashed in")
+        return thing:smashWindow()
+    end
+    local id = thing:getKeyId()
+    local locked = thing:isLocked() or thing:isLockedByKey() or (thing.isLockedByPadlock and thing:isLockedByPadlock())
+    if not locked or (id ~= -1 and who:getInventory():haveThisKeyId(id) ~= nil) then
+        if IsoDoor.getDoubleDoorIndex(thing) ~= -1 then IsoDoor.toggleDoubleDoor(thing, true)
+        elseif IsoDoor.getGarageDoorIndex(thing) ~= -1 then IsoDoor.toggleGarageDoor(thing, true)
+        else
+            -- not ToggleDoor: that one is made for players and fails for anyone else
+            thing:ToggleDoorSilent()
+            if isServer() then thing:sync(1) end
+            thing:getSquare():RecalcAllWithNeighbours(true)
+        end
+        P.log("a door is opened")
+        return sound(thing:getSoundPrefix() .. "Open")
+    end
+    if args.try then return P.log("a locked door") end
+    thing:setHealth(thing:getHealth() - power)
+    sound("ZombieThumpWood")
+    if thing:getHealth() > 0 then return end
+    P.log("a door is broken in")
+    if not IsoDoor.destroyDoubleDoor(thing) and not IsoDoor.destroyGarageDoor(thing) then thing:destroy() end
+end
+
 -- Bodies that got up, just now or before the game was closed.
 local function adopt()
     local known = {}
@@ -128,8 +176,11 @@ local function adopt()
             local id = z:getModData().fmgTitDHusk
             -- after a restart its weapon is already with it
             local has = id ~= -1 and z:getInventory():getItemById(id) or nil
-            up[count] = { zed = z, item = has, floor = not has and weaponNear(z:getX(), z:getY(), z:getZ(), id) or nil }
-            P.log("body " .. count .. " is up, weapon: " .. (has and "its own" or up[count].floor and "on the floor" or "none"))
+            -- the mark that keeps the game from emptying its bag at death, and a list to check that with (owner, 2026-12-27)
+            z:setReanimatedPlayer(true)
+            z:setDoDeathSound(false)
+            up[count] = { zed = z, items = listOf(z:getInventory()), item = has, floor = not has and weaponNear(z:getX(), z:getY(), z:getZ(), id) or nil }
+            P.log("body " .. count .. " is up, weapon: " .. (has and "its own" or up[count].floor and "on the floor" or "none") .. ", " .. #up[count].items .. " items with it")
             tell(T.now())
         end
     end
@@ -147,6 +198,7 @@ local function pick(h)
     lies.object:removeFromSquare()
     item:setWorldItem(nil)
     h.zed:getInventory():AddItem(item)
+    h.items[#h.items + 1] = item
     h.zed:getModData().fmgTitDHusk = item:getID()
     h.item = item
     P.note("it takes the " .. item:getName())
@@ -179,6 +231,7 @@ local function strike(h, args, now)
     P.note("it hits " .. args.who .. " (" .. tostring(args.what) .. ")")
 end
 
+local testBody = nil             -- the menu's test body, while it dies: it gets two things to carry
 function P.huskCommand(player, command, args)
     if command == "husktest" then
         -- a body of you, without dying for it: lies ahead with a copy of your weapon beside it
@@ -198,11 +251,15 @@ function P.huskCommand(player, command, args)
             if lies and lies:getWorldItem() then lies:getWorldItem():transmitCompleteItemToClients() end
         end
         P.addHusk(z, copy and { id = copy:getID() })
-        return z:die()
+        testBody = z
+        z:die()
+        testBody = nil
+        return
     end
     local h = type(args.key) == "number" and up[args.key] or nil
     if h == nil then return end
     if command == "huskpick" then pick(h)
+    elseif command == "huskcross" then P.breach(h.zed, args, 125)
     elseif command == "huskhit" then strike(h, args, T.now())
     elseif command == "huskpose" then
         if P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000) and P.num(args.dx, -1.01, 1.01) and P.num(args.dy, -1.01, 1.01) and type(args.k) == "string" then
@@ -212,8 +269,23 @@ function P.huskCommand(player, command, args)
 end
 
 Events.OnZombieDead.Add(function(zed)
+    if testBody ~= nil and zed == testBody then
+        zed:getInventory():AddItem("Base.Hammer")
+        zed:getInventory():AddItem("Base.TinnedSoup")
+    end
     for key, h in pairs(up) do
         if h.zed == zed then
+            -- everything it carried stays with it: what the game took out goes back in
+            local inv, there, back = zed:getInventory(), {}, 0
+            for _, item in ipairs(listOf(inv)) do there[item:getFullType()] = true end
+            for _, item in ipairs(h.items) do
+                if not inv:contains(item) and not (instanceof(item, "Clothing") and there[item:getFullType()]) then
+                    inv:AddItem(item)
+                    back = back + 1
+                end
+            end
+            inv:setExplored(true)
+            P.log(string.format("its bag: %d items at the start, %d now, %d of them put back", #h.items, inv:getItems():size(), back))
             zed:getModData().fmgTitDHusk = nil          -- or it would get up again and again
             zed:setPrimaryHandItem(nil)
             zed:setSecondaryHandItem(nil)

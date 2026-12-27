@@ -8,7 +8,7 @@ local M = nil            -- { zed, victim, hp, delay, copying, form, mode }
 local lastState, lastSweep, loadedAt = 0, 0, T.now()
 local killing = nil      -- while the game kills the zombie: the weapon its body gets
 
--- What survives a restart or its area unloading (MP15): { rec = { victim, x, y, z, hp, delay, form }, pids = { ... } }
+-- What survives a restart or its area unloading (MP15): { rec = { victim, x, y, z, hp, delay, form }, left = { [look number] = { x, y } } }
 local keepDouble, setDouble, foughtOff
 local function saved() return ModData.getOrCreate("FMGTitDMimicProbe") end
 
@@ -33,7 +33,10 @@ P.tellAll, P.note, P.savedProbe, P.allowed = tellAll, note, saved, allowed
 local function remove(why, keep)
     if M == nil then return end
     local zed = M.zed
-    if not keep then saved().rec = nil end
+    if not keep then
+        saved().rec = nil
+        if saved().left then saved().left[tostring(M.pid)] = nil end
+    end
     M = nil
     P.zed, P.id = nil, nil
     if zed and not zed:isDead() then
@@ -87,8 +90,6 @@ local function spawn(player, args)
     zed:getItemVisuals():clear()
     M = { zed = zed, victim = T.playerKey(player), hp = args.hp or P.HP, delay = args.delay or 0.5, copying = true,
         form = args.form or "copy", mode = "stand", fight = args.fight ~= false, kicks = args.kicks or 0 }
-    local data = saved()
-    data.pids = data.pids or {}
     M.pid = zed:getPersistentOutfitID()
     P.zed = zed
     P.log(string.format("spawned at %d,%d,%d for %s", sq:getX(), sq:getY(), sq:getZ(), M.victim))
@@ -103,14 +104,13 @@ end
 
 local function startDying()
     local victim = T.findPlayer(M.victim)
-    local fled = M.mode == "flee"        -- killed on the run: no weapon, that is the reward for beating the copy (docs/MIMIC.md)
     M.dying = T.now()
     M.form, M.mode, M.pin = "true", "stand", nil
     if victim then
         T.Server.itemXp(victim, T.cfg("MimicKillXp"), "Mimic killed")
         foughtOff(victim)
     end
-    M.loot = not fled and P.exactCopy(victim and victim:getPrimaryHandItem()) or nil
+    M.loot = P.exactCopy(victim and victim:getPrimaryHandItem())        -- on the run too (owner, 2026-12-27)
     if M.loot then
         note(string.format("its body gets a copy of your %s (extra data: yours %d, the copy %d)", M.loot:getName(),
             P.countData(victim:getPrimaryHandItem():getModData()), P.countData(M.loot:getModData())))
@@ -461,6 +461,8 @@ function P.onServer(player, command, args)
     elseif command == "shot" then shot(player, args)
     elseif command == "turn" and T.playerKey(player) == M.victim then turn(args.to)
     elseif command == "pinover" and T.playerKey(player) == M.victim then pinOver(player, args)
+    elseif command == "headoff" and T.playerKey(player) == M.victim and M.mode == "lost" then headOff(player)
+    elseif command == "cross" and T.playerKey(player) == M.victim and M.form == "true" then P.breach(M.zed, args, 1000)
     elseif command == "taken" and T.playerKey(player) == M.victim then taken(player)
     elseif command == "vanish" and T.playerKey(player) == M.victim then vanish(player)
     elseif command == "pose" and T.playerKey(player) == M.victim then
@@ -478,22 +480,28 @@ end)
 -- victim is near again; a plain one that did come back is known by the look number the game keeps with every zombie.
 local function keepRecord()
     local data = saved()
-    data.pids = data.pids or {}
-    if not data.pids[tostring(M.pid)] then data.pids[tostring(M.pid)] = true end
+    data.left = data.left or {}
+    -- 0 is no look number: every body that was a player has it (tests CH8 to CH10)
+    if M.pid ~= nil and M.pid ~= 0 then data.left[tostring(M.pid)] = { x = M.zed:getX(), y = M.zed:getY() } end
     data.rec = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form,
         fight = M.fight, kicks = M.kicks }
 end
 
+P.LEFT_TILES = 60                     -- how far from where the Mimic was last a plain one with its look can be
 local function sweep(now)
     local data = saved()
-    if data.pids then
+    data.pids = nil                      -- up to v0.5.22: numbers without a place, which hit zombies all over the map
+    if data.left then
         local list = getCell():getZombieList()
         for i = list:size() - 1, 0, -1 do
             local z = list:get(i)
-            if (M == nil or z ~= M.zed) and data.pids[tostring(z:getPersistentOutfitID())] and not z:isDead() then
+            local pid = z:getPersistentOutfitID()
+            local was = pid ~= 0 and data.left[tostring(pid)] or nil
+            if was and (M == nil or z ~= M.zed) and not z:isDead() and z:getModData().fmgTitDHusk == nil and T.dist(was.x, was.y, z:getX(), z:getY()) <= P.LEFT_TILES then
                 note(string.format("a leftover plain zombie at %.0f,%.0f: removed", z:getX(), z:getY()))
                 z:removeFromWorld()
                 z:removeFromSquare()
+                if M == nil or pid ~= M.pid then data.left[tostring(pid)] = nil end
             end
         end
     end

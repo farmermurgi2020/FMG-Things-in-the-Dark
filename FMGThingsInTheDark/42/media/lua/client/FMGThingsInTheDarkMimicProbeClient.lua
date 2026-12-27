@@ -18,6 +18,9 @@ local pin = nil                  -- my own struggle: { step, t, meter, key, righ
 local scene = nil                -- what the Mimic does up close: { step, t }, from the change to its flight (victim's game only)
 local pinned = nil               -- the player this game shows lying down
 local dying = nil                -- its zombie while the server lets it die
+local smoked = nil               -- the animation the smoke was last looked up for
+local busyAt, busyTold = nil, false      -- since when the game itself moves its true form
+local CAN = { door = true }      -- what its true form goes through; fences once it has moves of its own for them
 
 local function victimPlayer()
     if S == nil then return nil end
@@ -90,6 +93,7 @@ function P.onClient(command, args)
             forget()
             lostSince = nil      -- or the wait for the last, dead one counts against the new one (test MP14)
         end
+        if args.dying and S and S.form == "copy" and pose then P.smoke(pose.x, pose.y, pose.z or 0, 0) end        -- dies as a copy: changes at once
         if S and S.form ~= args.form then
             -- on every game the other half of the change starts at once, on the spot
             local half = args.turned and (args.form == "true" and "mv_change" or "mv_copy_changeback")
@@ -113,6 +117,8 @@ function P.onClient(command, args)
         forget()
     elseif string.sub(command, 1, 4) == "husk" or command == "shoved" then
         P.onHusk(command, args)
+    elseif command == "bang" then
+        P.shotSound(args.snd, args.x, args.y, args.z)
     elseif command == "knock" then
         P.knock(args)
     elseif command == "xp" then
@@ -329,6 +335,7 @@ local function setPose(x, y, dx, dy, k, v, now)
     sendPose(now)
 end
 
+P.HEAD_MS = 500
 -- You under it: leap, landing, struggle, losing, the ending.
 local function held(now, ms, me)
     local fx, fy, m = pin.fx, pin.fy, pin.m
@@ -383,7 +390,13 @@ local function held(now, ms, me)
         return
     end
     setPose(mx, my, dx, dy, "mv_ending", "pv_ending", now)
-    if el >= P.moveMs("mv_ending") and not pin.taken then
+    -- your own head comes back first, while you still lie there: dying takes the pose away, and the jaw of the other one would hang on
+    -- your hand (test CH7)
+    if el >= P.moveMs("mv_ending") and not pin.headOff then
+        pin.headOff = true
+        P.toServer("headoff", {})
+    end
+    if el >= P.moveMs("mv_ending") + P.HEAD_MS and not pin.taken then
         pin.taken = true
         P.log("it is inside you")
         P.toServer("taken", {})
@@ -397,6 +410,18 @@ local function rising(now)
     if el < kick + P.moveMs("pin_up") then return "pin_up" end
     P.endPin()
     return nil
+end
+
+-- A shut door on its way: the server opens it or breaks it in.
+local askedAt = 0
+local function shutDoor(x, y, z, node, now)
+    local bx, by = math.floor(node.x), math.floor(node.y)
+    local kind = P.crossing(getCell(), math.floor(x), math.floor(y), bx, by, z)
+    if kind == nil then node.cross = nil return end
+    if kind ~= "door" then return true end           -- changed meanwhile: another way, please
+    if now - askedAt < 300 then return end
+    askedAt = now
+    P.toServer("cross", { x = math.floor(x), y = math.floor(y), x2 = bx, y2 = by, z = z })
 end
 
 -- The third kick: it runs for the nearest corner and is gone as soon as you don't see it.
@@ -415,18 +440,20 @@ local function flee(now, ms, me, v)
     end
     if scene.way == nil or (scene.way[1] == nil and now - scene.planned > 500) then
         local corner
-        scene.way, corner = P.hideaway(cell, x, y, z, me:getX(), me:getY())
+        scene.way, corner = P.hideaway(cell, x, y, z, me:getX(), me:getY(), CAN)
         scene.planned = now
         P.log("runs away, " .. #scene.way .. " tiles to " .. (corner and "a corner" or "the farthest spot, no corner near"))
     end
-    local nx, ny, ux, uy = P.follow(cell, scene.way, x, y, z, SPEED.run * ms / 1000)
+    local nx, ny, ux, uy, node = P.follow(cell, scene.way, x, y, z, SPEED.run * ms / 1000)
+    if node and shutDoor(x, y, z, node, now) then scene.way = nil end
     if nx then scene.x, scene.y, scene.dx, scene.dy = nx, ny, ux, uy end
+    scene.x, scene.y = P.offWalls(cell, scene.x, scene.y, z, ms)
     setPose(scene.x, scene.y, scene.dx, scene.dy, nx and "true_flee" or "mv_stand", v, now)
 end
 
 local function upClose(now, ms)
     local me = getSpecificPlayer(0)
-    if me == nil or me:isDead() or P.busy(zed) or scene == nil then scene = nil return P.endPin() end
+    if me == nil or me:isDead() or scene == nil then scene = nil return P.endPin() end
     if pin and pin.step ~= "off" then return held(now, ms, me) end
     local v = pin and rising(now) or nil
     local x, y = spot()
@@ -481,11 +508,17 @@ local function trueForm(now, ms)
             local step = math.min(speed * ms / 1000, len - 1.5)
             nx, ny, wx, wy, chase.way = x + ux * step, y + uy * step, ux, uy, nil
         else                                 -- something in between: round it
-            if chase.way == nil or now - chase.at > 700 then chase.way, chase.at = P.route(getCell(), x, y, me:getX(), me:getY(), z), now end
-            nx, ny, wx, wy = P.follow(getCell(), chase.way, x, y, z, speed * ms / 1000)
+            if chase.way == nil or now - chase.at > (chase.whole and 700 or 2000) then
+                chase.way, chase.whole = P.wayThrough(getCell(), x, y, me:getX(), me:getY(), z, CAN)
+                chase.at = now
+            end
+            local node
+            nx, ny, wx, wy, node = P.follow(getCell(), chase.way, x, y, z, speed * ms / 1000)
+            if node and shutDoor(x, y, z, node, now) then chase.way = nil end
         end
         if nx then x, y, ux, uy, k = nx, ny, wx, wy, speed > 4 and "true_run" or "true_walk" end
     end
+    x, y = P.offWalls(getCell(), x, y, z, ms)
     pose = { x = x, y = y, z = zed:getZ(), dx = ux, dy = uy, k = k }
     sendPose(now)
 end
@@ -496,9 +529,9 @@ function P.pinState() return pin end
 -- Its body: the server says it is dead. The game's own fall would pull the long body out of shape, so its body is made at
 -- once from the pose it has (the way Cry of Fear Monsters does it).
 Events.OnZombieUpdate.Add(function(z)
-    -- A copy goes where we put it, so the game's own collision has nothing to say, and it is what starts the zombie lunge over low
+    -- It goes where we put it, in both forms (the true one got stuck in zombie lunges over fences, test CH6), so the game's own collision has nothing to say, and it is what starts the zombie lunge over low
     -- fences. The game switches it on again every frame just before this event, so it goes off here (tests MP17, MP18).
-    if z == zed and S ~= nil and S.form == "copy" and pose ~= nil and not S.dying and (not isClient() or not z:isRemoteZombie()) then
+    if z == zed and S ~= nil and pose ~= nil and not S.dying and (not isClient() or not z:isRemoteZombie()) then
         z:setCollidable(false)
     end
     if dying == nil or z ~= dying then return end
@@ -603,6 +636,27 @@ local function tick()
         return
     end
     watchFire(now, victim)
+    -- The game moves its true form itself (a hit, a fall): whatever it was doing waits, and goes on from where it stands then. It must
+    -- never end its flight (test CH6: it stood still after a hit).
+    local stuck = S.form == "true" and P.busy(zed) or nil
+    if stuck then
+        busyAt = busyAt or now
+        if now - busyAt > 600 and not busyTold then
+            busyTold = true
+            P.log("the game holds it: " .. stuck)
+        end
+        zed:setHitReaction("") zed:setStaggerBack(false) zed:setKnockedDown(false)
+        if scene then scene.t = scene.t + ms end
+        if pin then pin.t = pin.t + ms end
+        if scene and scene.step == "flee" then scene.x, scene.y, scene.way = zed:getX(), zed:getY(), nil end
+        return
+    end
+    busyAt, busyTold = nil, false
+    if iAmVictim() and S.form == "true" and scene == nil and pin == nil and (S.mode == "flee" or S.mode == "back") then
+        P.log("takes up where it left off: " .. S.mode)
+        scene = S.mode == "flee" and { step = "flee", t = now, x = zed:getX(), y = zed:getY(), dx = 0, dy = 1 }
+            or { step = "crouch", t = now, bx = zed:getX(), by = zed:getY(), dx = 0, dy = 1 }
+    end
     local form = S.form
     if iAmVictim() then
         if scene or pin then upClose(now, ms)
@@ -631,6 +685,11 @@ local function tick()
         return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim())
     end
     playAnim(zed, pose.k, now)
+    if pose.k ~= smoked then
+        smoked = pose.k
+        -- thickest at the moment the body changes: at the end of these two
+        if smoked == "mv_copy_change" or smoked == "mv_changeback" then P.smoke(pose.x, pose.y, pose.z or zed:getZ(), P.moveMs(smoked)) end
+    end
     P.voice(pose.k, pose.x, pose.y, pose.z or zed:getZ(), now, iAmVictim())
     if pose.dx ~= 0 or pose.dy ~= 0 then zed:setTargetAndCurrentDirection(pose.dx, pose.dy) end
     if mine then

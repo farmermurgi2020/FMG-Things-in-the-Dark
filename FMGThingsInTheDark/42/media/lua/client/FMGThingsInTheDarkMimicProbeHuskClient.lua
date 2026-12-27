@@ -9,7 +9,11 @@ P.huskZeds = P.huskZeds or {}
 
 local RUN = 4.9                  -- a player's run, tiles a second
 local REACH = 1.2                -- how close it comes
-local SWING = { melee = { 900, 350, 1500 }, shot = { 450, 100, 1600 }, shove = { 700, 300, 2500 }, stomp = { 900, 450, 1300 } }   -- shown, lands, next one (ms)
+-- shown, lands, next one (ms). Half a second slower than at first, and it waits half a second once it is in reach and after it was hit,
+-- or you can't get a blow in (owner, 2026-12-27).
+local SWING = { melee = { 900, 350, 2000 }, shot = { 450, 100, 2100 }, shove = { 700, 300, 3000 }, stomp = { 900, 450, 1800 }, bash = { 900, 350, 1100 } }
+P.HUSK_REACT = 500
+local CAN = { door = true, window = true, low = true, tall = true }        -- it follows you into houses and over fences
 
 function P.onHusk(command, args)
     if command == "husk" then
@@ -69,6 +73,30 @@ local function act(b, what, target, now)
     b.next = now + SWING[what][3]
 end
 
+-- At a door, window or fence on its way. Returns true while it is busy with it.
+local function getThrough(key, b, cell, x, y, fz, node, now, cls)
+    local ax, ay, bx, by = math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y)
+    local kind, thing = P.crossing(cell, ax, ay, bx, by, fz)
+    if kind == nil then node.cross = nil return false end
+    if kind == "wall" then b.way = nil return false end
+    if kind == "low" or kind == "tall" or (kind == "window" and P.windowFree(thing)) then
+        P.climbFrom(b, kind, x, y, node, now, "_" .. cls)
+        P.log("the taken body climbs: " .. kind)
+        return true
+    end
+    -- shut: the server tries the handle first, then it is broken in
+    local at = ax .. "," .. ay .. "," .. bx .. "," .. by
+    if b.shut ~= at then
+        b.shut, b.bashAt = at, now + 500
+        P.toServer("huskcross", { key = key, x = ax, y = ay, x2 = bx, y2 = by, z = fz, try = true })
+    elseif now >= b.bashAt then
+        b.bashAt, b.turn = now + SWING.bash[3], 3 - b.turn
+        b.act = { what = "bash", k = "attack" .. b.turn .. "_" .. (b.gun and "barehand" or b.cls or "barehand"), t = now }
+        P.toServer("huskcross", { key = key, x = ax, y = ay, x2 = bx, y2 = by, z = fz })
+    end
+    return true
+end
+
 local function drive(key, b, z, now, ms)
     local cell, x, y, fz = getCell(), z:getX(), z:getY(), math.floor(z:getZ())
     if b.pose and T.dist(b.pose.x, b.pose.y, x, y) < 3 then x, y = b.pose.x, b.pose.y end
@@ -79,7 +107,11 @@ local function drive(key, b, z, now, ms)
     elseif target then gx, gy = target:getX(), target:getY() end
     local ux, uy = b.pose and b.pose.dx or z:getForwardDirectionX(), b.pose and b.pose.dy or z:getForwardDirectionY()
     local k, snd = "idle_" .. cls, nil
-    if b.act then
+    if b.climb then
+        local cx, cy, cdx, cdy, ck = P.climbNow(b, now)
+        x, y, ux, uy, k = cx, cy, cdx, cdy, ck or k
+    elseif now < (b.calm or 0) then b.reach = nil           -- just hit, or just on its feet
+    elseif b.act then
         local a, times = b.act, SWING[b.act.what]
         if a.target and not a.target:isDead() then
             local len = math.max(0.01, T.dist(a.target:getX(), a.target:getY(), x, y))
@@ -102,27 +134,44 @@ local function drive(key, b, z, now, ms)
         local d = T.dist(x, y, gx, gy)
         local free = P.freeWay(cell, x, y, gx, gy, fz)
         local gun = b.gun and (b.ammo or 0) > 0
+        local shoots = not b.wx and gun and d <= math.min(b.range * 0.7, 9) and T.clearLine(cell, math.floor(x), math.floor(y), fz, math.floor(gx), math.floor(gy))
+        if shoots or (not b.wx and d <= REACH and free) then b.reach = b.reach or now else b.reach = nil end
+        local ready = b.reach and now - b.reach >= P.HUSK_REACT and now >= b.next
         if d > 0.01 and free then ux, uy = (gx - x) / d, (gy - y) / d end
         if b.wx and (d <= near or b.stuck and now - b.stuck > 4000) then
             if now - (b.asked or 0) > 1000 then b.asked, b.stuck = now, nil P.toServer("huskpick", { key = key }) end
-        elseif not b.wx and gun and d <= math.min(b.range * 0.7, 9) and T.clearLine(cell, math.floor(x), math.floor(y), fz, math.floor(gx), math.floor(gy)) then
+        elseif shoots then
             ux, uy = (gx - x) / math.max(d, 0.01), (gy - y) / math.max(d, 0.01)
             k = "aim_" .. cls
-            if now >= b.next then act(b, "shot", target, now) end
+            if ready then act(b, "shot", target, now) end
         elseif not b.wx and d <= REACH and free then
             local armed = b.type ~= nil and not b.gun
-            if now >= b.next then act(b, armed and "melee" or target:isOnFloor() and "stomp" or "shove", target, now) end
+            if ready then act(b, armed and "melee" or target:isOnFloor() and "stomp" or "shove", target, now) end
         else
             local step, nx, ny, wx, wy = RUN * ms / 1000, nil, nil, nil, nil
             if free then
                 local go = math.min(step, math.max(0, d - near + 0.05))
                 nx, ny, wx, wy, b.way = x + ux * go, y + uy * go, ux, uy, nil
             else
-                if b.way == nil or now - b.planned > 700 then b.way, b.planned = P.route(cell, x, y, gx, gy, fz), now end
-                nx, ny, wx, wy = P.follow(cell, b.way, x, y, fz, step)
+                -- no way at all takes the longest to find out, so that is asked less often
+                if b.way == nil or now - b.planned > (b.whole and 700 or 2000) then
+                    b.way, b.whole = P.wayThrough(cell, x, y, gx, gy, fz, CAN)
+                    b.planned = now
+                end
+                local node
+                nx, ny, wx, wy, node = P.follow(cell, b.way, x, y, fz, step)
+                if node then
+                    ux, uy = math.floor(node.x) - math.floor(x), math.floor(node.y) - math.floor(y)
+                    if getThrough(key, b, cell, x, y, fz, node, now, cls) then b.planned, b.stuck = now, nil end
+                end
             end
             if nx then x, y, ux, uy, k = nx, ny, wx, wy, "run_" .. cls b.stuck = nil else b.stuck = b.stuck or now end
         end
+    end
+    -- it laughs when it comes for you, and again now and then
+    if target and snd == nil and P.VOICE_ON and now >= (b.laughAt or 0) then
+        b.laughAt, snd = now + 15000 + ZombRand(10) * 1000, "FMGTitDMimicProbe_KnockLaugh"
+        P.shotSound(snd, x, y, fz)
     end
     b.pose = { x = x, y = y, z = z:getZ(), dx = ux, dy = uy, k = k }
     send(key, b, now, snd)
@@ -151,9 +200,11 @@ local function tick()
         if z then
             z:setUseless(true)
             if z:getTarget() ~= nil then z:setTarget(nil) end
+            z:getEmitter():stopAll()                 -- no zombie voice (owner, 2026-12-27)
+            z:setDoDeathSound(false)
             local busy = P.busy(z)
             if busy ~= b.busy then P.log("the taken body: " .. (busy or "on its feet")) b.busy = busy end
-            if busy then b.pose, b.act, b.way = nil, nil, nil              -- getting up, hit or falling: the game's own moves
+            if busy then b.pose, b.act, b.way, b.climb, b.calm = nil, nil, nil, nil, now + P.HUSK_REACT              -- getting up, hit or falling: the game's own moves
             else
                 local mine = not isClient() or not z:isRemoteZombie()
                 if mine then drive(key, b, z, now, ms) end

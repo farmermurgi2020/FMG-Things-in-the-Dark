@@ -10,7 +10,7 @@ const R = require("./mimic_rig.js"), END = require("./mimic_ending.js");
 const { GAME, mul, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, fromQuat, toQuat, FLIP, n6, frames, readMesh, J, BIND, TIPS, MIDS, stand, refit } = R;
 const ROOT = path.join(__dirname, "../"), MEDIA = ROOT + "FMGThingsInTheDark/common/media/", LUA = ROOT + "FMGThingsInTheDark/42/media/lua/shared/FMGThingsInTheDarkMimicProbeMoves.lua";
 const DIR = "anims_X/fmg_titd_mimicprobe_moves/", HEAD = "FMGTitDMimicProbeHead", GUID = "2f6c1d0e-93ab-4c57-8e14-77d0a3c9b512";
-const MODEL = "models_X/Skinned/fmg_titd_mimicprobe_head/", SKINS = "textures/fmg_titd_mimicprobe_head/";
+const MODEL = "models_X/Skinned/fmg_titd_mimicprobe_head/", SKINS = "textures/fmg_titd_mimicprobe_head/", MASKS = "textures/fmg_titd_mimicprobe_head/masks/";
 const FILES = { clothing: "clothing/clothingItems/" + HEAD + ".xml", item: "scripts/fmg_titd_mimicprobe_head.txt" };
 const JAW = "Bip01_Prop2";
 
@@ -21,6 +21,7 @@ function guidTable(add) {
   if (add) t = t.replace("</fileGuidTable>", `\t<files>\n\t\t<path>media/${FILES.clothing}</path>\n\t\t<guid>${GUID}</guid>\n\t</files>\n</fileGuidTable>`);
   fs.writeFileSync(f, t);
 }
+if (fs.existsSync(MEDIA + MASKS)) fs.rmSync(MEDIA + MASKS, { recursive: true });
 for (const d of [DIR, MODEL, SKINS]) if (fs.existsSync(MEDIA + d)) { for (const f of fs.readdirSync(MEDIA + d)) if (f.startsWith("FMGTitDMimicProbe")) fs.unlinkSync(MEDIA + d + f); if (!fs.readdirSync(MEDIA + d).length) fs.rmdirSync(MEDIA + d); }
 for (const f of [...Object.values(FILES).map(f => MEDIA + f), LUA]) if (fs.existsSync(f)) fs.unlinkSync(f);
 guidTable(false);
@@ -79,6 +80,8 @@ function clipFile(c) {
   const tracks = Object.fromEntries(order.map(n => [n, { R: [], S: [], T: [] }])), want = [];
   list.forEach((f, i) => {
     const G = globals(who, f, c.full); want.push(G);
+    // the head that opens goes on halfway through losing: its jaw sits closed on the head from then on, not on the left hand (test CH7)
+    if (/^Player_Lose/.test(c.name) && i >= Math.floor(list.length / 2) - 1) G[JAW] = mul(mul(move(END.HINGE), inverse(stand.Bip01_Head)), G.Bip01_Head);
     for (const n of order) {
       const p = F[n].parent, local = p ? mul(G[n], back(G[p])) : G[n], k = len(local.slice(0, 3)), t = tracks[n];
       let q = toQuat(FLIP(local.map((x, j) => j < 12 ? x / k : x)));
@@ -159,6 +162,12 @@ for (const sex of ["Male", "Female"]) {
   write(MODEL + HEAD + "_" + sex + ".x", refit(text, m, bind));
   heads.push(`${sex} ${m.v.length} points, ${m.f.length} triangles`);
 }
+// The player's own head has to go, but the game leaves out hair and beard as soon as the head is masked (test CH7: bald). So the
+// head stays "visible" and gets a blank picture instead; part 11 (the dress area, a copy of others) is masked only to make the game
+// look at these pictures at all.
+for (const f of fs.readdirSync(GAME + "textures/Body/Masks")) {
+  const p = readPng(GAME + "textures/Body/Masks/" + f); if (f === "Head.png") p.d.fill(0); write(MASKS + f, png(p));
+}
 write(FILES.clothing, `<?xml version="1.0" encoding="utf-8"?>
 <clothingItem>
 	<m_MaleModel>Skinned/fmg_titd_mimicprobe_head/${HEAD}_Male</m_MaleModel>
@@ -168,8 +177,9 @@ write(FILES.clothing, `<?xml version="1.0" encoding="utf-8"?>
 	<m_AllowRandomHue>false</m_AllowRandomHue>
 	<m_AllowRandomTint>false</m_AllowRandomTint>
 	<m_AttachBone></m_AttachBone>
-	<m_Masks>0</m_Masks>
+	<m_Masks>11</m_Masks>
 	<m_MasksFolder>none</m_MasksFolder>
+	<m_UnderlayMasksFolder>media/${MASKS.slice(0, -1)}</m_UnderlayMasksFolder>
 ${skins.map(s => `	<textureChoices>${s}</textureChoices>`).join("\n")}
 </clothingItem>
 `);
@@ -181,7 +191,7 @@ module Base
 		ItemType = base:clothing,
 		DisplayCategory = Hidden,
 		ClothingItem = ${HEAD},
-		BodyLocation = base:zeddmg,
+		BodyLocation = base:wound,
 		Weight = 0.0,
 		WorldRender = false,
 		hidden = true,

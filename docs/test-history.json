@@ -242,6 +242,15 @@
       "fail": 2,
       "open": 0,
       "summary": "Passed: headshots and no second zombie (MP14), low fences (MP18), smooth push back (MP9), double XP for the kill (MP13). Failed: the walk starts over after each shot (MP17); eating, drinking and reloading start over when stopping or starting to walk (MP8). Fixes in v0.5.16, retest in batch 17. New asks: settings for the XP multipliers, item XP for killing a Mimic (75%) and trapping an Angel (20%)."
+    },
+    {
+      "at": "2026-12-27 05:38 EST",
+      "section": "Batch 18: The fight up close and the taken body",
+      "version": "0.5.22",
+      "pass": 4,
+      "fail": 13,
+      "open": 0,
+      "summary": "Passed: the holds by weapon (CH2), the kick (CH3), the flight (CH5), the taken body dies for good (CH11). Failed: no Mimic sound at all and an error flood (SN1-SN6), taken bodies vanish (CH8-CH10), stuck on the run (CH6), stretched face and lost hair (CH7), smoke too thin (CH1, CH4). Also random zombies in Mimic skin. Fixes in v0.5.23, retest in batch 19. New asks: fence moves, voice lines, screenshots on the Workbench."
     }
   ]
 }

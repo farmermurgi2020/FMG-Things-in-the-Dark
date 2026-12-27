@@ -25,11 +25,27 @@ local loop, shots = nil, {}          -- a voice: { name, e, ref, vol, out = fade
 local fading = {}
 local lastKey, heardAt, lastMs, at = nil, 0, 0, { 0, 0, 0 }
 
+-- The game has two calls with this name; with (name, nil) it takes the one that wants a map square and fails (1,217 errors in the
+-- test of 2026-12-27). With three arguments there is only one.
+local failedAt = {}
+local function start(e, name)
+    local ref = e:playSoundImpl("FMGTitDMimicProbe_" .. name, false, nil)
+    if ref == nil or ref == 0 then
+        if failedAt[name] == nil then P.log("sound " .. name .. " doesn't play") end
+        failedAt[name] = T.now()
+        return nil
+    end
+    failedAt[name] = nil
+    return ref
+end
+
 local function begin(name, round, ms)
+    if failedAt[name] and T.now() - failedAt[name] < 5000 then return nil end      -- not again every frame
     -- one emitter each: the Mimic's own is silenced all the time, and the game takes one back once it is empty
     local e = getWorld():getFreeEmitter(at[1], at[2], at[3])
     local v = { name = name, e = e, round = round, vol = ms and 0 or 1, ms = ms or 1 }
-    v.ref = e:playSoundImpl("FMGTitDMimicProbe_" .. name, nil)
+    v.ref = start(e, name)
+    if v.ref == nil then return nil end
     e:setVolume(v.ref, v.vol)
     P.log("sound: " .. name .. (round and ", round and round" or ""))
     return v
@@ -58,7 +74,7 @@ function P.voice(key, x, y, z, now, victim)
     if loop and loop.name ~= want then endLoop(want and 250 or 400) end
     if want and loop == nil then
         loop = begin(want, true, 250)
-        loop.victim = victim
+        if loop then loop.victim = victim end
     end
 end
 
@@ -72,12 +88,11 @@ end
 
 -- Returns false when it is over.
 local function update(v, ms)
-    if v.ref == nil or v.ref == 0 then return false end
     if not v.e:isPlaying(v.ref) then
         if not v.round or v.out then return false end
         v.e = getWorld():getFreeEmitter(at[1], at[2], at[3])            -- a loop that ended all the same: again
-        v.ref = v.e:playSoundImpl("FMGTitDMimicProbe_" .. v.name, nil)
-        if v.ref == 0 then return false end
+        v.ref = start(v.e, v.name)
+        if v.ref == nil then return false end
     end
     v.vol = v.out and math.max(0, v.vol - ms / v.ms) or math.min(1, v.vol + ms / v.ms)
     if v.out and v.vol <= 0 then v.e:stopSoundLocal(v.ref) return false end

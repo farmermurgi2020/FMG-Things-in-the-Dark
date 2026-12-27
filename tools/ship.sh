@@ -17,6 +17,9 @@ for f in $(find "$MOD" -path '*Translate*' -name '*.json'); do
 done
 echo "   ok"
 
+# The game dresses its own zombies at random in anything whose place is zeddmg (Mimic skins on ordinary zombies, 2026-12-27).
+if grep -rlE "BodyLocation *= *base:zeddmg" "$MOD" --include=*.txt; then echo "!! an item sits in base:zeddmg: random zombies would wear it"; exit 1; fi
+
 echo "== Lua syntax + movement simulation"
 bash tools/sim/run.sh | grep -v "syntax ok"
 

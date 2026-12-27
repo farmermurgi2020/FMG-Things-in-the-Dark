@@ -82,6 +82,8 @@ Days count only while the victim is online.
 - Succeed: a kick throws it up to **3 tiles** away. It goes back down on its knees and changes back into the copy, and the fight goes on.
   After the **third** kick it turns and runs at full speed instead (owner, 2026-12-26).
 - Fail: the weapon falls, the Mimic climbs in through the victim's mouth, and the victim dies.
+- Each change of body happens inside thick dark smoke, so the moment itself never shows (owner, 2026-12-27).
+- It jumps low fences and climbs tall ones like a player, but faster (owner, 2026-12-27; moves to be approved in Blender first).
 - While it flees it can still be killed within 10 tiles. Out of sight, even by turning round, it is gone.
 
 ### How it ends
@@ -89,7 +91,7 @@ Days count only while the victim is online.
 |---|---|
 | Killed as the copy | Bursts into smoke and leaves a **Mimic's dead body** that rots away like any other. It holds an exact copy of the victim's primary weapon, FMG-RNGesus gems included (owner, 2026-12-26) |
 | Kicked off three times and it got away | Gone |
-| Killed while fleeing | Dead body in true form. **Claude**: no weapon, that is the reward for beating the copy |
+| Killed while fleeing | Dead body in true form, with the copy of the victim's weapon too (owner, 2026-12-27) |
 | Any of the three above | Stage 2 ends, panic and stress fade, and **"Fought off Death"**: all XP gains doubled for 5 in-game days, on top of other multipliers (settings: skills and FMG-RNGesus items separately, 1 to 16). Killing it also gives every item in hand or worn 75% of its level's XP (setting) |
 | Both die from a matched headshot | Counts as killed by the Mimic |
 | It kills the victim, in any way | The next character gets **"Fear of My Reflection"** for 5 days: full panic in a mirror's view |
@@ -101,8 +103,14 @@ A matched headshot that kills both gives the next character Fear of My Reflectio
 - It first takes the weapon it dropped (**Claude**: if someone took that one, any other weapon within 5 tiles) and uses it. With no weapon on the
   floor it shoves the player down and stomps. **Claude**: a gun works until it is empty, then it shoves and stomps too.
 - Anyone can kill it, for good. That gives no reward and doesn't take Fear of My Reflection away.
-- **Claude, in the test version**: as tough as a normal zombie, runs at a player's running speed (4.9 tiles a second), goes round walls
-  and furniture; a closed door, a fence and another floor still stop it.
+- It follows you into buildings (owner, 2026-12-27): opens doors that aren't locked or whose key it carries, breaks locked ones in (about 4
+  blows), beats boards off, smashes windows and climbs through, goes over low and tall fences. **Claude**: another floor still stops it.
+- It gives you a chance (owner, 2026-12-27): half a second in reach before it strikes, half a second after each blow it takes before it does
+  anything, and half a second more between its own attacks.
+- No zombie noises. It keeps everything the player carried, and all of it is on its body when it is killed (owner, 2026-12-27).
+- It should speak ("I'm coming to get ya", "Here comes your doom") and laugh in the player's own kind of voice (owner, 2026-12-27; voice tool
+  not picked yet). Until then it laughs the quiet knock laugh.
+- **Claude, in the test version**: as tough as a normal zombie, runs at a player's running speed (4.9 tiles a second), goes round walls and furniture.
 
 ## 4. Look
 

@@ -106,8 +106,26 @@ function P.freeWay(cell, x, y, tx, ty, z)
     return true
 end
 
+-- What stands between two neighbouring squares: nil = nothing, "low" or "tall" (a fence), "door" (shut) or "window" with the thing
+-- itself, "wall" = no way.
+function P.crossing(cell, ax, ay, bx, by, z)
+    local s, e = cell:getGridSquare(ax, ay, z), cell:getGridSquare(bx, by, z)
+    if s == nil or e == nil or not e:isFree(false) or e:isVehicleIntersecting() then return "wall" end
+    local kind = P.fence(cell, ax, ay, bx, by, z)
+    if kind then return kind end
+    if s:isDoorBlockedTo(e) then return "door", s:getDoorTo(e) end
+    if s:isWindowTo(e) then
+        local w = s:getWindowTo(e)
+        return w and "window" or "wall", w
+    end
+    if s:isWallTo(e) then return "wall" end
+    return nil
+end
+
+function P.windowFree(w) return (w:IsOpen() or w:isSmashed()) and not w:isBarricaded() end
+
 local AROUND = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
-local function flood(cell, x, y, z, most, done)          -- squares in order of distance; done(node) ends it
+local function flood(cell, x, y, z, most, done, can)     -- squares in order of distance; done(node) ends it
     local first = { x = math.floor(x), y = math.floor(y) }
     local seen, list, at = { [first.x .. "," .. first.y] = true }, { first }, 1
     while list[at] and at <= most do
@@ -117,9 +135,13 @@ local function flood(cell, x, y, z, most, done)          -- squares in order of 
         for _, d in ipairs(AROUND) do
             local nx, ny = n.x + d[1], n.y + d[2]
             local key = nx .. "," .. ny
-            if not seen[key] and P.canStep(cell, n.x + 0.5, n.y + 0.5, nx + 0.5, ny + 0.5, z, true) then
-                seen[key] = true
-                list[#list + 1] = { x = nx, y = ny, from = n, d = (n.d or 0) + 1 }
+            if not seen[key] then
+                local free, kind = P.canStep(cell, n.x + 0.5, n.y + 0.5, nx + 0.5, ny + 0.5, z, true), nil
+                if not free and can and (d[1] == 0 or d[2] == 0) then kind = P.crossing(cell, n.x, n.y, nx, ny, z) end
+                if free or (kind and can[kind]) then
+                    seen[key] = true
+                    list[#list + 1] = { x = nx, y = ny, from = n, d = (n.d or 0) + 1, cross = kind }
+                end
             end
         end
     end
@@ -128,7 +150,7 @@ end
 
 local function wayTo(node)
     local way = {}
-    while node and node.from do table.insert(way, 1, { x = node.x + 0.5, y = node.y + 0.5 }) node = node.from end
+    while node and node.from do table.insert(way, 1, { x = node.x + 0.5, y = node.y + 0.5, cross = node.cross }) node = node.from end
     return way
 end
 
@@ -146,23 +168,104 @@ function P.route(cell, x, y, tx, ty, z, most)
     return wayTo(hit)
 end
 
+-- The quickest way there when it can also go through or over things. can = { door = , window = , low = , tall = }; each costs as many
+-- steps as it takes time. Returns the way (a part marked "cross" needs P.crossing first) and whether it leads all the way.
+P.PASS_COST = { door = 8, low = 6, tall = 16, window = 18 }
+function P.wayThrough(cell, x, y, tx, ty, z, can, most)
+    local gx, gy = math.floor(tx), math.floor(ty)
+    local function left(ax, ay)
+        local dx, dy = math.abs(ax - gx), math.abs(ay - gy)
+        return 2 * math.max(dx, dy) + math.min(dx, dy)
+    end
+    local first = { x = math.floor(x), y = math.floor(y), g = 0 }
+    first.h = left(first.x, first.y)
+    local known, piles, at, top = { [first.x .. "," .. first.y] = first }, { [first.h] = { first } }, first.h, first.h
+    local near, looked = first, 0
+    while at <= top and looked < (most or 700) do
+        local pile = piles[at]
+        local n = pile and table.remove(pile) or nil
+        if n == nil then at = at + 1
+        elseif not n.done then
+            n.done, looked = true, looked + 1
+            if n.h < near.h then near = n end
+            if n.x == gx and n.y == gy then return wayTo(n), true end
+            for _, d in ipairs(AROUND) do
+                local nx, ny, straight = n.x + d[1], n.y + d[2], d[1] == 0 or d[2] == 0
+                local key = nx .. "," .. ny
+                local m = known[key]
+                if m == nil or not m.done then
+                    local cost, kind = straight and 2 or 3, nil
+                    if not P.canStep(cell, n.x + 0.5, n.y + 0.5, nx + 0.5, ny + 0.5, z, true) then
+                        if straight then kind = P.crossing(cell, n.x, n.y, nx, ny, z) end
+                        cost = kind and can[kind] and cost + P.PASS_COST[kind] or nil
+                    end
+                    if cost and (m == nil or n.g + cost < m.g) then
+                        if m then m.done = true end           -- the longer way there is out
+                        m = { x = nx, y = ny, g = n.g + cost, h = left(nx, ny), from = n, cross = kind }
+                        known[key] = m
+                        local f = m.g + m.h
+                        piles[f] = piles[f] or {}
+                        table.insert(piles[f], m)
+                        if f > top then top = f end
+                    end
+                end
+            end
+        end
+    end
+    return wayTo(near), false
+end
+
+-- Over a fence or through a window, with the clips a player would use. w keeps it; done when P.climbNow gives no clip.
+function P.climbFrom(w, kind, x, y, to, now, tail)
+    local dx, dy = to.x - (math.floor(x) + 0.5), to.y - (math.floor(y) + 0.5)
+    w.climb = { gait = kind == "tall" and "tall" or kind == "window" and "walk" or "run", t = now, x = x, y = y, dx = dx, dy = dy,
+        tx = dx ~= 0 and to.x or x, ty = dy ~= 0 and to.y or y, tail = kind == "tall" and "" or tail }
+end
+function P.climbNow(w, now)
+    local c = w.climb
+    local k, f = P.climbAt(c.gait, now - c.t)
+    if k == nil then w.climb = nil return c.tx, c.ty, c.dx, c.dy, nil end
+    return c.x + (c.tx - c.x) * f, c.y + (c.ty - c.y) * f, c.dx, c.dy, k .. c.tail
+end
+
+-- Its head hangs up to 0.4 tiles ahead of its feet, so right at a wall its skull would stick into it (half of it was gone in the
+-- owner's picture of 2026-12-27). Eased away from whatever it can't step through, a little each frame.
+P.WALL_GAP = 0.45
+function P.offWalls(cell, x, y, z, ms)
+    local sx, sy, most = math.floor(x), math.floor(y), 1.5 * ms / 1000
+    local function shut(dx, dy) return not P.canStep(cell, sx + 0.5, sy + 0.5, sx + dx + 0.5, sy + dy + 0.5, z, true) end
+    local function ease(at, low, high)
+        local want = at
+        if low and at < P.WALL_GAP then want = P.WALL_GAP elseif high and at > 1 - P.WALL_GAP then want = 1 - P.WALL_GAP end
+        return at + math.max(-most, math.min(most, want - at))
+    end
+    local ax, ay = x - sx, y - sy
+    if ax < P.WALL_GAP or ax > 1 - P.WALL_GAP then ax = ease(ax, ax < 0.5 and shut(-1, 0), ax > 0.5 and shut(1, 0)) end
+    if ay < P.WALL_GAP or ay > 1 - P.WALL_GAP then ay = ease(ay, ay < 0.5 and shut(0, -1), ay > 0.5 and shut(0, 1)) end
+    return sx + ax, sy + ay
+end
+
 -- Where to run to: the nearest square the player can't see, else the one farthest from them.
-function P.hideaway(cell, x, y, z, px, py)
+function P.hideaway(cell, x, y, z, px, py, can)
     local ax, ay = math.floor(px), math.floor(py)
     local far, best = nil, -1
     local hit = flood(cell, x, y, z, 600, function(n)
         local d = T.dist(n.x, n.y, ax, ay)
         if d > best and (n.d or 0) > 0 then far, best = n, d end
         return (n.d or 0) > 1 and d > 3 and not T.clearLine(cell, ax, ay, z, n.x, n.y)
-    end)
+    end, can)
     return wayTo(hit or far), hit ~= nil
 end
 
--- One step along a way, corners cut where nothing is in between. Returns the new spot and its direction, or nil at the end.
+-- One step along a way, corners cut where nothing is in between. Returns the new spot and its direction, or nil at the end; before
+-- something it has to get through first: nil and that part of the way.
 function P.follow(cell, way, x, y, z, step)
-    while way[1] and T.dist(x, y, way[1].x, way[1].y) < 0.15 do table.remove(way, 1) end
+    while way[1] and not way[1].cross and T.dist(x, y, way[1].x, way[1].y) < 0.15 do table.remove(way, 1) end
     if way[1] == nil then return nil end
-    for i = math.min(#way, 5), 2, -1 do
+    if way[1].cross then return nil, nil, nil, nil, way[1] end
+    local most = 1
+    while most < math.min(#way, 5) and not way[most + 1].cross do most = most + 1 end
+    for i = most, 2, -1 do
         if P.freeWay(cell, x, y, way[i].x, way[i].y, z) then
             for _ = 1, i - 1 do table.remove(way, 1) end
             break

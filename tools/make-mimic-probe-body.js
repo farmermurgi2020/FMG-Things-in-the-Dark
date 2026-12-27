@@ -197,7 +197,8 @@ write(FILES.guid, `<?xml version="1.0" encoding="utf-8"?>
 	</files>
 </fileGuidTable>
 `);
-write(FILES.item, `/* Mimic risk test (RM-24). TEST CODE, not for upload: the hidden item that carries the Mimic's body. */
+write(FILES.item, `/* Mimic risk test (RM-24). TEST CODE, not for upload: the hidden item that carries the Mimic's body.
+   Never base:zeddmg: the game dresses its own zombies in anything from there at random (test of 2026-12-27). */
 module Base
 {
 	item ${NAME}
@@ -205,7 +206,7 @@ module Base
 		ItemType = base:clothing,
 		DisplayCategory = Hidden,
 		ClothingItem = ${NAME},
-		BodyLocation = base:zeddmg,
+		BodyLocation = base:wound,
 		Weight = 0.0,
 		WorldRender = false,
 		hidden = true,

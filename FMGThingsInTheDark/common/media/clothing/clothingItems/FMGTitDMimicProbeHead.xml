@@ -7,8 +7,9 @@
 	<m_AllowRandomHue>false</m_AllowRandomHue>
 	<m_AllowRandomTint>false</m_AllowRandomTint>
 	<m_AttachBone></m_AttachBone>
-	<m_Masks>0</m_Masks>
+	<m_Masks>11</m_Masks>
 	<m_MasksFolder>none</m_MasksFolder>
+	<m_UnderlayMasksFolder>media/textures/fmg_titd_mimicprobe_head/masks</m_UnderlayMasksFolder>
 	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Male1</textureChoices>
 	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Male2</textureChoices>
 	<textureChoices>fmg_titd_mimicprobe_head/FMGTitDMimicProbeHead_Male3</textureChoices>

@@ -620,7 +620,8 @@ do
         function b:AddItem(i) if type(i) == "string" then local n = string.gsub(i, "Base%.", "") i = { t = n, getType = function() return n end, getFullType = function() return "Base." .. n end, getContainer = function() return b end } end items[#items + 1] = i return i end
         function b:Remove(i) for k = #items, 1, -1 do if items[k] == i then table.remove(items, k) end end end
         function b:getFirstTypeRecurse(n) for _, i in ipairs(items) do if i.t == n then return i end end return nil end
-        function b:setExplored(v) self.explored = v end
+        function b:contains(i) for _, o in ipairs(items) do if o == i then return true end end return false end
+        function b:haveThisKeyId() return nil end function b:setExplored(v) self.explored = v end
         function b:getItemById(id) for _, i in ipairs(items) do if i.getID and i:getID() == id then return i end end return nil end
         return b
     end
@@ -639,7 +640,7 @@ do
         function zed:getCurrentSquare() local z = self return { getDeadBodys = function() return list(z.dead and { { getContainer = function() return z.inv end } } or {}) end } end
         function zed:setPrimaryHandItem(i) self.hand = i end
         function zed:die() self.dead = true deaths = deaths + 1 self.inv:AddItem("Base.Hat") self.inv:AddItem("Base." .. T.MimicProbe.BODY) fire("OnZombieDead", self) listed[self] = nil end
-        function zed:getOnlineID() return -1 end function zed:getEmitter() return { stopAll = function() end } end
+        function zed:getOnlineID() return -1 end function zed:getEmitter() local z = self return { stopAll = function() z.silent = (rawget(z, "silent") or 0) + 1 end } end
         function zed:getItemVisuals() return self.visuals end
         function zed:getWornItems() return { setFromItemVisuals = function() end } end function zed:getHumanVisual() return visual end
         function zed:getAttachedItems() return list({}) end
@@ -673,10 +674,11 @@ do
     runFile("client/FMGThingsInTheDarkMimicProbeClient2.lua")
     -- its voice: every sound that plays, by name
     local playing, everPlayed, muted = {}, {}, 0
+    playFails = 0
     local oldWorld = getWorld
     getWorld = function() return { getFreeEmitter = function(_, x, y)
         local e = { x = x, y = y }
-        function e:playSoundImpl(name) self.name, self.ref = string.gsub(name, "FMGTitDMimicProbe_", ""), 5 playing[self] = true everPlayed[self.name] = (everPlayed[self.name] or 0) + 1 return 5 end
+        function e:playSoundImpl(name, world, parent) if world == nil then playFails = playFails + 1 error("NullPointerException: square") end self.name, self.ref = string.gsub(name, "FMGTitDMimicProbe_", ""), 5 playing[self] = true everPlayed[self.name] = (everPlayed[self.name] or 0) + 1 return 5 end
         function e:setVolume(_, v) self.vol = v end function e:setPos(a, b) self.x, self.y = a, b end
         function e:isPlaying() return playing[self] == true end function e:stopSoundLocal() playing[self] = nil muted = muted + 1 end
         return e
@@ -687,6 +689,8 @@ do
     runFile("client/FMGThingsInTheDarkMimicProbeSound.lua")
     T.MimicProbe.VOICE_ON = true
     local P = T.MimicProbe
+    local clouds = {} P.smoke = function(_, _, _, ms) clouds[#clouds + 1] = ms end
+    local function smokeReady() local real = P.smoke P.smoke = function(x, y, z, ms) clouds[#clouds + 1] = ms return real(x, y, z, ms) end end
     local gun = body({ kind = "HandWeapon" })
     function gun:isRanged() return true end function gun:getMaxRange() return 15 end function gun:getMaxDamage() return 1.6 end function gun:getSwingSound() return "Shot" end
     function gun:getFullType() return "Base.Pistol" end function gun:getID() return 1 end
@@ -797,7 +801,7 @@ do
     zed.y, me.y = 52.5, 62.4 logs = {} hit() check(said("%-1%.00"), "at 9.9 tiles: damage")
     me.y = 62.6 logs = {} hit() check(said("too far"), "at 10.1 tiles: nothing")
     me.y = 60.5 for _ = 1, 25 do if listed[zed] then hit() end end
-    check(said("KILLED") and listed[zed] and smoke > 0, "20 health gone: dying, in smoke")
+    check(said("KILLED") and listed[zed] and smoke > 0 and clouds[#clouds] == 0, "20 health gone: dying, in smoke")
     run(20) check(zed.vars.fmgTitDMimicAnim == "true_death" and rawget(zed, "hand") == nil, "falls in its true form")
     run(60) check(deaths == 1 and not listed[zed], "then becomes a body, once")
     check(#zed.inv.items == 2 and zed.inv.items[1].t == P.BODY and zed.inv.items[2] == gun and zed.inv.explored, "the body holds the weapon and nothing else")
@@ -825,6 +829,10 @@ do
     check(heard("Idle") == 1, "its idle sound goes round") local _, idle = heard("Idle") check(near(idle.x, zed.x) and near(idle.y, zed.y) and idle.vol == 1, "from where it is")
     P.toServer("set", { mode = "run" }) run(16) check(heard("Run") == 1 and heard("Idle") == 0, "runs: the running sound instead") playing = {} run(2) check(heard("Run") == 1, "a loop the game let end starts again") run(170) check(near(me.y - zed.y, 1.5) and zed.vars.fmgTitDMimicAnim == "mv_stand", "runs up to me and stops: " .. me.y - zed.y)
     everPlayed = {} hit() run(1) check(everPlayed.Hurt == 1, "a hit hurts it, heard once: " .. tostring(everPlayed.Hurt))
+    do      -- its skull must not stick into a wall
+        local wx, wy = P.offWalls(cell, 50.1, 50.5, 0, 1000) check(wx == 50.1 and wy == 50.5, "nothing near: it stays where it is")
+        solid[K(49, 50, 0)] = true wx = P.offWalls(cell, 50.1, 50.5, 0, 1000) check(near(wx, 50.45), "a wall to the west: kept off it, " .. wx) solid = {}
+    end
     P.toServer("set", { form = "copy" }) run(3) check(not P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "idle_handgun" and zed.hand == gun, "and back into me")
 
     doing("OpenCan", nil)
@@ -893,6 +901,12 @@ do
         drawTextureScaled = function(_, tex, x, y, w, h, a, r, g, b) drawn[tex] = { x = x, y = y, w = w, h = h, a = a, r = r, g = g, b = b } end }
     getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 1080 end } end
     runFile("client/FMGThingsInTheDarkMimicProbeStruggle.lua")
+    -- the smoke: never thin while the body changes
+    isoToScreenX, isoToScreenY = function(_, x) return x * 100 end, function(_, _, y) return y * 100 end
+    ISUIElement.backMost = function() end
+    getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 1080 end, getZoom = function() return 1 end } end
+    runFile("client/FMGThingsInTheDarkMimicProbeSmoke.lua") smokeReady()
+    check(P.smokeAt(-600) == 0 and P.smokeAt(-100) == 1 and P.smokeAt(500) == 1 and P.smokeAt(1500) == 0, "smoke: thick from before the change until after it")
     check(P.struggleHue(5) == 0 and P.struggleHue(45) == 50 and P.struggleHue(100) == 120, "red when losing, yellow at the start, green at the end")
     WeaponCategory = { SMALL_BLADE = "blade" }
     local jump = 0
@@ -960,11 +974,17 @@ do
         if kick == 1 then for _ = 1, 100 do run(1, 0, -0.04) if anim() == "mv_copy_change" then break end end else
             for _ = 1, 100 do run(1, 0, -0.04) if anim() == "mv_copy_change" then break end end end
         check(anim() == "mv_copy_change" and rawget(zed, "hand") == nil and not P.isTrue(zed), "kick " .. kick .. ": I come close, it doubles over, hands empty, got " .. anim())
-        check(untilAnim("^mv_change$", 60) ~= nil and P.isTrue(zed), "unfolds in its true form") check(untilAnim("^mv_leap", 90) ~= nil, "and leaps")
+        check(clouds[#clouds] == P.moveMs("mv_copy_change"), "thick smoke, ready for the moment it changes") check(untilAnim("^mv_change$", 60) ~= nil and P.isTrue(zed), "unfolds in its true form") check(untilAnim("^mv_leap", 90) ~= nil, "and leaps")
         check(untilAnim("^mv_[cw]", 60) ~= nil, "holds me") struggle(8) check(said(kick .. " of 3"), "kick " .. kick .. " counted")
         if kick < 3 then check(untilAnim("^idle_handgun", 230) ~= nil, "copies again") freed(60) end
     end
-    seen = {} for _ = 1, 700 do run(1) seen[anim()] = true if not listed[zed] then break end end
+    seen = {} for i = 1, 700 do
+        run(1) seen[anim()] = true
+        if i == 90 then check(zed.collidable == false, "on the run: the game's collision is off, so no zombie lunge over fences") end
+        -- hit on the run: the game holds it for a moment, then it runs on (test CH6)
+        if i == 100 then zed.state = "hitreaction" elseif i == 115 then zed.state = nil elseif i == 125 then check(listed[zed] == nil or anim() == "true_flee", "hit on the run: it runs on, got " .. tostring(anim())) end
+        if not listed[zed] then break end
+    end
     check(seen.true_flee and not seen.mv_changeback, "the third time it runs") check(not listed[zed] and said("it got away") and said("out of your sight"), "and is gone once I don't see it") check(P.xpOn == true, "Fought off Death")
     for x = 40, 60 do solid[K(x, 40, 0)] = nil end run(200) freed(1)
     -- other weapons
@@ -1003,7 +1023,8 @@ do
         check(untilAnim("^mv_ending", 60) ~= nil and me.vars.fmgTitDPinAnim == "pv_ending", "it opens my mouth")
         check(rawget(me, "hand") == nil and #me.inv.items == 1 and me.inv.items[1].t == P.HEAD and headWorn == 2, "my weapon is gone from my hands, the head is on, skin " .. tostring(headWorn))
         local n = 0 for _ in pairs(floor) do n = n + 1 end check(n == 1, "the weapon lies on the floor, once")
-        run(150) check(died == 0 and me.blocked, "not dead yet halfway") run(160)
+        run(150) check(died == 0 and me.blocked, "not dead yet halfway") run(140) check(headWorn ~= false and died == 0, "the ending is over, the head still on")
+        run(6) check(headWorn == false and died == 0 and me.vars.fmgTitDPinAnim == "pv_ending", "my own head is back before I die, still in the same pose") run(40)
         check(headWorn == false and #me.inv.items == 0, "the head is off again") check(not me.blocked and me.vars.fmgTitDPinned == nil, "the scene is over")
         local left = 0 for _ in pairs(listed) do left = left + 1 end check(left == 0, "the Mimic is gone")
     end
@@ -1032,7 +1053,53 @@ do
     -- round a wall
     me.x, me.y = zed.x, zed.y - 6 local wy = math.floor(zed.y) - 3 for x = math.floor(zed.x) - 5, math.floor(zed.x) + 5 do solid[K(x, wy, 0)] = true end
     run(300) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4, "finds its way round a wall: " .. T.dist(me.x, me.y, zed.x, zed.y)) solid = {}
-    logs = {} P.xpOn = false zed.dead = true fire("OnZombieDead", zed) check(said("dead for good, no reward") and zed.data.fmgTitDHusk == nil and P.xpOn ~= true, "anyone can kill it, no reward, it stays dead") listed[zed] = nil
+    -- into a house: a row of walls with one way in (owner, 2026-12-27)
+    local doorAt, windowAt
+    local realDoor, realWindow = SM.isDoorBlockedTo, SM.isWindowTo
+    local function between(a, s, n) return a ~= nil and s.x == a.x and n.x == a.x and ((s.y == a.y and n.y == a.y2) or (s.y == a.y2 and n.y == a.y)) end
+    function SM:isDoorBlockedTo(n) return between(doorAt, self, n) and not doorAt.open end function SM:getDoorTo(n) return between(doorAt, self, n) and doorAt or nil end
+    function SM:isWindowTo(n) return between(windowAt, self, n) end function SM:getWindowTo(n) return between(windowAt, self, n) and windowAt or nil end
+    IsoDoor = { getDoubleDoorIndex = function() return -1 end, getGarageDoorIndex = function() return -1 end, destroyDoubleDoor = function() return false end, destroyGarageDoor = function() return false end }
+    local function thing(t) return body(setmetatable(t, nil)) end
+    local function house()
+        walls, solid, fences, tall = {}, {}, {}, {} me.floored = false
+        me.x, me.y = math.floor(zed.x) + 0.5, math.floor(zed.y) - 5.5
+        local y, x0 = math.floor(zed.y) - 2, math.floor(zed.x)
+        for x = x0 - 40, x0 + 40 do walls[K(x, y, 0) .. ">" .. K(x, y - 1, 0)] = true walls[K(x, y - 1, 0) .. ">" .. K(x, y, 0)] = true end
+        return x0 + 2, y
+    end
+    local function opening(x, y) walls[K(x, y, 0) .. ">" .. K(x, y - 1, 0)] = nil walls[K(x, y - 1, 0) .. ">" .. K(x, y, 0)] = nil end
+    local function door(x, y, locked, id)
+        opening(x, y)
+        doorAt = thing({ x = x, y = y, y2 = y - 1, open = false, broken = false, health = 500, locked = locked, id = id or -1 })
+        doorAt.isBarricaded = function() return false end doorAt.getKeyId = function(d) return d.id end doorAt.isLocked = function(d) return d.locked end doorAt.isLockedByKey = function() return false end doorAt.isLockedByPadlock = function() return false end
+        doorAt.ToggleDoorSilent = function(d) d.open = true end doorAt.getSquare = function() return { RecalcAllWithNeighbours = function() end } end doorAt.getSoundPrefix = function() return "WoodDoor" end
+        doorAt.getHealth = function(d) return d.health end doorAt.setHealth = function(d, h) d.health = h end doorAt.destroy = function(d) d.open, d.broken = true, true end
+    end
+    local function reaches(ticks) for i = 1, ticks do run(1) if T.dist(me.x, me.y, zed.x, zed.y) < 1.4 then return i * 0.02 end end return nil end
+    local hx, hy = house() logs = {} run(100) check(zed.y >= hy, "a house without a way in: it stays outside")
+    hx, hy = house() door(hx, hy, false) local took = reaches(500) check(took ~= nil and doorAt.open and not doorAt.broken, "opens an unlocked door and comes in, " .. tostring(took) .. " s")
+    hx, hy = house() door(hx, hy, true, 5) logs = {} took = reaches(900) check(took ~= nil and took > 4 and doorAt.broken and said("a locked door"), "breaks a locked one in, " .. tostring(took) .. " s")
+    hx, hy = house() door(hx, hy, true, 5) zed.inv.haveThisKeyId = function(_, id) return id == 5 and {} or nil end took = reaches(500) check(took ~= nil and not doorAt.broken, "with the key it just opens it") zed.inv.haveThisKeyId = function() return nil end
+    doorAt = nil hx, hy = house() opening(hx, hy) windowAt = thing({ x = hx, y = hy, y2 = hy - 1 })
+    windowAt.IsOpen = function() return false end windowAt.isSmashed = function(w) return w.broken == true end windowAt.isBarricaded = function(w) return (w.boards or 0) > 0 end windowAt.isInvincible = function() return false end windowAt.smashWindow = function(w) w.broken = true end
+    windowAt.boards = 2 windowAt.getBarricadeOnSameSquare = function(w) return { Damage = function() w.boards = w.boards - 1 end } end windowAt.broken = false
+    local vaulted = false for _ = 1, 700 do run(1) if string.find(anim(), "^vaultstart_") then vaulted = true end if T.dist(me.x, me.y, zed.x, zed.y) < 1.4 then break end end
+    check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4 and windowAt.broken and vaulted, "boards off, window in, climbs through")
+    windowAt = nil hx, hy = house() opening(hx, hy) fences[K(hx, hy, 0) .. ">" .. K(hx, hy - 1, 0)] = "low" vaulted = false
+    for _ = 1, 500 do run(1) if string.find(anim(), "^vaultrun_") then vaulted = true end if T.dist(me.x, me.y, zed.x, zed.y) < 1.4 then break end end check(vaulted and T.dist(me.x, me.y, zed.x, zed.y) < 1.4, "over a low fence")
+    walls, solid, fences, doorAt = {}, {}, {}, nil
+    -- it gives you half a second (owner, 2026-12-27)
+    me.floored = false me.x, me.y = zed.x + 5, zed.y local since, first = nil, nil
+    for _ = 1, 300 do run(1) if T.dist(me.x, me.y, zed.x, zed.y) <= 1.2 then since = since or NOW end if since and string.find(anim(), "^attack") then first = NOW - since break end end
+    check(first and first >= 480, "half a second in reach before it strikes: " .. tostring(first)) run(80)
+    zed.state = "hitreaction" run(20) zed.state = nil local calm = NOW for _ = 1, 100 do run(1) if string.find(anim(), "^attack") or string.find(anim(), "^stomp") then break end end check(NOW - calm >= 480, "and half a second after a blow: " .. NOW - calm)
+    check(zed.silent and zed.silent > 100, "its zombie voice is cut all the time")
+    -- its bag: the game empties it, everything comes back
+    local soup = { getFullType = function() return "Base.TinnedSoup" end, getType = function() return "TinnedSoup" end, t = "TinnedSoup" }
+    zed.data.fmgTitDHusk = zed.data.fmgTitDHusk or 77 P.savedProbe() do local z = zed listed[z] = nil run(60) z.inv:AddItem(soup) listed[z] = true run(60) for i = #z.inv.items, 1, -1 do z.inv.items[i] = nil end zed = z end
+    logs = {} P.xpOn = false zed.dead = true fire("OnZombieDead", zed) check(zed.inv:contains(soup) and zed.inv:contains(gun), "dead: all it carried is on the body again")
+    SM.isDoorBlockedTo, SM.isWindowTo = realDoor, realWindow check(said("dead for good, no reward") and zed.data.fmgTitDHusk == nil and P.xpOn ~= true, "anyone can kill it, no reward, it stays dead") listed[zed] = nil
     run(100) woken = nil run(200) check(woken == nil, "and doesn't get up again")
     -- with a loaded gun
     local lay = addZombiesInOutfit
@@ -1081,6 +1148,11 @@ do
     fresh() run(60) local first = zed
     me.x = me.x + 200 run(60) check(not listed[first], "200 tiles away: taken out")
     local plain = zed listed[plain] = true run(60) check(not listed[plain] and said("leftover plain zombie"), "a leftover plain zombie is removed")
+    local taken = { getModData = function() return {} end, getEmitter = function() return { stopAll = function() end } end, kind = "IsoZombie", getPersistentOutfitID = function() return 0 end, isDead = function() return false end, getX = function() return 50 end, getY = function() return 52 end }
+    P.savedProbe().pids = { ["0"] = true, ["5"] = true } P.savedProbe().left["0"] = { x = 50, y = 52 }
+    listed[taken] = true run(60) check(listed[taken], "a taken body (look number 0) stays (tests CH8 to CH10)") listed[taken] = nil
+    local far = { kind = "IsoZombie", getPersistentOutfitID = function() return first.pid end, isDead = function() return false end, getX = function() return 250 end, getY = function() return 52 end, getModData = function() return {} end }
+    P.savedProbe().left[tostring(first.pid)] = { x = 50, y = 52 } listed[far] = true run(60) check(listed[far], "an ordinary zombie 200 tiles off with the same look stays") listed[far] = nil
     me.x = me.x - 200 run(300) check(zed ~= first and listed[zed] and near(zed.x, first.x), "I am back, so is it")
     local count = 0 for _ in pairs(listed) do count = count + 1 end check(count == 1, "one of them: " .. count)
     P.toServer("remove", {}) run(300) check(not listed[zed], "removed from the menu: stays away")

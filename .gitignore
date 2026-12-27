@@ -35,3 +35,6 @@ FMGThingsInTheDark/common/media/models_X/Skinned/fmg_titd_mimicprobe_head/
 FMGThingsInTheDark/common/media/textures/fmg_titd_mimicprobe_head/
 # cut from the owner's file by tools/make-mimic-probe-sounds.js
 FMGThingsInTheDark/common/media/sound/tid_mimicprobe_*.ogg
+
+# Workbench marks and screenshots (copied into docs/TEST-PLAN.md by Claude, then cleared)
+docs/test-shots/

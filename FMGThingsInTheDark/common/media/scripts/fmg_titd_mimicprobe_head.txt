@@ -6,7 +6,7 @@ module Base
 		ItemType = base:clothing,
 		DisplayCategory = Hidden,
 		ClothingItem = FMGTitDMimicProbeHead,
-		BodyLocation = base:zeddmg,
+		BodyLocation = base:wound,
 		Weight = 0.0,
 		WorldRender = false,
 		hidden = true,
