@@ -680,6 +680,8 @@ do
     runFile("client/FMGThingsInTheDarkMimicProbeClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeHuskClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient2.lua")
+    runFile("server/FMGThingsInTheDarkMimicProbeHaunt.lua")
+    runFile("client/FMGThingsInTheDarkMimicProbeLurk.lua")
     -- its voice: every sound that plays, by name
     local playing, everPlayed, muted = {}, {}, 0
     playFails = 0
@@ -1407,6 +1409,109 @@ do
     fresh()
     check(not said("mimic probe: error"), "no errors")
     P.toServer("remove", {}) check(not listed[zed], "removed from the menu")
+    -- the copy runs at me while I don't see it (owner, 2026-12-27)
+    local function runsAtMe()
+        local was = me
+        fresh() P.toServer("set", { fight = true }) run(5) me.fy = 1 run(10) check(near(zed.y, 52.5), "I turn my back: not at once") run(20)
+        check(string.find(zed.vars.fmgTitDMimicAnim, "^sprint_handgun") and zed.y > 53, "then it sprints at me, got " .. zed.vars.fmgTitDMimicAnim .. " " .. zed.y)
+        local a, t0 = zed.y, NOW run(10) check(math.abs((zed.y - a) / (NOW - t0) * 1000 - 6) < 0.3, "6 tiles a second: " .. (zed.y - a) / (NOW - t0) * 1000)
+        me.fy = -1 run(3) local at = zed.y run(20) check(near(zed.y, at) and near(zed.fy, 1) and zed.vars.fmgTitDMimicAnim == "idle_handgun", "I look: it stops and copies again: " .. zed.vars.fmgTitDMimicAnim)
+        run(20, 0.04, 0) check(near(zed.x, 51.3), "step for step: " .. zed.x)
+        me.fy = 1 run(150) check(P.isTrue(zed) or string.find(zed.vars.fmgTitDMimicAnim, "change"), "not looking any more: it reaches me and changes, got " .. zed.vars.fmgTitDMimicAnim)
+        P.toServer("remove", {}) run(5)
+        fresh() P.toServer("set", { fight = true }) me.isGodMod = function() return true end me.fy = 1 run(300) check(not P.isTrue(zed) and T.dist(me.x, me.y, zed.x, zed.y) > 2.4 and T.dist(me.x, me.y, zed.x, zed.y) < 4, "god mode: comes after me, never leaps: " .. T.dist(me.x, me.y, zed.x, zed.y))
+        P.toServer("remove", {}) run(5)
+        fresh() P.toServer("set", { fight = true }) run(5) for _ = 1, 400 do run(1, 0, 0.05) if math.abs(me.y - zed.y) > 23 then break end end
+        local far = me.y - zed.y run(150) check(far > 21.5 and me.y - zed.y < 18, "too far off to make out: it comes closer, " .. far .. " to " .. me.y - zed.y) P.toServer("remove", {}) run(5)
+        fresh() P.toServer("set", { fight = true }) for x = 20, 80 do fences[K(x, 55, 0) .. ">" .. K(x, 56, 0)] = "low" end me.fy = 1 local over, seenAt = false, 0
+        for _ = 1, 250 do run(1) if string.find(zed.vars.fmgTitDMimicAnim, "^vaultrun_handgun") then over = true end end
+        check(over and (P.isTrue(zed) or zed.y > 57), "over a fence with a player's moves: " .. tostring(over) .. " " .. zed.y) P.toServer("remove", {}) run(5) fences = {}
+        fresh() for x = 20, 80 do if x ~= 58 then solid[K(x, 56, 0)] = true end end P.toServer("set", { fight = true }) me.fy = 1 local moved = 0 for _ = 1, 400 do run(1) moved = math.max(moved, zed.x) end check(moved > 57.5 and (P.isTrue(zed) or string.find(zed.vars.fmgTitDMimicAnim, "change") or me.vars.fmgTitDPinned), "round a row of furniture: " .. moved .. " " .. zed.vars.fmgTitDMimicAnim)
+        solid = {} P.toServer("remove", {}) run(5)
+    end
+    runsAtMe()
+    -- the haunting, stages 0 and 1 (RM-25)
+    local function haunting()
+        local V, H = SandboxVars.FMGThingsInTheDark, P.HAUNT
+        local realDoor, realOutside, realThings, realRand = SM.isDoorBlockedTo, rawget(SM, "isOutside"), instanceof, ZombRand
+        local doors, home, told, bang, drops = {}, { id = 1 }, {}, 0, {}
+        function SM:isOutside() return houses[K(self.x, self.y, 0)] == nil end
+        function SM:isDoorBlockedTo(n) for _, d in ipairs(doors) do if not d.open and d.gone == nil and self.x == d.x and n.x == d.x and ((self.y == d.y and n.y == d.y - 1) or (self.y == d.y - 1 and n.y == d.y)) then return true end end return false end
+        local realBoo, realClient = P.onHaunt, P.onClient
+        P.onClient = function(c, a) told[#told + 1] = { c = c, a = a } return realClient(c, a) end
+        local function count(c) local n = 0 for _, t in ipairs(told) do if t.c == c then n = n + 1 end end return n end
+        -- a house 11 x 6 with me in it; its north wall is between y and y - 1
+        local function opening(kind, x, clear)
+            local sq = cell:getGridSquare(x, 58, 0)
+            local d = { kind = kind, x = x, y = 58, name = "door", open = false, sq = sq }
+            d.getSquare = function() return sq end d.isNorth = function() return true end d.IsOpen = function() return d.open end d.isBarricaded = function() return d.boards == true end
+            d.isSmashed = function() return d.broken == true end d.isPermaLocked = function() return false end d.getObjectIndex = function() return d.gone and -1 or 0 end d.getHealth = function() return 500 end
+            d.getSprite = function() return { getProperties = function() return { has = function(_, k) return k == "doorTrans" and clear == true end, get = function() end } end, getName = function() return "door" end } end
+            d.forceStruggleEffects = function() bang = bang + 1 end
+            table.insert(sq.objs, d) if kind == "IsoDoor" then doors[#doors + 1] = d end
+            walls[K(x, 58, 0) .. ">" .. K(x, 57, 0)] = nil walls[K(x, 57, 0) .. ">" .. K(x, 58, 0)] = nil
+            return d
+        end
+        local function house()
+            fresh() P.toServer("remove", {}) doors, houses, walls, solid, fences, told, bang = {}, {}, {}, {}, {}, {}, 0
+            P.savedProbe().haunt = nil
+            for x = 45, 55 do
+                for y = 58, 63 do houses[K(x, y, 0)] = home cell:getGridSquare(x, y, 0).objs = {} end
+                walls[K(x, 58, 0) .. ">" .. K(x, 57, 0)] = true walls[K(x, 57, 0) .. ">" .. K(x, 58, 0)] = true
+            end
+            me.sent = {} me.transmitPlayerVoiceSound = function(_, n) me.sent[#me.sent + 1] = n end me.isAsleep = function() return me.sleeps == true end me.forceAwake = function() me.sleeps, me.woke = false, true end
+            me.stats.add = function(s, k, v) s[k] = (s[k] or 0) + v end CharacterStat.FATIGUE = CharacterStat.FATIGUE or {}
+            me.Say = function(_, t) me.line = t end
+            run(3)
+        end
+        local function rec() return P.savedProbe().haunt and P.savedProbe().haunt.P1 or {} end
+        -- the first door
+        house() local win, glass = opening("IsoWindow", 47), opening("IsoDoor", 52, true) me.sleeps = true
+        P.toServer("hauntmenu", { visit = 1 }) run(200)
+        check(bang == 3 and me.woke and me.stats:get(CharacterStat.FATIGUE) > 0.05, "3 knocks, they wake me and tire me: " .. bang) check(glass.open == false and count("knock") == 1, "at the nearest one")
+        for _ = 1, 2 do NOW = NOW + 16000 run(250) end check(bang == 9 and count("knock") == 3, "three times over: " .. bang) NOW = NOW + 30000 run(20) check(rec().stage == nil and said("nobody opened"), "I leave it shut: nothing happens")
+        P.toServer("hauntmenu", { visit = 1 }) run(100) clouds = clouds local n = #clouds glass.open = true run(3)
+        check(rec().stage == 0 and P.hauntStage == 0 and #clouds == n + 1 and me.stats:get(CharacterStat.PANIC) == 100, "opened (nobody asks by whom): stage 0, smoke, panic") run(200)
+        check(#me.sent == 2 and me.sent[1] == "Cough" and not listed[zed], "I cough twice, and nobody is there: " .. #me.sent) check(P.STAGE_ICONS[P.hauntStage] ~= nil, "it has an icon")
+        -- two days without a door: free again
+        HOURS = HOURS + 47 run(60) check(rec().stage == 0, "47 hours: still") local realPlayers = T.players T.players = function() return {} end HOURS = HOURS + 30 run(60) T.players = realPlayers run(60)
+        check(rec().stage == 0, "away from the game: doesn't count") HOURS = HOURS + 1.1 run(60) check(rec().stage == nil and P.hauntStage == -1, "48 hours in the game: free, stage " .. tostring(rec().stage) .. " / " .. P.hauntStage .. ", quiet " .. tostring(rec().quiet))
+        -- the second door: solid ones first
+        house() glass = opening("IsoDoor", 50, true) local door = opening("IsoDoor", 54) opening("IsoWindow", 49)
+        me.fx, me.fy = 0.6, -0.8 P.toServer("hauntmenu", { stage = 0 }) everPlayed = {} P.toServer("hauntmenu", { visit = 2 }) run(20)
+        check(zed and listed[zed] and near(zed.x, 54.5) and near(zed.y, 57.5), "it stands outside the door without a window: " .. zed.x .. "," .. zed.y)
+        check(P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "mv_knockdoor" and near(zed.fy, 1), "in its true form, knocking, got " .. zed.vars.fmgTitDMimicAnim) check(P.nearMimic() == nil, "no M.A.D. from that")
+        run(300) check(zed.vars.fmgTitDMimicAnim == "mv_stand" and heard("Idle") == 0, "waits without a sound") me.x = 53.5 me.fx, me.fy = 0.5, -0.86
+        me.stats[CharacterStat.PANIC], me.stats[CharacterStat.STRESS] = 0, 0 local z = zed door.open = true run(10)
+        check(rec().stage == 1 and me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "opened and seen: stage 1, panic and stress in full")
+        run(60) check(z.vars.fmgTitDMimicAnim == "mv_laugh" and everPlayed.Laugh == 1, "it laughs, got " .. z.vars.fmgTitDMimicAnim) local x0, y0 = z.x, z.y run(110) check(z.vars.fmgTitDMimicAnim == "true_flee" and T.dist(x0, y0, z.x, z.y) > 1, "and runs, got " .. z.vars.fmgTitDMimicAnim)
+        run(250) check(not listed[z] and me.mult and P.xpOn ~= true, "gone, and that is no win") check(rec().stage == 1 and not P.cursed, "stage 1 stays")
+        HOURS = HOURS + 48 run(60) check(rec().stage == 0 and rec().quiet < 1, "2 days: back to stage 0") HOURS = HOURS + 48 run(60) check(rec().stage == nil, "2 more: free")
+        -- shot at: aside, and a day of M.A.D.
+        house() door = opening("IsoDoor", 50) P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 2 }) run(20) z = zed door.open = true run(30) hit() fire("OnWeaponSwingHitPoint", me, gun) run(3)
+        check(string.find(z.vars.fmgTitDMimicAnim, "^mv_dodge") and P.cursed, "a shot: it steps aside and I am M.A.D., got " .. z.vars.fmgTitDMimicAnim) run(45) check(z.vars.fmgTitDMimicAnim == "true_flee", "then runs, got " .. z.vars.fmgTitDMimicAnim)
+        run(250) check(not listed[z] and not said("KILLED"), "not hurt") HOURS = HOURS + 24.1 run(60) check(not P.cursed, "over after a day")
+        -- I never look: it goes all the same; and somebody else's Mimic keeps this one away
+        house() door = opening("IsoDoor", 50) me.fy = 1 P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 2 }) run(20) z = zed me.stats[CharacterStat.STRESS] = 0 door.open = true run(180) check(listed[z] and z.vars.fmgTitDMimicAnim == "mv_stand", "my back to it: it waits")
+        run(400) check(not listed[z] and me.stats:get(CharacterStat.STRESS) == 0, "and is gone after its laugh")
+        P.toServer("spawn", { x = 50.5, y = 52.5 }) door.open = false me.line = nil P.toServer("hauntmenu", { visit = 2 }) check(me.line and string.find(me.line, "out already"), "one is out already: not now") P.toServer("remove", {})
+        P.toServer("hauntmenu", { visit = 2 }) run(20) z = zed run(200) NOW = NOW + 70000 run(20) check(not listed[z] and said("nobody opened"), "left shut: gone")
+        -- nights
+        house() win = opening("IsoWindow", 47) V = SandboxVars.FMGThingsInTheDark V.MimicStartDay, V.MimicNightChance = 5, 100 HOURS = 24 * 3 + 16 local h0 = HOURS run(60) check(rec().due == nil and rec().night == 3, "day 4: too early " .. tostring(rec().due) .. " " .. tostring(rec().night) .. " at " .. HOURS)
+        HOURS = 24 * 4 + 14 run(60) check(rec().night == 3, "day 5, 21:00: not yet") HOURS = 24 * 4 + 15.1 me.y = 70.5 run(60) check(rec().night == 3, "out in the open: not picked")
+        me.y = 60.5 run(60) check(rec().due and rec().due < 24 * 4 + 21, "in the house: it comes tonight") HOURS = rec().due + 0.01 run(60) check(count("knock") == 1, "and knocks") win.open = true run(3) check(rec().stage == 0, "stage 0") win.open = false
+        run(60) HOURS = 24 * 4 + 20.5 run(60) check(rec().due == nil, "once a night") V.MimicNightChance = 0 HOURS = 24 * 5 + 15.2 run(60) check(rec().due ~= nil, "at stage 0 it comes every night, whatever the chance")
+        rec().stage = nil rec().night = nil rec().due = nil run(60) check(rec().due == nil, "chance 0: nobody new") V.MimicNightChance = 30 local picked = 0 local s2 = 11 ZombRand = function(n) s2 = s2 * 48271 % 2147483647 return s2 % n end      -- the pretend one above repeats too soon for counting
+        for i = 1, 400 do rec().night = nil rec().due = nil rec().stage = nil P.hauntTick(NOW + i * 1000) if rec().due then picked = picked + 1 end end check(picked > 70 and picked < 170, "30%: " .. picked .. " of 400 nights")
+        ZombRand = realRand V.Mimics = false rec().due = HOURS told = {} run(60) check(count("knock") == 0, "Mimics off: no visits") V.Mimics = nil V.MimicStartDay, V.MimicNightChance = nil, nil
+        -- a house a player built: the game knows no building there
+        house() win = opening("IsoWindow", 47) SM.isOutside = function(s) return s.y < 58 or s.y > 63 or s.x < 45 or s.x > 55 end houses = {} P.toServer("hauntmenu", { visit = 1 }) run(20) check(count("knock") == 1, "a house a player built counts too")
+        P.toServer("hauntmenu", { stage = -1 }) run(10)
+        SM.isDoorBlockedTo, SM.isOutside, P.onClient = realDoor, realOutside, realClient houses, walls, solid = {}, {}, {}
+        for x = 45, 55 do cell:getGridSquare(x, 58, 0).objs = {} end
+        fresh() P.toServer("remove", {})
+    end
+    haunting()
     -- multiplayer: the wait for a dead Mimic must not count against the next one (test MP14)
     local asked, realSend = 0, sendClientCommand
     isClient = function() return true end

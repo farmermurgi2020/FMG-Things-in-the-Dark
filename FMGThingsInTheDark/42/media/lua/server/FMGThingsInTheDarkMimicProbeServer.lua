@@ -66,7 +66,7 @@ local function state(now, turned)
     lastState = now
     -- fought: zombies keep out of it (FMGThingsInTheDarkMimicProbeCrowd.lua); a shootout with the copy counts for half a minute
     local fought = M.form == "true" or (M.foughtAt ~= nil and now - M.foughtAt < 30000)
-    tellAll("state", { turned = turned, fought = fought, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, dying = M.dying ~= nil })
+    tellAll("state", { turned = turned, fought = fought, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, lurk = M.lurk, dying = M.dying ~= nil })
 end
 
 local function spawn(player, args)
@@ -92,7 +92,7 @@ local function spawn(player, args)
     zed:dressInPersistentOutfitID(zed:getPersistentOutfitID())
     zed:getItemVisuals():clear()
     M = { zed = zed, victim = T.playerKey(player), hp = args.hp or P.HP, delay = args.delay or 0.5, copying = true,
-        form = args.form or "copy", mode = "stand", fight = args.fight ~= false, kicks = args.kicks or 0 }
+        form = args.form or "copy", mode = args.lurk and "lurk" or "stand", lurk = args.lurk, fight = args.fight ~= false, kicks = args.kicks or 0 }
     M.pid = zed:getPersistentOutfitID()
     P.zed = zed
     P.log(string.format("spawned at %d,%d,%d for %s", sq:getX(), sq:getY(), sq:getZ(), M.victim))
@@ -219,10 +219,33 @@ local function taken(player)
 end
 
 local function vanish(player)
+    if M.lurk then
+        if not M.lurk.open then P.visitOver(M.victim, "attacked behind the door") else remove("ran off into the dark") end
+        return
+    end
     if M.mode ~= "flee" then return end
     note("it got away")
     foughtOff(player)
     remove("got away")
+end
+
+-- Behind the door of the second visit (FMGThingsInTheDarkMimicProbeHaunt.lua): its true form on the outer square, looking at the door.
+-- lurk = { dx, dy = the way to the door, open, at }. False when another Mimic is out, or waits for its victim to come back.
+function P.lurkAt(player, out, inn)
+    if M ~= nil or saved().rec ~= nil then return false end
+    spawn(player, { x = out:getX(), y = out:getY(), z = out:getZ(), form = "true", fight = false,
+        lurk = { dx = inn:getX() - out:getX(), dy = inn:getY() - out:getY(), open = false } })
+    return M ~= nil
+end
+
+function P.lurkOpen()
+    if M == nil or not M.lurk then return end
+    M.lurk.open, M.modeAt = true, T.now()
+    state(M.modeAt)
+end
+
+function P.unlurk(key)
+    if M and M.lurk and not M.lurk.open and M.victim == key then remove("nobody opened") end
 end
 
 local function finishDying()
@@ -264,6 +287,7 @@ end)
 -- saw at that moment; the server's copy of both lags a little, so it only checks that the claim is believable.
 local function hit(player, args)
     if M.dying then return end
+    if M.lurk then return end                -- it can't be hurt then, it steps aside (design, stage 1)
     if not (P.num(args.d, 0, 1000) and P.num(args.dmg, 0, 1000)) then return end
     local who = T.playerKey(player)
     local where = string.format("%s, %.1f tiles", args.w == "fire" and "fire" or who, args.d)
@@ -430,7 +454,7 @@ local function noShow(player, args)
     local tries = (M.tries or 0) + 1
     note("your game never got the Mimic (id " .. tostring(args.id) .. "), try " .. tries, true)
     if tries > 3 then return remove("it never arrived") end
-    local again = { x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form, fight = M.fight, kicks = M.kicks }
+    local again = { lurk = M.lurk, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form, fight = M.fight, kicks = M.kicks }
     spawn(player, again)
     if M then M.tries = tries end
 end
@@ -438,7 +462,7 @@ end
 function P.onServer(player, command, args)
     if player == nil then return end
     if string.sub(command, 1, 4) == "husk" then return P.huskCommand(player, command, args) end
-    if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "fear" or command == "bodyitem" then
+    if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "fear" or command == "bodyitem" or command == "hauntmenu" then
         if not allowed(player) then return P.log(command .. " refused: " .. T.playerKey(player) .. " is not an admin") end
     end
     if command == "spawn" then return spawn(player, { x = args.x, y = args.y, form = args.form == "true" and "true" or "copy" }) end
@@ -447,6 +471,7 @@ function P.onServer(player, command, args)
         if args.on == true then ends()[T.playerKey(player)] = nil end
         return setDouble(player, args.on == true)
     end
+    if command == "hauntmenu" then return P.hauntMenu(player, args) end
     if command == "fear" then return P.setFear(player, args.on == true) end
     if command == "noshow" then return noShow(player, args) end
     if command == "bodyitem" then
@@ -457,6 +482,9 @@ function P.onServer(player, command, args)
     if M == nil then return end
     if M.dying then return end
     if command == "remove" then remove("menu")
+    elseif command == "lurkseen" and T.playerKey(player) == M.victim and M.lurk then P.lurkSeen(player)
+    elseif command == "lurkshot" and T.playerKey(player) == M.victim and M.lurk then P.lurkShot(player)
+    elseif command == "set" and M.lurk then note("it only stands behind the door now", true)
     elseif command == "set" then
         if P.num(args.delay, 0, 3) then M.delay = args.delay end
         if type(args.copying) == "boolean" then M.copying = args.copying end
@@ -472,7 +500,7 @@ function P.onServer(player, command, args)
     elseif command == "turn" and T.playerKey(player) == M.victim then turn(args.to)
     elseif command == "pinover" and T.playerKey(player) == M.victim then pinOver(player, args)
     elseif command == "headoff" and T.playerKey(player) == M.victim and M.mode == "lost" then headOff(player)
-    elseif command == "cross" and T.playerKey(player) == M.victim and M.form == "true" then P.breach(M.zed, args, 1000)
+    elseif command == "cross" and T.playerKey(player) == M.victim and not (M.lurk and not M.lurk.open) then P.breach(M.zed, args, 1000)     -- a copy runs after you too
     elseif command == "taken" and T.playerKey(player) == M.victim then taken(player)
     elseif command == "vanish" and T.playerKey(player) == M.victim then vanish(player)
     elseif command == "pose" and T.playerKey(player) == M.victim then
@@ -493,6 +521,7 @@ local function keepRecord()
     data.left = data.left or {}
     -- 0 is no look number: every body that was a player has it (tests CH8 to CH10)
     if M.pid ~= nil and M.pid ~= 0 then data.left[tostring(M.pid)] = { x = M.zed:getX(), y = M.zed:getY() } end
+    if M.lurk then data.rec = nil return end            -- that visit is over then
     data.rec = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form,
         fight = M.fight, kicks = M.kicks }
 end
@@ -560,6 +589,7 @@ Events.OnTick.Add(function()
         if M.shotAt and now - M.shotAt < 10000 then P.setFear(victim, true) end          -- its shot did it (a matched headshot too)
         return remove("its victim died another way")
     end
+    if M.lurk and M.lurk.open and now - M.modeAt > 40000 then return remove("the visit never ended") end
     -- the victim's game went quiet in the middle of a scene: end it
     if (M.mode == "back" or M.mode == "lost" or M.mode == "flee") and now - M.modeAt > (M.mode == "flee" and 40000 or 15000) then
         note("the scene never ended, it stands still", true)

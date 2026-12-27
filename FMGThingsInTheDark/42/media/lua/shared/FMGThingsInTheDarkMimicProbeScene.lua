@@ -294,14 +294,14 @@ function P.offWalls(cell, x, y, z, ms)
     return sx + ax, sy + ay
 end
 
--- Where to run to: the nearest square the player can't see, else the one farthest from them.
-function P.hideaway(cell, x, y, z, px, py, can)
+-- Where to run to: the nearest square the player can't see, at least so many tiles from them, else the one farthest from them.
+function P.hideaway(cell, x, y, z, px, py, can, least)
     local ax, ay = math.floor(px), math.floor(py)
     local far, best = nil, -1
     local hit = flood(cell, x, y, z, 600, function(n)
         local d = T.dist(n.x, n.y, ax, ay)
         if d > best and (n.d or 0) > 0 then far, best = n, d end
-        return (n.d or 0) > 1 and d > 3 and not T.clearLine(cell, ax, ay, z, n.x, n.y)
+        return (n.d or 0) > 1 and d > (least or 3) and not T.clearLine(cell, ax, ay, z, n.x, n.y)
     end, can)
     return wayTo(hit or far), hit ~= nil
 end

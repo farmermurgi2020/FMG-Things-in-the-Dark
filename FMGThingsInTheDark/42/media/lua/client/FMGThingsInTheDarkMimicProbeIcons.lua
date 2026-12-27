@@ -12,7 +12,10 @@ local SIZES = { 32, 48, 64, 80, 96, 128 }
 
 -- on = how strong, 0 to 1 (nil or 0: not there)
 local ICONS = {
+    { id = "haunt", name = "", bad = true, lines = {}, on = function() return P.STAGE_ICONS and P.STAGE_ICONS[P.hauntStage or -1] and 1 or 0 end,
+        update = function(i) local s = P.STAGE_ICONS[P.hauntStage] i.name, i.lines, i.pic = s.name, s.lines, s.pic end },
     { id = "mad", name = "M.A.D.", bad = true, lines = { "Your Mimic is after you.", "The closer it is, the less you see and the worse you aim.", "Kill it or drive it off." },
+        update = function(i) i.lines[1] = P.cursed and P.nearMimic() == nil and "You shot at it. It wears off in a day." or "Your Mimic is after you." end,
         on = function() return P.madLevel and P.madLevel() or 0 end },
     { id = "death", name = "Fought off Death", lines = { "You Fought Yourself and Won!", "Double XP for your skills." },
         update = function(i) i.lines[2] = P.xpText() end, on = function() return P.xpOn and 1 or 0 end },
@@ -43,6 +46,7 @@ function Column:render()
     local mx, my, over, overY = getMouseX(), getMouseY(), nil, 0
     for n, i in ipairs(P.iconsShown()) do
         local y = TOP + (n - 1) * (s + GAP)
+        if i.update then i.update(i) end
         if i.since == nil then i.since = now end
         local fresh = math.max(0, 1 - (now - i.since) / WIGGLE)
         local x = x0 + math.sin(now / 60) * 15 * fresh * fresh
@@ -50,12 +54,11 @@ function Column:render()
         local k = 0.25 + 0.75 * math.min(1, i.on())
         if solid then self:drawTextureScaled(solid, x, y, s, s, 1, 0.5 + (c:getR() - 0.5) * k, 0.5 + (c:getG() - 0.5) * k, 0.5 + (c:getB() - 0.5) * k) end
         if line then self:drawTextureScaled(line, x, y, s, s, 1, 1, 1, 1) end
-        local tex = getTexture("media/ui/fmg_titd_mimicprobe/" .. i.id .. ".png")
+        local tex = getTexture(i.pic and "media/ui/Moodles/" .. s .. "/" .. i.pic .. ".png" or "media/ui/fmg_titd_mimicprobe/" .. i.id .. ".png")
         if tex then self:drawTextureScaled(tex, x, y, s, s, 1, 1, 1, 1) end
         if mx >= x0 and mx < x0 + s and my >= y and my < y + s then over, overY = i, y end
     end
     if over then
-        if over.update then over.update(over) end
         local tall, wide = getTextManager():getFontHeight(UIFont.Small), getTextManager():MeasureStringX(UIFont.Small, over.name)
         for _, l in ipairs(over.lines) do wide = math.max(wide, getTextManager():MeasureStringX(UIFont.Small, l)) end
         self:drawRect(x0 - 16 - wide, overY - 2, wide + 12, tall * (#over.lines + 1) + 4, 0.6, 0, 0, 0)

@@ -15,14 +15,15 @@ fight with a copy of yourself.
 | 1 | "What was that!?" | Opening that second door | Come into a mirror's view | Back to stage 0 |
 | 2 | "Am I going MAD?!?, is that me?" | A mirror sees you | Survive or kill the copy | Back to stage 1 |
 
-Days count only while the victim is online.
+Days count only while the victim is online. Everybody sees the Mimic; only its victim can hurt or kill it (owner, 2026-12-27).
 
 ## 2. The haunting
 
 ### Picking a victim
 - Sandbox: Mimic on / off, and how many Mimics can target one player, **1 to 10**. No 0: that is what the switch is for.
-- **Claude**: a small chance each night per player who counts (same rule as the Angel: living, not an admin with invisible,
-  god or ghost mode on). Sandbox MimicChance.
+- A chance each night for every player who is inside a building (owner, 2026-12-27): sandbox **MimicNightChance** (0-100%, default 10), from
+  day **MimicStartDay** on (default 3). Night is 22:00 to 04:00; at stage 0 it comes every night, whatever the chance. Players who count as for
+  the Angel. The whole map for now; zones later (RM-31). After stage 2 no new one for 7 days (a setting, comes with stage 2).
 - **Claude**: with several Mimics each has its own stage and timer. One icon per stage, with a number for how many. Default 1.
 - Only one fights at a time (owner, 2026-12-26). The others keep moving around about **30 tiles** away until it is their turn.
   **Claude**: they neither copy nor shoot while waiting, and slip out of sight when looked at.
@@ -33,12 +34,18 @@ Days count only while the victim is online.
   Opening it: sound effect, smoke, the player coughs and panics, icon appears. The Mimic leaves until the next night.
 - Second encounter (gives stage 1): the next night or later, a door **without** a window or a garage door, always the side the
   player is not on.
+- **It counts whoever opens it** (owner, 2026-12-27), broken in or smashed too. Not opened: nothing happens, it may try another night.
+- **Claude** (v0.5.32): the 3 knocks come three times, 20 seconds apart; opening counts until 70 seconds after the first. It takes the
+  nearest shut outside door or window within 20 tiles, no boarded or locked-for-good windows. With only glass doors in the house the second
+  visit takes one of those. Houses built by players count.
 - Only the victim hears knocks, whispers and wails.
 - Sleep (when enabled on the server): knocks wake the victim and tiredness builds up. With sleep off that part is skipped.
 
 ### Stage 1
 - On opening, the Mimic stands there in its **true form**, half hidden in the dark. When the victim sees it, it locks eyes,
   laughs, and runs, dodging every attack.
+- **Claude** (v0.5.32): a player who doesn't look within 4 seconds gets the laugh all the same, and it runs. It runs at least 10 tiles, so others see it
+  too. It is silent until it laughs, can't be hurt, and its flight is no win (no reward).
 - The victim is fully panicked and stressed at once; both then fade at the normal pace.
 - Shooting at it in this stage gives the **M.A.D.** debuff for 1 in-game day: shorter vision and worse aim.
 - While it is after the victim the screen is M.A.D. too, stronger the closer it is (15% at 30 tiles, 100% at 2), until it is killed or
@@ -71,7 +78,9 @@ Days count only while the victim is online.
 - While it is within 20 tiles of its victim, zombies come up to 10 tiles of them and of the Mimic and no closer, and wait there facing the victim (owner, 2026-12-27). Sandbox switch, on by default.
 
 ### Not seen: it comes
-- Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again.
+- Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again. (Owner again, 2026-12-27: back turned = it
+  sprints, so nobody shakes it off by walking away.) v0.5.32: 6 tiles a second, over fences and through doors; it counts as unseen with your back to
+  it, a wall between you, or more than 22 tiles away, after 0.3 seconds.
 
 ### Damage
 - Only the victim can hurt it directly, and only within **10 tiles** (sandbox).

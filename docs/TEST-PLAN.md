@@ -580,11 +580,23 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 
 - Result: batch closed, 2026-12-27, v0.5.30, single player. 6 pass, 2 fail. MP8: all as intended but gets stuck before and after a reload while walking. DD3: lying east-west its upper body is missing (screenshot). Causes found, fixes in v0.5.31, retests in batch 23.
 
-## Batch 23: Reload on the move and the whole dead body (v0.5.31, RM-24, RM-29)
+## Batch 23: The haunting, a copy that runs at you, reload and dead body (v0.5.32, RM-24, RM-25, RM-26, RM-29)
 
-**Quit to desktop and start the game again first** (one animation changed). God mode, invisible and ghost mode **off**. Only two tests: to be done together with the first stage build (RM-25).
+**Quit to desktop and start the game again first** (one animation changed). God mode, invisible and ghost mode **off**. HA tests: right-click > Mimic test > **Haunting**; stand inside a house with its doors and windows shut, no Mimic out.
 
 | ID | Steps | Expected |
 |---|---|---|
 | MP8 | Reload the Python and another gun while walking in all directions, aiming and not | It keeps stepping before, during and after the reload; no stop, no sliding |
 | DD3 | Kill the Mimic 4 times, standing north, east, south and west of it, once more as a copy | The whole body each time, hands and feet too |
+| RU1 | "Copy of me, 15 tiles ahead", fight on. Turn your back to it and stand still; do it again and look round before it reaches you | It sprints at you. Looked at, it stops and copies you again. Not looked at, it changes and leaps |
+| RU2 | Walk and run away from it with your back to it, once over a fence, once into a house and shut the door | It keeps after you, over the fence with a player's moves, through the door |
+| RU3 | God mode on, back to it | It follows to about 3 tiles and never leaps |
+| HA1 | "First visit now", don't open | 3 slow knocks at the nearest outside door or window, a whisper after them, three times in 40 seconds. Then nothing more, no icon |
+| HA2 | "First visit now", open that door or window; once more at a window | Black smoke, a sound, you cough twice, full panic, icon "I feel like I am being watched" |
+| HA3 | "Set: stage 0", "Second visit now", open the door within a minute and look out | It stands there in its true form, stares, laughs and runs into the dark. Full panic and stress, icon "What was that!?". No "Fought off Death" |
+| HA4 | The same, but look away from the door as it opens (or open it and walk off) | After about 4 seconds it laughs and runs all the same |
+| HA5 | The same, but shoot at it, once hit it with a melee weapon | It steps aside, takes no damage and runs. After the shot: M.A.D. screen and icon for 1 in-game day |
+| HA6 | The same in a house with a garage | A door without a window or the garage door, never a glass door while there is another one |
+| HA7 | "Set: stage 1", then "24 hours without a step" twice, wait 2 seconds; twice more | Icon changes to the stage 0 one, then goes away |
+| HA8 | Settings: first day 1, chance 100. "Set: no stage", be inside a house at 22:00, then "How does it stand?" | It says in how many hours it comes, and it comes, before 04:00. Outdoors: no visit |
+| HA9 | Sleep in a house on such a night | The knocks wake you, a bit more tired |

@@ -23,6 +23,8 @@ local smoked = nil               -- the animation the smoke was last looked up f
 local busyAt, busyTold = nil, false      -- since when the game itself moves its true form
 local CAN = { door = true, low = true, tall = true }      -- what its true form goes through or over
 local chase = {}                 -- its way to you, and the fence it is going over
+local lurk = {}                  -- behind the door: see P.lurkNow
+local rush = {}                  -- the copy while you don't see it: { unseen = since when, on, way, climb }
 
 local function victimPlayer()
     if S == nil then return nil end
@@ -42,7 +44,7 @@ end
 local function forget()
     zed, look, anchor, pose, shots, attackUntil, fireLoss, ownerNote = nil, nil, nil, nil, {}, 0, 0, nil
     climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
-    holds, trueKey, scene, chase = "", nil, nil, {}
+    holds, trueKey, scene, chase, lurk, rush = "", nil, nil, {}, {}, {}
     call, callUntil = nil, 0
     if P.echoReset then P.echoReset() end
     P.endPin()
@@ -125,6 +127,7 @@ function P.onClient(command, args)
         P.shotSound(args.snd, args.x, args.y, args.z)
     elseif command == "knock" then
         P.knock(args)
+    elseif command == "haunt" or command == "hauntsay" or command == "boo" then P.onHaunt(command, args)
     elseif command == "xp" then
         P.xpOn = args.on == true
         if args.t then getSpecificPlayer(0):Say(args.t) end
@@ -220,18 +223,46 @@ local function sendPose(now, snd, say, pitch)
     end
 end
 
-local function copyVictim(now)
+local runAfter                   -- further down
+function P.lurkKnock() lurk.knockAt = T.now() end
+
+-- Is it out of your sight? You have your back to it, a wall is between you, or it is too far off to make out (owner,
+-- 2026-12-27). Not at once, or a quick turn of the head would set it off and stop it again.
+P.UNSEEN = { AFTER = 300, FAR = 22, NEAR = 17 }
+local function unseen(me, x, y, now)
+    local dx, dy = x - me:getX(), y - me:getY()
+    local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+    local ahead = (dx * me:getForwardDirectionX() + dy * me:getForwardDirectionY()) / len
+    local gone = ahead < (rush.on and 0.1 or -0.1) or len > (rush.on and P.UNSEEN.NEAR or P.UNSEEN.FAR)
+        or not T.clearLine(getCell(), math.floor(me:getX()), math.floor(me:getY()), math.floor(zed:getZ()), math.floor(x), math.floor(y))
+    if not gone then rush.unseen = nil return false end
+    rush.unseen = rush.unseen or now
+    return rush.on or now - rush.unseen >= P.UNSEEN.AFTER
+end
+
+local function copyVictim(now, ms)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() then return end
     P.echoTick(me, now, S.delay * 1000)
     local cell = getCell()
-    if math.floor(me:getZ()) ~= math.floor(zed:getZ()) or me:getVehicle() ~= nil then anchor = nil return end
+    if math.floor(me:getZ()) ~= math.floor(zed:getZ()) or me:getVehicle() ~= nil then anchor, rush = nil, {} return end
     if climb ~= nil then
         anchor = nil
         pose = climbing(now)
         if pose then return sendPose(now) end
     end
     if P.busy(zed) then anchor, pose = nil, nil return end
+    if S.fight or rush.climb then
+        local x, y = spot()
+        local away = rush.climb ~= nil or unseen(me, x, y, now)
+        if away ~= (rush.on == true) then
+            P.log(away and "you don't see it: it runs at you" or "you see it: it copies you again")
+            anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
+            P.echoReset()
+            rush = away and { on = true, unseen = rush.unseen, climb = rush.climb } or {}
+        end
+        if away then return runAfter(now, ms, me, x, y) end
+    elseif rush.on then rush, anchor = {}, nil end
     if anchor == nil then setAnchor(me) end
     -- where it should be: your steps since the mirror was set, turned round
     local rx, ry = P.reflect(me:getX() - anchor.px, me:getY() - anchor.py, anchor.nx, anchor.ny)
@@ -318,7 +349,7 @@ local pickedHand = 0
 
 function P.startChange()
     scene = { step = "break", t = T.now() }
-    anchor, shots, climb, attackUntil = nil, {}, nil, 0
+    anchor, shots, climb, attackUntil, rush = nil, {}, nil, 0, {}
     P.log("too close: it changes")
 end
 
@@ -473,6 +504,54 @@ local function goOn(w, x, y, z, step, now)
     return nx, ny, ux, uy
 end
 
+-- The copy while you don't see it: at a sprint, in the shape and with the moves of a player, over fences and through doors. Reaches you: it
+-- changes and leaps. Somebody testing (P.immune) it only follows.
+P.RUSH = { SPEED = 6, RUN = 4.9 }
+local FOLLOW = { TILES = 3, AGAIN = 0.6, RUN = 4.6, WALK = 3.8 }
+runAfter = function(now, ms, me, x, y)
+    local cell, z, class = getCell(), math.floor(zed:getZ()), P.weaponClass(me:getVariableString("Weapon"))
+    local function show(px, py, dx, dy, k, rate)
+        trueKey = k
+        pose = { x = px, y = py, z = zed:getZ(), dx = dx, dy = dy, k = k, r = rate }
+        sendPose(now)
+    end
+    if rush.climb then
+        local nx, ny, dx, dy, k = P.climbNow(rush, now)
+        return show(nx, ny, dx, dy, k or "sprint_" .. class)
+    end
+    local dx, dy = me:getX() - x, me:getY() - y
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 0.01 then dx, dy, len = 1, 0, 1 end
+    local ux, uy, free = dx / len, dy / len, P.freeWay(cell, x, y, me:getX(), me:getY(), z)
+    if S.fight and not P.immune(me) and len < P.CHANGE_TILES and free then return P.startChange() end
+    local speed = P.pace(rush, me:getX(), me:getY(), ux, uy, len, P.RUSH.SPEED, ms, P.immune(me) and FOLLOW or nil)
+    if not free and speed == 0 then speed = P.RUSH.RUN end           -- near, but on the other side of a wall
+    if speed == 0 then return show(x, y, ux, uy, "idle_" .. class) end
+    local step, nx, ny, wx, wy, node = speed * ms / 1000, nil, nil, nil, nil, nil
+    if free then
+        step = math.min(step, len)
+        nx, ny, wx, wy, rush.way = x + ux * step, y + uy * step, ux, uy, nil
+    else
+        if rush.way == nil or now - rush.at > (rush.whole and 700 or 2000) then
+            rush.way, rush.whole = P.wayThrough(cell, x, y, me:getX(), me:getY(), z, CAN)
+            rush.at = now
+        end
+        nx, ny, wx, wy, node = P.follow(cell, rush.way, x, y, z, step)
+        if node then
+            local kind = P.crossing(cell, math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z)
+            if P.JUMP[kind or ""] then
+                P.log("climbs a " .. kind .. " fence after you")
+                P.climbFrom(rush, kind, x, y, node, now, "_" .. class)
+                rush.way = nil
+                return runAfter(now, ms, me, x, y)
+            elseif getThrough(rush, x, y, z, node, now) then rush.way = nil end
+        end
+    end
+    if nx == nil then return show(x, y, ux, uy, "idle_" .. class) end
+    if speed > (rush.fast and 4.9 or 5.3) then rush.fast = true else rush.fast = nil end
+    show(nx, ny, wx, wy, (rush.fast and "sprint_" or "run_") .. class, speed / (rush.fast and P.RUSH.SPEED or P.RUSH.RUN))
+end
+
 -- The third kick: it runs for the nearest corner and is gone as soon as you don't see it.
 local function flee(now, ms, me, v)
     local cell, x, y, z = getCell(), scene.x, scene.y, math.floor(zed:getZ())
@@ -481,15 +560,21 @@ local function flee(now, ms, me, v)
     local ahead = (dx * me:getForwardDirectionX() + dy * me:getForwardDirectionY()) / len
     local seen = ahead > 0 and T.clearLine(cell, math.floor(me:getX()), math.floor(me:getY()), z, math.floor(x), math.floor(y))
     if seen then scene.unseen = nil else scene.unseen = scene.unseen or now end
-    if not scene.gone and (scene.unseen and now - scene.unseen > 200 or len > 35 or now - scene.t > 20000) then
+    -- behind the door: long enough in sight for the others as well (everyone sees it; owner, 2026-12-27)
+    local early = S.lurk and now - scene.t < P.LURK.SHOWN
+    if not scene.gone and not early and (scene.unseen and now - scene.unseen > 200 or len > 35 or now - scene.t > 20000) then
         scene.gone = true
         P.log(string.format("out of your sight after %.1f s, %.0f tiles away", (now - scene.t) / 1000, len))
         P.toServer("vanish", {})
         if scene == nil then return end      -- in single player it is gone at once
     end
+    if scene.dodge then              -- shot at on the run: a step aside, then on
+        if now - scene.dodgeAt < P.moveMs(scene.dodge) then return setPose(scene.x, scene.y, scene.dx, scene.dy, scene.dodge, v, now) end
+        scene.dodge = nil
+    end
     if scene.jump == nil and (scene.way == nil or (scene.way[1] == nil and now - scene.planned > 500)) then
         local corner
-        scene.way, corner = P.hideaway(cell, x, y, z, me:getX(), me:getY(), CAN)
+        scene.way, corner = P.hideaway(cell, x, y, z, me:getX(), me:getY(), CAN, S.lurk and P.LURK.OFF)
         scene.planned = now
         P.log("runs away, " .. #scene.way .. " tiles to " .. (corner and "a corner" or "the farthest spot, no corner near"))
     end
@@ -551,6 +636,34 @@ function P.pace(c, px, py, ux, uy, len, top, ms, stay)
     c.v = want >= 0.25 and want or 0
     c.run = c.v > (c.run and K.WALK or K.RUN)
     return c.v
+end
+
+-- Behind the door of the second visit: P.lurkNow says what it does. It never stirs from the spot until it runs.
+local function lurking(now)
+    local me = getSpecificPlayer(0)
+    if me == nil or me:isDead() then return end
+    local x, y = spot()
+    local dx, dy = me:getX() - x, me:getY() - y
+    local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+    local k, atYou = P.lurkNow(lurk, now, me, x, y, math.floor(zed:getZ()), S.lurk.open or lurk.dodgeAt ~= nil)
+    if k == "flee" then
+        P.log("runs off")
+        scene = { step = "flee", t = now, x = x, y = y, dx = dx / len, dy = dy / len }
+        return
+    end
+    if atYou then setPose(x, y, dx / len, dy / len, k, nil, now) else setPose(x, y, S.lurk.dx, S.lurk.dy, k, nil, now) end
+end
+
+-- Whatever comes at it then: it steps aside, and a shot makes you M.A.D.
+local function dodge(shot)
+    local now = T.now()
+    if shot then P.toServer("lurkshot", {}) end
+    if zed == nil or S == nil then return end
+    local which = ZombRand(2) == 0 and "mv_dodgeleft" or "mv_dodgeright"
+    if scene then
+        if scene.step == "flee" and scene.jump == nil and now - (scene.dodgeAt or 0) > 1500 then scene.dodge, scene.dodgeAt = which, now end
+    elseif lurk.dodgeAt == nil then lurk.dodge, lurk.dodgeAt = which, now end
+    P.log("it dodges")
 end
 
 -- Runs with nothing to do up close: stands, shows a move, comes at you, or leaps.
@@ -620,6 +733,13 @@ end)
 
 -- Your attacks, to be copied after the delay.
 Events.OnWeaponSwingHitPoint.Add(function(who, weapon)
+    if S ~= nil and S.lurk and zed ~= nil and who == getSpecificPlayer(0) and iAmVictim() then
+        local x, y = spot()
+        local gun = weapon ~= nil and weapon:isRanged() and not who:isDoShove()
+        if T.dist(x, y, who:getX(), who:getY()) < (gun and P.LURK.SIGHT or 3) and P.aimsAt(who, x, y)
+            and T.clearLine(getCell(), math.floor(who:getX()), math.floor(who:getY()), math.floor(zed:getZ()), math.floor(x), math.floor(y)) then dodge(gun) end
+        return
+    end
     if S == nil or not S.copying or S.form ~= "copy" or zed == nil or who ~= getSpecificPlayer(0) or not iAmVictim() then return end
     local now = T.now()
     local var = who:getVariableString("Weapon")
@@ -634,7 +754,7 @@ end)
 -- Hits on it: this player's own only; the shared part has already refused the damage.
 function P.onHit(wielder, target, weapon, damage)
     local me = getSpecificPlayer(0)
-    if me == nil or wielder ~= me then return end
+    if me == nil or wielder ~= me or (S ~= nil and S.lurk) then return end
     if me:isDoShove() and not me:isAimAtFloor() then return end
     local dmg, limb = P.fairDamage(weapon, damage or 0)
     P.toServer("hit", { d = T.dist(me:getX(), me:getY(), target:getX(), target:getY()), dmg = dmg, limb = limb,
@@ -745,8 +865,9 @@ local function tick()
     local form = S.form
     if iAmVictim() then
         if scene or pin then upClose(now, ms)
+        elseif S.lurk then lurking(now)
         elseif S.form == "true" then trueForm(now, ms)
-        elseif S.copying then copyVictim(now) else anchor, shots, pose, climb = nil, {}, nil, nil end
+        elseif S.copying then copyVictim(now, ms) else anchor, shots, pose, climb = nil, {}, nil, nil end
         if S == nil or S.form ~= form or zed == nil then return end       -- gone or changed just now: its new body comes first
     end
     zed:setVariable("fmgTitDMimicProbe", true)
@@ -767,6 +888,7 @@ local function tick()
     if pose == nil then
         local k = S.form == "true" and "mv_stand" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon"))
         playAnim(zed, k, now)
+        if S.lurk then zed:setTargetAndCurrentDirection(S.lurk.dx, S.lurk.dy) return end
         return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim())
     end
     playAnim(zed, pose.k, now, pose.s, pose.r, pose.u)
@@ -775,7 +897,8 @@ local function tick()
         -- thickest at the moment the body changes: at the end of these two
         if smoked == "mv_copy_change" or smoked == "mv_changeback" then P.smoke(pose.x, pose.y, pose.z or zed:getZ(), P.moveMs(smoked)) end
     end
-    P.voice(pose.k, pose.x, pose.y, pose.z or zed:getZ(), now, iAmVictim())
+    -- behind the door it makes no sound but its laugh, its steps aside and its flight
+    if not S.lurk or (pose.k ~= "mv_stand" and pose.k ~= "mv_knockdoor") then P.voice(pose.k, pose.x, pose.y, pose.z or zed:getZ(), now, iAmVictim()) end
     if pose.dx ~= 0 or pose.dy ~= 0 then zed:setTargetAndCurrentDirection(pose.dx, pose.dy) end
     if mine then
         zed:setX(pose.x) zed:setY(pose.y)
@@ -815,7 +938,7 @@ function P.fightSpot()
 end
 
 function P.nearMimic()
-    if S == nil or S.dying or not iAmVictim() then return nil end
+    if S == nil or S.dying or S.lurk or not iAmVictim() then return nil end
     local me = getSpecificPlayer(0)
     if zed == nil then return P.MAD.FAR end                     -- on its way
     local x, y = spot()
@@ -848,7 +971,7 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
     menu:addOption("True form, 8 tiles ahead (MP6)", 8, spawnAhead, "true")
     P.menuHusk(menu)
     P.menu2(menu)
-    if S == nil or S.dying then return end
+    if S == nil or S.dying or S.lurk then return end
     if S.form == "copy" then menu:addOption("Change into its true form (MP7)", nil, function() P.toServer("set", { form = "true" }) end)
     else
         menu:addOption("Change back into me (MP7)", nil, function() P.toServer("set", { form = "copy" }) end)
@@ -859,7 +982,7 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
     menu:addOption("Change and leap at me now", nil, function()
         if S.form == "copy" and iAmVictim() and findZed() then P.startChange() else P.toServer("set", { mode = "pin" }) end
     end)
-    menu:addOption(S.fight and "Fight: on, it changes when I get close" or "Fight: off, it only copies", nil, function() P.toServer("set", { fight = not S.fight }) end)
+    menu:addOption(S.fight and "Fight: on, it runs at me unseen and changes up close" or "Fight: off, it only copies", nil, function() P.toServer("set", { fight = not S.fight }) end)
     if S.form == "true" then
         local sub = ISContextMenu:getNew(menu)
         menu:addSubMenu(menu:addOption("Show a move", nil, nil), sub)

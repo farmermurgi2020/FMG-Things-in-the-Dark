@@ -115,6 +115,16 @@ option FMGThingsInTheDark.MimicKeepAway = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicKeepAway,
 }
 
+option FMGThingsInTheDark.MimicStartDay = {
+    type = integer, min = 1, max = 365, default = 3,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicStartDay,
+}
+
+option FMGThingsInTheDark.MimicNightChance = {
+    type = integer, min = 0, max = 100, default = 10,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicNightChance,
+}
+
 option FMGThingsInTheDark.AngelTrapXp = {
     type = integer, min = 0, max = 1000, default = 20,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.AngelTrapXp,

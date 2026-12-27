@@ -72,6 +72,7 @@ function P.madTick(now)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() then if on then off(me) end return end
     local want = P.madAt(P.nearMimic())
+    if P.cursed then want = math.max(want, P.MAD_CURSE) end           -- you shot at it behind the door: for a day
     if byHand then want = math.max(want, 0.6) end
     if level < want then level = math.min(want, level + ms / P.MAD.RISE) else level = math.max(want, level - ms / P.MAD.FADE) end
     if level <= 0 then if on then off(me) end return end
