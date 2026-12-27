@@ -94,6 +94,11 @@ function readMesh(text) {      // points, normals, uv, triangles, weights per bo
   const bones = [...text.slice(from).matchAll(/SkinWeights \{\s*"([^"]+)";([\s\S]*?)\}/g)].map(m => { const w = list(m[2]), c = w[0]; return { name: m[1], ids: w.slice(1, 1 + c), w: w.slice(1 + c, 1 + 2 * c), inv: w.slice(1 + 2 * c, 17 + 2 * c) }; });
   return { v, f, normal, uv, bones };
 }
+// the Mimic's body without the void round it (make-mimic-probe-body.js: its points come last, their u is 2 or more)
+function noVoid(mesh) {
+  const at = mesh.uv.findIndex(t => t[0] > 1.5), n = at < 0 ? mesh.v.length : at, cut = a => a.slice(0, n);
+  return { v: cut(mesh.v), normal: cut(mesh.normal), uv: cut(mesh.uv), f: mesh.f.filter(t => t.every(i => i < n)), bones: mesh.bones.map(b => { const k = b.ids.map((id, i) => i).filter(i => b.ids[i] < n); return { ...b, ids: k.map(i => b.ids[i]), w: k.map(i => b.w[i]) }; }) };
+}
 function skinned(mesh, G) {
   const out = mesh.v.map(() => [0, 0, 0]);
   for (const b of mesh.bones) { const m = mul(b.inv, G[b.name]); b.ids.forEach((id, i) => { const p = at(mesh.v[id], m); for (let k = 0; k < 3; k++) out[id][k] += b.w[i] * p[k]; }); }
@@ -226,5 +231,5 @@ function refit(text, m, BIND) {      // our bone places in the frames, our mesh 
   return text.slice(0, from) + meshText(m, material, BIND) + text.slice(end);
 }
 module.exports = { refit, reach, swing,  GAME, S, mul, ID, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, around, basis, fromQuat, 
-  toQuat, FLIP, n6, frames, clip, sample, pose, readMesh, skinned, vanillaBody, V, vMesh, TALL, PX, J, U, 
+  toQuat, FLIP, n6, frames, clip, sample, pose, readMesh, noVoid, skinned, vanillaBody, V, vMesh, TALL, PX, J, U, 
   SIDE, TIPS, MIDS, CARRY, BIND, LEGS, carry, stand };

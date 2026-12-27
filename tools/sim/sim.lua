@@ -749,7 +749,7 @@ do
         end
     end
     local preloaded = nil
-    loadSkinnedZomboidModel = function(name, mesh) preloaded = name .. " " .. mesh end
+    loadZomboidModel = function(name, mesh) preloaded = name .. " " .. mesh end
     local function hit(w) zed.avoid = nil zed.reaction = "ShotChest" fire("OnWeaponHitCharacter", me, zed, w or gun, 1) end
     local function said(p) for _, l in ipairs(logs) do if string.find(l, p) then return true end end return false end
     local near = function(a, b) return math.abs(a - b) < 0.05 end
@@ -942,6 +942,46 @@ do
         NOW = NOW + 900 P.voice("husk_busy", 9, 9, 0, T.now(), false, "b1") check(everPlayed.Hurt == 2, "and when it is hit")
         check(P.soundsOf("pv_choked") == nil and P.soundsOf("true_x") == nil and P.soundsOf("sprint_one")[1] == "Run" and P.soundsOf("act_eat")[1] == "Idle", "which sound for which animation")
         run(200) local left = 0 for _ in pairs(playing) do left = left + 1 end check(left == 0, "they end with the bodies: " .. left)
+    end
+    -- the void: with the true form only, a trail that closes behind it; the icons
+    do
+        local marks, taken, bad, smokes = 0, 0, 0, 0
+        local before = { getCore = getCore, getTexture = getTexture, getTextManager = getTextManager, UIFont = UIFont, getMouseX = getMouseX, getMouseY = getMouseY, getWorldMarkers = getWorldMarkers }
+        local ui = { drawTextureScaled = ISUIElement.drawTextureScaled, drawTextRight = ISUIElement.drawTextRight, addToUIManager = ISUIElement.addToUIManager, removeFromUIManager = ISUIElement.removeFromUIManager }
+        local views = {} ISUIElement.addToUIManager = function(s) views[s] = true ui.addToUIManager(s) end ISUIElement.removeFromUIManager = function(s) views[s] = nil ui.removeFromUIManager(s) end
+        local function draw() for v in pairs(views) do v:render() end end
+        local function marker() local m = {} for _, k in ipairs({ "FadeSpeed", "AlphaMin", "AlphaMax", "Alpha" }) do m["set" .. k] = function(_, v) if not (v >= 0 and v <= 1) then bad = bad + 1 end m[k] = v end end return m end
+        getWorldMarkers = function() return { addGridSquareMarker = function(_, _, _, sq) if sq == nil then bad = bad + 1 end marks = marks + 1 return marker() end, removeGridSquareMarker = function() taken = taken + 1 end } end
+        SM.getFloor = function() return {} end
+        ISUIElement.drawTextureScaled = function(_, tex, x, y, w, h, a) smokes = smokes + 1 if not (a >= 0 and a <= 1) then bad = bad + 1 end end
+        getTexture = function(n) return n end
+        runFile("client/FMGThingsInTheDarkMimicProbeVoid.lua")
+        fresh() run(60) check(P.voidPatches() == 0 and P.trueBody() == nil, "a copy brings no void")
+        zed.getAlpha = function() return 1 end
+        P.toServer("set", { form = "true" }) run(40) local n, dark = P.voidPatches()
+        check(n >= 4 and n <= 9 and dark > 0.9, "its true form: black ground under it, " .. n .. " squares")
+        P.toServer("set", { mode = "walk" }) local most = 0 for _ = 1, 150 do run(1) draw() most = math.max(most, (P.voidPatches())) end
+        check(most > n and most < 60 and taken > 0, "it leaves a trail that closes: at most " .. most .. ", " .. taken .. " closed again")
+        check(smokes > 0, "smoke creeps round it")
+        zed.getAlpha = function() return 0 end run(60) local _, hid = P.voidPatches() check(hid < 0.8, "I can't see it: its ground fades too")
+        P.toServer("set", { kill = true }) run(320) check(P.voidPatches() == 0 and marks == taken and bad == 0, "dead: every patch is gone, " .. marks .. " / " .. taken .. ", wrong " .. bad)
+        -- icons
+        local colour = { getR = function() return 0.8 end, getG = function() return 0.2 end, getB = function() return 0.2 end } local mouse = 0
+        getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 1080 end, getZoom = function() return 1 end, getOptionMoodleSize = function() return 2 end, getBadHighlitedColor = function() return colour end, getGoodHighlitedColor = function() return colour end } end
+        getMouseX, getMouseY = function() return 900 end, function() return mouse end
+        UIFont = UIFont or { Small = 1 } getTextManager = function() return { getFontHeight = function() return 16 end, MeasureStringX = function(_, _, s) return #s * 7 end } end
+        local at, texts = {}, {} ISUIElement.drawTextureScaled = function(_, tex, x, y) at[tex] = { x, y } end ISUIElement.drawTextRight = function(_, s) texts[#texts + 1] = s end
+        runFile("client/FMGThingsInTheDarkMimicProbeIcons.lua")
+        run(250) P.xpOn = false check(#P.iconsShown() == 0, "nothing wrong with me: no icons")
+        fresh() run(80) local list = P.iconsShown() check(#list == 1 and list[1].id == "mad", "it is after me: the M.A.D. icon")
+        P.xpOn, P.fearOn = true, true run(60) check(#P.iconsShown() == 3, "all three at once")
+        P.iconTick() mouse = 120 + 58 + 5 draw()
+        local m, d, f = at["media/ui/fmg_titd_mimicprobe/mad.png"], at["media/ui/fmg_titd_mimicprobe/death.png"], at["media/ui/fmg_titd_mimicprobe/fear.png"]
+        check(m and d and f and m[2] == 120 and d[2] == 178 and f[2] == 236 and f[1] < 1000 - 10 - 48 - 9, "one column beside the game's own")
+        check(texts[1] == "Fought off Death", "the text of the one under the mouse: " .. tostring(texts[1]))
+        P.xpOn, P.fearOn = false, false P.toServer("remove", {}) run(250) check(#P.iconsShown() == 0, "and gone again")
+        for _, k in ipairs({ "getCore", "getTexture", "getTextManager", "UIFont", "getMouseX", "getMouseY" }) do _G[k] = before[k] end
+        for k, v in pairs(ui) do ISUIElement[k] = v end
     end
     check(P.smokeAt(-600) == 0 and P.smokeAt(-100) == 1 and P.smokeAt(500) == 1 and P.smokeAt(1500) == 0, "smoke: thick from before the change until after it")
     check(P.struggleHue(5) == 0 and P.struggleHue(45) == 50 and P.struggleHue(100) == 120, "red when losing, yellow at the start, green at the end")

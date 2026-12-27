@@ -147,7 +147,7 @@ const thin = (() => {
   const many = drawn.flatMap((f, i) => i ? [Object.fromEntries(nodes.map(n => [n, mid(drawn[i - 1][n], f[n])])), f] : [f]);
   const frames = many.map(f => ({ ...S0, ...Object.fromEntries(nodes.map(n => [host[n], mul(S0[host[n]], since(n, f[n]))])) }));
   emit("FMGTitDMimicProbe_M_Ending_In", frames, every, body.mimic, TICK / 2);
-  const M = readMesh(fs.readFileSync(MEDIA + BODY_FILES.mesh, "utf8")), Q = all.squeeze, m = { v: Q.v, uv: M.uv, f: M.f, n: M.v.map(() => [0, 0, 0]), w: Q.v.map(() => ({})) };
+  const M = R.noVoid(readMesh(fs.readFileSync(MEDIA + BODY_FILES.mesh, "utf8"))), Q = all.squeeze, m = { v: Q.v, uv: M.uv, f: M.f, n: M.v.map(() => [0, 0, 0]), w: Q.v.map(() => ({})) };
   for (const b of M.bones) { const r = turnOnly(mul(inverse(BIND[b.name]), S0[b.name])); b.ids.forEach((id, i) => at(M.normal[id], r).forEach((x, k) => { m.n[id][k] += b.w[i] * x; })); }
   m.n = m.n.map(unit);
   for (const [n, a] of Object.entries(Q.w)) for (const [id, w] of a) m.w[id][host[n]] = w;

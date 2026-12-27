@@ -2,7 +2,7 @@
 // (tools/mimic_model.py, exported by tools/mimic_export.py) and turns vanilla's zombie clips into clips for that long body.
 // Every clip stores where each bone sits, so the long body needs its own copies. Bones the Mimic has no use for do extra
 // work: BackPack is the jaw, Prop1 / Prop2 (held items) are the ends of the right / left fingers, DressBack / DressBack02 (a skirt) the middle of the left / right ones.
-// Needs content/blender/mimic_mesh.json and content/sprites/mimic_skin.png (not in the repo). Its big outputs (body, skin,
+// Needs content/blender/mimic_mesh.json and content/sprites/mimic_skin_blood2.png (not in the repo). Its big outputs (body, skin,
 // clips) are git-ignored: run this again after a fresh checkout. Still test code: every file has "mimicprobe" in its name
 // except common/media/fileGuidTable.xml.
 //   node tools/make-mimic-probe-body.js                write (and check)
@@ -11,7 +11,7 @@
 const fs = require("fs"), path = require("path"), rig = require("./mimic_rig.js");
 const { GAME, S, mul, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, toQuat, FLIP, n6, frames, clip, pose, readMesh, skinned, vanillaBody, V, vMesh, TALL, J, U, TIPS, MIDS, CARRY, BIND, LEGS, carry, reach, basis, refit } = rig;
 const ROOT = path.join(__dirname, "../"), MEDIA = ROOT + "FMGThingsInTheDark/common/media/";
-const NAME = "FMGTitDMimicProbeBody", GUID = "6b0f5a52-7c1e-4d0b-9a35-1f4d5c0e7a11";
+const NAME = "FMGTitDMimicProbeBody", GUID = "6b0f5a52-7c1e-4d0b-9a35-1f4d5c0e7a11", SHADER = "FMGTitDMimicProbe";
 const TAU = Math.PI * 2, wave = (u, n = 1) => 0.5 - 0.5 * Math.cos(TAU * n * u);
 const ramp = (u, rows) => { let i = 0; while (i < rows.length - 2 && u > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return a[1] + (b[1] - a[1]) * S(u, a[0], b[0]); };
 // clip: from, times it repeats (for slow movements of jaw and fingers), and per moment u (0-1) in degrees: how far the jaw is
@@ -42,24 +42,27 @@ const FILES = {
   clothing: "clothing/clothingItems/" + NAME + ".xml",
   item: "scripts/fmg_titd_mimicprobe_items.txt",
   guid: "fileGuidTable.xml",
+  vert: "shaders/" + SHADER + ".vert",
+  frag: "shaders/" + SHADER + ".frag",
+  icon_mad_a: "ui/fmg_titd_mimicprobe/mad.png", icon_death_c: "ui/fmg_titd_mimicprobe/death.png", icon_fear_b: "ui/fmg_titd_mimicprobe/fear.png",      // the picked ones of tools/mimic_icons.py
 };
 for (const k of Object.keys(CLIPS)) FILES["clip" + k] = "anims_X/fmg_titd_mimicprobe/FMGTitDMimicProbe_" + k + ".x";
 
 // ---- --poses: what the game will draw, from the written files --------------------------------------------------------------
 if (process.argv.includes("--poses")) {
   const theirs = process.argv.includes("--vanilla"), file = theirs ? GAME + "models_X/Skinned/MaleBody.x" : MEDIA + FILES.body;
-  const mesh = readMesh(fs.readFileSync(file, "utf8")), out = { f: mesh.f, uv: mesh.uv, poses: [] };
+  const mesh = readMesh(fs.readFileSync(file, "utf8")), out = { f: mesh.f, uv: mesh.uv, poses: [], rest: mesh.v, normal: mesh.normal, bones: mesh.bones.map(b => ({ ids: b.ids, w: b.w })) };
   for (const [k, n] of Object.entries(process.env.POSES ? JSON.parse(process.env.POSES) : { Idle: 5, Walk: 6, Run: 5, Lunge: 6, Choke: 3, Death: 5 })) {
     const t = fs.readFileSync(theirs ? GAME + "anims_X/" + CLIPS[k].from + ".x" : MEDIA + FILES["clip" + k], "utf8"), c = clip(t), F = frames(t);
     const end = theirs ? c.end * (CLIPS[k].repeat || 1) : c.end;
-    for (let i = 0; i < n; i++) out.poses.push({ name: k + " " + i, v: skinned(mesh, pose(c, F, k === "Death" || k === "Lunge" ? end * i / (n - 1) : end * i / n % c.end)).map(p => p.map(x => +x.toFixed(4))) });
+    for (let i = 0; i < n; i++) { const G = pose(c, F, k === "Death" || k === "Lunge" ? end * i / (n - 1) : end * i / n % c.end); out.poses.push({ name: k + " " + i, pal: mesh.bones.map(b => mul(b.inv, G[b.name])), v: skinned(mesh, G).map(p => p.map(x => +x.toFixed(4))) }); }
   }
   fs.writeFileSync(process.argv[process.argv.indexOf("--poses") + 1], JSON.stringify(out));
   process.exit(0);
 }
 
 for (const f of Object.values(FILES)) if (fs.existsSync(MEDIA + f)) fs.unlinkSync(MEDIA + f);
-for (const d of ["models_X/Skinned/fmg_titd_mimicprobe", "models_X/Skinned", "models_X", "anims_X/fmg_titd_mimicprobe", "anims_X", "textures/fmg_titd_mimicprobe", "clothing/clothingItems", "clothing"])
+for (const d of ["models_X/Skinned/fmg_titd_mimicprobe", "models_X/Skinned", "models_X", "anims_X/fmg_titd_mimicprobe", "anims_X", "textures/fmg_titd_mimicprobe", "clothing/clothingItems", "clothing", "shaders", "ui/fmg_titd_mimicprobe", "ui"])
   if (fs.existsSync(MEDIA + d) && !fs.readdirSync(MEDIA + d).length) fs.rmdirSync(MEDIA + d);
 if (process.argv.includes("--remove")) { console.log("Mimic test body removed"); process.exit(0); }
 
@@ -131,7 +134,38 @@ const place = (D, i) => { const p = [0, 0, 0]; for (const [n, w] of Object.entri
 
 // ---- writing ----------------------------------------------------------------------------------------------------------------
 function write(file, text) { fs.mkdirSync(path.dirname(MEDIA + file), { recursive: true }); fs.writeFileSync(MEDIA + file, text); }
-write(FILES.body, refit(vanillaBody, { ...M, f: M.f.map(t => t.i) }, BIND));
+// ---- the void round it (owner, 2026-12-27) -------------------------------------------------------------------------------------
+// A second, black skin just outside the body, seen from the inside only, so it always stays behind it; here and there a point the shader
+// pulls up into a shred. Its points say what they are by their place on the skin: u = 2 + how far it rises, v = its own number.
+const VOID = (() => {
+  const o = model.Outline, key = v => v.slice(0, 3).map(x => x.toFixed(1)).join(), seen = new Map(), all = [], to = [], out = { v: [], n: [], uv: [], w: [], f: [] };
+  o.v.forEach((v, i) => { const k = key(v); if (!seen.has(k)) { seen.set(k, all.length); all.push({ p: v.slice(0, 3), n: [0, 0, 0] }); } to[i] = seen.get(k); const a = all[to[i]]; for (let j = 0; j < 3; j++) a.n[j] -= v[3 + j]; });
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const { p: [x, y, d], n } of all) {
+    const m = Math.hypot(...n) || 1, [nx, ny, nd] = n.map(q => q / m), thin = S(y, 1400, 1500), a = [rnd(), rnd(), rnd()];
+    const out1 = (18 + 24 * a[0]) * (1 - .6 * thin), at1 = [x + nx * out1, y + ny * out1, d + nd * out1];
+    // high up and behind they rise far, at arms and legs hardly
+    const place = line([[-120, 560], [240, 560], [420, 460], [900, 320], [1300, 160], [2300, 90]], y)[0] * (.45 + .55 * Math.max(0, nd)) * (1 - .7 * thin);
+    const rise = a[1] < .34 ? place * (.45 + .55 * a[2]) : place * .06 * a[2];
+    out.v.push(U(...at1)); out.n.push(unit([nx, -ny, nd])); out.uv.push([2 + rise * rig.PX, a[2]]); out.w.push(weights([x, y, d]));
+  }
+  for (const f of o.f) {
+    const t = f.slice(0, 3).map(i => to[i]); if (new Set(t).size < 3) continue;
+    // its normals point inwards (the drawn outline is turned inside out), so they are taken the other way above; the triangles look inwards
+    const n = [0, 1, 2].map(k => t.reduce((s, i) => s + out.n[i][k], 0)), up = dot(cross(sub(out.v[t[1]], out.v[t[0]]), sub(out.v[t[2]], out.v[t[0]])), n) * WINDING;
+    out.f.push(up > 0 ? t.reverse() : t);
+  }
+  // the pool on the ground under it: a flat square round its feet, u = 4 to 5 and v = 0 to 1 across it; the shader draws the torn edge
+  const o1 = out.v.length, N = 8, R = .95;
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { out.v.push([(i / N * 2 - 1) * R, .004, (j / N * 2 - 1) * R]); out.n.push([0, 1, 0]); out.uv.push([4 + i / N, j / N]); out.w.push({ Bip01_Pelvis: 1 }); }
+  const pool = [], tri = t => { const up = cross(sub(out.v[t[1]], out.v[t[0]]), sub(out.v[t[2]], out.v[t[0]]))[1] * WINDING; pool.push(up > 0 ? t : t.reverse()); };
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = o1 + i * (N + 1) + j; tri([a, a + 1, a + N + 1]); tri([a + 1, a + N + 2, a + N + 1]); }
+  out.f = pool.concat(out.f);
+  return out;
+})();
+const BODY_POINTS = M.v.length, join = k => M[k].concat(VOID[k]);
+write(FILES.body, refit(vanillaBody, { v: join("v"), n: join("n"), uv: join("uv"), w: join("w"), f: M.f.map(t => t.i).concat(VOID.f.map(t => t.map(i => i + BODY_POINTS))) }, BIND));
+for (const k of ["vert", "frag"]) write(FILES[k], fs.readFileSync(__dirname + "/shaders/mimic." + k, "utf8").replace(/\r\n/g, "\n").replace("PELVIS", J.Bip01_Pelvis.map(x => x.toFixed(5)).join(", ")));
 
 // the clip files only need the skeleton: one tiny triangle per bone as their mesh
 const crumbs = { v: [], n: [], uv: [], f: [], w: [] };
@@ -175,7 +209,8 @@ for (const [key, spec] of Object.entries(CLIPS)) {
 }
 
 fs.mkdirSync(path.dirname(MEDIA + FILES.skin), { recursive: true });
-fs.copyFileSync(ROOT + "content/sprites/mimic_skin.png", MEDIA + FILES.skin);
+fs.copyFileSync(ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin);
+for (const k in FILES) if (/^icon_/.test(k)) { fs.mkdirSync(path.dirname(MEDIA + FILES[k]), { recursive: true }); fs.copyFileSync(ROOT + "content/sprites/" + k + ".png", MEDIA + FILES[k]); }
 write(FILES.clothing, `<?xml version="1.0" encoding="utf-8"?>
 <clothingItem>
 	<m_MaleModel>Skinned/fmg_titd_mimicprobe/${NAME}</m_MaleModel>
@@ -185,6 +220,7 @@ write(FILES.clothing, `<?xml version="1.0" encoding="utf-8"?>
 	<m_AllowRandomHue>false</m_AllowRandomHue>
 	<m_AllowRandomTint>false</m_AllowRandomTint>
 	<m_AttachBone></m_AttachBone>
+	<m_Shader>${SHADER}</m_Shader>
 ${[...Array(16).keys()].map(i => `	<m_Masks>${i}</m_Masks>`).join("\n")}
 	<textureChoices>${FILES.skin.replace(/^textures\/|\.png$/g, "")}</textureChoices>
 </clothingItem>
@@ -225,7 +261,8 @@ check(Math.max(...skinned(mesh, G0).map((p, i) => Math.hypot(...sub(p, mesh.v[i]
 const sum = mesh.v.map(() => [0, 0]); for (const b of mesh.bones) b.ids.forEach((id, i) => { sum[id][0] += b.w[i]; sum[id][1]++; });
 check(sum.every(s => near(s[0], 1, 1e-4) && s[1] <= 4), "weights");
 check(mesh.bones.every(b => V[b.name]), "a bone vanilla's body doesn't have");
-const wrong = mesh.f.filter(([a, b, c], i) => dot(cross(sub(mesh.v[b], mesh.v[a]), sub(mesh.v[c], mesh.v[a])), M.f[i].n) * WINDING < -1e-9).length;
+check(mesh.v.length === BODY_POINTS + VOID.v.length && mesh.uv.every((t, i) => t[0] > 1.5 === i >= BODY_POINTS), "the void's points");
+const wrong = mesh.f.slice(0, M.f.length).filter(([a, b, c], i) => dot(cross(sub(mesh.v[b], mesh.v[a]), sub(mesh.v[c], mesh.v[a])), M.f[i].n) * WINDING < -1e-9).length;
 check(wrong === 0, wrong + " triangles the wrong way round");
 const len = (G, a, b) => Math.hypot(...sub(pos(G[a]), pos(G[b])));
 for (const [key, spec] of Object.entries(CLIPS)) {
@@ -241,4 +278,4 @@ for (const [key, spec] of Object.entries(CLIPS)) {
   }
 }
 if (bad) process.exit(1);
-console.log(`Mimic body: ${mesh.v.length} points, ${mesh.f.length} triangles, ${mesh.bones.length} bones, winding ${WINDING}, vanilla mesh ${TALL.toFixed(3)} tall, steps ${LEGS.toFixed(2)}x as long; ${report.join(", ")}`);
+console.log(`Mimic body: ${mesh.v.length} points, ${mesh.f.length} triangles (the void ${VOID.v.length} and ${VOID.f.length}), ${mesh.bones.length} bones, winding ${WINDING}, vanilla mesh ${TALL.toFixed(3)} tall, steps ${LEGS.toFixed(2)}x as long; ${report.join(", ")}`);

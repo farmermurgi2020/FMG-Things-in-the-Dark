@@ -52,6 +52,7 @@ function P.menu2(menu)
     menu:addOption("Put its body item in my bag (MP11)", nil, function() P.toServer("bodyitem", {}) end)
     menu:addOption("Knock at the nearest closed door (MP12)", nil, function() P.toServer("knock", {}) end)
     menu:addOption(P.xpOn and "Double XP off (MP13)" or "Double XP on (MP13)", nil, function() P.toServer("xp", { on = not P.xpOn }) end)
+    menu:addOption(P.fearOn and "Fear of My Reflection icon off (IC2)" or "Fear of My Reflection icon on (IC2)", nil, function() P.fearOn = not P.fearOn end)
     local me = getSpecificPlayer(0)
     if backTo then
         menu:addOption("Take me back (MP15)", nil, function()

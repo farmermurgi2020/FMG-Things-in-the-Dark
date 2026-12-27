@@ -7,6 +7,7 @@
 	<m_AllowRandomHue>false</m_AllowRandomHue>
 	<m_AllowRandomTint>false</m_AllowRandomTint>
 	<m_AttachBone></m_AttachBone>
+	<m_Shader>FMGTitDMimicProbe</m_Shader>
 	<m_Masks>0</m_Masks>
 	<m_Masks>1</m_Masks>
 	<m_Masks>2</m_Masks>

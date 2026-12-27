@@ -637,7 +637,7 @@ local function tick()
             else
                 P.log("takes its true form")
                 -- loaded now, or it would be missing for a moment in the middle of the ending
-                loadSkinnedZomboidModel(P.THIN, "Skinned/fmg_titd_mimicprobe_thin/" .. P.THIN, "fmg_titd_mimicprobe/FMGTitDMimicProbeSkin")
+                loadZomboidModel(P.THIN, "Skinned/fmg_titd_mimicprobe_thin/" .. P.THIN, "fmg_titd_mimicprobe/FMGTitDMimicProbeSkin", "FMGTitDMimicProbe", false)
             end
             look = want
             P.dressTrue(zed, want)
@@ -738,6 +738,13 @@ local function tick()
 end
 
 -- How far off the Mimic is that is after me, nil when there is none (dead, driven off, or somebody else's).
+-- The Mimic in its true form as this game shows it, and where; nil while it is a copy, dying or not here.
+function P.trueBody()
+    if S == nil or S.dying or S.form ~= "true" or zed == nil or not (P.isTrue(zed) or P.isTrue(zed, P.THIN)) then return nil end
+    if pose then return zed, pose.x, pose.y, pose.z or zed:getZ() end
+    return zed, zed:getX(), zed:getY(), zed:getZ()
+end
+
 function P.nearMimic()
     if S == nil or S.dying or not iAmVictim() then return nil end
     local me = getSpecificPlayer(0)

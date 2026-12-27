@@ -520,7 +520,7 @@ const even = (fr, from, to) => { for (let pass = 0; pass < 4; pass++) { const ol
 PJ[END.JAW] = END.HINGE; bonesP.push(END.JAW);
 clips.push({ name: "Mimic_Ending", who: "mimic", loop: false, full: true, frames: even(even(END.mimic().map(D => whole(D, bonesM, J)), 3, 125), 98, 125) }, { name: "Player_Ending", who: "player", loop: false, full: true, weapon: "", frames: END.victim().map(D => whole(D, bonesP, PJ)) });
 const HEAD = END.openHead();
-const M = readMesh(fs.readFileSync(MEDIA + "models_X/Skinned/fmg_titd_mimicprobe/FMGTitDMimicProbeBody.x", "utf8"));
+const M = require("./mimic_rig.js").noVoid(readMesh(fs.readFileSync(MEDIA + "models_X/Skinned/fmg_titd_mimicprobe/FMGTitDMimicProbeBody.x", "utf8")));
 // the ending the game can show: from frame 44 on the body that can get thin (mimic_squeeze.js)
 const THIN = 44, old = clips.find(c => c.name === "Mimic_Ending"), Q = require("./mimic_squeeze.js")(M, old.frames, THIN, 126, END.victim().map(D => [at(PJ.Bip01_Head, D.Bip01_Head), at([.003, .74, .02], D.Bip01_Spine1), at([.003, .6, .01], D.Bip01_Spine)].map(toM)));
 clips.push({ ...old, name: "Mimic_Ending_New", until: THIN }, { name: "Squeeze_Ending_New", who: "squeeze", loop: false, from: THIN, gone: 126, frames: Q.frames.map(f => Object.fromEntries(Object.entries(f).map(([n, v]) => [n, num(v)]))) });

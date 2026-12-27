@@ -28,7 +28,7 @@
         {
           "id": "art:mimic-look-void-2b",
           "name": "B: small eyes deep in dark sockets",
-          "status": "round 2",
+          "status": "in the mod from v0.5.26",
           "when": "Darkness goes with it, the ground turns black where it walks and closes again behind it.",
           "how": "The same skin and teeth, but the eyes are small lights in black holes, like the living shadow's. Less cartoonish.",
           "pictures": [
@@ -75,7 +75,7 @@
         {
           "id": "art:mimic-icon-mad-a-1",
           "name": "A: half you, half it",
-          "status": "picked, not in the mod yet",
+          "status": "in the mod from v0.5.26",
           "when": "In the column beside the game's own moodles.",
           "how": "A face split by a crack: scared on one side, the Mimic on the other.",
           "pictures": [
@@ -93,7 +93,7 @@
         {
           "id": "art:mimic-icon-death-c-1",
           "name": "C: beating heart",
-          "status": "picked, not in the mod yet",
+          "status": "in the mod from v0.5.26",
           "when": "In the column beside the game's own moodles.",
           "how": "Still alive.",
           "pictures": [
@@ -111,7 +111,7 @@
         {
           "id": "art:mimic-icon-fear-b-1",
           "name": "B: the shadow in a mirror",
-          "status": "picked, not in the mod yet",
+          "status": "in the mod from v0.5.26",
           "when": "In the column beside the game's own moodles.",
           "how": "Goes with the living shadow.",
           "pictures": [
