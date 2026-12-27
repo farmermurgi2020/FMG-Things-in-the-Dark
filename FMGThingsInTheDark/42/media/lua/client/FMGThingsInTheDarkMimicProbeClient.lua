@@ -216,7 +216,7 @@ local function sendPose(now, snd, say, pitch)
     local sig = string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb) .. (pose.r and string.format("%.1f", pose.r) or ""))
     if snd or say or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
         lastPoseSig, lastPoseMs = sig, now
-        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, s = pose.s, ha = pose.ha, hb = pose.hb, v = pose.v, r = pose.r, snd = snd, say = say, pitch = pitch })
+        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, u = pose.u, s = pose.s, ha = pose.ha, hb = pose.hb, v = pose.v, r = pose.r, snd = snd, say = say, pitch = pitch })
     end
 end
 
@@ -280,7 +280,8 @@ local function copyVictim(now)
     -- a swing begun standing still ends when you start to walk, one begun walking when you stop
     if now < attackUntil and moving ~= attackMoves and now - attackFrom > 150 then attackUntil = 0 end
     local class = P.weaponClass(me:getVariableString("Weapon"))
-    local key = now < attackUntil and attackKey or moveName(me, moving, sx, sy, fx, fy) .. "_" .. class
+    local plain = moveName(me, moving, sx, sy, fx, fy) .. "_" .. class
+    local key = now < attackUntil and attackKey or plain
     local act = now >= attackUntil and (now < callUntil and { k = call } or P.actionOf(me, moving)) or nil
     local actKey = act and act.k
     if act and moving then       -- on walking legs, where there is such an animation (test MP8)
@@ -292,7 +293,7 @@ local function copyVictim(now)
     if key ~= trueKey and (actKey or string.sub(trueKey or "", 1, 4) == "act_") then P.log("copies: " .. key) end
     trueKey = key
     local held = P.heldNow(me)       -- also while walking: a burger stays in hand
-    pose = { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key, ha = held and held.a, hb = held and held.b,
+    pose = { x = tx, y = ty, z = zed:getZ(), dx = fx, dy = fy, k = key, u = actKey and moving and plain or nil, ha = held and held.a, hb = held and held.b,
         r = actKey and act.paced and not moving and math.max(0.3, math.min(3, me:getVariableFloat("ReloadSpeed", 1))) or nil }
     sendPose(now, snd, say, pitch)
 end
@@ -768,7 +769,7 @@ local function tick()
         playAnim(zed, k, now)
         return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim())
     end
-    playAnim(zed, pose.k, now, pose.s, pose.r)
+    playAnim(zed, pose.k, now, pose.s, pose.r, pose.u)
     if pose.k ~= smoked then
         smoked = pose.k
         -- thickest at the moment the body changes: at the end of these two

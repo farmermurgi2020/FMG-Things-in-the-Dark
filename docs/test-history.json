@@ -287,6 +287,15 @@
       "fail": 2,
       "open": 1,
       "summary": "Passed: item XP for a killed Mimic and a trapped Angel, the real body standing, walking, leaping and dying. Failed: calling while walking sideways (MP17); sliding and pauses round a reload, another reload animation than a Guns of Marz revolver's, wrong or missing eating on the move (MP8). Skipped: XP multipliers (IX4), now in batch 22."
+    },
+    {
+      "at": "2026-12-27 15:06 EST",
+      "section": "Batch 22: Zombies that walk away, whole body, reloads and meals, two switches",
+      "version": "0.5.30",
+      "pass": 6,
+      "fail": 2,
+      "open": 0,
+      "summary": "Passed: zombies walk away and wait, both sandbox switches, calls in every direction, eating on the move, XP multipliers. Failed: stuck before and after a reload while walking (MP8), dead body without its upper half when it lies east-west (DD3). Fixes in v0.5.31, retest in batch 23."
     }
   ]
 }

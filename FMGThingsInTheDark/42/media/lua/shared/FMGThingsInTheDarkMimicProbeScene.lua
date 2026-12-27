@@ -41,12 +41,25 @@ end
 local function part(v) return v - math.floor(v) end
 function P.animator()
     local legs, stride, clockAt, showing, strike, strikeShows, hands, move, moveAt, pace = 0, nil, 0, nil, nil, nil, nil, nil, 0, 1
-    return function(body, key, now, skip, rate)       -- skip: a move that begins later in its clip, in ms; rate: how fast it walks, or reloads standing still, 1 = as made
-        local c, slots = (T.MimicProbeClips or {})[key], T.MimicProbeSlots or 6
+    -- skip: a move that begins later in its clip, in ms; rate: how fast it walks, or reloads standing still, 1 = as made; under: the plain
+    -- steps under an action on the move
+    return function(body, key, now, skip, rate, under)
+        local clips = T.MimicProbeClips or {}
+        local c, slots = clips[key], T.MimicProbeSlots or 6
         local ms, before = math.max(0, math.min(500, now - clockAt)), legs
         clockAt = now
         if stride then legs = part(legs + ms / stride * pace) end
         pace = c and c.kind == "walk" and rate or 1
+        -- An action that plays once has legs only as long as its clip: opening a revolver takes 1.2 s there and 3 s in the game, and it slid
+        -- along on still legs meanwhile (test MP8). So it walks on plainly once the clip is over, and also until its first step fits the
+        -- one the feet are at.
+        if c and c.kind == "act" and c.steps and not c.loop and clips[under] and clips[under].kind == "walk" then
+            local running = hands ~= nil and hands.of == c.of and now - hands.seen <= 400
+            if running and hands.f + ms / c.ms >= 1 then
+                hands.f, hands.seen = 1, now
+                key, c, rate = under, clips[under], nil
+            elseif not running and stride and legs / c.steps > 0.25 then key, c, rate = under, clips[under], nil end
+        end
         if c == nil or c.kind ~= "attack" then strike = nil end
         if c == nil or c.kind ~= "move" then move = nil end
         if c == nil or c.kind == "still" then

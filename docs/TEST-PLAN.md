@@ -577,3 +577,14 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 | MP8 | Reload the Python and another gun standing still, then while walking in all directions, aiming and not | Standing: the same reload as yours, at your speed. No pause and no sliding before or after. On the move a Guns of Marz gun shows the nearest vanilla reload |
 | MP8E | Eat a burger, something from a plate, from a bowl and from a can, drink, standing and walking | The same way of eating as yours, also on the move |
 | IX4 | Set the skill multiplier to 16 and the FMG-RNGesus one to 3, kill a Mimic, gain skill XP and weapon XP | Skill tab shows 16x, the weapon gains 3 times as much |
+
+- Result: batch closed, 2026-12-27, v0.5.30, single player. 6 pass, 2 fail. MP8: all as intended but gets stuck before and after a reload while walking. DD3: lying east-west its upper body is missing (screenshot). Causes found, fixes in v0.5.31, retests in batch 23.
+
+## Batch 23: Reload on the move and the whole dead body (v0.5.31, RM-24, RM-29)
+
+**Quit to desktop and start the game again first** (one animation changed). God mode, invisible and ghost mode **off**. Only two tests: to be done together with the first stage build (RM-25).
+
+| ID | Steps | Expected |
+|---|---|---|
+| MP8 | Reload the Python and another gun while walking in all directions, aiming and not | It keeps stepping before, during and after the reload; no stop, no sliding |
+| DD3 | Kill the Mimic 4 times, standing north, east, south and west of it, once more as a copy | The whole body each time, hands and feet too |

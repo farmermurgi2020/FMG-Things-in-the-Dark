@@ -892,6 +892,17 @@ do
         run(10) check(zed.vars.fmgTitDMimicAnim == "act_eat1hand" and near(zed.vars.fmgTitDMimicHands - f, 0.04), "I stop: it eats on where it was: " .. zed.vars.fmgTitDMimicHands - f)
         run(10, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eat1hand_fwd" and near(zed.vars.fmgTitDMimicHands - f, 0.08), "and walking again too: " .. zed.vars.fmgTitDMimicHands - f)
         me.str.PerformingAction = nil run(40) me.str.PerformingAction = "Eat" run(1) check(zed.vars.fmgTitDMimicHands == 0, "a new meal starts at its beginning")
+        -- batch 22, test MP8: opening the revolver takes the game 3 s, its clip 1.2 s; the feet walk on before, in and after it
+        local kind = me.str.WeaponReloadType
+        me.str.PerformingAction = nil run(40, 0, -0.02) me.str.WeaponReloadType, me.bool.isRacking = "revolver", true
+        for i = 1, 5 do
+            me.str.PerformingAction = nil watch(27 + i * 5, 0, -0.02) worst = 0 me.str.PerformingAction = "Reload"
+            local shown = 0 for _ = 1, 150 do watch(1, 0, -0.02) if zed.vars.fmgTitDMimicAnim == "act_rackrevolver_fwd" then shown = shown + 1 end end
+            check(worst < 0.01, "the feet never stop or jump round a slow reload: " .. worst .. " of a stride at " .. at)
+            check(shown >= 40 and shown <= 61 and zed.vars.fmgTitDMimicAnim == "walk_handgun", "it opens the gun once, then walks on: " .. shown .. " frames, then " .. zed.vars.fmgTitDMimicAnim)
+        end
+        run(3) check(zed.vars.fmgTitDMimicAnim == "act_rackrevolver" and zed.vars.fmgTitDMimicHands == 1, "I stop: the gun stays open")
+        me.bool.isRacking, me.str.WeaponReloadType = nil, kind
         me.str.PerformingAction = action run(3)
     end
     me.str.PerformingAction = "Read" run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "walk_handgun", "no such animation: just walks, got " .. tostring(zed.vars.fmgTitDMimicAnim)) me.str.PerformingAction = "Eat" run(3)
