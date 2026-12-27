@@ -605,7 +605,7 @@ do
     end
     local function list(t) return { size = function() return #t end, get = function(_, i) return t[i + 1] end, clear = function() t = {} end, add = function(_, v) t[#t + 1] = v end } end
     local visual = { getSkinTexture = function() return "Skin1" end, getHairModel = function() return "Bald" end, getBeardModel = function() return "" end,
-        copyFrom = function(s) s.copied = true end, setSkinTextureName = function() end, setHairModel = function() end, setBeardModel = function() end }
+        copyFrom = function(s) s.copied = true s.bandaged = true end, getBodyVisuals = function(s) return { clear = function() s.bandaged = false end } end, setSkinTextureName = function() end, setHairModel = function() end, setBeardModel = function() end }
     ItemVisual = { new = function() local v = {} function v:setItemType(n) self.item = n end function v:setClothingItemName(n) self.name = n end function v:getClothingItemName() return self.name end return v end }
     -- any game call not listed here does nothing
     local function body(b) return setmetatable(b, { __index = function() return function() end end }) end
@@ -940,6 +940,10 @@ do
         local _, r = heard("Run") local _, s = heard("Idle") check(heard("Run") == 1 and heard("Idle") == 1 and r.x == 1 and s.x == 9, "the copy runs, the taken body stands: two voices, each from its own place")
         P.voice("attack1_two", 9, 9, 0, T.now(), false, "b1") P.voice("attack2_two", 9, 9, 0, T.now(), false, "b1") check(everPlayed.Hurt == 1, "a grunt with a blow, not two at once")
         NOW = NOW + 900 P.voice("husk_busy", 9, 9, 0, T.now(), false, "b1") check(everPlayed.Hurt == 2, "and when it is hit")
+        P.voiceTick() local _, q = heard("Idle") check(q and near(q.vol, 1, 0.01), "a taken body is heard in full")
+        check(P.loudOf("run_one", 0) == 0.2 and near(P.loudOf("idle_two", 5), 0.1, 0.001) and P.loudOf("idle_two", 12) == 0 and P.loudOf("true_flee", 30) == 1 and P.loudOf("mv_leap", 2) == 1 and P.loudOf("idle_two", 12, true) == 1, "the copy a fifth as loud and silent from 10 tiles, the true form and taken bodies in full")
+        check(r.vol <= 0.2, "and the copy's running sound is that quiet: " .. r.vol)
+        local a, b = P.madLook(0, 0), P.madLook(1, 0) check(a.radius >= 14 and b.radius >= 6.4 and b.dark <= 0.55 and b.blur == 1, "M.A.D.: at least 3 tiles more to see, blurred rather than black")
         check(P.soundsOf("pv_choked") == nil and P.soundsOf("true_x") == nil and P.soundsOf("sprint_one")[1] == "Run" and P.soundsOf("act_eat")[1] == "Idle", "which sound for which animation")
         run(200) local left = 0 for _ in pairs(playing) do left = left + 1 end check(left == 0, "they end with the bodies: " .. left)
     end
@@ -950,8 +954,8 @@ do
         local ui = { drawTextureScaled = ISUIElement.drawTextureScaled, drawTextRight = ISUIElement.drawTextRight, addToUIManager = ISUIElement.addToUIManager, removeFromUIManager = ISUIElement.removeFromUIManager }
         local views = {} ISUIElement.addToUIManager = function(s) views[s] = true ui.addToUIManager(s) end ISUIElement.removeFromUIManager = function(s) views[s] = nil ui.removeFromUIManager(s) end
         local function draw() for v in pairs(views) do v:render() end end
-        local function marker() local m = {} for _, k in ipairs({ "FadeSpeed", "AlphaMin", "AlphaMax", "Alpha" }) do m["set" .. k] = function(_, v) if not (v >= 0 and v <= 1) then bad = bad + 1 end m[k] = v end end return m end
-        getWorldMarkers = function() return { addGridSquareMarker = function(_, _, _, sq) if sq == nil then bad = bad + 1 end marks = marks + 1 return marker() end, removeGridSquareMarker = function() taken = taken + 1 end } end
+        local function marker() local m = {} for _, k in ipairs({ "Alpha" }) do m["set" .. k] = function(_, v) if not (v >= 0 and v <= 1) then bad = bad + 1 end m[k] = v end end return m end
+        getIsoMarkers = function() return { addIsoMarker = function(_, _, sq) if sq == nil then bad = bad + 1 end marks = marks + 1 return marker() end, removeIsoMarker = function() taken = taken + 1 end } end
         SM.getFloor = function() return {} end
         ISUIElement.drawTextureScaled = function(_, tex, x, y, w, h, a) smokes = smokes + 1 if not (a >= 0 and a <= 1) then bad = bad + 1 end end
         getTexture = function(n) return n end
@@ -959,7 +963,8 @@ do
         fresh() run(60) check(P.voidPatches() == 0 and P.trueBody() == nil, "a copy brings no void")
         zed.getAlpha = function() return 1 end
         P.toServer("set", { form = "true" }) run(40) local n, dark = P.voidPatches()
-        check(n >= 4 and n <= 9 and dark > 0.9, "its true form: black ground under it, " .. n .. " squares")
+        check(n >= 6 and n <= 14 and dark > 0.9, "its true form: black ground under it, " .. n .. " squares")
+        check(zed:getHumanVisual().bandaged == false, "my bandages don't stick to its true form")
         P.toServer("set", { mode = "walk" }) local most = 0 for _ = 1, 150 do run(1) draw() most = math.max(most, (P.voidPatches())) end
         check(most > n and most < 60 and taken > 0, "it leaves a trail that closes: at most " .. most .. ", " .. taken .. " closed again")
         check(smokes > 0, "smoke creeps round it")

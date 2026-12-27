@@ -1,6 +1,7 @@
 -- FMG Things in the Dark: MIMIC RISK TEST, M.A.D. on the screen (RM-25; owner, 2026-12-27). TEST CODE, remove before an upload.
 -- As long as your Mimic is after you the screen is M.A.D.: faint while it is far, and the closer it gets the narrower, darker and more
--- blurred the view, with a heartbeat in it and a shaking picture. Killing it or driving it off ends it.
+-- blurred the view, with a heartbeat in it and a shaking picture. Killing it or driving it off ends it. What is outside the clear circle
+-- stays visible as a strong blur, or nobody would see it come (owner, 2026-12-27).
 -- Vision: vanilla's search mode overlay, a clear circle with a blurred, dark rest. Shake: the camera is moved after the game has placed it
 -- and before it draws (the game sets it anew every frame, so nothing adds up). Aim: the aiming delay is kept high.
 if isServer() then return end
@@ -27,8 +28,8 @@ end
 -- What the screen shows at strength s and heartbeat b.
 function P.madLook(s, b)
     local function mix(from, to) return from + (to - from) * s end
-    return { radius = mix(11, 3.4) * (1 - 0.2 * s * b), soft = mix(6, 2.5), blur = math.min(1, mix(0.25, 1) + 0.15 * s * b), desat = mix(0.25, 0.85),
-        dark = math.min(0.97, mix(0.3, 0.88) + 0.09 * s * b), inside = 0.35 * s * s * b, shake = P.MAD.SHAKE * s * s * (0.35 + 0.65 * b), edge = s * (0.15 + 0.5 * b), bpm = mix(55, 140) }
+    return { radius = mix(15, 7.5) * (1 - 0.08 * s * b), soft = mix(7, 4.5), blur = math.min(1, mix(0.6, 1) + 0.15 * s * b), desat = mix(0.15, 0.6),
+        dark = mix(0.05, 0.42) + 0.1 * s * b, inside = 0.35 * s * s * b, shake = P.MAD.SHAKE * s * s * (0.35 + 0.65 * b), edge = s * (0.15 + 0.5 * b), bpm = mix(55, 140) }
 end
 
 local level, phase, lastMs, on, byHand, view, look = 0, 0, 0, false, false, nil, nil
@@ -40,7 +41,7 @@ function Edge:render()                       -- blood-dark edges that swell with
     local n, deep = 16, h * (0.10 + 0.16 * level)
     local step = deep / n
     for i = 0, n - 1 do
-        local a = look.edge * (1 - i / n) * (1 - i / n) * 0.8
+        local a = look.edge * (1 - i / n) * (1 - i / n) * 0.5
         self:drawRect(0, i * step, w, step, a, 0.22, 0, 0)
         self:drawRect(0, h - (i + 1) * step, w, step, a, 0.22, 0, 0)
         self:drawRect(i * step, 0, step, h, a, 0.22, 0, 0)

@@ -61,6 +61,8 @@ if (process.argv.includes("--poses")) {
   process.exit(0);
 }
 
+const VOIDS = "textures/fmg_titd_mimicprobe_void/";       // trail and smoke, drawn by mimic_void.py
+fs.rmSync(MEDIA + VOIDS, { recursive: true, force: true });
 for (const f of Object.values(FILES)) if (fs.existsSync(MEDIA + f)) fs.unlinkSync(MEDIA + f);
 for (const d of ["models_X/Skinned/fmg_titd_mimicprobe", "models_X/Skinned", "models_X", "anims_X/fmg_titd_mimicprobe", "anims_X", "textures/fmg_titd_mimicprobe", "clothing/clothingItems", "clothing", "shaders", "ui/fmg_titd_mimicprobe", "ui"])
   if (fs.existsSync(MEDIA + d) && !fs.readdirSync(MEDIA + d).length) fs.rmdirSync(MEDIA + d);
@@ -143,10 +145,10 @@ const VOID = (() => {
   let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   for (const { p: [x, y, d], n } of all) {
     const m = Math.hypot(...n) || 1, [nx, ny, nd] = n.map(q => q / m), thin = S(y, 1400, 1500), a = [rnd(), rnd(), rnd()];
-    const out1 = (18 + 24 * a[0]) * (1 - .6 * thin), at1 = [x + nx * out1, y + ny * out1, d + nd * out1];
+    const out1 = (17 + 14 * a[0]) * (1 - .6 * thin), at1 = [x + nx * out1, y + ny * out1, d + nd * out1];
     // high up and behind they rise far, at arms and legs hardly
     const place = line([[-120, 560], [240, 560], [420, 460], [900, 320], [1300, 160], [2300, 90]], y)[0] * (.45 + .55 * Math.max(0, nd)) * (1 - .7 * thin);
-    const rise = a[1] < .34 ? place * (.45 + .55 * a[2]) : place * .06 * a[2];
+    const rise = .8 * (a[1] < .3 ? place * (.45 + .55 * a[2]) : place * .06 * a[2]);
     out.v.push(U(...at1)); out.n.push(unit([nx, -ny, nd])); out.uv.push([2 + rise * rig.PX, a[2]]); out.w.push(weights([x, y, d]));
   }
   for (const f of o.f) {
@@ -156,7 +158,7 @@ const VOID = (() => {
     out.f.push(up > 0 ? t.reverse() : t);
   }
   // the pool on the ground under it: a flat square round its feet, u = 4 to 5 and v = 0 to 1 across it; the shader draws the torn edge
-  const o1 = out.v.length, N = 8, R = .95;
+  const o1 = out.v.length, N = 8, R = 1.3;
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { out.v.push([(i / N * 2 - 1) * R, .004, (j / N * 2 - 1) * R]); out.n.push([0, 1, 0]); out.uv.push([4 + i / N, j / N]); out.w.push({ Bip01_Pelvis: 1 }); }
   const pool = [], tri = t => { const up = cross(sub(out.v[t[1]], out.v[t[0]]), sub(out.v[t[2]], out.v[t[0]]))[1] * WINDING; pool.push(up > 0 ? t : t.reverse()); };
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = o1 + i * (N + 1) + j; tri([a, a + 1, a + N + 1]); tri([a + 1, a + N + 2, a + N + 1]); }
@@ -211,6 +213,8 @@ for (const [key, spec] of Object.entries(CLIPS)) {
 fs.mkdirSync(path.dirname(MEDIA + FILES.skin), { recursive: true });
 fs.copyFileSync(ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin);
 for (const k in FILES) if (/^icon_/.test(k)) { fs.mkdirSync(path.dirname(MEDIA + FILES[k]), { recursive: true }); fs.copyFileSync(ROOT + "content/sprites/" + k + ".png", MEDIA + FILES[k]); }
+for (const f of fs.existsSync(MEDIA + VOIDS) ? fs.readdirSync(MEDIA + VOIDS) : []) fs.unlinkSync(MEDIA + VOIDS + f);
+require("child_process").execFileSync("py", [__dirname + "/mimic_void.py", MEDIA + VOIDS]);
 write(FILES.clothing, `<?xml version="1.0" encoding="utf-8"?>
 <clothingItem>
 	<m_MaleModel>Skinned/fmg_titd_mimicprobe/${NAME}</m_MaleModel>

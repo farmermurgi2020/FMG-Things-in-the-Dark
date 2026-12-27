@@ -187,7 +187,7 @@ the kick), losing, change, change back, hurt, death.
   that sync, so our own messages carry them.
 - Weapon hits can be refused before they count. Fire goes another way (`ReduceHealthWhenBurning`), so it needs its own check.
 - Stages, timers and buffs are saved on the server per player name, so logging off or dying does not reset them.
-- Look (v0.5.26): its own shader through `m_Shader` in the clothing file. Nearly white parts of the skin ignore the light. A second black skin
+- Look (v0.5.26): its own shader through `m_Shader` in the clothing file. Nearly white parts of the skin ignore the light. A second black skin v0.5.27: larger, softer pool, smaller shreds, trail and change smoke from the same torn black pictures (`tools/mimic_void.py`).
   outside the body, seen from the inside only, gives the shreds; a flat square under its hips is the pool. The game gives body shaders
   no clock, so the bones' places are used as one: it all moves only while the Mimic does.
 - M.A.D. vision: vanilla headgear narrows the view through `VisionModifier`, so an invisible worn item may do the same. It multiplies

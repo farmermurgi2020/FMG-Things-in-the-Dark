@@ -483,24 +483,25 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 
 - Result: batch closed, 2026-12-27, v0.5.22, single player. CH2, CH3, CH5, CH11 pass. CH1, CH4: the smoke has to hide the change itself. CH6: got stuck on the run, errors at fences, should give the weapon copy. CH7: the face stretched, then bald. CH8, CH9, CH10: the body vanished when coming close. SN1 to SN6: no sound at all, 1,217 errors. SN5: the Mimic doesn't shrink on the way in. Also: random zombies in Mimic skin, half its skull missing beside a wall, the taken body too fast, stopped by doors, zombie noises, lost items. Fixes in v0.5.23.
 
-## Batch 19: Fight and taken body, new look, retests (v0.5.26, RM-25, RM-27, RM-28, RM-29)
+## Batch 19: Fight and taken body, new look, retests (v0.5.27, RM-25, RM-27, RM-28, RM-29)
 
 **Quit to desktop and start the game again first.** God mode, invisible and ghost mode **off**, except where a step says so. Batch 17 can be done in the same session. Screenshots: point at a test and press Ctrl+V.
 
 | ID | Steps | Expected |
 |---|---|---|
-| MD1 | Spawn a copy 15 tiles ahead and let it come close, then walk away from it | The screen gets M.A.D. at once and stronger the closer it is: smaller clear circle, blur, dark, red edges beating like a heart, shaking. Weaker again when you walk away |
+| MD1 | Spawn a copy 15 tiles ahead and let it come close, then walk away from it | The screen gets M.A.D. stronger the closer it is, but you can still see it come and copy you: clear for about 7 tiles round you when it is right beside you. Farther out it is very blurred and only somewhat darker, things that move can still be noticed |
 | MD2 | Stand next to it, aim with the right mouse button and look round; open your inventory | Still playable: the picture shakes but doesn't drift or jump, people and ground shake together, menus stay still and clear |
 | MD3 | Kill it; spawn another and kick it off 3 times; spawn another and die | The screen is normal again within about 3 seconds each time, and after a new character |
 | VD1 | "True form, 8 tiles ahead", by day, then at night | Dark blood red with small eyes. By day no part of the red shines; at night it is nearly black and only eyes and teeth are lit. No bright red or missing parts |
-| VD2 | Look at it from all sides while it stands, walks and runs | Black shreds rise behind head, shoulders and back and move with it, never over its face or body. A torn black pool stays under it, dark smoke creeps round its feet. Nothing flickers |
-| VD3 | Let it walk or run across a room, over grass, up to a wall and out of a door | The ground stays dark behind it and closes again within about 4 seconds; the pool doesn't show through walls. It stutters no more than before |
+| VD2 | Look at it from all sides while it stands, walks and runs | Fewer, shorter and softer black shreds than before, a larger soft-edged pool under it. Never over its face or body, nothing flickers |
+| VD3 | Let it walk or run across a room, over grass, up to a wall and out of a door | A soft dark trail without rings or scales closes behind it within about 4 seconds; nothing shows through walls (right beside a wall the trail may be missing). It stutters no more than before |
+| BD1 | Get hurt and bandage a hand or forearm, spawn a copy, let it change into its true form | No white patch or bandage on its arms or hands |
 | VD4 | Let it change into its true form and back, kill it, "Remove it" | A copy has no void; after each the ground is normal again |
 | IC1 | Spawn a copy, then "Double XP on" and "Fear of My Reflection icon on"; point at each icon | Three round icons in a column left of the moodles, the size of the moodles, each with its name and text. M.A.D. gets redder the closer it is |
 | IC2 | Switch them off again, remove the copy; also once with FMG-RNGesus and one of its buffs on screen | Each icon goes; the two columns don't cover each other |
-| CV1 | Listen to the copy: stand, run, swing at it, hit it | It growls quietly while it stands or walks, the running sound when it runs, a grunt with each blow it strikes. No gap, no double sounds |
+| CV1 | Listen to the copy from 3, 6 and 12 tiles, hit it; then let it change and leap | The copy is very quiet and silent from 10 tiles on. Full volume from the change on, while it leaps, chokes and runs away. A taken body is at full volume all the time |
 | SK1 | Walk or drive through a town with many zombies | No ordinary zombie wears the Mimic's skin (ones already in an old save can still have it: use a new world) |
-| CH1 | Spawn a copy, walk up to it; watch it change back after a kick too | Thick dark smoke grows round it, the body changes unseen inside, then it clears |
+| CH1 | Spawn a copy, walk up to it; watch it change back after a kick too | The smoke is black and torn like the shadow on its body and on the ground, no grey; the body changes unseen inside, then it runs over into the pool without a jump |
 | CH6 | Kick it off 3 times and hit it while it runs, also near fences | It keeps running, over fences and through doors. Killed: a copy of your weapon is on its body. No errors |
 | HD1 | True form: look at the back of its head beside a wall, then in the open | A whole skull in both places |
 | CH7 | **God mode on**, lose a struggle | It gets thin and slides into your mouth, as in Blender. No flicker or odd shapes after about 1.5 s, when its body is exchanged for the thin one. No stretched face, you keep your hair and beard |

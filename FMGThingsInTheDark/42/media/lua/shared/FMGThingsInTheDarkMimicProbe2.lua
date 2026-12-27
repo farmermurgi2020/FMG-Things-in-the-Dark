@@ -15,6 +15,7 @@ function P.dressTrue(zed, body)
     local visual = zed:getHumanVisual()
     visual:setHairModel("")
     visual:setBeardModel("")
+    visual:getBodyVisuals():clear()                          -- my bandages: one stuck out of its forearm (test of 2026-12-27)
     zed:setPrimaryHandItem(nil)
     zed:setSecondaryHandItem(nil)
     local old, places = zed:getAttachedItems(), {}

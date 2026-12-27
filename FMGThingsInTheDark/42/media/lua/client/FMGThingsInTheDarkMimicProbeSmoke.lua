@@ -1,13 +1,15 @@
 -- FMG Things in the Dark: MIMIC RISK TEST, the smoke that hides each change of body (owner, 2026-12-27: thicker, the moment itself must
 -- not show). TEST CODE, remove before an upload.
--- Drawn by every game over the Mimic from two of the game's own pictures: soft dark discs that cover, smoke wisps that move on top.
+-- Drawn by every game over the Mimic in the look of its void (owner, 2026-12-27): the same black pool spreads on the ground, the same torn
+-- shreds rise from it, soft black discs behind them cover what changes. Pictures: tools/mimic_void.py.
 if isServer() then return end
 require "ISUI/ISUIElement"
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 local RISE, HOLD, FADE = 550, 550, 900           -- ms before the change, thick after it, thinning out
-local DISCS, WISPS, TURN = 48, 18, 2.39996       -- TURN: spreads them evenly over the cloud
+P.VOIDS = "media/textures/fmg_titd_mimicprobe_void/"
+local DISCS, WISPS, TURN = 48, 34, 2.39996       -- TURN: spreads them evenly over the cloud
 local clouds, view = {}, nil
 
 -- How thick it is, 0 to 1, t ms after the change (before it: negative).
@@ -36,19 +38,25 @@ function View:render()
             local cx, cy = isoToScreenX(0, c.x, c.y, c.z), isoToScreenY(0, c.x, c.y, c.z)
             local age = math.max(0, t + RISE) / 1000
             local open = 0.55 + 0.45 * math.min(1, age / 0.4)
+            local pool = getTexture(P.VOIDS .. "ground_0.png")
+            local wide = 3.1 * open * tile
+            if pool then self:drawTextureScaled(pool, cx - wide / 2, cy - wide / 4, wide, wide / 2, math.min(1, thick * 1.2), 1, 1, 1) end
             for i = 0, DISCS - 1 do
                 local r = math.sqrt((i + 0.5) / DISCS)
-                local x, y = math.cos(i * TURN) * r * 0.68 * open, 0.55 + math.sin(i * TURN) * r * 0.85 + 0.12 * age
+                local x, y = math.cos(i * TURN) * r * 0.68 * open, 0.66 + math.sin(i * TURN) * r * 0.98 + 0.12 * age
                 local size = (0.65 + 0.25 * ((i * 7) % 5) / 4) * (0.6 + 0.4 * thick)
                 local a = math.min(1, thick * 1.35 - 0.35 * ((i * 3) % 7) / 6)
                 if a > 0 and disc then self:drawTextureScaled(disc, cx + (x - size / 2) * tile, cy - (y + size / 2) * tile, size * tile, size * tile, a, 1, 1, 1) end
             end
             for i = 0, WISPS - 1 do
+                -- each rises, spreads and thins out, then starts again; the last ones only go up
+                local u = (age / 1.1 + i * 0.618) % 1
                 local r = math.sqrt((i + 0.5) / WISPS)
-                local x, y = math.cos(i * TURN + 1) * r * 0.65, 0.5 + math.sin(i * TURN + 1) * r * 0.7 + 0.25 * age
-                local tex = getTexture("Smoke_03_" .. (i * 4 + math.floor(age * 18)) % 30)
-                local size, a = 1 + 0.15 * (i % 3), math.min(1, thick * 1.2 - 0.2 * (i % 3))
-                if a > 0 and tex then self:drawTextureScaled(tex, cx + (x - size / 2) * tile, cy - (y + size * 0.75) * tile, size * tile, size * 1.6 * tile, a, 1, 1, 1) end
+                local x, y = math.cos(i * TURN + 1) * r * 0.85 * open, math.sin(i * TURN + 1) * r * 0.4 - 0.1 + 0.35 * u + 0.75 * (i % 3) / 2 * (1 - 0.3 * r)
+                local tex = getTexture(P.VOIDS .. "shred_" .. i % 8 .. ".png")
+                local w, h = (0.6 + 0.35 * u) * tile, (0.9 + 0.9 * u) * tile
+                local a = math.min(1, thick * 1.2) * math.min(1, 4 * u, 2.2 * (1 - u))
+                if a > 0 and tex then self:drawTextureScaled(tex, cx + x * tile - w / 2, cy - y * tile - h, w, h, a, 1, 1, 1) end
             end
         end
     end

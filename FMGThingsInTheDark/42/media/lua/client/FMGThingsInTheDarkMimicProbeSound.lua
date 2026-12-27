@@ -6,6 +6,13 @@ if isServer() then return end
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 P.VOICE_ON = true
+P.QUIET = { VOL = 0.2, REACH = 10 }                 -- the copy: how loud, silent this many tiles away (owner, 2026-12-27)
+
+-- How loud: its true form and the bodies it took in full, the copy only up close and quietly.
+function P.loudOf(key, d, taken)
+    if taken or string.sub(key, 1, 5) == "true_" or string.sub(key, 1, 3) == "mv_" then return 1 end
+    return P.QUIET.VOL * math.max(0, 1 - d / P.QUIET.REACH)
+end
 
 -- Animation -> what goes round while it lasts, what plays once as it begins.
 local SOUNDS = {
@@ -52,10 +59,10 @@ local function begin(m, name, round, ms)
     if failedAt[name] and T.now() - failedAt[name] < 5000 then return nil end      -- not again every frame
     -- one emitter each: the Mimic's own is silenced all the time, and the game takes one back once it is empty
     local e = getWorld():getFreeEmitter(at[1], at[2], at[3])
-    local v = { name = name, e = e, round = round, vol = ms and 0 or 1, ms = ms or 1 }
+    local v = { name = name, e = e, round = round, loud = m.loud or 1, vol = ms and 0 or 1, ms = ms or 1 }
     v.ref = start(e, name)
     if v.ref == nil then return nil end
-    e:setVolume(v.ref, v.vol)
+    e:setVolume(v.ref, v.vol * v.loud)
     P.log("sound: " .. name .. (round and ", round and round" or ""))
     return v
 end
@@ -79,7 +86,8 @@ function P.voice(key, x, y, z, now, victim, id)
     if not P.VOICE_ON then return end
     local m = mouth(id or "mimic")
     m.at[1], m.at[2], m.at[3], m.heardAt = x, y, z, now
-    local s = P.soundsOf(key)
+    local s, me = P.soundsOf(key), getSpecificPlayer(0)
+    m.loud = P.loudOf(key, me and T.dist(x, y, me:getX(), me:getY()) or 0, id ~= nil)
     if key ~= m.key then
         m.key = key
         if s and s[2] == "Hurt" then grunt(m, now) elseif s and s[2] then m.shots[#m.shots + 1] = begin(m, s[2]) end
@@ -114,7 +122,8 @@ local function update(m, v, ms)
     v.vol = v.out and math.max(0, v.vol - ms / v.ms) or math.min(1, v.vol + ms / v.ms)
     if v.out and v.vol <= 0 then v.e:stopSoundLocal(v.ref) return false end
     v.e:setPos(at[1], at[2], at[3])
-    v.e:setVolume(v.ref, v.vol)
+    if v.round and not v.out and m.key then v.loud = m.loud end
+    v.e:setVolume(v.ref, v.vol * v.loud)
     return true
 end
 

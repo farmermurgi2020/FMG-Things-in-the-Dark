@@ -47,8 +47,8 @@ void main()
 		float r = length(p);
 		float t = theVoid.z * 0.12;
 		vec2 way = p / max(r, 0.001);
-		float tongue = cloud(way * 3.5 + vec2(t, -t)) * 0.6 + cloud(way * 8.0 + vec2(r * 3.0 - t * 2.0, t)) * 0.4;
-		float a = 0.93 * (1.0 - smoothstep(0.25 + 0.45 * tongue, 0.45 + 0.55 * tongue, r)) * (1.0 - smoothstep(0.85, 1.0, r));
+		float tongue = cloud(way * 2.6 + vec2(t, -t)) * 0.65 + cloud(way * 5.5 + vec2(r * 2.0 - t * 2.0, t)) * 0.35;
+		float a = 0.93 * (1.0 - smoothstep(0.22 + 0.36 * tongue, 0.52 + 0.46 * tongue, r)) * (1.0 - smoothstep(0.85, 1.0, r));
 		if(a < 0.03)
 			discard;
 		gl_FragColor = vec4(0.0, 0.0, 0.0, Alpha * a);
@@ -56,7 +56,7 @@ void main()
 	}
 	if(theVoid.x > 0.5)
 	{
-		float a = 0.94 * (1.0 - smoothstep(0.5, 1.0, theVoid.y));
+		float a = 0.94 * (1.0 - smoothstep(0.35, 1.0, theVoid.y));
 		if(a < 0.03)
 			discard;
 		gl_FragColor = vec4(0.0, 0.0, 0.0, Alpha * a);
