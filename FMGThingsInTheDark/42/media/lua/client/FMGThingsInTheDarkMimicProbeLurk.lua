@@ -65,10 +65,10 @@ function P.aimsAt(me, x, y)
     return (dx * me:getForwardDirectionX() + dy * me:getForwardDirectionY()) / len > math.cos(math.rad(P.LURK.AIM))
 end
 
--- Its icon, for FMGThingsInTheDarkMimicProbeIcons.lua. Vanilla's pictures until it has its own.
+-- Its icon, for FMGThingsInTheDarkMimicProbeIcons.lua. Pictures: picked on the Workbench 2026-12-27.
 P.STAGE_ICONS = {
-    [0] = { name = "I feel like I am being watched", pic = "Mood_Scared", lines = { "Something knocked, and you opened.", "It comes back at night. Leave the door shut for 2 days and it gives up." } },
-    [1] = { name = "What was that!?", pic = "Mood_Panicked", lines = { "You have seen it, and it has seen you.", "Left alone for 2 days it loses your trail." } },
+    [0] = { name = "I feel like I am being watched", pic = "stage0", lines = { "Something knocked, and you opened.", "It comes back at night. Leave the door shut for 2 days and it gives up." } },
+    [1] = { name = "What was that!?", pic = "stage1", lines = { "You have seen it, and it has seen you.", "Left alone for 2 days it loses your trail." } },
 }
 
 function P.lurkTick(now)

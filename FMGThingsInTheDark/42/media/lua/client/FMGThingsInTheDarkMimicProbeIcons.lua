@@ -54,7 +54,7 @@ function Column:render()
         local k = 0.25 + 0.75 * math.min(1, i.on())
         if solid then self:drawTextureScaled(solid, x, y, s, s, 1, 0.5 + (c:getR() - 0.5) * k, 0.5 + (c:getG() - 0.5) * k, 0.5 + (c:getB() - 0.5) * k) end
         if line then self:drawTextureScaled(line, x, y, s, s, 1, 1, 1, 1) end
-        local tex = getTexture(i.pic and "media/ui/Moodles/" .. s .. "/" .. i.pic .. ".png" or "media/ui/fmg_titd_mimicprobe/" .. i.id .. ".png")
+        local tex = getTexture("media/ui/fmg_titd_mimicprobe/" .. (i.pic or i.id) .. ".png")
         if tex then self:drawTextureScaled(tex, x, y, s, s, 1, 1, 1, 1) end
         if mx >= x0 and mx < x0 + s and my >= y and my < y + s then over, overY = i, y end
     end

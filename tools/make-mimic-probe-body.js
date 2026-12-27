@@ -48,7 +48,8 @@ const FILES = {
   guid: "fileGuidTable.xml",
   vert: "shaders/" + SHADER + ".vert",
   frag: "shaders/" + SHADER + ".frag",
-  icon_mad_a: "ui/fmg_titd_mimicprobe/mad.png", icon_death_c: "ui/fmg_titd_mimicprobe/death.png", icon_fear_b: "ui/fmg_titd_mimicprobe/fear.png",      // the picked ones of tools/mimic_icons.py
+  icon_mad_a: "ui/fmg_titd_mimicprobe/mad.png", icon_death_c: "ui/fmg_titd_mimicprobe/death.png", icon_fear_b: "ui/fmg_titd_mimicprobe/fear.png",
+  icon_stage0_a: "ui/fmg_titd_mimicprobe/stage0.png", icon_stage1_b: "ui/fmg_titd_mimicprobe/stage1.png", icon_stage2_c: "ui/fmg_titd_mimicprobe/stage2.png",      // the picked ones of tools/mimic_icons.py
 };
 for (const k of Object.keys(CLIPS)) FILES["clip" + k] = "anims_X/fmg_titd_mimicprobe/FMGTitDMimicProbe_" + k + ".x";
 
