@@ -394,84 +394,125 @@
       ]
     },
     {
-      "title": "Voice lines of the taken body, \"I'm coming to get ya\": runs at you (keep the kind of voice you like, one or more)",
+      "title": "Voice lines of the taken body, \"Come out and play\", menacing laugh (keep the voices you like, one or more)",
       "sounds": [
         {
-          "id": "voice-coming-A",
-          "file": "voice_coming_a.ogg",
+          "id": "voice-play-A",
+          "file": "voice_play_a.ogg",
           "when": "Option A: a man",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
         },
         {
-          "id": "voice-coming-B",
-          "file": "voice_coming_b.ogg",
+          "id": "voice-play-B",
+          "file": "voice_play_b.ogg",
           "when": "Option B: a woman",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
         },
         {
-          "id": "voice-coming-C",
-          "file": "voice_coming_c.ogg",
-          "when": "Option C: a man, something else speaking along",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "id": "voice-play-C",
+          "file": "voice_play_c.ogg",
+          "when": "Option C: the man, something else speaking along",
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
         },
         {
-          "id": "voice-coming-D",
-          "file": "voice_coming_d.ogg",
-          "when": "Option D: a woman, something else speaking along",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "id": "voice-play-D",
+          "file": "voice_play_d.ogg",
+          "when": "Option D: the woman, something else speaking along",
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
         },
         {
-          "id": "voice-coming-E",
-          "file": "voice_coming_e.ogg",
-          "when": "Option E: a woman, laughs first, something else speaking along",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "id": "voice-play-E",
+          "file": "voice_play_e.ogg",
+          "when": "Option E: C, and a deep recorded laugh joins in",
+          "source": "Chatterbox, its own built-in voices (MIT licence), laugh freesound.org/s/169826, CC0"
         },
         {
-          "id": "voice-coming-F",
-          "file": "voice_coming_f.ogg",
-          "when": "Option F: E much deeper",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "id": "voice-play-F",
+          "file": "voice_play_f.ogg",
+          "when": "Option F: D, and a deep recorded laugh joins in",
+          "source": "Chatterbox, its own built-in voices (MIT licence), laugh freesound.org/s/169826, CC0"
         }
       ]
     },
     {
-      "title": "Voice lines of the taken body, \"Here comes your doom\": gets up, or reaches you (keep the kind of voice you like, one or more)",
+      "title": "Voice lines of the taken body, \"Let's put a smile on that face again\", a different menacing laugh (keep the voices you like, one or more)",
       "sounds": [
         {
-          "id": "voice-doom-A",
-          "file": "voice_doom_a.ogg",
+          "id": "voice-smile-A",
+          "file": "voice_smile_a.ogg",
           "when": "Option A: a man",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
         },
         {
-          "id": "voice-doom-B",
-          "file": "voice_doom_b.ogg",
+          "id": "voice-smile-B",
+          "file": "voice_smile_b.ogg",
           "when": "Option B: a woman",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
         },
         {
-          "id": "voice-doom-C",
-          "file": "voice_doom_c.ogg",
-          "when": "Option C: a man, something else speaking along",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "id": "voice-smile-C",
+          "file": "voice_smile_c.ogg",
+          "when": "Option C: the man, something else speaking along",
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
         },
         {
-          "id": "voice-doom-D",
-          "file": "voice_doom_d.ogg",
-          "when": "Option D: a woman, something else speaking along",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "id": "voice-smile-D",
+          "file": "voice_smile_d.ogg",
+          "when": "Option D: the woman, something else speaking along",
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
         },
         {
-          "id": "voice-doom-E",
-          "file": "voice_doom_e.ogg",
-          "when": "Option E: a woman, laughs first, something else speaking along",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "id": "voice-smile-E",
+          "file": "voice_smile_e.ogg",
+          "when": "Option E: C, and a deep recorded laugh joins in",
+          "source": "Chatterbox, its own built-in voices (MIT licence), laugh freesound.org/s/840341, CC0"
         },
         {
-          "id": "voice-doom-F",
-          "file": "voice_doom_f.ogg",
-          "when": "Option F: E much deeper",
-          "source": "Chatterbox, its own built-in voice (MIT licence)"
+          "id": "voice-smile-F",
+          "file": "voice_smile_f.ogg",
+          "when": "Option F: D, and a deep recorded laugh joins in",
+          "source": "Chatterbox, its own built-in voices (MIT licence), laugh freesound.org/s/840341, CC0"
+        }
+      ]
+    },
+    {
+      "title": "Voice lines of the taken body, \"Why end it, let's play some more\", gasps and laughs (keep the voices you like, one or more)",
+      "sounds": [
+        {
+          "id": "voice-more-A",
+          "file": "voice_more_a.ogg",
+          "when": "Option A: a man",
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
+        },
+        {
+          "id": "voice-more-B",
+          "file": "voice_more_b.ogg",
+          "when": "Option B: a woman",
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
+        },
+        {
+          "id": "voice-more-C",
+          "file": "voice_more_c.ogg",
+          "when": "Option C: the man, something else speaking along",
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
+        },
+        {
+          "id": "voice-more-D",
+          "file": "voice_more_d.ogg",
+          "when": "Option D: the woman, something else speaking along",
+          "source": "Chatterbox, its own built-in voices (MIT licence)"
+        },
+        {
+          "id": "voice-more-E",
+          "file": "voice_more_e.ogg",
+          "when": "Option E: C, and a deep recorded laugh joins in",
+          "source": "Chatterbox, its own built-in voices (MIT licence), laugh freesound.org/s/789091, CC0"
+        },
+        {
+          "id": "voice-more-F",
+          "file": "voice_more_f.ogg",
+          "when": "Option F: D, and a deep recorded laugh joins in",
+          "source": "Chatterbox, its own built-in voices (MIT licence), laugh freesound.org/s/789091, CC0"
         }
       ]
     }
