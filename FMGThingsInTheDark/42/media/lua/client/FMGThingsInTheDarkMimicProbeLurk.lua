@@ -16,7 +16,7 @@ function P.onHaunt(command, args)
     elseif command == "hauntsay" then
         if me then me:Say(args.t) end
     elseif command == "boo" then     -- the first door is opened: smoke, its sound, you cough
-        P.smoke(args.x, args.y, args.z, 0)
+        P.smoke(args.x, args.y, args.z, 0, P.GHOST.BURST, P.GHOST.BURST)
         P.ghostRun(args.way, args.z)
         if P.VOICE_ON then P.shotSound("FMGTitDMimicProbe_Change", args.x, args.y, args.z) end
         if me and T.playerKey(me) == args.victim then coughs = { left = 2, at = T.now() + 500 } end

@@ -314,6 +314,15 @@
       "fail": 1,
       "open": 6,
       "summary": "Passed: whole dead body, stopping when seen over fences and through windows, knocks at solid doors only, both visits, laugh and flight, noticed from outside, can't be hurt, M.A.D. from 10 tiles, visit at night. Failed: flames of the first visit too big (HA2). Not tested: sleeping (HA9), struggle difficulty (ST1 to ST3), endings (ED1, ED2): the screen went black, no error. Changes in v0.5.35, tests in batch 25."
+    },
+    {
+      "at": "2026-12-27 21:13 EST",
+      "section": "Batch 25: Stairs, panic with M.A.D., struggle difficulty, driving it off",
+      "version": "0.5.35",
+      "pass": 7,
+      "fail": 3,
+      "open": 1,
+      "summary": "Passed: the copy on the stairs, panic with M.A.D., struggles on Easy, Strength, driving it off, killing it. Failed: puff at the first door too big (HA2), no panic at the first door (HA12: god mode was on), settings and struggles feel the same (ST2). Skipped: sleeping (HA9), the owner plays without sleep. Changes in v0.5.36, tests in batch 26."
     }
   ]
 }

@@ -1117,7 +1117,12 @@ do
     do      -- how hard the struggle is (owner, 2026-12-27)
         local fall, push = P.struggleRates(2, 2, 5) check(fall == P.PIN_FALL and push == P.PIN_RIGHT, "Normal, Strength 5, 2nd time: as it was")
         local last = 0 for _, c in ipairs({ { 1, 1, 10 }, { 1, 1, 5 }, { 1, 2, 5 }, { 1, 3, 5 }, { 2, 3, 5 }, { 3, 3, 5 }, { 3, 3, 0 } }) do local a, b = P.struggleRates(c[1], c[2], c[3]) check(a / b > last, "harder each time: " .. a / b .. " keys a second hold it") last = a / b end
-        check(last < 5, "and the hardest can still be won") local a, b = P.struggleRates(9, 7, 40) local c, d = P.struggleRates(3, 3, 10) check(a == c and b == d, "nothing beyond the ends")
+        check(last <= 5.001, "and the hardest can still be won: " .. last)
+        -- how long it takes at the owner's own 3.7 keys a second (test ST2): clearly longer from setting to setting and from struggle to struggle
+        local function secs(s, n, str) local a, b = P.struggleRates(s, n, str or 5) local net = b * 3.7 - a return net > 0 and 55 / net or 99 end
+        for s = 1, 3 do for n = 1, 2 do check(secs(s, n + 1) > secs(s, n) * 1.35, "struggle " .. n + 1 .. " takes longer: " .. secs(s, n + 1) .. " after " .. secs(s, n)) end end
+        for n = 1, 3 do for s = 1, 2 do check(secs(s + 1, n) > secs(s, n) * 1.35, "setting " .. s + 1 .. " takes longer: " .. secs(s + 1, n) .. " after " .. secs(s, n)) end end
+        check(secs(3, 3, 10) < 20, "Hard, third, Strength 10: won in time, " .. secs(3, 3, 10)) local a, b = P.struggleRates(9, 7, 40) local c, d = P.struggleRates(3, 3, 10) check(a == c and b == d, "nothing beyond the ends")
     end
     local jump = 0
     local function anim() return zed.vars.fmgTitDMimicAnim end

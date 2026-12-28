@@ -58,9 +58,9 @@ local View = ISUIElement:derive("FMGTitDMimicVoid")
 function View:render()
     if T.cfg("MimicFlames") == false then return end          -- the flames beside it (sandbox; owner, 2026-12-27)
     if place and seen > 0 then self:wisps(place, seen) end
-    for _, g in ipairs(ghosts) do if not g.over then self:wisps(g, 1, P.GHOST.FLAMES) end end
+    for _, g in ipairs(ghosts) do if not g.over then self:wisps(g, 1) end end
 end
-function View:wisps(place, seen, scale)
+function View:wisps(place, seen)
     local V, now, tile = P.VOID, T.now(), 128 / getCore():getZoom(0)
     for i = 0, V.WISPS - 1 do
         local u = (now / V.CYCLE + i / V.WISPS * 3.7) % 1
@@ -69,7 +69,7 @@ function View:wisps(place, seen, scale)
         local wx, wy = place.x + math.cos(turn) * r, place.y + math.sin(turn) * r
         local x, y = isoToScreenX(0, wx, wy, place.z), isoToScreenY(0, wx, wy, place.z)
         local tex = getTexture(P.VOIDS .. "shred_" .. i % 8 .. ".png")
-        local size = (0.35 + 0.2 * u) * tile * (scale or 1)
+        local size = (0.35 + 0.2 * u) * tile
         local a = 0.55 * seen * math.sin(u * math.pi)
         if tex and a > 0 then self:drawTextureScaled(tex, x - size / 2, y - size * (0.9 + 1.1 * u), size, size * (1 + u), a, 1, 1, 1) end
     end
@@ -93,8 +93,8 @@ end
 
 -- The first door is opened: nobody there, only its shadow on the ground and a trail of smoke that run off, up to 8 tiles (owner, 2026-12-27,
 -- test HA2). way = { { x, y }, ... } from the server, the same for everybody.
--- FLAMES, SIZE: its flames and puffs, 60% thinner and lower than at first (owner, test HA2).
-P.GHOST = { SPEED = 5, SMOKE = 0.9, SIZE = 0.2, FLAMES = 0.4 }   -- tiles a second, a puff every so many tiles, how big
+-- BURST: the smoke at the door itself, size and opacity 60% less than the one that hides a change of body (owner, test HA2).
+P.GHOST = { SPEED = 5, SMOKE = 0.9, SIZE = 0.5, BURST = 0.4 }    -- tiles a second, a puff every so many tiles, how big
 function P.ghostRun(way, z)
     if type(way) ~= "table" or way[1] == nil then return end
     ghosts[#ghosts + 1] = { way = way, z = z, t = T.now(), x = way[1].x, y = way[1].y, patches = {}, smoked = 0 }

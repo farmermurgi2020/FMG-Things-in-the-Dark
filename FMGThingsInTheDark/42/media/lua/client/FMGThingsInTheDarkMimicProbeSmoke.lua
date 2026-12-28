@@ -20,9 +20,9 @@ function P.smokeAt(t)
     return 1 - (t - HOLD) / FADE
 end
 
--- inMs = how long until the body changes. size: 1 = hides a body; the trail of the first visit is smaller.
-function P.smoke(x, y, z, inMs, size)
-    clouds[#clouds + 1] = { x = x, y = y, z = z, at = T.now() + inMs, begun = T.now(), size = size or 1 }
+-- inMs = how long until the body changes. size: 1 = hides a body; the trail of the first visit is smaller. dim: how solid, 1 = nothing shows through.
+function P.smoke(x, y, z, inMs, size, dim)
+    clouds[#clouds + 1] = { x = x, y = y, z = z, at = T.now() + inMs, begun = T.now(), size = size or 1, dim = dim or 1 }
     if size == nil then P.log("thick smoke, the change in " .. inMs .. " ms") end
 end
 
@@ -40,13 +40,13 @@ function View:render()
             local open = 0.55 + 0.45 * math.min(1, age / 0.4)
             local pool = getTexture(P.VOIDS .. "ground_0.png")
             local wide = 3.1 * open * tile
-            if pool then self:drawTextureScaled(pool, cx - wide / 2, cy - wide / 4, wide, wide / 2, math.min(1, thick * 1.2), 1, 1, 1) end
+            if pool then self:drawTextureScaled(pool, cx - wide / 2, cy - wide / 4, wide, wide / 2, c.dim * math.min(1, thick * 1.2), 1, 1, 1) end
             for i = 0, DISCS - 1 do
                 local r = math.sqrt((i + 0.5) / DISCS)
                 local x, y = math.cos(i * TURN) * r * 0.68 * open, 0.66 + math.sin(i * TURN) * r * 0.98 + 0.12 * age
                 local size = (0.65 + 0.25 * ((i * 7) % 5) / 4) * (0.6 + 0.4 * thick)
                 local a = math.min(1, thick * 1.35 - 0.35 * ((i * 3) % 7) / 6)
-                if a > 0 and disc then self:drawTextureScaled(disc, cx + (x - size / 2) * tile, cy - (y + size / 2) * tile, size * tile, size * tile, a, 1, 1, 1) end
+                if a > 0 and disc then self:drawTextureScaled(disc, cx + (x - size / 2) * tile, cy - (y + size / 2) * tile, size * tile, size * tile, a * c.dim, 1, 1, 1) end
             end
             for i = 0, WISPS - 1 do
                 -- each rises, spreads and thins out, then starts again; the last ones only go up
@@ -56,7 +56,7 @@ function View:render()
                 local tex = getTexture(P.VOIDS .. "shred_" .. i % 8 .. ".png")
                 local w, h = (0.6 + 0.35 * u) * tile, (0.9 + 0.9 * u) * tile
                 local a = math.min(1, thick * 1.2) * math.min(1, 4 * u, 2.2 * (1 - u))
-                if a > 0 and tex then self:drawTextureScaled(tex, cx + x * tile - w / 2, cy - y * tile - h, w, h, a, 1, 1, 1) end
+                if a > 0 and tex then self:drawTextureScaled(tex, cx + x * tile - w / 2, cy - y * tile - h, w, h, a * c.dim, 1, 1, 1) end
             end
         end
     end

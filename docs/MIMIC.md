@@ -33,7 +33,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Both visits: only at an outside door **without** a window, or a garage door; never a window or a glass door (owner, 2026-12-27).
 - First encounter (gives stage 0): the knocks, then its laugh, deeper and half as loud; no whisper (owner, 2026-12-27).
   Opening it: sound effect, the player coughs and panics, icon appears. No Mimic to be seen: a shadow and a trail of smoke run away from the player,
-  up to 8 tiles, and are gone (owner, 2026-12-27; its flames 60% thinner and lower from v0.5.35). The Mimic leaves until the next night.
+  up to 8 tiles, and are gone (owner, 2026-12-27; the puff at the door 60% smaller and fainter from v0.5.36). The Mimic leaves until the next night.
 - Second encounter (gives stage 1): the next night or later, always the side the player is not on. Noticed by **any** player with the door still
   shut, it laughs and runs all the same (owner, 2026-12-27). **Claude**: that counts as stage 1 too.
 - **It counts whoever opens it** (owner, 2026-12-27), broken in or smashed too. Not opened: nothing happens, it may try another night.
@@ -99,10 +99,10 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - If it reaches the victim, or they come within melee range, it turns into its true form, leaps, knocks them down and sits on
   them, choking.
 - Minigame: tap the shown keys fast (Space, left click, right click). **Claude**: controller buttons too.
-- Difficulty (owner, 2026-12-27; numbers by Claude, v0.5.34): the ring runs down by 14 points a second x setting (Easy 0.7, Normal 1, Hard 1.4;
-  sandbox MimicStruggle, default Easy) x attempt (first 0.8, second 1, third 1.25). A right key fills 8 points, 6% more or less for each Strength level
-  above or below 5. Normal, second attempt, Strength 5 is what it was before: 1.8 keys a second to hold it. Extremes: 0.8 (Easy, first,
-  Strength 10) and 4.4 (Hard, third, Strength 0).
+- Difficulty (owner, 2026-12-27; numbers by Claude, wider apart from v0.5.36, test ST2): the ring runs down by 14 points a second x setting (Easy 0.6,
+  Normal 1, Hard 1.4; sandbox MimicStruggle, default Easy) x attempt (0.7, 1, 1.35). A right key fills 8 points x setting (1.2, 1, 0.9) x attempt
+  (1.25, 1, 0.87), and 6% more or less for each Strength level above or below 5. Normal, second attempt, Strength 5 is what it was before: 1.8 keys a
+  second to hold it. The owner taps 3.3 to 4 a second. Never more than 5 a second just to hold it (Hard, third, Strength 0).
 - The Mimic strangles with both hands; the victim holds its hands and kicks (owner, 2026-12-26). A win is a kick that throws it off,
   one smooth movement.
 - Succeed: a kick throws it up to **5 tiles** away (owner, 2026-12-27; was 3). It goes back down on its knees and changes back into the copy, and the fight goes on.

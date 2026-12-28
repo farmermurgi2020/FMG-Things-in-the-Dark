@@ -647,3 +647,15 @@ God mode, invisible and ghost mode **off**, all session. If the screen goes blac
 | ED2 | Kill it as a copy, another one while it runs away | Fought off Death both times |
 
 With two players (dedicated server, later): both hear the knocks of either visit within 40 tiles; whoever sees the Mimic on the second visit gets stage 1, panic, stress and M.A.D.
+
+- Result: batch closed, 2026-12-27, v0.5.35, single player. 7 pass, 3 fail, 1 skip. HA2: the running shadow's flames were fine, the big puff at the door was meant. HA12: no panic, as god mode was on (20:58 to 21:04 in the log; the game resets all stats then). ST2: no difference to feel between settings or attempts. HA9 skipped: the owner plays without sleep, left for somebody who does. Changes in v0.5.36, tests in batch 26. Open question from RU4: how long doors should hold (one blow now), owner decides.
+
+## Batch 26: Puff at the door, panic, struggle further apart (v0.5.36, RM-25, RM-28)
+
+Small: can be done together with the first batch of stage 2.
+
+| ID | Steps | Expected |
+|---|---|---|
+| HA2 | "First visit now", open that door | The puff at the door is 60% smaller and see-through; the shadow running off has its flames back |
+| HA12 | God mode **off**. First visit, open the door, watch the panic icon | Full panic at once, falls normally from then on |
+| ST2 | Strength 5: all three struggles on Easy, then Normal, then Hard | Each struggle clearly harder than the one before, each setting clearly harder than the last. Hard, third: only by tapping faster than you usually do |

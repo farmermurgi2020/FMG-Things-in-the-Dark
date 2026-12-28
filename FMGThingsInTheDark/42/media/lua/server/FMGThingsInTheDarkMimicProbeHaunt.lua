@@ -130,6 +130,7 @@ local function answer(key, p, v)
         local x, y = d.out:getX() + 0.5, d.out:getY() + 0.5
         P.tellAll("boo", { x = x, y = y, z = d.z, victim = key, way = P.awayWay(getCell(), x, y, d.z, d.inn:getX() + 0.5, d.inn:getY() + 0.5, H.TRAIL) })
         if not p:hasTrait(CharacterTrait.DESENSITIZED) then T.raiseStat(p, CharacterStat.PANIC, 1) end
+        if p:isGodMod() then P.toClient(p, "hauntsay", { t = "God mode is on: the game takes the panic away at once." }) end      -- test HA12
         return finish(key, "opened")
     end
     setStage(key, 1, "opened")
