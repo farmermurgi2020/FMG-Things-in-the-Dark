@@ -27,10 +27,13 @@ end
 local function setStage(key, stage, why)
     local r = record(key)
     r.stage, r.quiet = stage, 0
+    if stage ~= 2 then P.huntOff(key, why) end
     P.log("haunting of " .. key .. ": " .. (stage and "stage " .. stage or "over") .. " (" .. why .. ")")
     local p = T.findPlayer(key)
     if p then tell(p) end
 end
+
+P.setStage, P.hauntOf, P.hauntHours = setStage, record, hours
 
 -- Doors ----------------------------------------------------------------------------------
 -- The two squares it stands between.
@@ -128,7 +131,7 @@ local function answer(key, p, v)
         if list()[key] == nil or list()[key].stage == nil then setStage(key, 0, "opened") end
         -- something runs off from the door: only its smoke and its shadow are seen
         local x, y = d.out:getX() + 0.5, d.out:getY() + 0.5
-        P.tellAll("boo", { x = x, y = y, z = d.z, victim = key, way = P.awayWay(getCell(), x, y, d.z, d.inn:getX() + 0.5, d.inn:getY() + 0.5, H.TRAIL) })
+        P.tellAll("boo", { x = x, y = y, z = d.z, victim = key, fx = d.inn:getX() + 0.5, fy = d.inn:getY() + 0.5, way = P.awayWay(getCell(), x, y, d.z, d.inn:getX() + 0.5, d.inn:getY() + 0.5, H.TRAIL) })
         if not p:hasTrait(CharacterTrait.DESENSITIZED) then T.raiseStat(p, CharacterStat.PANIC, 1) end
         if p:isGodMod() then P.toClient(p, "hauntsay", { t = "God mode is on: the game takes the panic away at once." }) end      -- test HA12
         return finish(key, "opened")
@@ -209,7 +212,7 @@ local function look(p, now)
         elseif share > 0 then P.log(key .. ": not tonight (chance " .. share .. "%)") end
     end
     if r.due == nil or at < r.due or not T.counts(p) then return end
-    if r.stage == 1 then r.due = nil return end
+    if r.stage ~= nil and r.stage >= 1 then r.due = nil return end
     if begin(p, r.stage == 0 and 2 or 1, now) then r.due = nil else r.due = at + 0.1 end      -- tried again until the night is over
 end
 
@@ -238,7 +241,7 @@ function P.hauntMenu(p, args)
     local text = nil
     if args.stage ~= nil then
         if visits[key] then finish(key, "menu") end
-        setStage(key, (args.stage == 0 or args.stage == 1) and args.stage or nil, "menu")
+        setStage(key, (args.stage == 0 or args.stage == 1 or args.stage == 2) and args.stage or nil, "menu")
         r.night, r.due, r.rest = nil, nil, nil
         tell(p)
     elseif args.visit == 1 or args.visit == 2 then
@@ -251,9 +254,11 @@ function P.hauntMenu(p, args)
         local at = hours()
         local day, hour, share = math.floor(at / 24) + 1, at % 24, chance(r, math.floor(at / 24) + 1)
         local plan
-        if not T.counts(p) then plan = "It never comes while god mode, invisible or ghost mode is on."        -- tests HA8, HA9: it just said "no visit"
+        if r.stage == 2 then plan = P.huntPlan(p, r)
+        elseif not T.counts(p) then plan = "It never comes while god mode, invisible or ghost mode is on."        -- tests HA8, HA9: it just said "no visit"
         elseif r.due then plan = string.format("It comes in %.1f hours.", math.max(0, r.due - at))
-        elseif r.stage == 1 then plan = "No visits at this stage."
+        elseif r.stage == 1 then plan = "No visits at this stage. Keep out of every mirror's view."
+        elseif r.stage == nil and r.rest and at < r.rest then plan = string.format("No new one for %.1f days.", (r.rest - at) / 24)
         elseif r.night == day - 1 then plan = "Not again tonight."
         elseif share == 0 then plan = day < T.cfg("MimicStartDay") and "It starts on day " .. T.cfg("MimicStartDay") .. "." or "The chance is 0%."
         elseif hour < H.FROM or hour >= H.TO then plan = "Tonight's chance: " .. share .. "%, decided at 22:00."

@@ -20,9 +20,13 @@ function P.smokeAt(t)
     return 1 - (t - HOLD) / FADE
 end
 
+-- dim = how solid the whole cloud is at its thickest. Some 8 of its pictures lie over each other everywhere, so each gets only its share: with
+-- 40% for every picture the puff was still 98% solid (test HA2, measured 2026-12-28).
+function P.shareOf(dim) return dim >= 1 and 1 or 1 - (1 - dim) ^ (1 / 8) end
+
 -- inMs = how long until the body changes. size: 1 = hides a body; the trail of the first visit is smaller. dim: how solid, 1 = nothing shows through.
 function P.smoke(x, y, z, inMs, size, dim)
-    clouds[#clouds + 1] = { x = x, y = y, z = z, at = T.now() + inMs, begun = T.now(), size = size or 1, dim = dim or 1 }
+    clouds[#clouds + 1] = { x = x, y = y, z = z, at = T.now() + inMs, begun = T.now(), size = size or 1, dim = P.shareOf(dim or 1) }
     if size == nil then P.log("thick smoke, the change in " .. inMs .. " ms") end
 end
 

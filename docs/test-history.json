@@ -323,6 +323,15 @@
       "fail": 3,
       "open": 1,
       "summary": "Passed: the copy on the stairs, panic with M.A.D., struggles on Easy, Strength, driving it off, killing it. Failed: puff at the first door too big (HA2), no panic at the first door (HA12: god mode was on), settings and struggles feel the same (ST2). Skipped: sleeping (HA9), the owner plays without sleep. Changes in v0.5.36, tests in batch 26."
+    },
+    {
+      "at": "2026-12-27 22:21 EST",
+      "section": "Batch 26: Puff at the door, panic, struggle further apart, locked doors",
+      "version": "0.5.39",
+      "pass": 5,
+      "fail": 1,
+      "open": 0,
+      "summary": "Passed: panic at the first door, struggle settings and attempts further apart, Strength 0, locked doors against the copy and the true form. Failed: the puff at the first door is still too thick, and the shadow should run up to 30 tiles and fade slowly (HA2). Changes in v0.5.40, tests in batch 27."
     }
   ]
 }

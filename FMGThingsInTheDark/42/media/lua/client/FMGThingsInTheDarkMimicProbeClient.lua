@@ -228,6 +228,7 @@ function P.lurkKnock() lurk.knockAt = T.now() end
 
 -- Is it out of your sight? You have your back to it, a wall is between you, or it is too far off to make out (owner,
 -- 2026-12-27). Not at once, or a quick turn of the head would set it off and stop it again.
+P.CAR_TILES = 8
 P.UNSEEN = { AFTER = 300, FAR = 22, NEAR = 17 }
 local function unseen(me, x, y, now)
     local dx, dy = x - me:getX(), y - me:getY()
@@ -247,7 +248,18 @@ local function copyVictim(now, ms)
     local cell = getCell()
     -- on another floor it comes too, by the stairs (owner, 2026-12-27, test RU2)
     local other = math.floor(me:getZ()) ~= math.floor(zed:getZ())
-    if me:getVehicle() ~= nil or (other and not S.fight and rush.steps == nil) then anchor, rush = nil, {} return end
+    if me:getVehicle() ~= nil then              -- it comes up to 8 tiles and waits there until you get out (design, stage 2)
+        anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
+        if P.busy(zed) then pose = nil return end
+        local x, y = spot()
+        local dx, dy = me:getX() - x, me:getY() - y
+        local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+        if S.fight and (rush.climb or rush.steps or len > P.CAR_TILES) then rush.on = true return runAfter(now, ms, me, x, y) end
+        rush, trueKey = {}, "idle_" .. P.weaponClass(me:getVariableString("Weapon"))
+        pose = { x = x, y = y, z = zed:getZ(), dx = dx / len, dy = dy / len, k = trueKey }
+        return sendPose(now)
+    end
+    if other and not S.fight and rush.steps == nil then anchor, rush = nil, {} return end
     if climb ~= nil then
         anchor = nil
         pose = climbing(now)
@@ -527,6 +539,7 @@ end
 P.RUSH = { SPEED = 6, RUN = 4.9 }
 local FOLLOW = { TILES = 3, AGAIN = 0.6, RUN = 4.6, WALK = 3.8 }
 P.STAIRS = { SPEED = 3.6, SETTLE = 500 }          -- tiles a second on the steps; ms its new height is held after the landing
+P.NEAR_STAIRS = 10
 -- You are on another floor, or on the stairs: to the flight, and over it once you have left it. false: nothing to do with stairs.
 local function byStairs(now, ms, me, x, y, z, class, show)
     local cell = getCell()
@@ -546,19 +559,21 @@ local function byStairs(now, ms, me, x, y, z, class, show)
     end
     local here = me:getCurrentSquare()
     local tz, steps = math.floor(me:getZ()), here ~= nil and here:HasStairs()
-    if tz == z and not steps then rush.flight = nil return false end
+    if tz == z and not steps then rush.flight, rush.flightAt = nil, nil return false end
+    local dx, dy = me:getX() - x, me:getY() - y
+    local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
     if tz == z then tz = z + 1 end                                    -- you are on the steps up from its floor: it waits at their foot
-    if rush.flight == nil or rush.flight.z ~= z or now - rush.flightAt > 3000 then
-        local g = P.stairsTo(cell, x, y, z, tz, me:getX(), me:getY(), here and here:getBuilding())
+    if rush.flightAt == nil or (rush.flight and rush.flight.z ~= z) or now - rush.flightAt > 3000 then      -- 2,600 squares: not every frame
+        local g, score = P.stairsTo(cell, x, y, z, tz, me:getX(), me:getY(), here and here:getBuilding())
+        if g and score >= 1000 and len > P.NEAR_STAIRS then g = nil end      -- another building's: yours is still too far off to see its stairs
         if g and (rush.flight == nil or rush.flight.ax ~= g.ax or rush.flight.ay ~= g.ay) then
             rush.way = nil
             P.log(string.format("you are on another floor: to the stairs at %d,%d", g.ax, g.ay))
-        elseif g == nil and not rush.noStairs then rush.noStairs = true P.log("no stairs to you: it waits") end
+        elseif g == nil and len <= P.NEAR_STAIRS and not rush.noStairs then rush.noStairs = true P.log("no stairs to you: it waits") end
         rush.flight, rush.flightAt = g, now
     end
     local g = rush.flight
-    local dx, dy = me:getX() - x, me:getY() - y
-    local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+    if g == nil and len > P.NEAR_STAIRS then return false end               -- from far off: to you first, on its own floor
     if g == nil then show(x, y, dx / len, dy / len, "idle_" .. class) return true end
     if T.dist(x, y, g.ax, g.ay) < 0.3 then
         if steps then show(x, y, dx / len, dy / len, "idle_" .. class) return true end
@@ -605,7 +620,7 @@ runAfter = function(now, ms, me, x, y)
     local len = math.sqrt(dx * dx + dy * dy)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
     local ux, uy, free = dx / len, dy / len, P.freeWay(cell, x, y, me:getX(), me:getY(), z)
-    if S.fight and not P.immune(me) and len < P.CHANGE_TILES and free then return P.startChange() end
+    if S.fight and not P.immune(me) and len < P.CHANGE_TILES and free and math.floor(me:getZ()) == z then return P.startChange() end
     local speed = P.pace(rush, me:getX(), me:getY(), ux, uy, len, P.RUSH.SPEED, ms, P.immune(me) and FOLLOW or nil)
     if not free and speed == 0 then speed = P.RUSH.RUN end           -- near, but on the other side of a wall
     if speed == 0 then return show(x, y, ux, uy, "idle_" .. class) end

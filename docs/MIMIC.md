@@ -1,6 +1,6 @@
 # Entity 003: The Mimic (design and build plan)
 
-Written 2026-12-26 (RM-22). Nothing is built yet. Lines marked **Claude** are suggestions or findings, not owner decisions.
+Written 2026-12-26 (RM-22). In the test files so far, not uploaded. Lines marked **Claude** are suggestions or findings, not owner decisions.
 Inspired by the Alternates of The Mandela Catalogue; called **The Mimic**. No suicide theme: it works through panic, stress
 and lost sleep.
 
@@ -33,7 +33,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Both visits: only at an outside door **without** a window, or a garage door; never a window or a glass door (owner, 2026-12-27).
 - First encounter (gives stage 0): the knocks, then its laugh, deeper and half as loud; no whisper (owner, 2026-12-27).
   Opening it: sound effect, the player coughs and panics, icon appears. No Mimic to be seen: a shadow and a trail of smoke run away from the player,
-  up to 8 tiles, and are gone (owner, 2026-12-27; the puff at the door 60% smaller and fainter from v0.5.36). The Mimic leaves until the next night.
+  up to 30 tiles or into a corner, and fade away there over 5 seconds (owner, 2026-12-28, v0.5.40; was 8 tiles). The puffs are 40% solid as a whole. The Mimic leaves until the next night.
 - Second encounter (gives stage 1): the next night or later, always the side the player is not on. Noticed by **any** player with the door still
   shut, it laughs and runs all the same (owner, 2026-12-27). **Claude**: that counts as stage 1 too.
 - **It counts whoever opens it** (owner, 2026-12-27), broken in or smashed too. Not opened: nothing happens, it may try another night.
@@ -61,8 +61,14 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Panic and stress stay at full until the stage ends.
 - The Mimic comes for the victim at a sprint, looking exactly like them: clothes, hair, gear, weapon in hand.
 - It starts 100 tiles away. **Claude**: the game loads only about 48 tiles round a player, so it travels unseen on the server
-  (as the Angel does) and gets a body at about 45 tiles.
-- If the victim is in a vehicle or on another floor, it waits nearby until they are within reach.
+  (as the Angel does) at 6 tiles a second and gets a body 36 tiles away, outdoors and where nobody looks if there is such a spot.
+- If the victim is in a vehicle it waits nearby (36 tiles off without a body, 8 tiles off with one). On another floor it takes the stairs.
+- **Claude** (v0.5.40): the wailing carries 10 tiles, walls or not, only for the victim. The mirror sees you whichever way you look.
+- **Claude**: left behind (44 tiles) it comes after you again, with the health and the kicks it had. No way to you for 20 seconds with nobody
+  looking: it comes from another side.
+- Over once it is killed, driven off for good, or has killed you; then no new one for 7 in-game days (sandbox MimicRestDays). If you die of something else
+  the stage stays and it sets out for your next character. 2 in-game days without it getting its hands on you: back to stage 1.
+- **Not built yet**: one Mimic at a time on the whole server. With two players at stage 2 the second one's waits. "Mimics per player 1 to 10" needs the same change.
 
 ## 3. The confrontation
 

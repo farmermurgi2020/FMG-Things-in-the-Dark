@@ -261,7 +261,7 @@ function P.stairsTo(cell, x, y, z, tz, tx, ty, building)
             end
         end
     end
-    return best
+    return best, score                    -- 1000 and more: not in that building
 end
 
 -- On the way over that flight, so many tiles from its beginning: where it is, how high (the game's own height of each step), nil at the end.

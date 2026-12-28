@@ -222,6 +222,8 @@ local function reload()
     end
 end
 local function section(s) realPrint(s) end
+-- PART (tools/sim/run.sh runs both at once): "angels" = 1 to 14, "mimic" = 14 and 15, nil = everything
+if PART ~= "mimic" then
 
 section("1. open ground: four Angels side by side chase one player")
 reset() player("P1", 50.5, 60.5)
@@ -569,6 +571,8 @@ do
     see({ 1 }) step(20) check(q.stats:get(PANIC) == 100, "once it woke: full panic")
 end
 
+end
+-- sets up the player's side for 15 too, so it runs in both halves
 section("14. player side: vision, sound and lag timing run without errors")
 isServer = function() return false end
 isClient = function() return true end
@@ -595,6 +599,7 @@ for _, w in ipairs({ "first in sight %(Viewpoint on%)", "first draw of fmg_titd_
 end
 
 -- TEST CODE (RM-24): goes away with the FMGThingsInTheDarkMimicProbe files
+if PART ~= "angels" then
 section("15. Mimic risk test: mirror, hits, shots, fire")
 do
     isServer = function() return false end
@@ -685,6 +690,7 @@ do
     runFile("client/FMGThingsInTheDarkMimicProbeHuskClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient2.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeHaunt.lua")
+    runFile("server/FMGThingsInTheDarkMimicProbeHunt.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeLurk.lua")
     -- its voice: every sound that plays, by name
     local playing, everPlayed, muted = {}, {}, 0
@@ -694,7 +700,7 @@ do
         local e = { x = x, y = y }
         function e:playSoundImpl(name, world, parent) if world == nil then playFails = playFails + 1 error("NullPointerException: square") end self.name, self.ref = string.gsub(name, "FMGTitDMimicProbe_", ""), 5 playing[self] = true everPlayed[self.name] = (everPlayed[self.name] or 0) + 1 return 5 end
         function e:setParameterValueByName(_, n, v) if n ~= "CharacterVoicePitch" or v ~= 3 then error("wrong pitch") end end function e:setVolume(_, v) self.vol = v end function e:setPitch(_, v) lowPitch = v end function e:setPos(a, b) self.x, self.y = a, b end
-        local born, round = NOW, { Idle = true, Run = true, Laugh = true, Choke = true, Lose = true } -- the others play once, 2.9 s
+        local born, round = NOW, { Wail = true, Idle = true, Run = true, Laugh = true, Choke = true, Lose = true } -- the others play once, 2.9 s
         function e:isPlaying() if not round[self.name] and NOW - born > 2900 then playing[self] = nil end return playing[self] == true end function e:stopSoundLocal() playing[self] = nil muted = muted + 1 end
         return e
     end } end
@@ -1578,7 +1584,11 @@ do
         for _ = 1, 2 do NOW = NOW + 16000 run(250) end check(bang == 9 and count("knock") == 3, "three times over: " .. bang) NOW = NOW + 30000 run(20) check(rec().stage == nil and said("nobody opened"), "I leave it shut: nothing happens")
         P.toServer("hauntmenu", { visit = 1 }) run(100) local n = #clouds glass.open = true run(3)
         check(rec().stage == 0 and P.hauntStage == 0 and #clouds == n + 1 and me.stats:get(CharacterStat.PANIC) == 100, "opened (nobody asks by whom): stage 0, smoke, panic") local ghosts, g = P.ghostCount() check(ghosts == 1, "something runs off") run(30) check(P.ghostCount() == 1 and T.dist(g.x, g.y, 52.5, 57.5) > 2 and g.y < 57.5, "away from the door: " .. g.x .. "," .. g.y) check(heard("Run") == 1, "heard running")
-        run(170) check(T.dist(g.x, g.y, 52.5, 57.5) <= 8.1 and T.dist(g.x, g.y, 52.5, 57.5) > 6 and #clouds > n + 5, "up to 8 tiles, in a trail of smoke: " .. T.dist(g.x, g.y, 52.5, 57.5) .. ", " .. #clouds - n .. " puffs") run(200) check(P.ghostCount() == 0, "then its trail is gone: " .. P.ghostCount() .. " " .. tostring(g.over) .. " " .. (function() local n, m = 0, 0 for _, p in pairs(g.patches) do n, m = n + 1, math.max(m, p.a) end return n .. " " .. m end)())
+        for _ = 1, 400 do run(1) if g.endAt then break end end local away, puffs = T.dist(g.x, g.y, 52.5, 57.5), #clouds - n check(away > 27 and away <= 30.1 and puffs > 25, "on and on, up to 30 tiles, in a trail of smoke: " .. away .. ", " .. puffs .. " puffs")
+        run(125) check(P.ghostCount() == 1 and g.strength > 0.4 and g.strength < 0.6, "there it fades: half gone after 2.5 s, " .. g.strength) run(300) check(P.ghostCount() == 0, "then its trail is gone: " .. P.ghostCount())
+        P.ghostRun({ { x = 50.5, y = 50.5 }, { x = 50.5, y = 48.5 } }, 0, 50.5, 58.5) for x = 40, 60 do solid[K(x, 46, 0)] = true end for y = 46, 58 do solid[K(40, y, 0)], solid[K(60, y, 0)] = true, true end _, g = P.ghostCount()
+        for _ = 1, 400 do run(1) if g.endAt then break end end check(g.endAt and g.y > 47 and g.len < 30, "walled in: it fades in a corner, " .. g.x .. "," .. g.y) run(500) check(P.ghostCount() == 0, "and is gone") solid = {}
+        check(P.shareOf(1) == 1 and math.abs(1 - (1 - P.shareOf(0.4)) ^ 8 - 0.4) < 0.001, "eight pictures over each other: 40% solid together")
         check(#me.sent == 2 and me.sent[1] == "Cough" and not listed[zed], "I cough twice, and nobody is there: " .. #me.sent) check(P.STAGE_ICONS[P.hauntStage] ~= nil, "it has an icon")
         -- two days without a door: free again
         HOURS = HOURS + 47 run(60) check(rec().stage == 0, "47 hours: still") local realPlayers = T.players T.players = function() return {} end HOURS = HOURS + 30 run(60) T.players = realPlayers run(60)
@@ -1632,6 +1642,62 @@ do
         fresh() P.toServer("remove", {})
     end
     haunting()
+    -- stage 2 (RM-26): a mirror sees me, it comes from 100 tiles away, and how it ends
+    local function hunting()
+        local V, realProps = SandboxVars.FMGThingsInTheDark, rawget(SM, "getProperties")
+        local water = false NOW = NOW + 500000      -- the test before this one called the haunting's clock with later times
+        function SM:isOutside() return true end function SM:getProperties() return { has = function() return water end } end
+        area = { -100, -100, 300, 300 }
+        local function rec() return P.savedProbe().haunt.P1 end
+        local function begin(stage, x, y)
+            fresh() P.toServer("remove", {}) P.savedProbe().haunt, P.savedProbe().rec, walls, solid = nil, nil, {}, {} T.forgetMirrors()
+            me.x, me.y, me.fx, me.fy = x or 50.5, y or 60.5, 0, 1 me.Say = function(_, s) me.line = s end
+            me.stats[CharacterStat.PANIC], me.stats[CharacterStat.STRESS] = 0, 0 zed = nil logs = {} everPlayed = {} V = SandboxVars.FMGThingsInTheDark
+            P.toServer("hauntmenu", { stage = stage }) run(1)
+        end
+        local function out() local m = P.mimicOut() return m ~= nil and m.hunt == true end
+        local function untilOut(n) for i = 1, n do run(1) if out() then return i end end return nil end
+        -- the mirror
+        begin(1) local sq = cell:getGridSquare(50, 50, 0) sq:AddTileObject(IsoObject.new(cell, sq, "mirrorS")) T.forgetMirrors()
+        me.y = 63.5 run(100) check(heard("Wail") == 0, "13 tiles from a mirror: silent") me.y = 58.5 run(100) local n, w = heard("Wail") check(n == 1 and near(w.x, 50.5) and near(w.y, 50.5) and w.vol > 0.15 and w.vol < 0.5, "8 tiles: it wails, softly: " .. tostring(w and w.vol)) check(rec().stage == 1, "not in its view yet")
+        me.y = 48.5 run(100) check(rec().stage == 1, "behind it: nothing") me.x, me.y = 55.5, 51.5 run(100) check(rec().stage == 1 and P.wailing() > 0.5, "beside it: only louder, " .. P.wailing())
+        me.isGodMod = function() return true end me.x, me.y = 50.5, 53.5 run(60) check(rec().stage == 1, "god mode: it doesn't see me") me.isGodMod = function() return false end me.fy = 1 run(60)
+        check(rec().stage == 2 and P.hauntStage == 2 and said("the mirror at 50,50 has seen"), "in its view with my back to it: stage 2") check(P.STAGE_ICONS[2] and P.STAGE_ICONS[2].name == "Am I going MAD?!?, is that me?", "its icon")
+        check(me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "full panic and stress") me.stats[CharacterStat.PANIC], me.stats[CharacterStat.STRESS] = 20, 0.1 run(20) check(me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "and they stay there")
+        run(100) check(heard("Wail") == 0, "the mirrors are silent now") sq.objs = {} T.forgetMirrors()
+        -- its way
+        begin(2) check(not out() and T.dist(rec().hunt.x, rec().hunt.y, me.x, me.y) > 98, "sets out 100 tiles away") local t0 = NOW local took = untilOut(1200)
+        local d = took and T.dist(zed.x, zed.y, me.x, me.y) or 0 check(took and d > 34 and d < 40, "gets its body 36 tiles away: " .. d) check(NOW - t0 > 9500 and NOW - t0 < 12500, "after 64 tiles at 6 a second: " .. NOW - t0) check(took and not P.inSight(zed.x, zed.y, 0), "where I don't look")
+        check(P.mimicOut().hp == 20 and P.mimicOut().delay == 0.5, "health and delay from the settings") local seen = {} for _ = 1, 700 do run(1) seen[zed.vars.fmgTitDMimicAnim or ""] = true if P.isTrue(zed) then break end end
+        check(seen.sprint_handgun and P.isTrue(zed), "sprints all the way to me and changes")
+        P.toServer("remove", {}) check(rec().stage == nil and not out(), "the menu's remove ends it") run(50)
+        -- killed: over, 7 days of rest
+        begin(2) V.MimicHealth, V.MimicDelay = 3, 1.5 rec().hunt = nil untilOut(1200) check(P.mimicOut().hp == 6 and P.mimicOut().delay == 1.5, "other settings") V.MimicHealth, V.MimicDelay = nil, nil
+        zed.x, zed.y, me.fy = me.x, me.y - 14, -1 run(3) V.MimicDamageTiles = 16 for _ = 1, 10 do if listed[zed] then zed.x, zed.y = me.x, me.y - 14 hit() end end V.MimicDamageTiles = nil
+        check(said("KILLED") and said("of 6 left") and rec().stage == nil and listed[zed], "14 tiles away with the reach set to 16: killed, stage 2 is over") run(90) check(not listed[zed] and deaths > 0, "and it still dies properly") check(rec().rest > HOURS + 167 and P.xpOn == true, "7 days of rest, Fought off Death")
+        me.stats[CharacterStat.PANIC] = 30 run(30) check(me.stats:get(CharacterStat.PANIC) == 30, "panic may fall") P.toServer("hauntmenu", {}) check(string.find(me.line, "No new one for 7.0 days") or string.find(me.line, "7.0"), "it says so: " .. me.line) P.toServer("xp", { on = false })
+        -- left behind: on paper again, with its wounds, and after me
+        begin(2) untilOut(1200) P.mimicOut().hp, P.mimicOut().kicks = 7, 2 me.x = me.x + 150 run(3) check(not out() and rec().stage == 2 and rec().hunt.hp == 7, "I am 150 tiles off: it is left behind") check(P.savedProbe().rec == nil, "and doesn't wait there")
+        took = untilOut(1500) check(took and P.mimicOut().hp == 7 and P.mimicOut().kicks == 2, "it comes after me, wounds and kicks kept") me.x = me.x + 150 run(3) rec().hunt.kicks = 3 run(3) check(rec().stage == nil and said("drove it off"), "after the third kick: it is gone for good")
+        -- a car
+        begin(2) me.getVehicle = function() return {} end run(900) check(not out() and T.dist(rec().hunt.x, rec().hunt.y, me.x, me.y) < 37, "in a car: it waits near") P.toServer("hauntmenu", {}) check(string.find(me.line, "in a vehicle"), "says why: " .. me.line)
+        me.getVehicle = function() return nil end run(60) check(out(), "I get out: there it is") me.getVehicle = function() return {} end run(400) d = T.dist(zed.x, zed.y, me.x, me.y) check(d > 7 and d < 8.3 and zed.vars.fmgTitDMimicAnim == "idle_handgun", "back in: it stops 8 tiles off and stands, " .. d .. " " .. zed.vars.fmgTitDMimicAnim)
+        -- no way from there
+        begin(2) untilOut(1200) local zx, zy = zed.x, zed.y for x = -1, 1 do for y = -1, 1 do if x ~= 0 or y ~= 0 then solid[K(math.floor(zx) + x, math.floor(zy) + y, 0)] = true end end end
+        run(1100) check(said("comes from another side"), "walled in for 20 s: from another side") run(100) check(out() and T.dist(zed.x, zed.y, zx, zy) > 15, "there it is") solid = {}
+        -- no room, water all round; another one is out; switched off; 2 days
+        begin(2) water = true run(1500) check(not out() and said("no room for it"), "water everywhere: it waits") water = false run(100) check(out(), "then it comes")
+        begin(2) P.toServer("spawn", { x = 50.5, y = 52.5 }) P.toServer("set", { fight = false }) run(900) check(not out(), "another one is out: it waits its turn") P.toServer("remove", {}) run(100) check(out(), "now")
+        V.Mimics = false run(80) check(not out() and P.mimicOut() == nil, "Mimics off: gone") me.stats[CharacterStat.PANIC] = 10 run(30) check(me.stats:get(CharacterStat.PANIC) == 10, "no panic from it either") V.Mimics = nil
+        begin(2) untilOut(1200) HOURS = HOURS + 48.1 run(60) check(rec().stage == 1 and not out(), "2 days: back to stage 1, it leaves ")
+        -- I die of something else; its shot kills me; it takes me over
+        begin(2) untilOut(1200) me.isDead = function() return true end run(3) check(rec().stage == 2 and rec().hunt == nil and not out(), "I die another way: the stage stays") me.isDead = function() return false end run(3) check(rec().hunt and T.dist(rec().hunt.x, rec().hunt.y, me.x, me.y) > 98, "it sets out again for the next one")
+        untilOut(1200) P.mimicOut().shotAt = NOW me.isDead = function() return true end run(3) check(rec().stage == nil and P.afraid("P1"), "its shot: over, and the next one fears reflections") P.setFear(me, false)
+        -- another floor, from far off: first to me, no search for stairs in every frame
+        begin(2) untilOut(1200) me.getZ = function() return 1 end local scans, real = 0, P.stairsTo P.stairsTo = function(...) scans = scans + 1 return real(...) end run(450) d = T.dist(zed.x, zed.y, me.x, me.y) check(d < 10.5 and d > 2 and not P.isTrue(zed), "I am upstairs with no stairs near: it comes up to me and waits, " .. d) check(scans <= 6, "looks for stairs every 3 s only: " .. scans) P.stairsTo = real
+        begin(-1) SM.getProperties = realProps area = { 0, 0, 120, 120 } P.savedProbe().haunt = nil fresh() P.toServer("remove", {}) run(5)
+    end
+    hunting()
     -- multiplayer: the wait for a dead Mimic must not count against the next one (test MP14)
     local asked, realSend = 0, sendClientCommand
     isClient = function() return true end
@@ -1641,6 +1707,7 @@ do
     run(150) check(asked == 1, "one that never comes is asked for again: " .. asked)
     P.onClient("gone") isClient = function() return false end sendClientCommand = realSend
     instanceof, getWorld = realInstance, oldWorld
+end
 end
 
 for _, l in ipairs(errors) do check(false, "log: " .. l) end

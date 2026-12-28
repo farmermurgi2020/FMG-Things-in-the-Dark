@@ -206,6 +206,33 @@
       ]
     },
     {
+      "title": "The Mimic, Wail: Stage 1: from a mirror near you, round and round, louder the closer you are (keep one)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "mimic-Wail-A",
+          "file": "mimic_wail_a.ogg",
+          "when": "Option A",
+          "loop": true,
+          "source": "\"Ghost wails\", freesound.org/s/556419, CC0"
+        },
+        {
+          "id": "mimic-Wail-B",
+          "file": "mimic_wail_b.ogg",
+          "when": "Option B",
+          "loop": true,
+          "source": "\"Crowd wailing, crying\", freesound.org/s/764189, CC0"
+        },
+        {
+          "id": "mimic-Wail-C",
+          "file": "mimic_wail_c.ogg",
+          "when": "Option C",
+          "loop": true,
+          "source": "\"Ghostly moaning + ghost wails + crowd wailing\", freesound.org/s/858464, freesound.org/s/556419, freesound.org/s/764189, CC0"
+        }
+      ]
+    },
+    {
       "title": "The Mimic, Leap: Leaps at you (keep one)",
       "pick": true,
       "sounds": [

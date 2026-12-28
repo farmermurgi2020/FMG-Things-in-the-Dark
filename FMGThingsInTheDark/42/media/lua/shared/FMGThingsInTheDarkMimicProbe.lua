@@ -6,8 +6,6 @@ T.MimicProbe = T.MimicProbe or {}
 local P = T.MimicProbe
 
 P.MODULE = "FMGTitDMimicProbe"
-P.DAMAGE_TILES = 10      -- owner: only within 10 tiles of the victim
-P.HP = 20                -- its own health, about ten zombies' worth
 P.BODY_HP = 16           -- the zombie's own health, kept full: it only exists so the game never kills it
 P.KEEP_OFF = 1.3         -- it never copies itself closer than this
 P.HAND_CARRIER = "Base.KitchenKnife"    -- any weapon will do, only its model is changed

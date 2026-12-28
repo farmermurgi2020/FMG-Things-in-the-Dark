@@ -125,6 +125,26 @@ option FMGThingsInTheDark.MimicNightChance = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicNightChance,
 }
 
+option FMGThingsInTheDark.MimicHealth = {
+    type = integer, min = 1, max = 100, default = 10,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicHealth,
+}
+
+option FMGThingsInTheDark.MimicDelay = {
+    type = double, min = 0.0, max = 3.0, default = 0.5,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicDelay,
+}
+
+option FMGThingsInTheDark.MimicDamageTiles = {
+    type = integer, min = 3, max = 50, default = 10,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicDamageTiles,
+}
+
+option FMGThingsInTheDark.MimicRestDays = {
+    type = integer, min = 0, max = 60, default = 7,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicRestDays,
+}
+
 option FMGThingsInTheDark.MimicStruggle = {
     type = enum, numValues = 3, default = 1,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicStruggle,

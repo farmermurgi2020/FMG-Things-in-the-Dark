@@ -86,6 +86,10 @@ local DEFAULTS = {
     Mimics = true,         -- on / off, as Enabled is for the Angels (owner, 2026-12-27)
     MimicKeepAway = true,  -- other zombies stay out of it while a Mimic is near its victim (owner, 2026-12-27)
     MimicStartDay = 3,     -- first day a Mimic can knock at a player's door (owner, 2026-12-27, RM-25)
+    MimicHealth = 10,      -- its health, in zombies' worth (about 2 each)
+    MimicDelay = 0.5,      -- seconds its shots come after yours (owner, 2026-12-26)
+    MimicDamageTiles = 10, -- its victim can hurt it only this near (owner, 2026-12-26)
+    MimicRestDays = 7,     -- in-game days without a new Mimic after stage 2
     MimicStruggle = 1,     -- the choke: 1 easy, 2 normal, 3 hard (owner, 2026-12-27)
     MimicNightChance = 10, -- % per night for each player inside a building; 0 = nobody new is picked
     AngelTrapXp = 20,      -- % of its level's XP for each item in hand or worn when an Angel is trapped (FMG-RNGesus; owner, 2026-12-26)

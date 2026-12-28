@@ -58,7 +58,7 @@ local View = ISUIElement:derive("FMGTitDMimicVoid")
 function View:render()
     if T.cfg("MimicFlames") == false then return end          -- the flames beside it (sandbox; owner, 2026-12-27)
     if place and seen > 0 then self:wisps(place, seen) end
-    for _, g in ipairs(ghosts) do if not g.over then self:wisps(g, 1) end end
+    for _, g in ipairs(ghosts) do if not g.over then self:wisps(g, g.strength) end end
 end
 function View:wisps(place, seen)
     local V, now, tile = P.VOID, T.now(), 128 / getCore():getZoom(0)
@@ -91,14 +91,28 @@ local function restTick(now, ms)
     end
 end
 
--- The first door is opened: nobody there, only its shadow on the ground and a trail of smoke that run off, up to 8 tiles (owner, 2026-12-27,
--- test HA2). way = { { x, y }, ... } from the server, the same for everybody.
--- BURST: the smoke at the door itself, size and opacity 60% less than the one that hides a change of body (owner, test HA2).
-P.GHOST = { SPEED = 5, SMOKE = 0.9, SIZE = 0.5, BURST = 0.4 }    -- tiles a second, a puff every so many tiles, how big
-function P.ghostRun(way, z)
+-- The first door is opened: nobody there, only its shadow on the ground and a trail of smoke that run off, away from who opened, up to 30
+-- tiles or into a corner, and there fade away slowly (owner, 2026-12-28, test HA2; was 8 tiles and gone at once).
+-- way = { { x, y }, ... } from the server: the first 8 tiles. Each game looks for the rest as it gets there, 8 tiles at a time.
+-- BURST: size of the puff at the door; DIM: how solid the puffs are at their thickest, 1 = the smoke that hides a change of body.
+P.GHOST = { SPEED = 5, SMOKE = 0.9, SIZE = 0.5, BURST = 0.4, DIM = 0.4, FAR = 30, LEG = 8, FADE = 5000 }    -- tiles a second, a puff every so many tiles, sizes, tiles, ms
+local function wayLen(way) local n = 0 for i = 1, #way - 1 do n = n + T.dist(way[i].x, way[i].y, way[i + 1].x, way[i + 1].y) end return n end
+function P.ghostRun(way, z, fx, fy)
     if type(way) ~= "table" or way[1] == nil then return end
-    ghosts[#ghosts + 1] = { way = way, z = z, t = T.now(), x = way[1].x, y = way[1].y, patches = {}, smoked = 0 }
-    P.log("something runs off, " .. #way - 1 .. " tiles")
+    ghosts[#ghosts + 1] = { way = way, z = z, t = T.now(), x = way[1].x, y = way[1].y, fx = fx or way[1].x, fy = fy or way[1].y, len = wayLen(way), strength = 1,
+        patches = {}, smoked = 0, puffAt = 0 }
+    P.log("something runs off")
+end
+-- The next part of its way: farther from the door than it is there, else it has come to a corner.
+local function goFarther(g)
+    local G, first, last = P.GHOST, g.way[1], g.way[#g.way]
+    local left = G.FAR - T.dist(first.x, first.y, last.x, last.y)
+    if left < 1 or g.len > 2 * G.FAR then g.last = true return end
+    local more = P.awayWay(getCell(), last.x, last.y, g.z, g.fx, g.fy, math.min(G.LEG, left))
+    local to = more[#more]
+    if T.dist(to.x, to.y, g.fx, g.fy) < T.dist(last.x, last.y, g.fx, g.fy) + 1 then g.last = true return end
+    for i = 2, #more do g.way[#g.way + 1] = more[i] end
+    g.len = g.len + wayLen(more)
 end
 -- Where it is after so many tiles; nil at the end.
 function P.ghostAt(way, along)
@@ -111,16 +125,24 @@ function P.ghostAt(way, along)
     return nil
 end
 local function ghostTick(now, ms)
+    local G = P.GHOST
     for i = #ghosts, 1, -1 do
         local g = ghosts[i]
-        local along = (now - g.t) / 1000 * P.GHOST.SPEED
-        local x, y = P.ghostAt(g.way, along)
+        local along = (now - g.t) / 1000 * G.SPEED
+        if not g.last and along > g.len - 2 then goFarther(g) end
+        local x, y = nil, nil
+        if g.endAt == nil then x, y = P.ghostAt(g.way, along) end
         if x then
             g.x, g.y = x, y
             P.voice("true_flee", x, y, g.z, now, false, "ghost")
-            if along - g.smoked >= P.GHOST.SMOKE then g.smoked = along P.smoke(x, y, g.z, 0, P.GHOST.SIZE) end
-        else g.over = true end
-        ground(g.patches, g.x, g.y, g.z, ms, x and 1 or 0)
+            if along - g.smoked >= G.SMOKE then g.smoked = along P.smoke(x, y, g.z, 0, G.SIZE, G.DIM) end
+        else
+            if g.endAt == nil then g.endAt = now P.log(string.format("it fades away, %.0f tiles from the door", T.dist(g.x, g.y, g.way[1].x, g.way[1].y))) end
+            g.strength = math.max(0, 1 - (now - g.endAt) / G.FADE)
+            if g.strength > 0.15 and now - g.puffAt > 700 then g.puffAt = now P.smoke(g.x, g.y, g.z, 0, G.SIZE, G.DIM * g.strength) end
+            g.over = g.strength <= 0
+        end
+        ground(g.patches, g.x, g.y, g.z, ms, g.strength)
         local left = false
         for _ in pairs(g.patches) do left = true end
         if g.over and not left then table.remove(ghosts, i) P.log("its trail is gone") end

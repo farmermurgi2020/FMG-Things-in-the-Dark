@@ -92,13 +92,16 @@ local function spawn(player, args)
     -- the server puts clothes on a zombie at its death if it never did before: do it now, then take them off
     zed:dressInPersistentOutfitID(zed:getPersistentOutfitID())
     zed:getItemVisuals():clear()
-    M = { zed = zed, victim = T.playerKey(player), hp = args.hp or P.HP, delay = args.delay or 0.5, copying = true,
+    M = { zed = zed, victim = T.playerKey(player), hp = args.hp or 2 * T.cfg("MimicHealth"), max = 2 * T.cfg("MimicHealth"), delay = args.delay or T.cfg("MimicDelay"), copying = true, hunt = args.hunt,
         form = args.form or "copy", mode = args.lurk and "lurk" or "stand", lurk = args.lurk, fight = args.fight ~= false, kicks = args.kicks or 0 }
     M.pid = zed:getPersistentOutfitID()
     P.zed = zed
     P.log(string.format("spawned at %d,%d,%d for %s", sq:getX(), sq:getY(), sq:getZ(), M.victim))
     state(T.now())
 end
+-- For stage 2 (FMGThingsInTheDarkMimicProbeHunt.lua).
+P.spawnFor, P.mimicRemove = spawn, remove
+function P.mimicOut() return M end
 
 -- Dying: it takes its true form in a puff of smoke, falls, and becomes a body with an exact copy of the victim's weapon.
 local function puff()
@@ -121,6 +124,7 @@ local function startDying()
     end
     puff()
     state(T.now())
+    if M.hunt then P.huntEnd(M.victim, "killed it") end
 end
 
 -- Up close (owner, 2026-12-26). The victim's game plays it and reports; what it does to the world happens here.
@@ -130,6 +134,7 @@ local function turn(to)
     if to == "true" and M.form == "copy" then
         M.form = "true"
         setMode("pin")
+        if M.hunt then P.huntStep(M.victim) end
     elseif to == "copy" and M.form == "true" and M.mode == "back" then
         M.form = "copy"
         setMode("stand")
@@ -209,30 +214,41 @@ local function taken(player)
     if M.mode ~= "lost" then return end
     headOff(player)
     if player:isGodMod() then
+        local hunt = M.hunt
         note("here you would die, but god mode is on")
-        return remove("it lost interest (god mode)")
+        remove("it lost interest (god mode)")
+        if hunt then P.huntEnd(T.playerKey(player), "it won, but god mode was on") end
+        return
     end
     P.setFear(player, true)              -- for the next character
     P.addHusk(player, M.weapon)
     player:setRagdollFall(true)          -- single player: the body keeps the pose it has
     player:die()
+    local hunt = M.hunt
     remove("it took over " .. T.playerKey(player))
+    if hunt then P.huntEnd(T.playerKey(player), "it killed them") end
 end
 
 -- Is anybody too near to it, or does anybody see it? It is gone only 30 tiles from every player and out of everybody's sight (owner,
 -- 2026-12-27). late = it had no way to get that far: then being out of sight is enough.
 P.GONE_TILES, P.SIGHT_TILES, P.LATE_MS = 30, 40, 15000
-local function watched(late)
-    local x, y, z = M.zed:getX(), M.zed:getY(), math.floor(M.zed:getZ())
+-- Does anybody see that spot?
+function P.inSight(x, y, z)
     for _, p in ipairs(T.players()) do
         local d = T.dist(p:getX(), p:getY(), x, y)
         if not p:isDead() and d < P.SIGHT_TILES then
-            if d < P.GONE_TILES and not late then return true end
             local ahead = (x - p:getX()) * p:getForwardDirectionX() + (y - p:getY()) * p:getForwardDirectionY()
             if ahead > 0 and math.floor(p:getZ()) == z and T.clearLine(getCell(), math.floor(p:getX()), math.floor(p:getY()), z, math.floor(x), math.floor(y)) then return true end
         end
     end
     return false
+end
+local function watched(late)
+    local x, y = M.zed:getX(), M.zed:getY()
+    for _, p in ipairs(late and {} or T.players()) do
+        if not p:isDead() and T.dist(p:getX(), p:getY(), x, y) < P.GONE_TILES then return true end
+    end
+    return P.inSight(x, y, math.floor(M.zed:getZ()))
 end
 
 local function vanish(player)
@@ -240,7 +256,9 @@ local function vanish(player)
     if not M.lurk and M.mode ~= "flee" then return end
     if watched(T.now() - M.modeAt > P.LATE_MS) then return end
     note(M.lurk and "it ran off into the dark" or "it got away")
+    local hunt, key = M.hunt, M.victim
     remove("got away")                   -- no "Fought off Death": only killing it gives that (owner, 2026-12-27)
+    if hunt then P.huntEnd(key, "drove it off") end
 end
 
 -- Behind the door of the second visit (FMGThingsInTheDarkMimicProbeHaunt.lua): its true form on the outer square, looking at the door.
@@ -307,15 +325,16 @@ local function hit(player, args)
     local where = string.format("%s, %.1f tiles", args.w == "fire" and "fire" or who, args.d)
     if args.w ~= "fire" and who ~= M.victim then return note(where .. ": NO damage (not its victim)") end
     if args.floor ~= true then return note(where .. ": NO damage (another floor)") end
-    if args.d > P.DAMAGE_TILES then return note(where .. ": NO damage (too far)") end
+    local reach = T.cfg("MimicDamageTiles")
+    if args.d > reach then return note(where .. ": NO damage (too far)") end
     local victim = T.findPlayer(M.victim)
-    if victim == nil or T.dist(victim:getX(), victim:getY(), M.zed:getX(), M.zed:getY()) > P.DAMAGE_TILES + 4 then
+    if victim == nil or T.dist(victim:getX(), victim:getY(), M.zed:getX(), M.zed:getY()) > reach + 4 then
         return note(where .. ": NO damage (the server has them farther apart)", true)
     end
     local dmg = math.min(args.dmg, 5)
     M.hp = M.hp - dmg
     M.foughtAt = T.now()
-    note(string.format("%s: -%.2f%s, %.1f of %d left", where, dmg, args.limb == true and " (arm or leg)" or "", math.max(0, M.hp), P.HP), false, M.form == "true" and M.hp > 0)
+    note(string.format("%s: -%.2f%s, %.1f of %d left", where, dmg, args.limb == true and " (arm or leg)" or "", math.max(0, M.hp), M.max), false, M.form == "true" and M.hp > 0)
     if M.hp <= 0 then
         note("KILLED by its victim")
         startDying()
@@ -468,7 +487,7 @@ local function noShow(player, args)
     local tries = (M.tries or 0) + 1
     note("your game never got the Mimic (id " .. tostring(args.id) .. "), try " .. tries, true)
     if tries > 3 then return remove("it never arrived") end
-    local again = { lurk = M.lurk, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form, fight = M.fight, kicks = M.kicks }
+    local again = { lurk = M.lurk, hunt = M.hunt, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form, fight = M.fight, kicks = M.kicks }
     spawn(player, again)
     if M then M.tries = tries end
 end
@@ -496,7 +515,7 @@ function P.onServer(player, command, args)
     end
     if M == nil then return end
     if M.dying then return end
-    if command == "remove" then remove("menu")
+    if command == "remove" then if M.hunt then P.setStage(M.victim, nil, "menu") else remove("menu") end
     elseif command == "lurkseen" and T.playerKey(player) == M.victim and M.lurk then P.lurkSeen(player)
     elseif command == "lurknoticed" and M.lurk then
         if T.dist(player:getX(), player:getY(), M.zed:getX(), M.zed:getY()) < P.SIGHT_TILES then P.lurkNoticed(player, M.victim, T.playerKey(player), M.lurk.open) end
@@ -538,6 +557,7 @@ local function keepRecord()
     -- 0 is no look number: every body that was a player has it (tests CH8 to CH10)
     if M.pid ~= nil and M.pid ~= 0 then data.left[tostring(M.pid)] = { x = M.zed:getX(), y = M.zed:getY() } end
     if M.lurk then data.rec = nil return end            -- that visit is over then
+    if M.hunt then data.rec = nil return P.huntKeep(M.victim, M.zed:getX(), M.zed:getY(), M.hp, M.kicks) end      -- stage 2: it comes after you from there
     data.rec = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form,
         fight = M.fight, kicks = M.kicks }
 end
@@ -598,15 +618,21 @@ Events.OnTick.Add(function()
     end
     local victim = T.findPlayer(M.victim)
     if (M.mode == "flee" or (M.lurk and M.lurk.open)) and (victim == nil or now - M.modeAt > 60000 or T.dist(victim:getX(), victim:getY(), M.zed:getX(), M.zed:getY()) > P.LEAVE_TILES) then
-        return remove("got away")
+        local hunt, key = M.hunt, M.victim
+        remove("got away")
+        if hunt then P.huntEnd(key, "drove it off") end
+        return
     end
     if victim == nil or math.max(math.abs(victim:getX() - M.zed:getX()), math.abs(victim:getY() - M.zed:getY())) > P.LEAVE_TILES then
         keepRecord()
         return remove("its victim is " .. (victim and "too far away" or "gone") .. ", it waits", true)
     end
     if victim:isDead() then
-        if M.shotAt and now - M.shotAt < 10000 then P.setFear(victim, true) end          -- its shot did it (a matched headshot too)
-        return remove("its victim died another way")
+        local shot, hunt, key = M.shotAt ~= nil and now - M.shotAt < 10000, M.hunt, M.victim
+        if shot then P.setFear(victim, true) end          -- its shot did it (a matched headshot too)
+        remove(shot and "its shot killed its victim" or "its victim died another way")
+        if hunt then if shot then P.huntEnd(key, "its shot killed them") else P.huntAgain(key) end end
+        return
     end
     -- the victim's game went quiet in the middle of a scene: end it
     if (M.mode == "back" or M.mode == "lost") and now - M.modeAt > 15000 then

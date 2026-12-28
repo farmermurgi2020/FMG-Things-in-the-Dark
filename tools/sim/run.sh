@@ -7,4 +7,14 @@ ROOT="$(pwd -W 2>/dev/null || pwd)"
 GAME="${PZ_DIR:-D:/SteamLibrary/steamapps/common/ProjectZomboid}"
 JDK="${JDK:-$HOME/tools/jdk25}"
 cd "$GAME"
-"$JDK/bin/java" -cp projectzomboid.jar "$ROOT/tools/sim/Sim.java" "$ROOT/FMGThingsInTheDark/42/media/lua" "$ROOT/tools/sim/sim.lua"
+# The Angels' and the Mimic's checks need nothing from each other: both at once, printed one after the other.
+half() { "$JDK/bin/java" -cp projectzomboid.jar "$ROOT/tools/sim/Sim.java" "$ROOT/FMGThingsInTheDark/42/media/lua" "$ROOT/tools/sim/sim.lua" "$1"; }
+OUT="$(mktemp)"
+trap 'rm -f "$OUT"' EXIT
+half mimic > "$OUT" 2>&1 &
+MIMIC=$!
+bad=0
+half angels || bad=1
+wait "$MIMIC" || bad=1
+cat "$OUT"
+exit $bad

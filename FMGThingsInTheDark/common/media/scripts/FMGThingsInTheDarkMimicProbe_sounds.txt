@@ -53,6 +53,19 @@ module Base
         }
     }
 
+    /* freesound.org/s/556419 */
+    sound FMGTitDMimicProbe_Wail
+    {
+        category = World,
+        loop = true,
+
+        clip
+        {
+            file = media/sound/tid_mimicprobe_wail.ogg,
+            distanceMax = 20,
+        }
+    }
+
     /* freesound.org/s/678609 */
     sound FMGTitDMimicProbe_Leap
     {

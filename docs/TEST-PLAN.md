@@ -662,3 +662,27 @@ Small: can be done together with the first batch of stage 2.
 | ST4 | Strength 0: all three struggles on Easy, Normal and Hard | Easy: all three can be won. Normal: the first two, the second only just; the third can't, however fast you tap. Hard: only the first |
 | DO1 | A copy ahead, fight on: go into a house, lock the door, turn your back; once more with an unlocked door | Locked: it strikes the door once a second, a normal door breaks after about 4 seconds, a sturdy one after about 7. Unlocked: it just opens it |
 | DO2 | The same with its true form ("run" from the menu) | It pounds on the door at the same speed, no laugh |
+
+- Result: batch closed, 2026-12-27, v0.5.39, single player. 5 pass, 1 fail. HA2: the puff was still far too thick, and the shadow should run on, up to 30 tiles, and fade slowly. Measured: at its thickest the puff was 98% solid. Changes in v0.5.40, tests in batch 27.
+
+## Batch 27: Stage 2, from the mirror to the end, and the puff again (v0.5.40, RM-25, RM-26)
+
+God mode, invisible and ghost mode **off** unless a test says so. "Set" and "How does it stand?" are in right-click > Mimic test > Haunting; the second one says how far away it is. The game must have been closed to the desktop once (new sound). Bring a gun. The wail is option A for now: pick yours on the Workbench, Approvals > Sounds.
+
+| ID | Steps | Expected |
+|---|---|---|
+| HA2 | "First visit now", open that door, follow the shadow | The puff at the door and the smoke of the trail are see-through, 60% less solid. The shadow runs away from you up to 30 tiles, or into a corner, and fades there over 5 seconds |
+| S21 | "Set: stage 1". Walk up to a mirror from the side or from behind a wall, then away again | From 10 tiles wailing comes from the mirror, louder the closer you are, silent farther off. The stage stays 1 |
+| S22 | Step in front of that mirror, once facing it, once (set stage 1 again) with your back to it | Stage 2 at once: new icon, panic and stress full, the wailing stops |
+| S23 | "Set: stage 2" outdoors, look round, ask "How does it stand?" now and then | It starts 100 tiles away, after about 10 seconds it is 36 tiles away, then it runs up to you as your copy, mostly from where you don't look. Panic and stress stay full all the time |
+| S24 | The same inside a house, downstairs, doors shut; once more upstairs | It finds its way in, by the doors and the stairs |
+| S25 | Fight it: shoot it dead as a copy | Stage 2 is over, Fought off Death, panic falls. "How does it stand?" says no new one for 7 days |
+| S26 | "Set: stage 2" again, win all three struggles, let it run | Once it is gone stage 2 is over, no Fought off Death, 7 days of rest |
+| S27 | "Set: stage 2", let it win | You die; the new character has Fear of Reflections, no stage 2 |
+| S28 | "Set: stage 2", get into a car before it arrives; let it come and get out; then drive off for good | It waits as long as you sit in the car (or stops 8 tiles away). Drive off: it is left behind, comes after you, and is there again when you get out |
+| S29 | Shoot it once or twice, then "Take me 200 tiles away" | It comes after you, with the health it had left (the text over it when you hit it) |
+| S30 | "Set: stage 2", save and quit while it is on its way, load again | Still stage 2, it goes on from where it was |
+| S31 | "Set: stage 2", then "24 hours without a step" twice, without letting it reach you | Back to stage 1, it leaves |
+| S32 | Sandbox: health 3, delay 2 seconds, distance to hurt it 15 tiles; "Set: stage 2" | It dies after much less, its shots come 2 seconds after yours, hits count up to 15 tiles |
+
+With two players (dedicated server, later): both at stage 2. Only one Mimic is out at a time; the second player's waits until the first is over.

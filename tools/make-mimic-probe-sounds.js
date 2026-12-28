@@ -1,5 +1,6 @@
 // The Mimic's sounds (TEST CODE, RM-29), made from CC0 recordings on freesound.org (free for any use, no credit needed).
 //   node tools/make-mimic-probe-sounds.js --drafts   cuts every option to content/cuts/mimic for the Workbench (Approvals > Sounds)
+//   ... --drafts --only=Wail                         cuts only that moment's options
 //   node tools/make-mimic-probe-sounds.js            puts the kept option of each moment in the mod, with the sound script
 //   node tools/make-mimic-probe-sounds.js --remove   takes them out of the mod again (before a Workshop upload)
 // Recordings: content/Sound FX/freesound/<id>.mp3 (git-ignored; page: https://freesound.org/s/<id>/). Each is pitched, roughened and
@@ -36,6 +37,10 @@ const MOMENTS = {
     ["A", 169826, "Evil Laugh", 0, 5.2, { pitch: 0.75, rough: 1.2 }],
     ["B", 500028, "Monster Laughing", 0, 3.7, { pitch: 0.8, rough: 1.2 }],
     ["C", 718345, "Distorted female and male laughter", 4, 9.5, { pitch: 0.85, rough: 1.2 }]] },
+  Wail: { first: true, when: "Stage 1: from a mirror near you, round and round, louder the closer you are", db: -22, far: 20, options: [
+    ["A", 556419, "Ghost wails", 25, 41, { loop: 1.5, pitch: 0.9, rough: 1.2 }],
+    ["B", 764189, "Crowd wailing, crying", 2, 17, { loop: 1.5, pitch: 0.7, rough: 1.2 }],
+    ["C", 0, "Ghostly moaning + ghost wails + crowd wailing", 0, 14, { loop: 1.2, rough: 1.3, layers: [[858464, 0.5, 8, 0.7, 0.7], [556419, 25, 40, 0.8, 1], [764189, 2, 17, 0.6, 0.5]] }]] },
   Leap: { when: "Leaps at you", db: -11, far: 60, options: [
     ["A", 738606, "Jumpscare02", 0, 3.4, { pitch: 0.9, rough: 2 }],
     ["B", 366168, "Intense Jumpscare", 0, 1.9, { pitch: 0.7, rough: 1.5 }],
@@ -151,7 +156,8 @@ if (process.argv.includes("--drafts")) {
   const list = JSON.parse(fs.readFileSync(LIST, "utf8"));
   list.groups = list.groups.filter((g) => !g.title.startsWith("The Mimic"));
   for (const [n, m] of Object.entries(MOMENTS)) {
-    for (const o of m.options) cut(n, m, o, path.join(DRAFTS, draft(n, o[0])));
+    const only = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7);
+    if (!only || only === n) for (const o of m.options) cut(n, m, o, path.join(DRAFTS, draft(n, o[0])));
     list.groups.push({ title: `The Mimic, ${n}: ${m.when} (keep one)`, pick: true, sounds: m.options.map((o) => ({
       id: optionId(n, o[0]), file: draft(n, o[0]), when: `Option ${o[0]}`, loop: !!o[5].loop, source: `"${o[2]}", ${(o[5].layers || [[o[1]]]).map((l) => "freesound.org/s/" + l[0]).join(", ")}, CC0` })) });
   }
@@ -163,6 +169,8 @@ const marks = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "approvals.json
 const picks = Object.entries(MOMENTS).map(([n, m]) => [n, m, m.options.filter((o) => (marks[optionId(n, o[0])] || {}).verdict === "keep")]);
 // one still open may borrow another's sound meanwhile (until)
 for (const p of picks) if (!p[2].length && p[1].until) { p[3] = p[1].until; p[2] = picks.find((q) => q[0] === p[3])[2]; console.log(p[0] + ": nothing kept yet, plays " + p[3] + " for now"); }
+// a new one plays its first option until one is kept
+for (const p of picks) if (!p[2].length && p[1].first) { p[2] = [p[1].options[0]]; console.log(p[0] + ": nothing kept yet, plays option " + p[2][0][0] + " for now"); }
 const wrong = picks.filter((p) => p[2].length !== 1);
 if (wrong.length) { console.error("Not one kept option for: " + wrong.map((p) => `${p[0]} (${p[2].length})`).join(", ")); process.exit(1); }
 remove();
