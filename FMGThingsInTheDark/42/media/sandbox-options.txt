@@ -140,6 +140,16 @@ option FMGThingsInTheDark.MimicDamageTiles = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicDamageTiles,
 }
 
+option FMGThingsInTheDark.MimicWaitMin = {
+    type = double, min = 0, max = 60, default = 1,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicWaitMin,
+}
+
+option FMGThingsInTheDark.MimicWaitMax = {
+    type = double, min = 0, max = 60, default = 3,
+    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicWaitMax,
+}
+
 option FMGThingsInTheDark.MimicStruggle = {
     type = enum, numValues = 3, default = 1,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicStruggle,

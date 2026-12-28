@@ -238,7 +238,7 @@ function P.hauntMenuOptions(menu)
     menu:addSubMenu(menu:addOption("Haunting", nil, nil), sub)
     for _, o in ipairs({ { "How does it stand?", {} }, { "First visit now (gives stage 0)", { visit = 1 } }, { "Second visit now (gives stage 1)", { visit = 2 } },
         { "Set: no stage", { stage = -1 } }, { "Set: stage 0", { stage = 0 } }, { "Set: stage 1 (the mirrors are awake from now on, 22:00 to 04:00)", { stage = 1 } }, { "Set: stage 2 (it comes from 100 tiles away)", { stage = 2 } }, { "24 hours without a step", { skip = true } },
-        { "After the vehicle: the 5 minutes are over", { away = true } } }) do
+        { "After the vehicle: the wait is over", { away = true } } }) do
         sub:addOption(o[1], nil, function() P.toServer("hauntmenu", o[2]) end)
     end
 end

@@ -110,6 +110,21 @@ function P.busy(zed)
     return nil
 end
 
+-- Is there more on that edge than a fence? A house wall can have a low brick panel in front of it, on the same edge, and to the game the panel
+-- alone is a fence (test CA5: it jumped through the wall).
+local WALLS = { [true] = { "WallN", "WallNTrans", "WallNW", "WindowN", "DoorWallN" }, [false] = { "WallW", "WallWTrans", "WallNW", "WindowW", "DoorWallW" } }
+local function wallToo(sq, north)
+    local list, hop = sq:getObjects(), north and IsoFlagType.HoppableN or IsoFlagType.HoppableW
+    for i = 0, list:size() - 1 do
+        local o = list:get(i)
+        local is = o.getProperties and o:getProperties() or nil
+        if is ~= nil and not is:has(hop) then
+            for _, n in ipairs(WALLS[north]) do if is:has(IsoFlagType[n]) then return true end end
+        end
+    end
+    return false
+end
+
 -- A fence between the squares of (x, y) and (x2, y2)? "low" (a zombie can climb it), "tall" or nil, and the direction.
 function P.fence(cell, x, y, x2, y2, z)
     local ax, ay, bx, by = math.floor(x), math.floor(y), math.floor(x2), math.floor(y2)
@@ -117,13 +132,16 @@ function P.fence(cell, x, y, x2, y2, z)
     local s, e = cell:getGridSquare(ax, ay, z), cell:getGridSquare(bx, by, z)
     if s == nil or e == nil or not e:isFree(false) then return nil end
     local dir = bx > ax and "E" or bx < ax and "W" or by > ay and "S" or "N"
-    local fence = s:getHoppableTo(e)
-    if fence ~= nil and fence:isHoppable() and not fence:isTallHoppable() then return "low", dir end
-    -- A tall fence carries no mark of its own: to the game it is any outdoor wall with nothing built above it, whatever a
-    -- player may climb (IsoPlayer.canClimbOverWall). The wall belongs to the square south or east of it.
-    if s:getBuilding() ~= nil or e:getBuilding() ~= nil then return nil end
     local north = dir == "N" or dir == "S"
-    local w = (dir == "N" or dir == "W") and s or e
+    local w = (dir == "N" or dir == "W") and s or e          -- a wall belongs to the square south or east of it
+    local fence = s:getHoppableTo(e)
+    if fence ~= nil and fence:isHoppable() and not fence:isTallHoppable() then
+        if wallToo(w, north) then return nil end
+        return "low", dir
+    end
+    -- A tall fence carries no mark of its own: to the game it is any outdoor wall with nothing built above it, whatever a
+    -- player may climb (IsoPlayer.canClimbOverWall).
+    if s:getBuilding() ~= nil or e:getBuilding() ~= nil then return nil end
     local collide, hop = north and IsoFlagType.collideN or IsoFlagType.collideW, north and IsoFlagType.HoppableN or IsoFlagType.HoppableW
     if not w:has(IsoObjectType.wall) or not w:has(collide) or w:has(hop) or w:has(IsoFlagType.CantClimb) then return nil end
     local above = cell:getGridSquare(w:getX(), w:getY(), z + 1)
@@ -145,19 +163,21 @@ function P.fenceAhead(cell, x, y, ux, uy, z)
     return kind, dir
 end
 
--- Can it step from (x, y) to (x2, y2) on floor z? fences = a low fence stops it too (it climbs those another way).
+-- Can it step from (x, y) to (x2, y2) on floor z? fences = a low fence stops it too (it climbs those another way). Slantwise only with both
+-- squares beside the way free: with one of them it cut the corner of a house and stood in a counter behind the wall (test BD1).
+-- Not onto stairs: to the game they are free floor, and it carried whoever stepped on them to another floor (test CA5). P.onFlight takes those.
 function P.canStep(cell, x, y, x2, y2, z, fences)
     local ax, ay, bx, by = math.floor(x), math.floor(y), math.floor(x2), math.floor(y2)
     if ax == bx and ay == by then return true end
     if math.abs(ax - bx) > 1 or math.abs(ay - by) > 1 then return false end
     local function straight(sx, sy, ex, ey)
         local s, e = cell:getGridSquare(sx, sy, z), cell:getGridSquare(ex, ey, z)
-        if s == nil or e == nil or not e:isFree(false) then return false end
+        if s == nil or e == nil or not e:isFree(false) or (e:HasStairs() and not s:HasStairs()) then return false end
         if fences and (P.fence(cell, sx, sy, ex, ey, z) == "low" or e:isVehicleIntersecting()) then return false end
         return not (s:isWallTo(e) or s:isWindowTo(e) or s:isDoorBlockedTo(e))
     end
     if ax == bx or ay == by then return straight(ax, ay, bx, by) end
-    return (straight(ax, ay, bx, ay) and straight(bx, ay, bx, by)) or (straight(ax, ay, ax, by) and straight(ax, by, bx, by))
+    return straight(ax, ay, bx, ay) and straight(bx, ay, bx, by) and straight(ax, ay, ax, by) and straight(ax, by, bx, by)
 end
 
 -- The copied shot: fired from (mx, my) along (fx, fy) at the victim. Returns true or false and why.

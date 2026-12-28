@@ -74,12 +74,12 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
     away: it runs off as smoke and shadow, as at the end of the 2 days, and a laugh it was at is heard to its end where it stood. Out within the minute: it runs up and leaps, or, if it had
     gone, a copy comes running from 40 tiles behind the victim, out of their sight. Watched for the whole minute it leaves as smoke.
   - Farther than 10 tiles: it runs away without a laugh and is gone 40 tiles from everybody.
-  - After either, the next one sets out from 100 tiles after 5 real minutes out of the vehicle, only from 22:00 to 04:00; getting back in
-    starts the 5 minutes again. One already after its victim doesn't stop at dawn.
+  - After either, the next one sets out from 100 tiles after a random time out of the vehicle, 1 to 3 real minutes (owner, 2026-12-28, v0.5.46; two
+    sandbox boxes, MimicWaitMin / MimicWaitMax; was always 5), only from 22:00 to 04:00; getting back in starts it again with a new time. One already after its victim doesn't stop at dawn.
   - Nothing hurts it while its victim sits in a vehicle, and no vehicle can hit it, whoever drives.
   - **Claude**: wounds and kicks are kept; a minute in the vehicle while it is still on its way counts too; god mode: it only waits.
 - No way to its victim for 10 seconds and nobody sees it: it comes from another side (v0.5.45). The log says where it stood and what was round it.
-- On another floor it takes the stairs.
+- On another floor it takes the stairs, in its true form too, cellars included (v0.5.46), running at 4.9 tiles a second on the steps.
 - **Claude** (v0.5.40): the wailing is heard through walls, only by the victim. The mirror sees you whichever way you look.
 - The wailing (option B, a wailing crowd) begins 10 tiles from the mirror and is at its loudest within 1 tile (owner, 2026-12-28, v0.5.41).
 - The moment the mirror has you (owner, 2026-12-28): the Weeping Angel's Lost Soul and, at the same moment and about as loud, the
@@ -115,11 +115,15 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Seen over a fence or through a window counts as seen, by the game's own sight (v0.5.34).
 - On another floor it comes by the stairs, step by step, 3.6 tiles a second (owner, 2026-12-27; v0.5.35). **Claude**: while the player is on the
   stairs it waits at the end of them; with no stairs within 25 tiles it waits.
+- Walls and corners (owner's tests BD1, CA5; v0.5.46): a low panel in front of a house wall is a wall, only a low wall or fence on its own is jumped.
+  It goes slantwise only with both squares beside it free. If it ends up in furniture all the same, it steps back out to where it stood last, never through a wall.
 - Doors (owner, 2026-12-27; v0.5.37): it opens unlocked ones; a locked one it strikes once a second for 125, so a normal door (500) holds about 4
   seconds, a sturdy one (800) about 7. The taken body is about the same (1.1 seconds). **Claude**: it goes round a locked door when an open way is close.
 - Boards (v0.5.44): 350 a blow, then the board side is gone; beating on a door no longer counts as "no way". In its true form (owner, 2026-12-28)
   it breaks a door with its head and boards with both arms: it steps back 0.7 tiles first, so the claws just reach the wood, then goes up to the door
   again. **Claude**: no room behind it: its head at the boards too. Left swipe, right swipe and both arms are made for any fight; not used for one yet.
+  The head bang (owner, 2026-12-28, test BD2; code in v0.5.46): hands on the frame, one bang a second without letting go, and off it only when
+  the door is gone or it knows another way (HeadDoor 1 On, 2 Bang, 3 Off; approved 2026-12-28).
 - Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again. (Owner again, 2026-12-27: back turned = it
   sprints, so nobody shakes it off by walking away.) v0.5.32: 6 tiles a second, over fences and through doors; it counts as unseen with your back to
   it, a wall between you, or more than 22 tiles away, after 0.3 seconds.

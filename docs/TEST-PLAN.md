@@ -739,6 +739,28 @@ No new animations, but quit to the desktop once if the game was open while the m
 | BD1 | Be chased through a kitchen with counters and cupboards, stand behind a counter close to it, once as a copy and once in its true form | It comes round to you. If it finds no way for 10 seconds and you don't look, it comes from another side |
 | BD2 | Stand outside your locked and boarded door, "True form, 8 tiles ahead", then "True form: run at me" with the door between you, somewhere you can see it | Every blow you hear is one you see, both arms at the boards and the head at the door |
 | CA5 | Be chased for a minute or two, copy and true form, indoors and outdoors | Smooth, and it doesn't stop or run on the spot when it changes its way |
+- Result: batch closed, 2026-12-28, v0.5.45, single player. 6 pass, 2 fail (BD1, BD2), CA5 not marked but problems noted.
+- Owner, CA9: it does this but players might abouse this, so lets set the default time for a new one to spawn to be something more random. like the countdown by default should be something between 1-3minutes, we should have sandbox setting for the range with two boxes to enter the range.
+- Owner, BD1: so i think i figured out what happened, the copy meshed through the wall and got stuck in the tile of the counters.
+- Owner, BD2: so fix the animation for the head bang. it i noticed it takes of its hand from the door frame after every head bang. it seems a bit abrupt if it does that. When the mimic is breakign down the door with head bangs like that it shouldnt take it hands offf the door frame until the door breaks or it has found another way to reach the player. the door breaking animation should look on continues motion. with banging its head on the door, not jumping off of it every head bang.
+- Owner, CA5: -image 1 shows a exterior hows panelling. when the mimic is chasing me, since this panelling is a fence the mimic jumps over it despite there beein a wall there. We have to make sure that the mimic cant just pass through walls like that or mesh through it. / -so it got lost trying to get to me when i went up the stairs. During pathfinding it actually somehow went upstairs and got stuck. / -it got struck several times trying to navigate the staircase. / - same goes for when i go to basement, it gets stuck.
+
+## Batch 30: Walls, corners, stairs, the head at the door, the wait (v0.5.46, RM-26, RM-28)
+
+New animations: **quit to the desktop** once after the update, the main menu isn't enough. God mode, invisible and ghost mode **off**, at night. The menus are in right-click > Mimic test.
+
+| ID | Steps | Expected |
+|---|---|---|
+| WL1 | A house with low panelling outside on its wall (the one from CA5). Stand inside behind that wall, then outside with the Mimic inside; once as a copy, once in its true form | It never jumps through the wall, it goes round by a door |
+| WL2 | A porch or garden with a low wall or fence on its own between you | It still jumps over it |
+| WL3 | The kitchen from BD1: be chased round the house corner and past the counters, copy and true form | It doesn't end up in a counter. If it ever does, it steps out again on its own side within a second |
+| UP1 | True form after you: go upstairs, wait there, go down again. Then the same with a basement | It runs up and down the steps after you and leaps. It doesn't get stuck and doesn't float |
+| UP2 | The same as a copy | It takes the stairs too, with a player's run |
+| UP3 | Stand still in the middle of the stairs while it is after you | It waits at the end of the stairs, and comes once you leave them |
+| BD4 | Stand outside your locked door with the Mimic on the other side, somewhere you can see it: "True form, 8 tiles ahead", then "True form: run at me" | Hands go to the door frame and stay there, only the body swings, one bang a second. It lets go when the door breaks, then comes through |
+| BD5 | The same, and while it bangs open another door or walk to where it has a free way | It lets go of the door and takes the other way |
+| CA10 | "Set: stage 2", get into a car, let the Mimic leave, look at "How does it stand?", get out for a moment and back in, look again. A few times | A time between 1 and 3 minutes, a new one each time you get back in. After that time out of the car the next one sets out (at night) |
+| CA11 | Sandbox: shortest and longest wait after a vehicle both 0.5, then as CA10 | Always half a minute |
 
 ## Hosted tests by Claude (RM-33)
 

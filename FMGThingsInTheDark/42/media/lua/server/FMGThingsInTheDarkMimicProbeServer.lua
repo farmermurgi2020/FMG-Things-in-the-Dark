@@ -259,7 +259,7 @@ local function taken(player)
 end
 
 -- Its victim got into a vehicle (owner, 2026-12-28, test CA1). Farther than 10 tiles off it runs away: gone 40 tiles from everybody, and the
--- next one comes after the 5 minutes. Up close it stands and laughs; its victim looks away: it runs off as smoke and shadow, and a laugh it
+-- next one comes after the wait (P.huntWait). Up close it stands and laughs; its victim looks away: it runs off as smoke and shadow, and a laugh it
 -- was at is heard to its end (left ms).
 P.OFF_TILES = 40
 local function runOff(player)

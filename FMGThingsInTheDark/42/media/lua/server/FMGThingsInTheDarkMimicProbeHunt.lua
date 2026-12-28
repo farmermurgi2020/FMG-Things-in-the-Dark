@@ -5,7 +5,7 @@
 -- 36 tiles away it gets its body (the copy, FMGThingsInTheDarkMimicProbeServer.lua). Left behind, it is on paper again and comes after you.
 -- Over when it is killed, driven off for good, or has killed you. 2 in-game days without its hands on you: stage 1.
 -- Everybody at stage 2 has a Mimic of their own, all of them at the same time; each only goes for its own victim (owner, 2026-12-28).
--- In a vehicle for a minute: it goes up in smoke. Out of the vehicle for 5 minutes on end, a new copy sets out, but only between 22:00 and
+-- In a vehicle for a minute: it goes up in smoke. Out of the vehicle for 1 to 3 minutes on end (random, sandbox), a new copy sets out, but only between 22:00 and
 -- 04:00; one that is after you doesn't stop at dawn (owner, 2026-12-28).
 -- Its victim looked away from it out of the vehicle: it is hidden (hid) and waits. Out within the minute: a copy 40 tiles behind them at once.
 -- Saved with the haunting's record: hunt = { x, y, hp, kicks }, away = ms until the next one sets out, hid.
@@ -14,7 +14,7 @@ if isClient() then return end
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 P.HUNT = { FROM = 100, BODY = 36, SPEED = 6, LOOK = 250, AGAIN = 1000, STUCK = 20000, CLOSE = 12, START = 5000,      -- tiles, tiles a second, ms
-    CAR = 60000, AWAY = 300000, RUN = 8, BEHIND = 40 }                   -- ms in a vehicle until it leaves, ms until the next one; the smoke's first tiles
+    CAR = 60000, RUN = 8, BEHIND = 40 }                   -- ms in a vehicle until it leaves; the smoke's first tiles
 local H = P.HUNT
 local lastMs, lastLook, startedAt, tryAt, tries, carAt = nil, 0, T.now(), {}, {}, {}
 
@@ -32,13 +32,13 @@ end
 -- Its victim stays in the vehicle: gone for now, wounds and kicks kept. off: it ran away and nobody saw the end of it, so no smoke.
 function P.huntLeave(key, off)
     local r, m, p = P.hauntOf(key), P.mimicOf(key), T.findPlayer(key)
-    r.away, r.hid = H.AWAY, nil
+    r.away, r.again, r.hid = P.huntWait(), true, nil
     if m and m.hunt then
         P.huntKeep(key, m.zed:getX(), m.zed:getY(), m.hp, m.kicks)
         if p and not off then P.burst(m.zed, p) end
         P.mimicRemove(off or "its victim stays in the vehicle", key)
     end
-    P.log(key .. ": the next one sets out after 5 minutes out of a vehicle, at night")
+    P.log(string.format("%s: the next one sets out after %.1f minutes out of a vehicle, at night", key, r.away / 60000))
 end
 
 -- Its victim looked away from it: it has run off as a shadow and waits.
@@ -59,7 +59,13 @@ end
 function P.huntStep(key) P.hauntOf(key).quiet = 0 end
 
 -- Its victim died of something else: the stage stays, and it sets out for the next character from far away.
-function P.huntAgain(key) local r = P.hauntOf(key) r.hunt, r.away, r.hid = nil, nil, nil end
+function P.huntAgain(key) local r = P.hauntOf(key) r.hunt, r.away, r.again, r.hid = nil, nil, nil, nil end
+-- Ms until the next one, another time each time (owner, 2026-12-28, test CA9): between the two sandbox boxes, whichever way round they are.
+function P.huntWait()
+    local a, b = T.cfg("MimicWaitMin") * 60000, T.cfg("MimicWaitMax") * 60000
+    if a > b then a, b = b, a end
+    return math.floor(a) + ZombRand(math.floor(b - a) + 1)
+end
 
 function P.huntEnd(key, why)
     local r = P.hauntOf(key)
@@ -143,9 +149,10 @@ local function come(p, key, r, ms, now, looks)
     if r.hid then return hidden(p, key, r, now) end
     local px, py, car = p:getX(), p:getY(), p:getVehicle() ~= nil
     if r.away then
-        r.away = car and H.AWAY or r.away - ms
+        if not car then r.away, r.again = r.away - ms, nil
+        elseif not r.again then r.away, r.again = P.huntWait(), true end          -- back in: it begins again, with a new time
         if r.away > 0 or not P.isNight() then return end
-        r.away = nil
+        r.away, r.again = nil, nil
         local a, h = math.rad(ZombRand(360)), r.hunt
         if h then h.x, h.y = px + math.cos(a) * H.FROM, py + math.sin(a) * H.FROM end
         P.log("the next one sets out for " .. key)

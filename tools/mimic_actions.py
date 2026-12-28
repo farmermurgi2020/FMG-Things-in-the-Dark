@@ -137,7 +137,7 @@ def show(i, keep=None):
         if o.name.startswith("Weapon_"): o.hide_viewport = o.hide_render = o.name != "Weapon_" + w
         if o.name in ("Mimic_thin", "Squeeze_Rig"): o.hide_viewport = o.hide_render = a != "Mimic_Ending_New"
         if o.name.startswith("Stage_"): o.hide_viewport = o.hide_render = o.name[6:] not in a
-        if o.name == "Door": o.hide_viewport = o.hide_render = "Knock" not in a and "StrikeHead" not in a
+        if o.name == "Door": o.hide_viewport = o.hide_render = "Knock" not in a and "StrikeHead" not in a and ("HeadDoor" not in a or "Off" in a)
     act = bpy.data.actions[a]; loop = act.use_cyclic
     sc.frame_start, sc.frame_end = 0, int(act.frame_end) - (1 if loop else 0)
     if p and not loop: sc.frame_end = int(max(act.frame_end, bpy.data.actions[p].frame_end))
@@ -159,7 +159,7 @@ class FMG_PT_clips(bpy.types.Panel):
     bl_label = "Clips"; bl_idname = "FMG_PT_clips"; bl_space_type = "VIEW_3D"; bl_region_type = "UI"; bl_category = "Mimic"
     def draw(self, c):
         l = self.layout; l.operator("screen.animation_play", text="Play / stop", icon="PLAY"); now = c.scene.get("fmg_clip", -1)
-        new = lambda x: "Strike" in x[0] or "Swipe" in x[0]
+        new = lambda x: "HeadDoor" in x[0]
         for title, test in (("New, to approve", new), ("Two-handed weapon", lambda x: x[2] == "Bat"), ("One-handed, blunt", lambda x: x[2] == "Hammer"), ("One-handed, blade", lambda x: x[2] == "Knife"), ("Empty hands", lambda x: x[1] and not x[2] and "Change" not in x[0] and "Ending" not in x[0]), ("Mimic alone", lambda x: not new(x) and (not x[1] or "Change" in x[0] or "Ending" in x[0]))):
             b = l.box(); b.label(text=title)
             mine = [(i, x[0]) for i, x in enumerate(PAIRS) if test(x)]
@@ -199,7 +199,7 @@ def look(view, big, mid):
 sc.render.fps = 30; sc.view_settings.view_transform = "Standard"; sc.render.engine = "BLENDER_WORKBENCH"
 sh = sc.display.shading; sh.light, sh.color_type, sh.show_backface_culling = "FLAT", "TEXTURE", True
 sc.world = bpy.data.worlds.new("World")
-look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_SwipeRight"))
+look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_HeadDoor_All"))
 if OUT != "-":
     for screen in bpy.data.screens:        # flat, as drawn: no light, no shine
         for a in screen.areas:

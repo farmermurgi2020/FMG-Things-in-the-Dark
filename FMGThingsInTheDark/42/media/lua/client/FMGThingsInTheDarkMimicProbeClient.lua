@@ -375,6 +375,12 @@ local function copyVictim(now, ms)
     local rx, ry = P.reflect(me:getX() - anchor.px, me:getY() - anchor.py, anchor.nx, anchor.ny)
     local tx, ty = anchor.mx + rx, anchor.my + ry
     local x, y = spot()
+    local ox, oy = P.stepOut(x, y, math.floor(zed:getZ()), ms)
+    if ox then
+        anchor, trueKey = nil, "run_" .. P.weaponClass(me:getVariableString("Weapon"))
+        pose = { x = ox, y = oy, z = zed:getZ(), dx = ox - x, dy = oy - y, k = trueKey }
+        return sendPose(now)
+    end
     if S.fight and not P.immune(me) and T.dist(x, y, me:getX(), me:getY()) < P.CHANGE_TILES and T.clearLine(cell, math.floor(x), math.floor(y), math.floor(zed:getZ()), math.floor(me:getX()), math.floor(me:getY())) then
         return P.startChange()
     end
@@ -587,6 +593,24 @@ end
 -- Something in its way: a shut door, which the server opens or breaks in, or a fence. True: it needs another way.
 -- The handle first; locked: one blow a second (owner, 2026-12-27; it was three, and one was enough). w.bash: when it last struck.
 P.BLOW_MS = 1000
+-- It stands in something that isn't free, a counter say (test BD1): out of it, to where it stood last, never through a wall. nil: it stands free.
+function P.stepOut(x, y, z, ms)
+    local sq = getCell():getGridSquare(math.floor(x), math.floor(y), z)
+    if sq == nil or current == nil then return nil end
+    if sq:isFree(false) then current.good, current.out = { x = x, y = y, z = z }, nil return nil end
+    local o = current.out
+    if o == nil or o.z ~= z or T.dist(o.x, o.y, x, y) > 3 then
+        local gx, gy = P.outOf(getCell(), x, y, z, current.good)
+        if gx == nil then return nil end
+        o = { x = gx, y = gy, z = z }
+        current.out = o
+        P.log(string.format("stands in something at %.1f,%.1f: steps out to %.1f,%.1f", x, y, gx, gy))
+    end
+    local d = T.dist(x, y, o.x, o.y)
+    if d < 0.02 then current.out, current.good = nil, nil return nil end
+    local f = math.min(1, 3 * ms / 1000 / d)
+    return x + (o.x - x) * f, y + (o.y - y) * f
+end
 -- Its true form's own blows (owner, 2026-12-28): the head for doors, both arms for boards, one arm for a fight later on. When each lands (ms).
 -- Without the clips (the game wasn't closed since) the old knock.
 P.STRIKE_HIT = { mv_strikehead = 500, mv_swipeboth = 567, mv_swipeleft = 400, mv_swiperight = 400 }
@@ -628,6 +652,30 @@ local function atBoards(w, x, y, z, now)
     blowN = blowN + 1
     return blowing(w, x, y, now)
 end
+-- Its head at a door (owner, 2026-12-28, test BD2): its hands go to the frame with the first blow and stay there, blow after blow, until the
+-- door is gone or it knows another way (enough: nothing keeps it here); then it lets go. w.head = { step, t, struck, args }.
+function P.sameDoor(n, a) return n ~= nil and n.cross == "door" and math.floor(n.x) == a.x2 and math.floor(n.y) == a.y2 end
+P.BANG = { on = "mv_headdoor_1_on", bang = "mv_headdoor_2_bang", off = "mv_headdoor_3_off", HIT = { on = 500, bang = 867 } }
+function P.heading(w, x, y, z, now, enough)
+    local h = w.head
+    if h == nil then return nil end
+    local a = h.args
+    if h.step ~= "off" and not h.struck and now - h.t >= P.BANG.HIT[h.step] then
+        h.struck, w.bash = true, now
+        P.toServer("cross", a)
+    end
+    local ms = P.moveMs(P.BANG[h.step])
+    if now - h.t >= ms then
+        if h.step == "off" then w.head, w.bash, shutAt = nil, nil, nil return nil end
+        local kind, door = P.crossing(getCell(), a.x, a.y, a.x2, a.y2, z)
+        local n = w.way and w.way[1]
+        local here = n == nil or P.sameDoor(n, a) or P.sameDoor(w.way[2], a)
+        local on = kind == "door" and not enough and here
+        h.t, h.struck, h.step = h.t + ms, false, on and "bang" or "off"
+        if not on then P.log(kind == "door" and "leaves the door: another way" or "the door is gone: it lets go") end
+    end
+    return x, y, h.ux, h.uy, P.BANG[h.step]
+end
 local function getThrough(w, x, y, z, node, now, own)          -- own: with the blows of its true form
     local bx, by = math.floor(node.x), math.floor(node.y)
     local kind, thing = P.crossing(getCell(), math.floor(x), math.floor(y), bx, by, z)
@@ -655,7 +703,11 @@ local function getThrough(w, x, y, z, node, now, own)          -- own: with the 
             w.stand = { x = sx, y = sy, hx = hx, hy = hy, ux = ux, uy = uy, args = args, at = now }
             return
         end
-        if P.moveMs("mv_strikehead") > 0 then          -- a door, or boards with no room behind it
+        if P.moveMs(P.BANG.on) > 0 then                -- a door, or boards with no room behind it
+            w.head = { step = "on", t = now, args = args, ux = ux, uy = uy }
+            return
+        end
+        if P.moveMs("mv_strikehead") > 0 then          -- without the new clips
             w.blow, w.lands, w.bx, w.by = "mv_strikehead", args, ux, uy
             blowN = blowN + 1
             return
@@ -688,10 +740,15 @@ local function goOn(w, x, y, z, step, now)
         local nx, ny, ux, uy, k = blowing(w, x, y, now)
         if nx then return nx, ny, ux, uy, k end
     end
+    if w.head then
+        local nx, ny, ux, uy, k = P.heading(w, x, y, z, now)
+        if nx then return nx, ny, ux, uy, k end
+    end
     local nx, ny, ux, uy, node = P.follow(getCell(), w.way, x, y, z, step)
     if node and getThrough(w, x, y, z, node, now, true) then w.way = nil end
     if w.stand then return atBoards(w, x, y, z, now) end
     if w.blow then return blowing(w, x, y, now) end
+    if w.head then return P.heading(w, x, y, z, now) end
     if nx == nil and node and node.cross and w.bash and now - w.bash < 1.2 * P.BLOW_MS then
         local dx, dy = node.x - (math.floor(x) + 0.5), node.y - (math.floor(y) + 0.5)
         local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
@@ -706,51 +763,57 @@ P.RUSH = { SPEED = 6, RUN = 4.9 }
 local FOLLOW = { TILES = 3, AGAIN = 0.6, RUN = 4.6, WALK = 3.8 }
 P.STAIRS = { SPEED = 3.6, SETTLE = 500 }          -- tiles a second on the steps; ms its new height is held after the landing
 P.NEAR_STAIRS = 10
+P.TRUE_STAIRS = 4.9                                -- its true form: 1.35 times as fast, long legs
 -- You are on another floor, or on the stairs: to the flight, and over it once you have left it. false: nothing to do with stairs.
-local function byStairs(now, ms, me, x, y, z, class, show)
+-- r = its way (rush, chase); class: the copy's weapon class, nil = its true form, with moves of its own.
+local function byStairs(r, now, ms, me, x, y, z, class, show)
     local cell = getCell()
-    if rush.steps then
-        local w = rush.steps
-        w.along = w.along + P.STAIRS.SPEED * ms / 1000
+    local idle, fast = class and "idle_" .. class or "mv_stand", class and "sprint_" .. class or "true_run"
+    if r.steps then
+        local w, speed = r.steps, class and P.STAIRS.SPEED or P.TRUE_STAIRS
+        w.along = w.along + speed * ms / 1000
         local nx, ny, nz = P.onFlight(cell, w.g, w.along)
         local len = T.dist(w.g.ax, w.g.ay, w.g.bx, w.g.by)
         local dx, dy = (w.g.bx - w.g.ax) / len, (w.g.by - w.g.ay) / len
         if nx == nil then
             nx, ny, nz = w.g.bx, w.g.by, w.g.to
-            rush = { on = true, unseen = rush.unseen, level = nz, levelAt = now }
+            r.steps, r.flight, r.flightAt, r.way, r.look, r.lost, r.noStairs, r.level, r.levelAt = nil, nil, nil, nil, nil, nil, nil, nz, now
             P.log("off the stairs on floor " .. nz)
         end
-        show(nx, ny, dx, dy, "run_" .. class, P.STAIRS.SPEED / P.RUSH.RUN, nz)
+        show(nx, ny, dx, dy, class and "run_" .. class or "true_run", class and speed / P.RUSH.RUN or speed / SPEED.run, nz)
         return true
     end
     local here = me:getCurrentSquare()
     local tz, steps = math.floor(me:getZ()), here ~= nil and here:HasStairs()
-    if tz == z and not steps then rush.flight, rush.flightAt = nil, nil return false end
+    if tz == z and not steps then r.flight, r.flightAt = nil, nil return false end
     local dx, dy = me:getX() - x, me:getY() - y
     local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
     if tz == z then tz = z + 1 end                                    -- you are on the steps up from its floor: it waits at their foot
-    if rush.flightAt == nil or (rush.flight and rush.flight.z ~= z) or now - rush.flightAt > 3000 then      -- 2,600 squares: not every frame
+    if r.flightAt == nil or (r.flight and r.flight.z ~= z) or now - r.flightAt > 3000 then      -- 2,600 squares: not every frame
         local g, score = P.stairsTo(cell, x, y, z, tz, me:getX(), me:getY(), here and here:getBuilding())
         if g and score >= 1000 and len > P.NEAR_STAIRS then g = nil end      -- another building's: yours is still too far off to see its stairs
-        if g and (rush.flight == nil or rush.flight.ax ~= g.ax or rush.flight.ay ~= g.ay) then
-            rush.way = nil
+        if g and (r.flight == nil or r.flight.ax ~= g.ax or r.flight.ay ~= g.ay) then
+            r.way, r.look = nil, nil
             P.log(string.format("you are on another floor: to the stairs at %d,%d", g.ax, g.ay))
-        elseif g == nil and len <= P.NEAR_STAIRS and not rush.noStairs then rush.noStairs = true P.log("no stairs to you: it waits") end
-        rush.flight, rush.flightAt = g, now
+        elseif g == nil and len <= P.NEAR_STAIRS and not r.noStairs then r.noStairs = true P.log("no stairs to you: it waits") end
+        r.flight, r.flightAt = g, now
     end
-    local g = rush.flight
+    local g = r.flight
     if g == nil and len > P.NEAR_STAIRS then return false end               -- from far off: to you first, on its own floor
-    if g == nil then show(x, y, dx / len, dy / len, "idle_" .. class) return true end
+    if g == nil then show(x, y, dx / len, dy / len, idle) return true end
     if T.dist(x, y, g.ax, g.ay) < 0.3 then
-        if steps then show(x, y, dx / len, dy / len, "idle_" .. class) return true end
+        if steps then show(x, y, dx / len, dy / len, idle) return true end
         P.log("takes the stairs " .. (g.to > g.z and "up" or "down") .. " after you")
-        rush.steps, rush.way = { g = g, along = 0 }, nil
-        return byStairs(now, ms, me, x, y, z, class, show)
+        r.steps, r.way, r.look = { g = g, along = 0 }, nil, nil
+        return byStairs(r, now, ms, me, x, y, z, class, show)
     end
-    P.seek(rush, cell, x, y, g.ax, g.ay, z, CAN, now)
-    local step = P.RUSH.SPEED * ms / 1000
-    local nx, ny, wx, wy, node = nil, nil, nil, nil, nil
-    if rush.way then nx, ny, wx, wy, node = P.follow(cell, rush.way, x, y, z, step)
+    P.seek(r, cell, x, y, g.ax, g.ay, z, CAN, now)
+    local step = (class and P.RUSH.SPEED or SPEED.run) * ms / 1000
+    local nx, ny, wx, wy, node, jumps, skip = nil, nil, nil, nil, nil, nil, nil
+    if r.way and class == nil then
+        nx, ny, wx, wy, jumps, skip = goOn(r, x, y, z, step, now)
+        if jumps then show(nx, ny, wx, wy, jumps, nil, nil, skip) return true end
+    elseif r.way then nx, ny, wx, wy, node = P.follow(cell, r.way, x, y, z, step)
     else
         local d = math.max(0.01, T.dist(x, y, g.ax, g.ay))
         nx, ny, wx, wy = P.meanwhile(cell, x, y, (g.ax - x) / d, (g.ay - y) / d, z, math.min(step, d))
@@ -758,17 +821,17 @@ local function byStairs(now, ms, me, x, y, z, class, show)
     if node then
         local kind = P.crossing(cell, math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z)
         if P.JUMP[kind or ""] then
-            P.climbFrom(rush, kind, x, y, node, now, "_" .. class)
-            rush.way = nil
-        elseif getThrough(rush, x, y, z, node, now) then rush.way = nil end
+            P.climbFrom(r, kind, x, y, node, now, "_" .. class)
+            r.way = nil
+        elseif getThrough(r, x, y, z, node, now) then r.way = nil end
     end
     if nx == nil and T.dist(x, y, g.ax, g.ay) < 0.8 then              -- the last bit, to the middle of the square
         local d = T.dist(x, y, g.ax, g.ay)
         wx, wy = (g.ax - x) / d, (g.ay - y) / d
         nx, ny = x + wx * math.min(step, d), y + wy * math.min(step, d)
     end
-    if nx then show(nx, ny, wx, wy, "sprint_" .. class, 1) else show(x, y, dx / len, dy / len, (rush.way and "idle_" or "sprint_") .. class) end
-    if nx == nil and node == nil then P.noWay(rush, x, y, z, me, now) end
+    if nx then show(nx, ny, wx, wy, fast, 1) else show(x, y, dx / len, dy / len, r.way and idle or fast) end
+    if nx == nil and node == nil then P.noWay(r, x, y, z, me, now) end
     return true
 end
 
@@ -802,7 +865,10 @@ runAfter = function(now, ms, me, x, y)
         local nx, ny, dx, dy, k = P.climbNow(rush, now)
         return show(nx, ny, dx, dy, k or "sprint_" .. class)
     end
-    if byStairs(now, ms, me, x, y, z, class, show) then return end
+    local ox, oy = nil, nil
+    if rush.steps == nil then ox, oy = P.stepOut(x, y, z, ms) end
+    if ox then return show(ox, oy, ox - x, oy - y, "run_" .. class) end
+    if byStairs(rush, now, ms, me, x, y, z, class, show) then return end
     local dx, dy = me:getX() - x, me:getY() - y
     local len = math.sqrt(dx * dx + dy * dy)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
@@ -888,6 +954,13 @@ local function flee(now, ms, me, v)
     if scene.dodge then              -- shot at on the run: a step aside, then on
         if now - scene.dodgeAt < P.moveMs(scene.dodge) then return setPose(scene.x, scene.y, scene.dx, scene.dy, scene.dodge, v, now) end
         scene.dodge = nil
+    end
+    if scene.jump == nil and scene.climb == nil then
+        local ox, oy = P.stepOut(x, y, z, ms)
+        if ox then
+            scene.x, scene.y, scene.way = ox, oy, nil
+            return setPose(ox, oy, ox - x, oy - y, S.form == "copy" and "run_" .. P.weaponClass(me:getVariableString("Weapon")) or "true_walk", v, now)
+        end
     end
     if scene.jump == nil and (scene.way == nil or (scene.way[1] == nil and now - scene.planned > 300)) then
         local way = P.runFrom(cell, x, y, z, all, CAN)
@@ -1012,6 +1085,14 @@ local function trueForm(now, ms)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() or P.busy(zed) then return end
     local x, y = spot()
+    -- on the steps and just off them the mod says how high it stands
+    local function show(px, py, dx, dy, k, rate, height, skip)
+        if height == nil and chase.level and now - chase.levelAt < P.STAIRS.SETTLE then height = chase.level end
+        pose = { x = px, y = py, z = height or zed:getZ(), dx = dx, dy = dy, k = k, s = skip, r = rate, fz = height, ha = "", hb = "" }
+        pose.ha, pose.hb = nil, nil
+        sendPose(now)
+    end
+    if chase.steps then return byStairs(chase, now, ms, me, x, y, math.floor(zed:getZ()), nil, show) end
     local dx, dy = me:getX() - x, me:getY() - y
     local len = math.sqrt(dx * dx + dy * dy)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
@@ -1022,17 +1103,28 @@ local function trueForm(now, ms)
         local nx, ny, wx, wy, k = blowing(chase, x, y, now)
         if nx then return setPose(nx, ny, wx, wy, k, nil, now) end
     end
+    if chase.head then                       -- at a door: it goes on until the door is gone or there is another way
+        if sameFloor and not car then P.seek(chase, getCell(), x, y, me:getX(), me:getY(), z, CAN, now) end
+        local nx, ny, wx, wy, k = P.heading(chase, x, y, z, now, car or not SPEED[S.mode == "pin" and "run" or S.mode] or (sameFloor and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z)))
+        if nx then return setPose(nx, ny, wx, wy, k, nil, now) end
+    end
     if not car then lurk.car = nil end
-    if chase.stand and (car or not sameFloor or not SPEED[S.mode == "pin" and "run" or S.mode] or P.freeWay(getCell(), x, y, me:getX(), me:getY(), z)) then chase.stand = nil end
+    if chase.stand and (car or not SPEED[S.mode == "pin" and "run" or S.mode] or (sameFloor and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z))) then chase.stand = nil end
     if chase.jump or chase.stand then        -- over the fence, or at the boards, first, whatever comes next
         local nx, ny, wx, wy, k, skip = goOn(chase, x, y, z, 0, now)
         if nx then return setPose(nx, ny, wx, wy, k or "true_run", nil, now, skip) end
     end
     if car then return byCar(now, me, x, y, ux, uy, len) end
+    local ox, oy = P.stepOut(x, y, z, ms)
+    if ox then return setPose(ox, oy, ox - x, oy - y, "true_walk", nil, now) end
     if S.mode == "pin" and not P.immune(me) and sameFloor and len <= P.LEAP_TILES and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
         return leap(me, now, x, y, ux, uy)
     end
     local speed = SPEED[S.mode == "pin" and "run" or S.mode]
+    if speed and (S.mode == "pin" or S.mode == "run") then
+        if byStairs(chase, now, ms, me, x, y, z, nil, show) then return end
+        sameFloor = true                      -- you are far off on another floor: towards you first, on its own
+    end
     local k, skip, rate = S.mode == "show" and S.show or "mv_stand", nil, nil
     local top, lost = speed, false
     speed = speed and sameFloor and P.pace(chase, me:getX(), me:getY(), ux, uy, len, speed, ms) or 0
@@ -1059,7 +1151,7 @@ local function trueForm(now, ms)
     end
     x, y = P.offWalls(getCell(), x, y, z, ms)
     setPose(x, y, ux, uy, k, nil, now, nil, rate)
-    if lost and S.mode == "pin" then P.noWay(chase, x, y, z, me, now) end
+    if lost then P.noWay(chase, x, y, z, me, now) end
 end
 
 -- For the screen (FMGThingsInTheDarkMimicProbeStruggle.lua).
@@ -1424,7 +1516,7 @@ mimicMenu = function(menu, c)
     if S.form == "true" then
         local sub = ISContextMenu:getNew(menu)
         menu:addSubMenu(menu:addOption("Show a move", nil, nil), sub)
-        for _, m in ipairs({ { "mv_laugh", "Laugh" }, { "mv_knockdoor", "Knock at a door" }, { "mv_strikehead", "Head bang (doors)" }, { "mv_swipeboth", "Swipe with both arms (boards)" }, { "mv_swipeleft", "Swipe left" }, { "mv_swiperight", "Swipe right" }, { "mv_dodgeleft", "Dodge left" }, { "mv_dodgeright", "Dodge right" }, { "true_flee", "Run away (on the spot)" },
+        for _, m in ipairs({ { "mv_laugh", "Laugh" }, { "mv_knockdoor", "Knock at a door" }, { "mv_headdoor_2_bang", "Head bang (doors)" }, { "mv_swipeboth", "Swipe with both arms (boards)" }, { "mv_swipeleft", "Swipe left" }, { "mv_swiperight", "Swipe right" }, { "mv_dodgeleft", "Dodge left" }, { "mv_dodgeright", "Dodge right" }, { "true_flee", "Run away (on the spot)" },
             { "true_hitleft", "Hit from the left" }, { "true_hitright", "Hit from the right" }, { "true_fall", "Fall" }, { "true_getup", "Get up" } }) do
             sub:addOption(m[2], nil, function() P.toServer("set", { show = m[1] }) end)
         end

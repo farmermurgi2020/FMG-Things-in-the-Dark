@@ -125,7 +125,7 @@ end
 -- itself, "wall" = no way.
 function P.crossing(cell, ax, ay, bx, by, z)
     local s, e = cell:getGridSquare(ax, ay, z), cell:getGridSquare(bx, by, z)
-    if s == nil or e == nil or not e:isFree(false) or e:isVehicleIntersecting() then return "wall" end
+    if s == nil or e == nil or not e:isFree(false) or e:isVehicleIntersecting() or (e:HasStairs() and not s:HasStairs()) then return "wall" end
     local kind = P.fence(cell, ax, ay, bx, by, z)
     if kind then return kind end
     if s:isDoorBlockedTo(e) then return "door", s:getDoorTo(e) end
@@ -277,6 +277,30 @@ end
 -- Until it knows: straight on as far as nothing is in the way, else nil.
 function P.meanwhile(cell, x, y, ux, uy, z, step)
     if P.canStep(cell, x, y, x + ux * (step + 0.3), y + uy * (step + 0.3), z, true) then return x + ux * step, y + uy * step, ux, uy end
+    return nil
+end
+-- It got into something that isn't free (a counter, a cupboard): where to step out to. good = the last free spot it stood on, the side it came
+-- from; without one the nearest free square with no wall in between. Nil: it stands free.
+function P.outOf(cell, x, y, z, good)
+    local fx, fy = math.floor(x), math.floor(y)
+    local sq = cell:getGridSquare(fx, fy, z)
+    if sq == nil or sq:isFree(false) then return nil end
+    if good and good.z == z and T.dist(good.x, good.y, x, y) < 2.5 then return good.x, good.y end
+    local list, seen, at = { { fx, fy } }, { [fx .. "," .. fy] = true }, 1
+    while list[at] and at <= 60 do
+        local a = list[at]
+        at = at + 1
+        local s = cell:getGridSquare(a[1], a[2], z)
+        for i = 1, 4 do
+            local bx, by = a[1] + AROUND[i][1], a[2] + AROUND[i][2]
+            local e = cell:getGridSquare(bx, by, z)
+            if e and s and not seen[bx .. "," .. by] and not s:isWallTo(e) and not s:isWindowTo(e) and not s:isDoorBlockedTo(e) then
+                if e:isFree(false) and not e:HasStairs() then return bx + 0.5, by + 0.5 end
+                seen[bx .. "," .. by] = true
+                list[#list + 1] = { bx, by }
+            end
+        end
+    end
     return nil
 end
 -- What is round a square, for the log: which of its eight neighbours it can go to.

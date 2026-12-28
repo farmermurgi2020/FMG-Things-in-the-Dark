@@ -82,6 +82,20 @@ module.exports = function ({ hermite, tween, change, strip, STAND, door, mimic, 
     [at30(25), change(READY, { p: [0, .588, .09], turn: [-13, 0, 0], arms: off })],
     [1, READY]];
   const go = keys => [COUNT, false, u => tween(keys, u)];
+  // ---- the head again, in three parts (owner, 2026-12-28, test BD2): its hands go to the door frame with the first blow and stay there, planted, until the
+  // door is gone or it takes another way. 1_On ends, 2_Bang begins and ends, 3_Off begins with the forehead on the wood (PRESS).
+  const face = (p, turn, spine, chest, neck, head, jaw, roll = 0) => change(READY, { p, turn: [turn, 0, 0], spine: [spine, 0, 0], chest: [chest, 0, 0], neck: [neck, 0, 0], head: [head, 0, roll], jaw, arms: brace });
+  const PRESS = face([0, .59, .072], -14.5, -11.5, -13.5, -13.5, 7.5, 12, -3), BACK = face([0, .6, .195], 1, 5, 11, 20, 29, 2, 5), BLOW = face([0, .59, .072], -15, -12, -14, -14, 6, 12, 2);
+  const ON = 18, BANG = 30, OFF = 10, HITS = { on: 15, bang: 26 };
+  const onKeys = [[0, READY], [3, change(READY, { p: [0, .592, .115], turn: [-9, 0, 0], arms: off })], [6, change(BACK, { p: [0, .6, .14], turn: [-5, 0, 0], spine: [-1, 0, 0], chest: [1, 0, 0], neck: [8, 0, 0], head: [23, 0, 4] })],
+    [11, BACK], [HITS.on, BLOW], [ON, PRESS]];
+  // it never rests: it grinds its forehead on the wood, draws back and strikes again
+  const bangKeys = [[0, PRESS], [6, face([0, .59, .078], -14, -11, -13, -12, 9, 13, -10)], [13, face([0, .596, .135], -6.5, -3.5, -2, 3, 18, 8, -4)], [20, BACK], [HITS.bang, BLOW]];
+  const offKeys = [[0, PRESS], [4, change(READY, { p: [0, .588, .085], turn: [-13, 0, 0], chest: [-14, 0, 0], neck: [-9, 0, 0], head: [18, 0, 0], arms: off })], [OFF, READY]];
+  const round = [-1, 0, 1].flatMap(k => bangKeys.map(([t, s]) => [t + k * BANG, s])), TIMES = 4, ALL = ON + TIMES * BANG + OFF;
+  const headOn = i => tween(onKeys, i), headBang = i => tween(round, i), headOff = i => tween(offKeys, i);
+  const HeadDoor = { HeadDoor_1_On: [ON, false, u => headOn(u * ON)], HeadDoor_2_Bang: [BANG, true, u => headBang(u * BANG)], HeadDoor_3_Off: [OFF, false, u => headOff(u * OFF)],
+    HeadDoor_All: [ALL, false, u => { const i = u * ALL; return i <= ON ? headOn(i) : i < ALL - OFF ? headBang((i - ON) % BANG) : headOff(i - ALL + OFF); }] };      // All: only to look at
   // hit: the frame the blow lands; at 30 frames a second
-  return { moves: { SwipeLeft: swipe("L"), SwipeRight: swipe("R"), SwipeBoth, StrikeHead: go(StrikeHead) }, wait: [], hit: { SwipeLeft: 12, SwipeRight: 12, SwipeBoth: 17, StrikeHead: HIT } };
+  return { moves: { SwipeLeft: swipe("L"), SwipeRight: swipe("R"), SwipeBoth, StrikeHead: go(StrikeHead), ...HeadDoor }, wait: ["Mimic_HeadDoor_All"], hit: { SwipeLeft: 12, SwipeRight: 12, SwipeBoth: 17, StrikeHead: HIT } };
 };

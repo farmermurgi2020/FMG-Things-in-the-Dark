@@ -666,7 +666,7 @@ do
     local fences = {}
     function SM:getHoppableTo(n) local k = fences[K(self.x, self.y, 0) .. ">" .. K(n.x, n.y, 0)] return k == "low" and { isHoppable = function() return true end, isTallHoppable = function() return false end } or k == "window" and { isHoppable = function() return false end } or nil end
     -- a tall fence is a wall on the square south or east of it
-    IsoFlagType = { collideN = "cN", collideW = "cW", HoppableN = "hN", HoppableW = "hW", CantClimb = "cc" } IsoObjectType = { wall = "wall" }
+    IsoFlagType = { WallN = "WN", WallW = "WW", WallNTrans = "WNt", WallWTrans = "WWt", WallNW = "WNW", WindowN = "WiN", WindowW = "WiW", DoorWallN = "DN", DoorWallW = "DW", collideN = "cN", collideW = "cW", HoppableN = "hN", HoppableW = "hW", CantClimb = "cc" } IsoObjectType = { wall = "wall" }
     local tall, houses = {}, {}
     function SM:has(what) local t = tall[K(self.x, self.y, 0)] return t ~= nil and (what == "wall" or what == t) end
     function SM:isVehicleIntersecting() return false end
@@ -1473,6 +1473,23 @@ do
             -- it walked on meanwhile: no way through the furniture back to where the search began
             w = {} for i = 1, 100 do P.seek(w, cell, 50.5, 60.5 - math.min(3, i * 0.12), 50.5, 40.5, 0, {}, 5000 + i * 20) if w.way then break end end check(w.way and P.freeWay(cell, 50.5, 57.5, w.way[1].x, w.way[1].y, 0), "the way begins where it is by then") solid = {}
         end
+        -- a low panel in front of a house wall, on the same edge (test CA5): the wall counts; a porch's low wall alone is jumped
+        do
+            local function piece(...) local on = { ... } return { name = "mirror", getProperties = function() return { has = function(_, f) for _, o in ipairs(on) do if o == f then return true end end return false end } end } end
+            local F, a, b = IsoFlagType, K(50, 56, 0), K(50, 55, 0) fences[a .. ">" .. b] = "low" fences[b .. ">" .. a] = "low" local sq = cell:getGridSquare(50, 56, 0) local objs = sq.objs
+            sq.objs = { piece(F.HoppableN, F.WallN) } check(P.fence(cell, 50.5, 56.5, 50.5, 55.5, 0) == "low" and P.fence(cell, 50.5, 55.5, 50.5, 56.5, 0) == "low", "a low wall alone: jumped")
+            sq.objs = { piece(F.WallN), piece(F.HoppableN, F.WallN) } walls[a .. ">" .. b] = true walls[b .. ">" .. a] = true
+            check(P.fence(cell, 50.5, 56.5, 50.5, 55.5, 0) == nil and P.crossing(cell, 50, 55, 50, 56, 0) == "wall" and P.crossing(cell, 50, 56, 50, 55, 0) == "wall", "a panel on a house wall is a wall, from both sides")
+            sq.objs = { piece(F.WallW), piece(F.HoppableN) } check(P.fence(cell, 50.5, 56.5, 50.5, 55.5, 0) == "low", "a wall on the other side of the square doesn't matter") sq.objs = objs fences, walls = {}, {}
+            solid[K(51, 55, 0)] = true check(not P.canStep(cell, 50.5, 55.5, 51.5, 54.5, 0) and not P.canStep(cell, 51.5, 54.5, 50.5, 55.5, 0), "not slantwise past a counter's corner") solid = {} check(P.canStep(cell, 50.5, 55.5, 51.5, 54.5, 0), "slantwise in the open")
+            -- in a counter with a house wall on one side: out on the free side, copy and true form
+            for _, m in ipairs({ "copy", "pin" }) do
+                fresh() solid[K(50, 54, 0)] = true for x = 45, 55 do walls[K(x, 54, 0) .. ">" .. K(x, 55, 0)] = true walls[K(x, 55, 0) .. ">" .. K(x, 54, 0)] = true end
+                P.toServer("set", m == "pin" and { mode = "pin" } or { fight = true }) me.x, me.y, me.fy = 50.5, 57.5, -1 zed.x, zed.y = 50.5, 54.8 logs = {} local through, out = false, false
+                for _ = 1, 60 do run(1) if not out and zed.y >= 55 then through = true end if cell:getGridSquare(math.floor(zed.x), math.floor(zed.y), 0):isFree(false) then out = true end end
+                check(out and not through and said("steps out"), m .. " in a counter: it steps out on its own side, " .. zed.x .. "," .. zed.y) solid, walls = {}, {} P.toServer("remove", {}) run(5)
+            end
+        end
         -- a tall fence or a window between us: seen all the same (test RU2)
         fresh() P.toServer("set", { fight = true }) for x = 20, 80 do walls[K(x, 56, 0) .. ">" .. K(x, 55, 0)] = true walls[K(x, 55, 0) .. ">" .. K(x, 56, 0)] = true end
         SM.isCouldSee = function() return true end run(60) check(near(zed.y, 52.5) and zed.vars.fmgTitDMimicAnim == "idle_handgun", "I see it over a fence: it copies me, " .. zed.vars.fmgTitDMimicAnim) run(20, 0.04, 0) check(near(zed.x, 51.3), "step for step there too: " .. zed.x)
@@ -1506,7 +1523,7 @@ do
         fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { fight = true }) me.fy = 1 beaten("the copy at a normal door", "^attack") P.toServer("remove", {}) run(5)
         fresh() wall(true, 800) d.health0 = 800 P.toServer("set", { fight = true }) me.fy = 1 beaten("at a sturdy one", "^attack") P.toServer("remove", {}) run(5)
         fresh() wall(false, 500) P.toServer("set", { fight = true }) me.fy = 1 run(120) check(d.open and not d.broken, "not locked: it just opens it") P.toServer("remove", {}) run(5)
-        fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { mode = "run" }) local C = T.MimicProbeClips local had = { C.mv_swipeboth, C.mv_strikehead } check(#had == 2 and C.mv_swipeleft and C.mv_swiperight, "its own blows are there") C.mv_swipeboth, C.mv_strikehead = nil, nil
+        fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { mode = "run" }) local C = T.MimicProbeClips local had = { C.mv_swipeboth, C.mv_strikehead } check(#had == 2 and C.mv_swipeleft and C.mv_swiperight, "its own blows are there") C.mv_swipeboth, C.mv_strikehead = nil, nil local real = { C.mv_headdoor_1_on, C.mv_headdoor_2_bang, C.mv_headdoor_3_off } check(#real == 3 and real[1].ms == 600 and real[2].ms == 1000 and real[2].loop, "the head at the door is in the game, in three parts") C.mv_headdoor_1_on = nil
         beaten("its true form without the new blows", "^mv_knockdoor") P.toServer("remove", {}) run(5)
         -- a door: its head, once a second, landing after half of it (owner, 2026-12-28)
         C.mv_swipeboth, C.mv_strikehead = had[1], had[2]
@@ -1537,6 +1554,17 @@ do
         end
         fresh() wall(false, 500) d.isBarricaded = function() return true end walls[K(58, 56, 0) .. ">" .. K(58, 55, 0)] = nil walls[K(58, 55, 0) .. ">" .. K(58, 56, 0)] = nil local node = nil
         local w = P.wayThrough(cell, 51.5, 60.5, 51.5, 50.5, 0, { door = true }) for _, q in ipairs(w) do if q.cross then node = q end end check(node == nil, "boards cost more than a way round 7 tiles off") P.toServer("remove", {}) run(5)
+        -- the head at a door in three parts (test BD2): on, bang after bang, off; its place never changes meanwhile
+        C.mv_headdoor_1_on = real[1] or { ms = 600, kind = "full", var = "fmgTitDMv_headdoor_1_on" } C.mv_headdoor_2_bang = real[2] or { ms = 1000, kind = "full", loop = true, var = "fmgTitDMv_headdoor_2_bang" } C.mv_headdoor_3_off = real[3] or { ms = 333, kind = "full", var = "fmgTitDMv_headdoor_3_off" }
+        local function heads(n, during) local list, prev, px, py, moved = {}, nil, nil, nil, 0 for i = 1, n do run(1) local k = zed.vars.fmgTitDMimicAnim if k ~= prev then list[#list + 1] = k end prev = k
+            if string.find(k, "headdoor") then if px then moved = math.max(moved, T.dist(px, py, zed.x, zed.y)) end px, py = zed.x, zed.y elseif px then break end if during then during(i, k) end end
+            local s = "" for _, k in ipairs(list) do if string.find(k, "headdoor") then s = s .. string.sub(k, 13, 13) else s = s .. "." end end return s, moved end
+        fresh() wall(true, 1500) P.toServer("set", { mode = "run" }) local s, moved = heads(1500)
+        check(string.find(s, "^%.+123%.?$") and moved < 0.001, "hands on, bangs without a break, lets go: " .. s .. " " .. moved) check(d.broken and #d.blows == 12, "12 blows: " .. #d.blows)
+        local even = true for i = 2, #d.blows do local g = d.blows[i][1] - d.blows[i - 1][1] if g < 930 or g > 1050 then even = false end end check(even, "one a second") run(60) check(zed.y > 56, "then it comes through") P.toServer("remove", {}) run(5)
+        fresh() wall(true, 5000) P.toServer("set", { mode = "run" }) local bangs = 0 s = heads(900, function(i, k) if k == "mv_headdoor_2_bang" then bangs = bangs + 1 end if bangs == 100 then for _, a in ipairs({ 54 }) do walls[K(a, 56, 0) .. ">" .. K(a, 55, 0)] = nil walls[K(a, 55, 0) .. ">" .. K(a, 56, 0)] = nil end end end)
+        check(string.find(s, "23%.?$") and not d.open and said("another way"), "a gap opens beside it: it lets go for the other way, " .. s) run(150) check(zed.y > 56 and not d.open, "and takes it") P.toServer("remove", {}) run(5)
+        C.mv_headdoor_1_on, C.mv_headdoor_2_bang, C.mv_headdoor_3_off = real[1], real[2], real[3]
         -- I throw a molotov, it throws one back (owner, 2026-12-28)
         local thrown, real, got = {}, instanceItem, nil IsoMolotovCocktail = { new = function(_, x, y, z, vx, vy, item, who) thrown[#thrown + 1] = { x = x, y = y, z = z, vx = vx, vy = vy, item = item, who = who, t = NOW } end }
         local function bomb(flies) local b = body({ kind = "HandWeapon", data = {} }) function b:getPhysicsObject() return flies end function b:getFullType() return "Base.Molotov" end function b:getMaxRange() return 10 end function b:getModData() return self.data end function b:getExplosionTimer() return 7 end function b:setExplosionTimer(v) self.timer = v end function b:getSwingSound() return "Throw" end return b end
@@ -1588,6 +1616,17 @@ do
         check(zed.zz == 1 and T.dist(zed.x, zed.y, 55.5, 56.5) < 0.5 and string.find(zed.vars.fmgTitDMimicAnim, "^idle"), "I am on the stairs: it waits at the top, " .. zed.x .. "," .. zed.y .. " " .. zed.vars.fmgTitDMimicAnim)
         me.x, me.y = 50.5, 66.5 run(100) check(zed.zz == 0 and said("takes the stairs down"), "I am off them: down it comes, floor " .. zed.zz)
         P.toServer("remove", {}) run(5)
+        -- its true form takes them as well, up and down, a cellar included (test CA5)
+        local function trueStairs(from, to, sx, sy, tx, ty, name)
+            fresh() build() me.getZ = function(s) return s.z end me.z = to zed.zz = from zed.getZ = function(s) return s.zz end zed.setZ = function(s, v) s.zz = v end
+            me.x, me.y = tx, ty zed.x, zed.y = sx, sy P.toServer("set", { mode = "pin" }) local last, jump, half, off, ran, leapt = from, 0, false, 0, false, false
+            for _ = 1, 500 do run(1) jump = math.max(jump, math.abs(zed.zz - last)) last = zed.zz if zed.zz > 0.2 and zed.zz < 0.8 then half = true off = math.max(off, math.abs(zed.x - 55.5)) if zed.vars.fmgTitDMimicAnim == "true_run" then ran = true end end if zed.vars.fmgTitDMimicAnim == "mv_leap" then leapt = true break end end
+            check(half and ran and jump < 0.1 and off < 0.05, name .. ": on the steps, running: " .. tostring(half) .. " " .. jump .. " " .. off) check(zed.zz == to and leapt, name .. ": it gets to my floor and leaps, floor " .. zed.zz .. " " .. zed.vars.fmgTitDMimicAnim) P.toServer("remove", {}) run(5)
+        end
+        trueStairs(0, 1, 50.5, 63.5, 50.5, 50.5, "its true form up") trueStairs(1, 0, 50.5, 50.5, 50.5, 66.5, "and down")
+        fresh() build() check(not P.canStep(cell, 54.5, 58.5, 55.5, 58.5, 0) and P.canStep(cell, 55.5, 58.5, 55.5, 57.5, 0) and P.canStep(cell, 55.5, 59.5, 55.5, 60.5, 0), "steps aren't floor to walk onto, but off them it may")
+        me.getZ = function(s) return s.z end me.z = 0 me.x, me.y, zed.x, zed.y = 58.5, 58.5, 52.5, 58.5 P.toServer("set", { mode = "pin" }) local on = false for _ = 1, 300 do run(1) if math.floor(zed.x) == 55 and zed.y >= 57 and zed.y < 60 then on = true end if zed.vars.fmgTitDMimicAnim == "mv_leap" then break end end
+        check(not on and zed.vars.fmgTitDMimicAnim == "mv_leap", "a flight between us on one floor: round it, " .. zed.x .. "," .. zed.y) P.toServer("remove", {}) run(5)
         -- no stairs: it waits
         for y = 57, 59 do steps[y].HasStairs, steps[y].HasStairTopNorth, steps[y].getApparentZ = nil, nil, nil end
         fresh() P.toServer("set", { fight = true }) me.getZ = function() return 1 end run(100) check(near(zed.x, 50.5) and near(zed.y, 52.5) and string.find(zed.vars.fmgTitDMimicAnim, "^idle"), "no stairs: it waits")
@@ -1789,7 +1828,7 @@ do
             begin(2) untilOut(1200) zed.x, zed.y = me.x, me.y - 15 face() run(3) logs, ghosts, everPlayed = {}, {}, {} me.getVehicle = car local x0, y0, seen, far, laughed = zed.x, zed.y, {}, 0, false
             for _ = 1, 900 do run(1) if not out() then break end seen[anim()] = true far = T.dist(zed.x, zed.y, me.x, me.y) laughed = laughed or P.isTrue(zed) end
             check(said("it runs off") and not out() and far >= 39, "15 tiles off when I get in: it runs away until it is 40 tiles off, " .. far) check(seen.sprint_handgun and not laughed and not seen.mv_laugh and not everPlayed.Laugh, "as the copy it is, without a laugh")
-            check(rec().stage == 2 and rec().away and rec().away > 299000 and #ghosts == 0 and not said("drove it off"), "the stage stays, 5 minutes begin, no smoke, and I didn't drive it off")
+            check(rec().stage == 2 and rec().away and rec().away >= 60000 and rec().away <= 180000 and #ghosts == 0 and not said("drove it off"), "the stage stays, the wait begins, no smoke, and I didn't drive it off")
             me.getVehicle = none
             -- within 10: it changes where it stands, laughs twice, then watches; it never follows
             near8() me.getVehicle = car x0, y0 = zed.x, zed.y local t0, laugh, stand = nil, 0, false
@@ -1802,8 +1841,11 @@ do
             -- I keep looking: after the minute it leaves in smoke
             near8() me.getVehicle = car ghosts, clouds = {}, {} run(2300) check(out(), "I keep looking: still there after 46 seconds") run(900) local r = rec() check(not out() and P.mimicOut() == nil and r.stage == 2, "after a minute it is gone, the stage stays")
             check(#ghosts == 1 and near(ghosts[1].fx, me.x) and #clouds > 0 and #ghosts[1].way > 1 and T.dist(ghosts[1].way[#ghosts[1].way].x, ghosts[1].way[#ghosts[1].way].y, me.x, me.y) > 12, "in smoke that races off, away from me")
-            check(r.away > 299000, "5 minutes") run(100) check(r.away == P.HUNT.AWAY, "they don't begin before I am out") me.getVehicle = none run(500) check(r.away > 289000 and r.away < 291000, "now they run: " .. r.away) P.toServer("hauntmenu", {}) check(string.find(me.line, "after 4.8 more minutes"), "it says so: " .. me.line)
-            me.getVehicle = car run(2) check(r.away == P.HUNT.AWAY, "back in: they begin again") me.getVehicle = none r.away = 1000 r.hunt.hp, r.hunt.kicks = 9, 1 local day = HOURS HOURS = HOURS + 12 run(1500) check(r.away <= 0 and not out(), "by day none sets out") P.toServer("hauntmenu", {}) check(string.find(me.line, "from 22:00 on"), "it says when: " .. me.line)
+            check(r.away >= 60000 and r.away <= 180000, "1 to 3 minutes: " .. r.away) local w0 = r.away run(100) check(r.away == w0, "they don't begin before I am out") me.getVehicle = none r.away = 300000 run(500) check(r.away > 289000 and r.away < 291000, "now they run: " .. r.away) P.toServer("hauntmenu", {}) check(string.find(me.line, "after 4.8 more minutes"), "it says so: " .. me.line)
+            local V, rr = SandboxVars.FMGThingsInTheDark, ZombRand
+            V.MimicWaitMin, V.MimicWaitMax = 2, 2 me.getVehicle = car run(2) check(r.away == 120000, "back in: it begins again, by the sandbox: " .. tostring(r.away)) V.MimicWaitMin, V.MimicWaitMax = 5, 4 run(200) check(r.away == 120000, "one time per sitting") me.getVehicle = none run(2) me.getVehicle = car
+            ZombRand = function(n) return n - 1 end run(2) check(r.away == 300000, "the boxes the wrong way round work too: " .. r.away) ZombRand = rr V.MimicWaitMin, V.MimicWaitMax = nil, nil
+            local lo, hi = 1e9, 0 for _ = 1, 300 do local t = P.huntWait() lo, hi = math.min(lo, t), math.max(hi, t) end check(lo >= 60000 and hi <= 180000 and hi - lo > 60000, "random between 1 and 3 minutes: " .. lo .. " to " .. hi) me.getVehicle = none r.away = 1000 r.hunt.hp, r.hunt.kicks = 9, 1 local day = HOURS HOURS = HOURS + 12 run(1500) check(r.away <= 0 and not out(), "by day none sets out") P.toServer("hauntmenu", {}) check(string.find(me.line, "from 22:00 on"), "it says when: " .. me.line)
             HOURS = day + 24 local most = 0 took = nil for i = 1, 1500 do run(1) local _, n = P.mimicOut() most = math.max(most, n) if out() and took == nil then took = i end if took and i > took + 100 then break end end check(took and took > 400 and P.mimicOut().hp == 9 and P.mimicOut().kicks == 1 and most == 1, "at night one comes again from 100 tiles away, its wounds kept: " .. tostring(took))
             -- I look at it and get out within the minute: it leaps
             near8() me.getVehicle = car for _ = 1, 700 do run(1) if anim() == "mv_laugh" then break end end check(P.isTrue(zed), "in the car again") local leapt = false me.getVehicle = none for _ = 1, 200 do run(1) if anim() == "mv_leap" then leapt = true break end end check(leapt, "I get out: it leaps at once") P.toServer("remove", {}) run(200)

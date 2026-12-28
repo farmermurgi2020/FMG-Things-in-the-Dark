@@ -359,6 +359,15 @@
       "fail": 4,
       "open": 0,
       "summary": "Passed: leaping when you get out, the 5 minutes after a vehicle, no hitches felt in the chase, all four new blows, explosives thrown back, fire, leaving in smoke, mirrors quiet by day. Failed: it should not follow the car, and laughs too long (CA1), a car still knocks it over (CA3), it gets stuck among counters indoors (BD1), only the first head bang at a door is shown (BD2)."
+    },
+    {
+      "at": "2026-12-28 17:47 EST",
+      "section": "Batch 29: Vehicles again, counters, every blow, hitches",
+      "version": "0.5.45",
+      "pass": 6,
+      "fail": 2,
+      "open": 1,
+      "summary": "Passed: everything with vehicles. Failed: the copy gets through a wall into a kitchen counter and stays stuck (BD1), the head bang lets go of the door frame after every blow (BD2). Not marked, problems noted (CA5): jumps through house walls with low brick panels, gets lost and stuck at stairs and basements. Wish: the wait after a vehicle random, 1 to 3 minutes, range in the sandbox."
     }
   ]
 }

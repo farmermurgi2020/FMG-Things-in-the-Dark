@@ -241,7 +241,7 @@ write("true_death", "FMGTitDMimicProbe_Death", 1, false);
 // frame while it fades out.
 const MOVES = path.join(__dirname, "../FMGThingsInTheDark/common/media/anims_X/fmg_titd_mimicprobe_moves/"), OURS = "FMGTitDMimicProbe_";
 if (!fs.existsSync(MOVES)) throw Error("run make-mimic-probe-moves.js first");
-const LOOPED = /^(Stand|Laugh|Choke_\w+|Weapon2H_\w+|2H_Hold|(1HBlunt|1HBlade|Bare)_vs_\w+)$/, PIN = ["fmgTitDPinned", "fmgTitDPinAnim"], AWAY = 10;
+const LOOPED = /^(Stand|Laugh|HeadDoor_2_Bang|Choke_\w+|Weapon2H_\w+|2H_Hold|(1HBlunt|1HBlade|Bare)_vs_\w+)$/, PIN = ["fmgTitDPinned", "fmgTitDPinAnim"], AWAY = 10;
 const moveMs = clip => Math.round(length(fs.readFileSync(MOVES + clip + ".x", "utf8")) / TICKS * 1000);
 function own(key, clip, looped, fade, extra = "") {
   const player = key.startsWith("pv_"), time = (player ? "fmgTitDPv_" : "fmgTitDMv_") + key.slice(3);
