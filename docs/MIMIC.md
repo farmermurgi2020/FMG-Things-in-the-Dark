@@ -85,6 +85,8 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Seen over a fence or through a window counts as seen, by the game's own sight (v0.5.34).
 - On another floor it comes by the stairs, step by step, 3.6 tiles a second (owner, 2026-12-27; v0.5.35). **Claude**: while the player is on the
   stairs it waits at the end of them; with no stairs within 25 tiles it waits.
+- Doors (owner, 2026-12-27; v0.5.37): it opens unlocked ones; a locked one it strikes once a second for 125, so a normal door (500) holds about 4
+  seconds, a sturdy one (800) about 7. The taken body is about the same (1.1 seconds). **Claude**: it goes round a locked door when an open way is close.
 - Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again. (Owner again, 2026-12-27: back turned = it
   sprints, so nobody shakes it off by walking away.) v0.5.32: 6 tiles a second, over fences and through doors; it counts as unseen with your back to
   it, a wall between you, or more than 22 tiles away, after 0.3 seconds.
@@ -100,9 +102,9 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   them, choking.
 - Minigame: tap the shown keys fast (Space, left click, right click). **Claude**: controller buttons too.
 - Difficulty (owner, 2026-12-27; numbers by Claude, wider apart from v0.5.36, test ST2): the ring runs down by 14 points a second x setting (Easy 0.6,
-  Normal 1, Hard 1.4; sandbox MimicStruggle, default Easy) x attempt (0.7, 1, 1.35). A right key fills 8 points x setting (1.2, 1, 0.9) x attempt
+  Normal 1, Hard 1.6 (harder again from v0.5.37, owner); sandbox MimicStruggle, default Easy) x attempt (0.7, 1, 1.35). A right key fills 8 points x setting (1.2, 1, 0.9) x attempt
   (1.25, 1, 0.87), and 6% more or less for each Strength level above or below 5. Normal, second attempt, Strength 5 is what it was before: 1.8 keys a
-  second to hold it. The owner taps 3.3 to 4 a second. Never more than 5 a second just to hold it (Hard, third, Strength 0).
+  second to hold it. The owner taps 3.3 to 4 a second. Never more than 6 a second just to hold it (Hard, third, Strength 0).
 - The Mimic strangles with both hands; the victim holds its hands and kicks (owner, 2026-12-26). A win is a kick that throws it off,
   one smooth movement.
 - Succeed: a kick throws it up to **5 tiles** away (owner, 2026-12-27; was 3). It goes back down on its knees and changes back into the copy, and the fight goes on.

@@ -184,7 +184,7 @@ end
 
 -- The quickest way there when it can also go through or over things. can = { door = , window = , low = , tall = }; each costs as many
 -- steps as it takes time. Returns the way (a part marked "cross" needs P.crossing first) and whether it leads all the way.
-P.PASS_COST = { door = 8, low = 6, tall = 16, window = 18 }
+P.PASS_COST = { door = 8, low = 6, tall = 16, window = 18, locked = 40 }        -- locked: it has to be beaten in, 4 seconds and more
 function P.wayThrough(cell, x, y, tx, ty, z, can, most)
     local gx, gy = math.floor(tx), math.floor(ty)
     local function left(ax, ay)
@@ -208,10 +208,11 @@ function P.wayThrough(cell, x, y, tx, ty, z, can, most)
                 local key = nx .. "," .. ny
                 local m = known[key]
                 if m == nil or not m.done then
-                    local cost, kind = straight and 2 or 3, nil
+                    local cost, kind, thing = straight and 2 or 3, nil, nil
                     if not P.canStep(cell, n.x + 0.5, n.y + 0.5, nx + 0.5, ny + 0.5, z, true) then
-                        if straight then kind = P.crossing(cell, n.x, n.y, nx, ny, z) end
-                        cost = kind and can[kind] and cost + P.PASS_COST[kind] or nil
+                        if straight then kind, thing = P.crossing(cell, n.x, n.y, nx, ny, z) end
+                        local shut = kind == "door" and thing and thing.isLocked ~= nil and (thing:isLocked() or thing:isLockedByKey())
+                        cost = kind and can[kind] and cost + P.PASS_COST[shut and "locked" or kind] or nil
                     end
                     if cost and (m == nil or n.g + cost < m.g) then
                         if m then m.done = true end           -- the longer way there is out

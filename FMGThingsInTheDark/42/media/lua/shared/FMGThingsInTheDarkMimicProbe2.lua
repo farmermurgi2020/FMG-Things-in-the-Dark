@@ -202,7 +202,7 @@ end
 -- How hard it is (owner, 2026-12-27). The numbers above are the middle: Normal, Strength 5, the 2nd struggle of the three.
 -- The setting and which struggle it is change both how fast the ring runs down and how much a right key gives, your Strength the second one.
 -- Wider apart since test ST2 (v0.5.36): the ring's speed alone made no difference to feel at 3 to 4 keys a second.
-P.HARD = { SETTING = { 0.6, 1, 1.4 }, TRY = { 0.7, 1, 1.35 }, SETTING_KEY = { 1.2, 1, 0.9 }, TRY_KEY = { 1.25, 1, 0.87 }, STRENGTH = 0.06, MOST = 5 }        -- MOST: never more keys a second than this just to hold it
+P.HARD = { SETTING = { 0.6, 1, 1.6 }, TRY = { 0.7, 1, 1.35 }, SETTING_KEY = { 1.2, 1, 0.9 }, TRY_KEY = { 1.25, 1, 0.87 }, STRENGTH = 0.06, MOST = 6 }        -- MOST: never more keys a second than this just to hold it
 function P.struggleRates(setting, try, strength)
     local s, n = math.max(1, math.min(3, setting)), math.max(1, math.min(3, try))
     local push = P.PIN_RIGHT * P.HARD.SETTING_KEY[s] * P.HARD.TRY_KEY[n] * (1 + P.HARD.STRENGTH * (math.max(0, math.min(10, strength)) - 5))

@@ -472,7 +472,9 @@ local function rising(now)
 end
 
 -- Something in its way: a shut door, which the server opens or breaks in, or a fence. True: it needs another way.
-local askedAt = 0
+-- The handle first; locked: one blow a second (owner, 2026-12-27; it was three, and one was enough). w.bash: when it last struck.
+P.BLOW_MS = 1000
+local askedAt, shutAt, turnTo = 0, nil, 1
 local function getThrough(w, x, y, z, node, now)
     local bx, by = math.floor(node.x), math.floor(node.y)
     local kind = P.crossing(getCell(), math.floor(x), math.floor(y), bx, by, z)
@@ -483,9 +485,15 @@ local function getThrough(w, x, y, z, node, now)
         return
     end
     if kind ~= "door" then return true end           -- changed meanwhile: another way, please
-    if now - askedAt < 300 then return end
-    askedAt = now
-    P.toServer("cross", { x = math.floor(x), y = math.floor(y), x2 = bx, y2 = by, z = z })
+    local door = math.floor(x) .. "," .. math.floor(y) .. "," .. bx .. "," .. by .. "," .. z
+    local new = door ~= shutAt or now - askedAt > 3 * P.BLOW_MS
+    if not new and now - askedAt < P.BLOW_MS then return end
+    askedAt, shutAt = now, door
+    if not new then
+        if w.bash == nil or now - w.bash > 1.5 * P.BLOW_MS then P.log("beats on a locked door") end
+        w.bash, turnTo = now, 3 - turnTo
+    end
+    P.toServer("cross", { x = math.floor(x), y = math.floor(y), x2 = bx, y2 = by, z = z, try = new or nil })
 end
 
 -- One step along its way, over fences as well: from a run it takes off early. Returns where it is, its direction and, during a jump, the
@@ -506,6 +514,11 @@ local function goOn(w, x, y, z, step, now)
     end
     local nx, ny, ux, uy, node = P.follow(getCell(), w.way, x, y, z, step)
     if node and getThrough(w, x, y, z, node, now) then w.way = nil end
+    if nx == nil and node and node.cross and w.bash and now - w.bash < 1.2 * P.BLOW_MS then
+        local dx, dy = node.x - (math.floor(x) + 0.5), node.y - (math.floor(y) + 0.5)
+        local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+        return x, y, dx / len, dy / len, "mv_knockdoor"
+    end
     return nx, ny, ux, uy
 end
 
@@ -615,6 +628,10 @@ runAfter = function(now, ms, me, x, y)
                 return runAfter(now, ms, me, x, y)
             elseif getThrough(rush, x, y, z, node, now) then rush.way = nil end
         end
+    end
+    if nx == nil and node and node.cross and rush.bash and now - rush.bash < 900 then
+        local bx, by = node.x - (math.floor(x) + 0.5), node.y - (math.floor(y) + 0.5)
+        return show(x, y, bx, by, "attack" .. turnTo .. "_" .. ((class == "handgun" or class == "firearm" or class == "chainsaw") and "barehand" or class))
     end
     if nx == nil then return show(x, y, ux, uy, "idle_" .. class) end
     if speed > (rush.fast and 4.9 or 5.3) then rush.fast = true else rush.fast = nil end
@@ -986,7 +1003,7 @@ local function tick()
         if smoked == "mv_copy_change" or smoked == "mv_changeback" then P.smoke(pose.x, pose.y, pose.z or zed:getZ(), P.moveMs(smoked)) end
     end
     -- behind the door it makes no sound but its laugh, its steps aside and its flight
-    if not S.lurk or (pose.k ~= "mv_stand" and pose.k ~= "mv_knockdoor") then P.voice(pose.k, pose.x, pose.y, pose.z or zed:getZ(), now, iAmVictim()) end
+    if (not S.lurk or pose.k ~= "mv_stand") and (pose.k ~= "mv_knockdoor" or S.mode == "show") then P.voice(pose.k, pose.x, pose.y, pose.z or zed:getZ(), now, iAmVictim()) end
     if pose.dx ~= 0 or pose.dy ~= 0 then zed:setTargetAndCurrentDirection(pose.dx, pose.dy) end
     if mine then
         zed:setX(pose.x) zed:setY(pose.y)

@@ -28,6 +28,7 @@ local function note(text, bad, hurt)
     tellAll("note", { t = text, bad = bad == true, hurt = hurt == true })
 end
 
+P.DOOR_BLOW = 125                     -- a normal door has 500, a sturdy one 800 (owner, 2026-12-27; was 1000)
 P.tellAll, P.note, P.savedProbe, P.allowed = tellAll, note, saved, allowed
 
 local function remove(why, keep)
@@ -515,7 +516,7 @@ function P.onServer(player, command, args)
     elseif command == "turn" and T.playerKey(player) == M.victim then turn(args.to)
     elseif command == "pinover" and T.playerKey(player) == M.victim then pinOver(player, args)
     elseif command == "headoff" and T.playerKey(player) == M.victim and M.mode == "lost" then headOff(player)
-    elseif command == "cross" and T.playerKey(player) == M.victim and not (M.lurk and not M.lurk.open) then P.breach(M.zed, args, 1000)     -- a copy runs after you too
+    elseif command == "cross" and T.playerKey(player) == M.victim and not (M.lurk and not M.lurk.open) then P.breach(M.zed, args, P.DOOR_BLOW)     -- a copy runs after you too
     elseif command == "taken" and T.playerKey(player) == M.victim then taken(player)
     elseif command == "vanish" and T.playerKey(player) == M.victim then vanish(player)
     elseif command == "pose" and T.playerKey(player) == M.victim then

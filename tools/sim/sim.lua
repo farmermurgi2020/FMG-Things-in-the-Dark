@@ -1117,12 +1117,12 @@ do
     do      -- how hard the struggle is (owner, 2026-12-27)
         local fall, push = P.struggleRates(2, 2, 5) check(fall == P.PIN_FALL and push == P.PIN_RIGHT, "Normal, Strength 5, 2nd time: as it was")
         local last = 0 for _, c in ipairs({ { 1, 1, 10 }, { 1, 1, 5 }, { 1, 2, 5 }, { 1, 3, 5 }, { 2, 3, 5 }, { 3, 3, 5 }, { 3, 3, 0 } }) do local a, b = P.struggleRates(c[1], c[2], c[3]) check(a / b > last, "harder each time: " .. a / b .. " keys a second hold it") last = a / b end
-        check(last <= 5.001, "and the hardest can still be won: " .. last)
+        check(last <= 6.001, "and the hardest can still be won: " .. last)
         -- how long it takes at the owner's own 3.7 keys a second (test ST2): clearly longer from setting to setting and from struggle to struggle
         local function secs(s, n, str) local a, b = P.struggleRates(s, n, str or 5) local net = b * 3.7 - a return net > 0 and 55 / net or 99 end
         for s = 1, 3 do for n = 1, 2 do check(secs(s, n + 1) > secs(s, n) * 1.35, "struggle " .. n + 1 .. " takes longer: " .. secs(s, n + 1) .. " after " .. secs(s, n)) end end
         for n = 1, 3 do for s = 1, 2 do check(secs(s + 1, n) > secs(s, n) * 1.35, "setting " .. s + 1 .. " takes longer: " .. secs(s + 1, n) .. " after " .. secs(s, n)) end end
-        check(secs(3, 3, 10) < 20, "Hard, third, Strength 10: won in time, " .. secs(3, 3, 10)) local a, b = P.struggleRates(9, 7, 40) local c, d = P.struggleRates(3, 3, 10) check(a == c and b == d, "nothing beyond the ends")
+        local a, b = P.struggleRates(3, 3, 10) check(55 / (b * 4.5 - a) < 15, "Hard, third, Strength 10: won at 4.5 keys a second, " .. 55 / (b * 4.5 - a)) local a, b = P.struggleRates(9, 7, 40) local c, d = P.struggleRates(3, 3, 10) check(a == c and b == d, "nothing beyond the ends")
     end
     local jump = 0
     local function anim() return zed.vars.fmgTitDMimicAnim end
@@ -1456,6 +1456,36 @@ do
         check(ran and (zed.y > 56 or P.isTrue(zed)), "a house wall between: it sprints round it, " .. tostring(ran) .. " " .. zed.x .. " " .. zed.y) SM.isCouldSee = nil walls = {} P.toServer("remove", {}) run(5)
     end
     runsAtMe()
+    -- a locked door holds the Mimic up: 125 a blow, one a second (owner, 2026-12-27)
+    local function beatsDoors()
+        local realBlocked, realTo = SM.isDoorBlockedTo, rawget(SM, "getDoorTo")
+        local d
+        local function wall(locked, health)
+            solid, fences, walls = {}, {}, {}
+            for x = 10, 100 do if x ~= 51 then walls[K(x, 56, 0) .. ">" .. K(x, 55, 0)] = true walls[K(x, 55, 0) .. ">" .. K(x, 56, 0)] = true end end
+            d = { kind = "IsoDoor", locked = locked, health = health, open = false, blows = {} }
+            d.isBarricaded = function() return false end d.getKeyId = function() return -1 end d.isLocked = function(s) return s.locked end d.isLockedByKey = function() return false end
+            d.ToggleDoorSilent = function(s) s.open = true end d.getSquare = function() return { RecalcAllWithNeighbours = function() end } end d.getSoundPrefix = function() return "WoodDoor" end
+            d.getHealth = function(s) return s.health end d.setHealth = function(s, h) s.blows[#s.blows + 1] = { NOW, s.health - h } s.health = h end d.destroy = function(s) s.open, s.broken = true, true end
+        end
+        SM.isDoorBlockedTo = function(s, n) return d ~= nil and not d.open and s.x == 51 and n.x == 51 and ((s.y == 55 and n.y == 56) or (s.y == 56 and n.y == 55)) end
+        SM.getDoorTo = function() return d end
+        local function beaten(what, clip)
+            local swung, voice = false, everPlayed.KnockLaugh or 0
+            for _ = 1, 900 do run(1) if string.find(zed.vars.fmgTitDMimicAnim, clip) then swung = true end if d.open then break end end
+            check(d.broken and #d.blows == math.ceil(d.health0 / 125), what .. ": broken in after " .. #d.blows .. " blows")
+            local slow = true for i = 2, #d.blows do if d.blows[i][1] - d.blows[i - 1][1] < 1000 or d.blows[i][1] - d.blows[i - 1][1] > 1200 then slow = false end end
+            check(slow and #d.blows > 1 and d.blows[1][2] == 125, what .. ": one a second") check(swung, what .. ": it strikes at the door") check((everPlayed.KnockLaugh or 0) == voice, what .. ": no laugh with it")
+        end
+        everPlayed = everPlayed or {}
+        fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { fight = true }) me.fy = 1 beaten("the copy at a normal door", "^attack") P.toServer("remove", {}) run(5)
+        fresh() wall(true, 800) d.health0 = 800 P.toServer("set", { fight = true }) me.fy = 1 beaten("at a sturdy one", "^attack") P.toServer("remove", {}) run(5)
+        fresh() wall(false, 500) P.toServer("set", { fight = true }) me.fy = 1 run(120) check(d.open and not d.broken, "not locked: it just opens it") P.toServer("remove", {}) run(5)
+        fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { mode = "run" }) beaten("its true form", "^mv_knockdoor") P.toServer("remove", {}) run(5)
+        fresh() wall(true, 500) walls[K(58, 56, 0) .. ">" .. K(58, 55, 0)] = nil walls[K(58, 55, 0) .. ">" .. K(58, 56, 0)] = nil P.toServer("set", { fight = true }) me.fy = 1 run(200) check(not d.open and zed.y > 56, "a gap 7 tiles off: it goes round rather than beat the door") P.toServer("remove", {}) run(5)
+        SM.isDoorBlockedTo = realBlocked SM.getDoorTo = realTo walls = {}
+    end
+    beatsDoors()
     -- up and down the stairs after me (test RU2)
     local function stairs()
         fresh() P.toServer("set", { fight = true }) solid, walls, fences = {}, {}, {}
