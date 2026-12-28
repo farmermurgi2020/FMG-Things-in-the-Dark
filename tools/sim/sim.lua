@@ -700,7 +700,7 @@ do
         local e = { x = x, y = y }
         function e:playSoundImpl(name, world, parent) if world == nil then playFails = playFails + 1 error("NullPointerException: square") end self.name, self.ref = string.gsub(name, "FMGTitDMimicProbe_", ""), 5 playing[self] = true everPlayed[self.name] = (everPlayed[self.name] or 0) + 1 return 5 end
         function e:setParameterValueByName(_, n, v) if n ~= "CharacterVoicePitch" or v ~= 3 then error("wrong pitch") end end function e:setVolume(_, v) self.vol = v end function e:setPitch(_, v) lowPitch = v end function e:setPos(a, b) self.x, self.y = a, b end
-        local born, round = NOW, { Wail = true, Idle = true, Run = true, Laugh = true, Choke = true, Lose = true } -- the others play once, 2.9 s
+        local born, round = NOW, { Wail = true, Idle = true, Run = true, Laugh = true, MirrorLaugh = true, Choke = true, Lose = true } -- the others play once, 2.9 s
         function e:isPlaying() if not round[self.name] and NOW - born > 2900 then playing[self] = nil end return playing[self] == true end function e:stopSoundLocal() playing[self] = nil muted = muted + 1 end
         return e
     end } end
@@ -1603,7 +1603,7 @@ do
         check(rec().stage == 1 and me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "opened and seen: stage 1, panic and stress in full")
         run(60) check(z.vars.fmgTitDMimicAnim == "mv_laugh" and everPlayed.Laugh == 1, "it laughs, got " .. z.vars.fmgTitDMimicAnim) check(P.nearMimic() ~= nil and P.madAt(P.nearMimic()) > 0.5, "M.A.D. now, it is close") local x0, y0, t0 = z.x, z.y, NOW for _ = 1, 400 do run(1) if z.vars.fmgTitDMimicAnim ~= "mv_laugh" then break end end check(NOW - t0 > 2800 and NOW - t0 < 4400, "the whole laugh: " .. NOW - t0) run(40) check(z.vars.fmgTitDMimicAnim == "true_flee" and T.dist(x0, y0, z.x, z.y) > 1, "and runs, got " .. z.vars.fmgTitDMimicAnim)
         me.fy = 1 local far = 0 for _ = 1, 900 do if listed[z] then far = T.dist(me.x, me.y, z.x, z.y) end run(1) if not listed[z] then break end end check(not listed[z] and far >= 29.5 and P.xpOn ~= true, "gone 30 tiles away, and that is no win: " .. far) check(rec().stage == 1, "stage 1 stays")
-        HOURS = HOURS + 48 run(60) check(rec().stage == 0 and rec().quiet < 1, "2 days: back to stage 0") HOURS = HOURS + 48 run(60) check(rec().stage == nil, "2 more: free")
+        check(rec().wake and rec().wake > HOURS and rec().wake - HOURS <= 24 and rec().wake % 24 == 15, "the mirrors begin the next night at 22:00") HOURS = rec().wake - 0.1 run(60) check(rec().quiet == 0 and not P.mirrorsAwake(rec()), "till then nothing counts") HOURS = HOURS + 47.9 run(60) check(rec().stage == 1 and P.mirrorsAwake(rec()), "then they wail, 2 days") HOURS = HOURS + 0.5 run(60) check(rec().stage == 0 and rec().quiet < 1, "2 days: back to stage 0") HOURS = HOURS + 48 run(60) check(rec().stage == nil, "2 more: free")
         -- shot at: aside, nothing more
         house() door = opening("IsoDoor", 50) P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 2 }) run(20) z = zed door.open = true run(30) hit() fire("OnWeaponSwingHitPoint", me, gun) run(3)
         check(string.find(z.vars.fmgTitDMimicAnim, "^mv_dodge") , "a shot: it steps aside, got " .. z.vars.fmgTitDMimicAnim) run(45) check(z.vars.fmgTitDMimicAnim == "true_flee", "then runs, got " .. z.vars.fmgTitDMimicAnim)
@@ -1616,8 +1616,8 @@ do
         local near2 = T.players T.players = function() return { me, p2 } end
         P.toServer("hauntmenu", { stage = 0 }) told = {} P.toServer("hauntmenu", { visit = 2 }) run(20) check(count("knock") == 2 and told[1] ~= nil, "both of us hear the knocks: " .. count("knock")) z = zed
         local h = P.savedProbe().haunt P.onServer(p2, "lurknoticed", {}) run(3)
-        check(rec().stage == 1 and h.P2 and h.P2.stage == 1, "the other one sees it: stage 1 for both") check(p2.stats:get(CharacterStat.PANIC) == 100 and p2.stats:get(CharacterStat.STRESS) == 1, "and panic for them")
-        h.P2.stage, h.P2.quiet = 0, 5 P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == 1, "seen on the run: the same") h.P2.stage = nil p2.isGodMod = function() return true end P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == nil, "god mode: nothing")
+        check(rec().stage == 1 and h.P2 and h.P2.stage == 0, "the other one, who had none, sees it: stage 0 for them, one step at a time") P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == 0, "once a visit") check(p2.stats:get(CharacterStat.PANIC) == 100 and p2.stats:get(CharacterStat.STRESS) == 1, "and panic for them")
+        h.P2.stage, h.P2.quiet, h.P2.saw = 0, 5, nil P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == 1 and h.P2.wake and not P.mirrorsAwake(h.P2), "at stage 0 they go to 1, their mirrors next night") h.P2.stage, h.P2.saw = nil, nil p2.isGodMod = function() return true end P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == nil, "god mode: nothing")
         p2.x = 110 told = {} P.toServer("remove", {}) P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 1 }) run(20) check(count("knock") == 1, "too far off to hear them") h.P2 = nil T.players = near2
         check(P.whyDark() and string.find(me.line, "M.A.D."), "why is it dark: " .. tostring(me.line))
         -- I never look: it goes all the same; and somebody else's Mimic keeps this one away
@@ -1665,15 +1665,27 @@ do
         me.isGodMod = function() return true end me.x, me.y = 50.5, 53.5 run(60) check(rec().stage == 1, "god mode: it doesn't see me") me.isGodMod = function() return false end me.fy = 1 run(60)
         check(rec().stage == 2 and P.hauntStage == 2 and said("the mirror at 50,50 has seen"), "in its view with my back to it: stage 2") check(P.STAGE_ICONS[2] and P.STAGE_ICONS[2].name == "Am I going MAD?!?, is that me?", "its icon")
         check(me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "full panic and stress") me.stats[CharacterStat.PANIC], me.stats[CharacterStat.STRESS] = 20, 0.1 run(20) check(me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "and they stay there")
-        -- what the mirror does then (owner, 2026-12-28): impact, laugh, quiet idle, the wailing gone after 15 s
-        check(#cues == 1 and (cues[1] == "FMGTitD_AngelLostSoul" or cues[1] == "FMGTitD_AngelDuel"), "an Angel's movement sound, once: " .. table.concat(cues, " ")) local at0 = cues.at local laughed, idled, last, up, both, over
-        local laughs = everPlayed.Laugh or 0 zed = nil for _ = 1, 1000 do
-            if P.mimicOut() then P.mimicRemove("sim: not now") end run(1) local ln = heard("Laugh") local n2, i2 = heard("Idle") local v, el = P.wailing(), NOW - at0
-            if last and v > last + 0.001 then up = true end last = v if ln > 0 then laughed = laughed or el if n2 > 0 then both = true end end if n2 > 0 then idled = idled or el check(i2.vol <= 0.351, "the idle sound is quieter") end
+        -- what the mirror does then (owner, 2026-12-28): impact and laugh together, quiet idle for 60 s, the wailing gone after 15 s
+        check(#cues == 1 and (cues[1] == "FMGTitD_AngelLostSoul" or cues[1] == "FMGTitD_AngelDuel"), "an Angel's movement sound, once: " .. table.concat(cues, " ")) local at0 = cues.at check(cues[1] == "FMGTitD_AngelLostSoul", "Lost Soul") local laughed, idled, last, up, both, over, full, quiet
+        zed = nil for _ = 1, 5000 do
+            if P.mimicOut() then P.mimicRemove("sim: not now") end run(1) local ln = heard("MirrorLaugh") local n2, i2 = heard("Idle") local v, el = P.wailing(), NOW - at0
+            if last and v > last + 0.001 then up = true end last = v if ln > 0 then laughed = el if n2 > 0 then both = true end end if n2 > 0 then idled = idled or el if i2.vol > 0.351 then both = true end if i2.vol > 0.349 then full = el end elseif idled then quiet = quiet or el end
             if heard("Wail") == 0 then over = over or el end
         end
-        check(laughed and laughed >= 3400 and laughed < 6000 and (everPlayed.Laugh or 0) == laughs + 1, "then the laugh, once: after " .. tostring(laughed)) check(idled and idled - laughed > 4000 and idled - laughed < 4700 and not both, "then its idle sound: after " .. tostring(idled))
-        check(over and over > 14800 and over < 15200 and not up, "the wailing only fades, gone after " .. tostring(over)) check(#cues == 1 and heard("Idle") == 0 and heard("Laugh") == 0, "and then it is quiet") C0.playCue = realCue sq.objs = {} T.forgetMirrors()
+        local bang = 0 check(laughed and laughed - P.MIRROR.LAUGH >= bang - 60 and laughed - P.MIRROR.LAUGH < bang + 60 and everPlayed.MirrorLaugh == 1, "with its bang the laugh, once: until " .. tostring(laughed)) check(idled and idled - laughed < 100 and not both, "then its idle sound, quieter: after " .. tostring(idled)) check(full and full - idled > 59500 and full - idled < 60500, "for 60 s: until " .. tostring(full)) check(quiet and quiet - full > 9500 and quiet - full < 10500, "then a slow end: " .. tostring(quiet))
+        check(over and over > 14800 and over < 15200 and not up, "the wailing only fades, gone after " .. tostring(over)) check(#cues == 1 and heard("Idle") == 0 and heard("MirrorLaugh") == 0, "and then it is quiet")
+        -- every mirror, only from the next night on, each player for themselves (owner, 2026-12-28)
+        local sqs = {} cues = {}
+        begin(1) for i = 1, 5 do sqs[i] = cell:getGridSquare(46 + i, 50, 0) sqs[i]:AddTileObject(IsoObject.new(cell, sqs[i], "mirrorS")) end T.forgetMirrors() me.x, me.y = 49.5, 47.5 run(120) check(heard("Wail") == 4 and rec().stage == 1, "five mirrors near: the nearest four wail, " .. heard("Wail"))
+        rec().wake = HOURS + 5 P.toServer("hauntmenu", {}) check(string.find(me.line, "quiet for 5.0 more hours"), "it says when: " .. me.line) P.onClient("haunt", { stage = 1, wail = P.mirrorsAwake(rec()) }) run(150) check(heard("Wail") == 0, "before their night: silent") me.y = 53.5 run(60) check(rec().stage == 1 and #cues == 0, "and they don't see me") me.y = 47.5 rec().wake = nil
+        local p2 = body(player("P2", 49.5, 53.5)) for k, v in pairs(me) do if type(v) == "function" and rawget(p2, k) == nil then p2[k] = v end end p2.fx, p2.fy, p2.worn, p2.inv, p2.data, p2.str, p2.bool, p2.vars, p2.mult, p2.says = 0, 1, {}, bag(), {}, {}, {}, {}, {}, {}
+        local h, oneOnly = P.savedProbe().haunt, T.players T.players = function() return { me, p2 } end h.P2 = { stage = 1, quiet = 0 } run(60) check(h.P2.stage == 2 and rec().stage == 1, "P2 steps in front: stage 2 for P2 alone") me.y = 53.5 run(60) check(rec().stage == 2 and h.P2.stage == 2, "then I do: my own stage 2")
+        for i = 1, 5 do sqs[i].objs = {} end T.forgetMirrors()
+        -- whoever sees the Mimic, copy or true form
+        begin(-1) P.toServer("spawn", { x = 50.5, y = 55.5 }) run(20) h = P.savedProbe().haunt h.P2 = nil p2.x, p2.y = 48.5, 52.5 P.onServer(p2, "sighted", {}) check(h.P2 and h.P2.stage == 0, "P2 sees my copy: stage 0") h.P2.stage = 1 P.onServer(p2, "sighted", {}) check(h.P2.stage == 1, "stage 1 stays 1") h.P2.stage = 2 P.onServer(p2, "sighted", {}) check(h.P2.stage == 2, "stage 2 stays 2")
+        h.P2.stage, h.P2.rest = nil, HOURS + 10 P.onServer(p2, "sighted", {}) check(h.P2.stage == nil, "at rest after their own: nothing") h.P2.rest = nil P.onServer(me, "sighted", {}) check(rec() == nil or rec().stage == nil, "nothing for its victim") P.toServer("remove", {}) P.onServer(p2, "sighted", {}) check(h.P2.stage == nil, "none out: nothing")
+        begin(-1) p2.x, p2.y = 48.5, 70.5 P.onServer(p2, "spawn", { x = 50.5, y = 52.5 }) run(60) check(P.mimicOut() and P.mimicOut().victim == "P2" and (rec() == nil or rec().stage == nil), "P2's Mimic behind my back: nothing") me.fx, me.fy = 0, -1 run(60) check(rec() and rec().stage == 0 and said("I see somebody's Mimic"), "I turn round and see it: stage 0") P.toServer("remove", {}) P.savedProbe().rec = nil
+        T.players = oneOnly C0.playCue = realCue sq.objs = {} T.forgetMirrors()
         -- its way
         begin(2) check(not out() and T.dist(rec().hunt.x, rec().hunt.y, me.x, me.y) > 98, "sets out 100 tiles away") local t0 = NOW local took = untilOut(1200)
         local d = took and T.dist(zed.x, zed.y, me.x, me.y) or 0 check(took and d > 34 and d < 40, "gets its body 36 tiles away: " .. d) check(NOW - t0 > 9500 and NOW - t0 < 12500, "after 64 tiles at 6 a second: " .. NOW - t0) check(took and not P.inSight(zed.x, zed.y, 0), "where I don't look")
@@ -1694,6 +1706,8 @@ do
         -- no way from there
         begin(2) untilOut(1200) local zx, zy = zed.x, zed.y for x = -1, 1 do for y = -1, 1 do if x ~= 0 or y ~= 0 then solid[K(math.floor(zx) + x, math.floor(zy) + y, 0)] = true end end end
         run(1100) check(said("comes from another side"), "walled in for 20 s: from another side") run(100) check(out() and T.dist(zed.x, zed.y, zx, zy) > 15, "there it is") solid = {}
+        local dice = ZombRand for i = 0, 7 do ZombRand = function(n) return (i * 45 + 10) % n end begin(2) untilOut(1200) local ax, ay = zed.x, zed.y for x = -1, 1 do for y = -1, 1 do if x ~= 0 or y ~= 0 then solid[K(math.floor(ax) + x, math.floor(ay) + y, 0)] = true end end end
+            run(900) local back = nil for _ = 1, 400 do run(1) if said("comes from another side") and out() then back = T.dist(zed.x, zed.y, ax, ay) break end end check(back and back > 25, "walled in, coming from " .. i * 45 + 10 .. " degrees: well away from there, " .. tostring(back)) solid = {} end ZombRand = dice
         -- no room, water all round; another one is out; switched off; 2 days
         begin(2) water = true run(1500) check(not out() and said("no room for it"), "water everywhere: it waits") water = false run(100) check(out(), "then it comes")
         begin(2) P.toServer("spawn", { x = 50.5, y = 52.5 }) P.toServer("set", { fight = false }) run(900) check(not out(), "another one is out: it waits its turn") P.toServer("remove", {}) run(100) check(out(), "now")

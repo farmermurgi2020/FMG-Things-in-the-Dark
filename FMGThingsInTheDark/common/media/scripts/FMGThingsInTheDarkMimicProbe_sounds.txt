@@ -163,4 +163,17 @@ module Base
             distanceMax = 40,
         }
     }
+
+    /* the laugh above, louder */
+    sound FMGTitDMimicProbe_MirrorLaugh
+    {
+        category = World,
+        loop = true,
+
+        clip
+        {
+            file = media/sound/tid_mimicprobe_mirrorlaugh.ogg,
+            distanceMax = 60,
+        }
+    }
 }

@@ -517,6 +517,8 @@ function P.onServer(player, command, args)
     if M.dying then return end
     if command == "remove" then if M.hunt then P.setStage(M.victim, nil, "menu") else remove("menu") end
     elseif command == "lurkseen" and T.playerKey(player) == M.victim and M.lurk then P.lurkSeen(player)
+    elseif command == "sighted" and not M.lurk then
+        if T.dist(player:getX(), player:getY(), M.zed:getX(), M.zed:getY()) < P.SIGHT_TILES then P.sighted(player, M.victim) end
     elseif command == "lurknoticed" and M.lurk then
         if T.dist(player:getX(), player:getY(), M.zed:getX(), M.zed:getY()) < P.SIGHT_TILES then P.lurkNoticed(player, M.victim, T.playerKey(player), M.lurk.open) end
     elseif command == "set" and M.lurk then note("it only stands behind the door now", true)

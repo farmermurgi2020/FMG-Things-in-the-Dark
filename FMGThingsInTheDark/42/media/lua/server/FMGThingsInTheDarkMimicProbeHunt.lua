@@ -1,6 +1,6 @@
 -- FMG Things in the Dark: MIMIC, stage 2 (RM-26, docs/MIMIC.md section 2 "Stage 2"). Server, also single player. Still in the test files,
 -- see FMGThingsInTheDarkMimicProbe.lua.
--- Stage 1: coming into a mirror's view gives stage 2, whichever way you look: it is the mirror that sees you.
+-- Stage 1: coming into a mirror's view gives stage 2, whichever way you look: it is the mirror that sees you. Each player for themselves.
 -- Stage 2: full panic and stress until it is over. The Mimic starts 100 tiles away and comes at a sprint, on paper as long as it is far off;
 -- 36 tiles away it gets its body (the copy, FMGThingsInTheDarkMimicProbeServer.lua). Left behind, it is on paper again and comes after you.
 -- Over when it is killed, driven off for good, or has killed you: no new one for some days. 2 in-game days without its hands on you: stage 1.
@@ -65,7 +65,9 @@ local function stuck(p, r, m, now)
     if m.near == nil or d < H.CLOSE or math.abs(d - m.near) > 2 or P.inSight(x, y, math.floor(m.zed:getZ())) then m.near, m.nearAt = d, now return end
     if now - (m.nearAt or now) < H.STUCK then return end
     local dx, dy = x - p:getX(), y - p:getY()
-    P.huntKeep(m.victim, p:getX() - dy / d * H.BODY, p:getY() + dx / d * H.BODY, m.hp, m.kicks)
+    -- left or right of where it was, whichever nobody looks at: from a side in view it would end up near the old spot again
+    local side = P.inSight(p:getX() - dy / d * H.BODY, p:getY() + dx / d * H.BODY, 0) and -1 or 1
+    P.huntKeep(m.victim, p:getX() - side * dy / d * H.BODY, p:getY() + side * dx / d * H.BODY, m.hp, m.kicks)
     P.mimicRemove("no way from there, it comes from another side")
 end
 
@@ -118,7 +120,7 @@ function P.huntTick(now)
     for _, p in ipairs(T.players()) do
         local key = T.playerKey(p)
         local r = not p:isDead() and P.hauntOf(key) or nil
-        if r and r.stage == 1 and looks and T.counts(p) and p:getVehicle() == nil then
+        if r and P.mirrorsAwake(r) and looks and T.counts(p) and p:getVehicle() == nil then
             local sees, x, y = T.isTrapped(math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()), nil, nil)
             if sees then
                 P.setStage(key, 2, string.format("the mirror at %d,%d has seen them", x, y))

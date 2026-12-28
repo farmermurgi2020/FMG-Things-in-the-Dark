@@ -40,8 +40,11 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - **Claude** (v0.5.32): the 3 knocks come three times, 20 seconds apart; opening counts until 70 seconds after the first. It takes the
   nearest such door within 20 tiles; a house with only glass doors gets no visits (v0.5.34). Houses built by players count.
 - Everybody within 40 tiles hears the knocks and the laugh with them, on both visits (owner, 2026-12-27, batch 24; was only the victim). Only the victim is woken by them.
-- Whoever sees it on the second visit, victim or not, door shut or open, gets stage 1 with its panic and stress, and M.A.D. within 10 tiles
-  (owner, 2026-12-27; M.A.D. for the others by Claude). The victim gets stage 1 either way.
+- Whoever sees it on the second visit, door shut or open, gets panic, stress, and M.A.D. within 10 tiles (owner, 2026-12-27; M.A.D. for the
+  others by Claude), and goes **one** stage up: 0 to 1, none to 0 (owner, 2026-12-28). The victim gets stage 1 either way.
+- **Whoever sees somebody's Mimic**, copy or true form, gets stage 0 if they have no stage. Any stage they have stays. A taken body, seen or killed,
+  does nothing (owner, 2026-12-28). **Claude**: nor does a Mimic seen in the 7 days of rest after your own.
+- **Stages go one step at a time** (owner, 2026-12-28): up by that stage's condition, down after 2 in-game days without it.
 - Sleep (when enabled on the server): knocks wake the victim and tiredness builds up. With sleep off that part is skipped.
 
 ### Stage 1
@@ -56,8 +59,10 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   panic at the opened door, falling normally from then on. **Claude**: characters who feel no panic (Desensitized) still don't.
 
 ### Stage 2
-- While in stage 1, the victim hears spirits wailing near any mirror. Coming into a mirror's view (the Angel's area: 1 tile to each side at
-  1-2 tiles, 2 at 3-4, 3 at 5) gives stage 2.
+- The mirrors begin at 22:00 of the night **after** the second visit, never the same night (owner, 2026-12-28). **Claude**: from then on day and
+  night, and the 2 days without a step count from then too.
+- While in stage 1, the victim hears spirits wailing from every mirror near them, in any house (**Claude**: the nearest four at once). Coming into a mirror's view (the Angel's area: 1 tile to each side at
+  1-2 tiles, 2 at 3-4, 3 at 5) gives stage 2, to that player alone: others at stage 1 nearby set off their own (owner, 2026-12-28).
 - Panic and stress stay at full until the stage ends.
 - The Mimic comes for the victim at a sprint, looking exactly like them: clothes, hair, gear, weapon in hand.
 - It starts 100 tiles away. **Claude**: the game loads only about 48 tiles round a player, so it travels unseen on the server
@@ -65,9 +70,9 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - If the victim is in a vehicle it waits nearby (36 tiles off without a body, 8 tiles off with one). On another floor it takes the stairs.
 - **Claude** (v0.5.40): the wailing is heard through walls, only by the victim. The mirror sees you whichever way you look.
 - The wailing (option B, a wailing crowd) begins 10 tiles from the mirror and is at its loudest within 1 tile (owner, 2026-12-28, v0.5.41).
-- The moment the mirror has you (owner, 2026-12-28): a moving Weeping Angel's sound, once (Lost Soul or Duel); then the Mimic's laugh, once; then its idle
-  sound, quieter. The wailing fades meanwhile and is gone 15 seconds after that first sound. **Claude**: the idle sound stops 2 seconds later; only the
-  victim hears any of it.
+- The moment the mirror has you (owner, 2026-12-28): the Weeping Angel's Lost Soul and, at the same moment and about as loud, the
+  Mimic's laugh, once each; then its idle sound, quieter, for 60 seconds, fading out over 10. The wailing goes on until then and is gone 15 seconds
+  later (Workbench pick "Lost Soul B", v0.5.42). Only the victim hears any of it.
 - **Claude**: left behind (44 tiles) it comes after you again, with the health and the kicks it had. No way to you for 20 seconds with nobody
   looking: it comes from another side.
 - Over once it is killed, driven off for good, or has killed you; then no new one for 7 in-game days (sandbox MimicRestDays). If you die of something else

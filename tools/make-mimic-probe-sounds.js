@@ -1,6 +1,7 @@
 // The Mimic's sounds (TEST CODE, RM-29), made from CC0 recordings on freesound.org (free for any use, no credit needed).
 //   node tools/make-mimic-probe-sounds.js --drafts   cuts every option to content/cuts/mimic for the Workbench (Approvals > Sounds)
 //   ... --drafts --only=Wail                         cuts only that moment's options
+//   node tools/make-mimic-probe-sounds.js --preview  the whole mirror sequence of stage 2 as one clip to listen to, on the Workbench
 //   node tools/make-mimic-probe-sounds.js            puts the kept option of each moment in the mod, with the sound script
 //   node tools/make-mimic-probe-sounds.js --remove   takes them out of the mod again (before a Workshop upload)
 // Recordings: content/Sound FX/freesound/<id>.mp3 (git-ignored; page: https://freesound.org/s/<id>/). Each is pitched, roughened and
@@ -145,16 +146,50 @@ function cut(name, m, [letter, id, , from, to, o], target) {
 }
 
 function remove() {
-  for (const n of Object.keys(MOMENTS)) fs.rmSync(path.join(MEDIA, "sound", file(n)), { force: true });
+  for (const n of [...Object.keys(MOMENTS), "MirrorLaugh"]) fs.rmSync(path.join(MEDIA, "sound", file(n)), { force: true });
   fs.rmSync(SCRIPT, { force: true });
 }
 
 if (process.argv.includes("--remove")) { remove(); console.log("Mimic sounds removed"); process.exit(0); }
 
+// The mirror sequence as the game plays it (P.WAIL and P.MIRROR in FMGThingsInTheDarkMimicProbeLurk.lua: the numbers are read from there), from the
+// files in the mod: 8 s walk from 10 tiles to 1 tile, then the mirror has you. The game's own fading with distance is not in it.
+const PREVIEW = "The Mimic, the whole mirror sequence";
+if (process.argv.includes("--preview")) {
+  const lua = fs.readFileSync(path.join(ROOT, "FMGThingsInTheDark", "42", "media", "lua", "client", "FMGThingsInTheDarkMimicProbeLurk.lua"), "utf8");
+  const part = (n) => lua.match(new RegExp("P\\." + n + " = (\\{.*\\})"))[1];
+  const num = (s, k) => { const m = s.match(new RegExp("\\b" + k + " = ([\\d.]+)")); if (!m) throw new Error("no " + k); return Number(m[1]); };
+  const W = part("WAIL"), C = part("MIRROR"), WALK = 8;
+  const load = (f) => floats(run(["-i", path.join(MEDIA, "sound", f), "-map", "0:a", "-ac", "1", "-ar", String(RATE), "-f", "f32le", "-"]));
+  const wail = load(file("Wail")), laugh = load(file("MirrorLaugh")), idle = load(file("Idle"));
+  const fade = num(C, "FADE") / 1000, stay = num(C, "IDLE_FOR") / 1000, out = num(C, "IDLE_OUT") / 1000, long = num(C, "LAUGH") / 1000;
+  const at = (d) => num(W, "LEAST") + (1 - num(W, "LEAST")) * Math.min(1, (num(W, "REACH") - d) / (num(W, "REACH") - num(W, "FULL")));
+  const groups = [], ROUND = 2;       // a new round after a "redo" gets new ids, or the old marks count for it
+  // the owner's pick of round 2: Lost Soul with version B, the laugh about as loud as the impact (MirrorLaugh)
+  const sounds = [], hit = load("tid_angel_lostsoul.ogg"), mixed = new Float32Array(Math.round((WALK + long + stay + out + 0.5) * RATE));
+  for (let i = 0; i < mixed.length; i++) {
+    const s = i / RATE, el = s - WALK, q = el - long, n = Math.floor(el * RATE);
+    let v = wail[i % wail.length] * (el < 0 ? at(num(W, "REACH") * (1 - s / WALK) + num(W, "FULL") * s / WALK) * Math.min(1, s / 0.2) : Math.max(0, 1 - el / fade));
+    if (el >= 0 && n < hit.length) v += hit[n];
+    if (el >= 0 && el < long) v += laugh[n % laugh.length] * Math.min(1, (long - el) / (num(C, "OUT") / 1000));
+    if (q > 0) v += idle[Math.floor(q * RATE) % idle.length] * num(C, "IDLE") * Math.max(0, Math.min(1, q / (num(C, "IDLE_IN") / 1000), (stay + out - q) / out));
+    mixed[i] = v;
+  }
+  const g = Math.min(1, 0.95 / mixed.reduce((p, v) => Math.max(p, Math.abs(v)), 0)), target = "mimic_mirrorsequence_lostsoul" + ROUND + "b.ogg";
+  run(["-y", "-f", "f32le", "-ar", String(RATE), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "6", path.join(DRAFTS, target)], Buffer.from(mixed.map((v) => v * g).buffer));
+  console.log(`${target}: ${(mixed.length / RATE).toFixed(1)} s, all at ${Math.round(g * 100)}%`);
+  sounds.push({ id: "mimic-MirrorSequence" + ROUND + "-LostSoul-B", file: target, when: `You walk up to the mirror (0-${WALK} s), impact and laugh together (${WALK} s), idle in the background (from ${(WALK + long).toFixed(1)} s), wailing gone (${WALK + fade} s), idle fades out (${(WALK + long + stay).toFixed(0)}-${(WALK + long + stay + out).toFixed(0)} s)`, loop: false, source: "mixed from the mod's own files" });
+  groups.push({ title: `${PREVIEW}, round ${ROUND}`, sounds });
+  const list = JSON.parse(fs.readFileSync(LIST, "utf8"));
+  list.groups = [...groups, ...list.groups.filter((g) => !g.title.startsWith(PREVIEW))];
+  fs.writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
+  process.exit(0);
+}
+
 if (process.argv.includes("--drafts")) {
   fs.mkdirSync(DRAFTS, { recursive: true });
   const list = JSON.parse(fs.readFileSync(LIST, "utf8"));
-  list.groups = list.groups.filter((g) => !g.title.startsWith("The Mimic"));
+  list.groups = list.groups.filter((g) => !g.title.startsWith("The Mimic") || g.title.startsWith(PREVIEW));
   for (const [n, m] of Object.entries(MOMENTS)) {
     const only = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7);
     if (!only || only === n) for (const o of m.options) cut(n, m, o, path.join(DRAFTS, draft(n, o[0])));
@@ -179,5 +214,13 @@ for (const [n, m, [o], borrowed] of picks) {
   if (!borrowed) cut(n, m, o, path.join(MEDIA, "sound", file(n)));
   script += `    /* ${(o[5].layers || [[o[1]]]).map((l) => "freesound.org/s/" + l[0]).join(", ")} */\n    sound FMGTitDMimicProbe_${n}\n    {\n        category = World,\n${o[5].loop ? "        loop = true,\n" : ""}\n        clip\n        {\n` +
     `            file = media/sound/${file(borrowed || n)},\n            distanceMax = ${m.far},\n        }\n    }\n\n`;
+}
+// The laugh of the mirror that has you: the same one, about as loud as the Angel's sound it comes with (owner, 2026-12-28).
+{
+  const from = path.join(MEDIA, "sound", file("Laugh")), to = path.join(MEDIA, "sound", file("MirrorLaugh"));
+  const a = floats(run(["-i", from, "-map", "0:a", "-ac", "1", "-f", "f32le", "-"])).map((v) => Math.tanh(v * 10 ** (9 / 20)));
+  run(["-y", "-f", "f32le", "-ar", String(RATE), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "5", to], Buffer.from(a.buffer, a.byteOffset, a.byteLength));
+  console.log(`MirrorLaugh   ${(a.length / RATE).toFixed(2)} s, ${loudness(a).toFixed(1)} dB`);
+  script += `    /* the laugh above, louder */\n    sound FMGTitDMimicProbe_MirrorLaugh\n    {\n        category = World,\n        loop = true,\n\n        clip\n        {\n            file = media/sound/${file("MirrorLaugh")},\n            distanceMax = 60,\n        }\n    }\n\n`;
 }
 fs.writeFileSync(SCRIPT, script.trimEnd() + "\n}\n");

@@ -2,6 +2,18 @@
   "intro": "The Mimic: listen to the options and keep one per moment (loops repeat by themselves). None fits? Mark redo and say what is missing. Below the open ones: every clip the mod ships.",
   "groups": [
     {
+      "title": "The Mimic, the whole mirror sequence, round 2",
+      "sounds": [
+        {
+          "id": "mimic-MirrorSequence2-LostSoul-B",
+          "file": "mimic_mirrorsequence_lostsoul2b.ogg",
+          "when": "You walk up to the mirror (0-8 s), impact and laugh together (8 s), idle in the background (from 12.3 s), wailing gone (23 s), idle fades out (72-82 s)",
+          "loop": false,
+          "source": "mixed from the mod's own files"
+        }
+      ]
+    },
+    {
       "title": "Weeping Angel cues (played from the Angel, everyone within 60 tiles hears them)",
       "sounds": [
         {

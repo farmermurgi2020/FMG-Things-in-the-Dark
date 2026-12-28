@@ -977,6 +977,10 @@ local function tick()
         scene = S.mode == "flee" and { step = "flee", t = now, x = zed:getX(), y = zed:getY(), dx = 0, dy = 1 }
             or { step = "crouch", t = now, bx = zed:getX(), by = zed:getY(), dx = 0, dy = 1 }
     end
+    if not S.lurk and not lurk.saw and not iAmVictim() then     -- anybody who sees it, copy or true form (owner, 2026-12-28)
+        local x, y = spot()
+        lurk.saw = P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now, "sighted")
+    end
     if S.lurk and not lurk.told2 then              -- door shut or open, and while it runs: whoever sees it (owner, 2026-12-27)
         local x, y = spot()
         if P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now) then lurk.told2 = true end

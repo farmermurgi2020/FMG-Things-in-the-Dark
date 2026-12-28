@@ -41,7 +41,15 @@ async function handle(req, res) {
   if (url.startsWith("/snd/")) {
     const name = path.basename(url.slice(5));   // basename: nothing outside the sound folder
     if (!/^[\w.-]+\.ogg$/.test(name)) return send(res, 404, "text/plain", "not a clip");
-    return send(res, 200, "audio/ogg", fs.readFileSync(where(name)));
+    const clip = fs.readFileSync(where(name)), part = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+    // the player's slider asks for a part of the clip; without this it can't jump
+    const head = { "Content-Type": "audio/ogg", "Cache-Control": "no-store", "Accept-Ranges": "bytes" };
+    if (!part || (!part[1] && !part[2])) { res.writeHead(200, { ...head, "Content-Length": clip.length }); return res.end(clip); }
+    const from = part[1] ? Number(part[1]) : Math.max(0, clip.length - Number(part[2]));
+    const to = part[1] && part[2] ? Math.min(Number(part[2]), clip.length - 1) : clip.length - 1;
+    if (from > to) { res.writeHead(416, { ...head, "Content-Range": "bytes */" + clip.length }); return res.end(); }
+    res.writeHead(206, { ...head, "Content-Range": `bytes ${from}-${to}/${clip.length}`, "Content-Length": to - from + 1 });
+    return res.end(clip.subarray(from, to + 1));
   }
   if (url === "/api/approvals" && req.method === "POST") {
     const { key, verdict, note } = await body(req);
