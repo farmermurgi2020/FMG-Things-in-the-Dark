@@ -1119,7 +1119,9 @@ do
         local last = 0 for _, c in ipairs({ { 1, 1, 10 }, { 1, 1, 5 }, { 1, 2, 5 }, { 1, 3, 5 }, { 2, 3, 5 }, { 3, 3, 5 }, { 3, 3, 0 } }) do local a, b = P.struggleRates(c[1], c[2], c[3]) check(a / b > last, "harder each time: " .. a / b .. " keys a second hold it") last = a / b end
         local function wins(s, n, str, keys) local a, b = P.struggleRates(s, n, str) return (b * keys - a) * P.PIN_MAX_MS / 1000 >= 55 end
         check(not wins(2, 3, 0, 10), "Normal, Strength 0: the third can't be won, not even at 10 keys a second") check(wins(2, 1, 0, 3.7) and wins(2, 2, 0, 3.7), "the first two can")
-        check(wins(1, 3, 0, 6) and wins(2, 3, 5, 3.7) and wins(2, 3, 3, 4.6), "nor is it hopeless on Easy or with more Strength")
+        check(wins(2, 3, 5, 3.7) and wins(2, 3, 3, 4.6), "nor is it hopeless with more Strength")
+        check(wins(1, 1, 0, 3.7) and wins(1, 2, 0, 3.7) and wins(1, 3, 0, 3.7), "Easy, Strength 0: all three can be won")
+        check(wins(3, 1, 0, 3.7) and not wins(3, 2, 0, 6.5) and not wins(3, 3, 0, 10), "Hard, Strength 0: only the first")
         -- how long it takes at the owner's own 3.7 keys a second (test ST2): clearly longer from setting to setting and from struggle to struggle
         local function secs(s, n, str) local a, b = P.struggleRates(s, n, str or 5) local net = b * 3.7 - a return net > 0 and 55 / net or 99 end
         for s = 1, 3 do for n = 1, 2 do check(secs(s, n + 1) > secs(s, n) * 1.35, "struggle " .. n + 1 .. " takes longer: " .. secs(s, n + 1) .. " after " .. secs(s, n)) end end

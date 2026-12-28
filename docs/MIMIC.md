@@ -105,7 +105,8 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   Normal 1, Hard 1.6 (harder again from v0.5.37, owner); sandbox MimicStruggle, default Easy) x attempt (0.7, 1, 1.35). A right key fills 8 points x setting (1.2, 1, 0.9) x attempt
   (1.25, 1, 0.87), and 6% more or less for each Strength level above or below 5. Normal, second attempt, Strength 5 is what it was before: 1.8 keys a
   second to hold it. The owner taps 3.3 to 4 a second. Below Strength 5 each level costs more
-  with every struggle (6%, 8%, 14%): at Normal, Strength 0, the third can't be won (owner, 2026-12-27; v0.5.38).
+  with every struggle (6%, 8%, 14%): half of that on Easy, a quarter more on Hard. So at Strength 0 Easy can be won all three
+  times, Normal twice (the third can't be won; owner, 2026-12-27), Hard once (v0.5.39).
 - The Mimic strangles with both hands; the victim holds its hands and kicks (owner, 2026-12-26). A win is a kick that throws it off,
   one smooth movement.
 - Succeed: a kick throws it up to **5 tiles** away (owner, 2026-12-27; was 3). It goes back down on its knees and changes back into the copy, and the fight goes on.
