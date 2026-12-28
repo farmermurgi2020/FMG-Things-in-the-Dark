@@ -718,6 +718,27 @@ With two players (hosted or dedicated, later): one without a stage or at stage 0
 | EX3 | Hurt it with your own molotov: let it burn as a copy | Fire hurts it, within the distance from the settings |
 | S31 | "Set: stage 2", wait until it is near, then "24 hours without a step" twice | Back to stage 1; it bursts into smoke with the flames of the first visit, which races away from you |
 | S21 | "Set: stage 1" by day, near a mirror; then at night | Quiet by day, and stepping in front of the mirror does nothing; from 22:00 to 04:00 it wails and sees you |
+- Result: batch closed, 2026-12-28, v0.5.44, single player. 9 pass, 4 fail (CA1, CA3, BD1, BD2).
+- Owner, CA1: so it does do what we discussed. but i dont want it to keep chasing the car. So lets do it this way, if the mimic/copy is within 10 tiles of the player when the player enters the car and it has to be its victim not any player, then it transforms and laughs while standing in its place. if the player keeps looking at it it stays and keeps hearing the laugh, but lets say the player turns or looks away from the mimic, it disappears, but continues the laughter the mimic was doing for 2 or 3 more times before it laughter fades away. so if they player lets say gets out within one minute, what we decided previously also stays, in a scenerio the player keeps looking at the laughing mimc and decides to get out, so it just runs at and leaps on the player. but lets say if the player looks away and the mimic disappears and the player decides to get out, the mimic spawns in 40 tiles behind the player out of its vision and comes running at him again. / Another scenerio, if a player enters a car while the mimic is more than 10 tiles away, the mimic just runs away, it doesnt laugh or anything and then despawns when more than 40 tiles away. / It continuously laughing for 1minute is a lot, let it laugh the first time twice and then it just sees you while making idle sound.
+- Owner, CA3: so it does fall and we see the corpse stance for the mimic if you run it over. if you get out then you see the copy in corpse stance too. the whole time the corpse stance mimic keeps chasing the car.saaa
+- Owner, BD1: while chasing when it got inside a boarded house it got stuck inside  counters and cupboards. it got stuck in copy form, went closer to see if it gets unstuck in true form.
+- Owner, BD2: so i cant see the animation since i am on the other side of the door. but it does break the barricade and then the door and enter the building. i also noticed when it was breaking the door it did the head bang on door animation once before just stopping, i hear the thud of breaking the door but no animation and then the door breaks.
+
+## Batch 29: Vehicles again, counters, every blow, hitches (v0.5.45, RM-26, RM-28)
+
+No new animations, but quit to the desktop once if the game was open while the mod was updated. God mode, invisible and ghost mode **off**, at night. The menus are in right-click > Mimic test > Haunting. In a car you look where the car points, or where you aim (hold the right mouse button).
+
+| ID | Steps | Expected |
+|---|---|---|
+| CA1 | "Set: stage 2", let it come within 10 tiles, get into a car and keep looking at it for a minute | It changes where it stands, laughs twice, then only watches with its idle sound. It never comes after the car. After the minute it is gone in smoke |
+| CA6 | The same, but get out within the minute while you look at it | It runs up and leaps |
+| CA7 | The same, but look away while it laughs, then look back. Once more, looking away after it has stopped laughing | It is gone: smoke and a shadow that runs off, as at the end of the 2 days. The laugh doesn't break off, it is heard to its end and not repeated. The second time no laugh |
+| CA8 | After CA7, get out within the minute | A copy comes running from about 40 tiles behind you, you don't see it appear |
+| CA9 | "Set: stage 2", get into a car while it is more than 10 tiles away and you can see it | It runs away as the copy, no laugh, gone at about 40 tiles. "How does it stand?" shows the 5 minutes |
+| CA3 | While it stands by the car: drive into it, slowly and fast | It stays on its feet, no corpse pose. The car passes through it |
+| BD1 | Be chased through a kitchen with counters and cupboards, stand behind a counter close to it, once as a copy and once in its true form | It comes round to you. If it finds no way for 10 seconds and you don't look, it comes from another side |
+| BD2 | Stand outside your locked and boarded door, "True form, 8 tiles ahead", then "True form: run at me" with the door between you, somewhere you can see it | Every blow you hear is one you see, both arms at the boards and the head at the door |
+| CA5 | Be chased for a minute or two, copy and true form, indoors and outdoors | Smooth, and it doesn't stop or run on the spot when it changes its way |
 
 ## Hosted tests by Claude (RM-33)
 

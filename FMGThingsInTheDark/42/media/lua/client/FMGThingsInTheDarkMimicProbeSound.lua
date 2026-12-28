@@ -108,9 +108,26 @@ function P.voice(key, x, y, z, now, victim, id, of)
     end
 end
 
+-- It is gone while you looked away in the middle of its laugh: the laugh doesn't break off, it is heard to its end where it stood, left ms
+-- (owner, 2026-12-28).
+P.LAUGH_MS = 4542                                 -- how long one laugh is (the Laugh file)
+local tails = 0
+function P.laughOn(of, x, y, z, left)
+    if not P.VOICE_ON then return end
+    local id = "mimic " .. tostring(of)
+    local m = mouth(id)
+    mouths[id], tails = nil, tails + 1            -- a mouth of its own: the Mimic itself may be back before the laugh is over
+    mouths["laugh " .. tails] = m
+    m.at, m.key, m.loud, m.tail = { x, y, z or 0 }, nil, 1, { at = T.now(), ms = left }
+    if m.loop and m.loop.name ~= "Laugh" then endLoop(m, 400) end
+    if m.loop == nil then m.loop = begin(m, "Laugh", true, 100) end
+    P.log("its laugh goes on without it")
+end
+
 -- The losing sound goes on for the one it killed until they leave the death screen (owner, 2026-12-26).
 local function staysOn(m, now)
     local loop = m.loop
+    if m.tail then return now - m.tail.at < m.tail.ms end
     if loop.name ~= "Lose" or not loop.victim then return false end
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() then loop.died = true return true end

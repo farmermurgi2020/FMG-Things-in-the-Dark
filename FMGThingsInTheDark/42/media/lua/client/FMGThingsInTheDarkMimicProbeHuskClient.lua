@@ -203,15 +203,13 @@ local function drive(key, b, z, now, ms)
                 nx, ny, wx, wy, b.way = x + ux * go, y + uy * go, ux, uy, nil
             else
                 -- no way at all takes the longest to find out, so that is asked less often
-                if b.way == nil or now - b.planned > (b.whole and 700 or 2000) then
-                    b.way, b.whole = P.wayThrough(cell, x, y, gx, gy, fz, CAN)
-                    b.planned = now
-                end
+                P.seek(b, cell, x, y, gx, gy, fz, CAN, now)
                 local node
-                nx, ny, wx, wy, node = P.follow(cell, b.way, x, y, fz, step)
+                if b.way then nx, ny, wx, wy, node = P.follow(cell, b.way, x, y, fz, step)
+                else nx, ny, wx, wy = P.meanwhile(cell, x, y, ux, uy, fz, step) end
                 if node then
                     ux, uy = math.floor(node.x) - math.floor(x), math.floor(node.y) - math.floor(y)
-                    if getThrough(key, b, cell, x, y, fz, node, now, cls) then b.planned, b.stuck = now, nil end
+                    if getThrough(key, b, cell, x, y, fz, node, now, cls) then b.at, b.stuck = now, nil end
                 end
             end
             if nx then x, y, ux, uy, k = nx, ny, wx, wy, "run_" .. cls b.stuck = nil else b.stuck = b.stuck or now end

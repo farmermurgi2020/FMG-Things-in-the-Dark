@@ -42,7 +42,7 @@ end
 local function setStage(key, stage, why)
     local r = record(key)
     r.wake = stage == 1 and why ~= "menu" and (r.stage or -1) < 1 and nextNight() or nil       -- from the menu: tonight's already count (test S21)
-    if stage == 2 then r.away = nil end
+    if stage == 2 then r.away, r.hid = nil, nil end
     r.stage, r.quiet = stage, 0
     if stage ~= 2 then P.huntOff(key, why) end
     P.log("haunting of " .. key .. ": " .. (stage and "stage " .. stage or "over") .. " (" .. why .. ")")

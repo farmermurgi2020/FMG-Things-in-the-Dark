@@ -350,6 +350,15 @@
       "fail": 4,
       "open": 0,
       "summary": "Passed: see-through puff, mirrors quiet by day after a real visit, its way to you, killing it, driving it off, losing, left behind, save and load, running out after 2 days, settings, protection. Failed: mirrors wail by day after the menu's \"Set: stage 1\" (S21, S22), it never gets through a barricaded door (S24), cars need another solution (S28). Wishes: leave in smoke when stage 2 runs out, three blows for doors, copied explosives."
+    },
+    {
+      "at": "2026-12-28 15:32 EST",
+      "section": "Batch 28: Vehicles, boarded doors, explosives, leaving in smoke",
+      "version": "0.5.44",
+      "pass": 9,
+      "fail": 4,
+      "open": 0,
+      "summary": "Passed: leaping when you get out, the 5 minutes after a vehicle, no hitches felt in the chase, all four new blows, explosives thrown back, fire, leaving in smoke, mirrors quiet by day. Failed: it should not follow the car, and laughs too long (CA1), a car still knocks it over (CA3), it gets stuck among counters indoors (BD1), only the first head bang at a door is shown (BD2)."
     }
   ]
 }

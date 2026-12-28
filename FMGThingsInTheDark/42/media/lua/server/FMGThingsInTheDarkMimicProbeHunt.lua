@@ -7,13 +7,14 @@
 -- Everybody at stage 2 has a Mimic of their own, all of them at the same time; each only goes for its own victim (owner, 2026-12-28).
 -- In a vehicle for a minute: it goes up in smoke. Out of the vehicle for 5 minutes on end, a new copy sets out, but only between 22:00 and
 -- 04:00; one that is after you doesn't stop at dawn (owner, 2026-12-28).
--- Saved with the haunting's record: hunt = { x, y, hp, kicks }, away = ms until the next one sets out.
+-- Its victim looked away from it out of the vehicle: it is hidden (hid) and waits. Out within the minute: a copy 40 tiles behind them at once.
+-- Saved with the haunting's record: hunt = { x, y, hp, kicks }, away = ms until the next one sets out, hid.
 if isClient() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 P.HUNT = { FROM = 100, BODY = 36, SPEED = 6, LOOK = 250, AGAIN = 1000, STUCK = 20000, CLOSE = 12, START = 5000,      -- tiles, tiles a second, ms
-    CAR = 60000, AWAY = 300000, RUN = 8 }                   -- ms in a vehicle until it leaves, ms until the next one; the smoke's first tiles
+    CAR = 60000, AWAY = 300000, RUN = 8, BEHIND = 40 }                   -- ms in a vehicle until it leaves, ms until the next one; the smoke's first tiles
 local H = P.HUNT
 local lastMs, lastLook, startedAt, tryAt, tries, carAt = nil, 0, T.now(), {}, {}, {}
 
@@ -28,16 +29,24 @@ function P.burst(zed, p)
     P.tellAll("boo", { x = x, y = y, z = z, thick = true, fx = px, fy = py, way = P.awayWay(getCell(), x, y, z, px, py, H.RUN) })
 end
 
--- Its victim stays in the vehicle: gone for now, wounds and kicks kept.
-function P.huntLeave(key)
+-- Its victim stays in the vehicle: gone for now, wounds and kicks kept. off: it ran away and nobody saw the end of it, so no smoke.
+function P.huntLeave(key, off)
     local r, m, p = P.hauntOf(key), P.mimicOf(key), T.findPlayer(key)
-    r.away = H.AWAY
+    r.away, r.hid = H.AWAY, nil
     if m and m.hunt then
         P.huntKeep(key, m.zed:getX(), m.zed:getY(), m.hp, m.kicks)
-        if p then P.burst(m.zed, p) end
-        P.mimicRemove("its victim stays in the vehicle", key)
+        if p and not off then P.burst(m.zed, p) end
+        P.mimicRemove(off or "its victim stays in the vehicle", key)
     end
     P.log(key .. ": the next one sets out after 5 minutes out of a vehicle, at night")
+end
+
+-- Its victim looked away from it: it has run off as a shadow and waits.
+function P.huntHide(key)
+    local m = P.mimicOf(key)
+    P.huntKeep(key, m.zed:getX(), m.zed:getY(), m.hp, m.kicks)
+    P.hauntOf(key).hid = true
+    P.mimicRemove("its victim looked away", key)
 end
 
 -- Called by the fight ---------------------------------------------------------------------------------
@@ -50,7 +59,7 @@ end
 function P.huntStep(key) P.hauntOf(key).quiet = 0 end
 
 -- Its victim died of something else: the stage stays, and it sets out for the next character from far away.
-function P.huntAgain(key) P.hauntOf(key).hunt, P.hauntOf(key).away = nil, nil end
+function P.huntAgain(key) local r = P.hauntOf(key) r.hunt, r.away, r.hid = nil, nil, nil end
 
 function P.huntEnd(key, why)
     local r = P.hauntOf(key)
@@ -61,7 +70,7 @@ end
 
 -- The stage is not 2 (any more): nothing comes, and one that is out goes. One that dies finishes that first.
 function P.huntOff(key, why)
-    P.hauntOf(key).hunt, P.hauntOf(key).away = nil, nil
+    P.huntAgain(key)
     tryAt[key], tries[key] = nil, nil
     local m, p = P.mimicOf(key), T.findPlayer(key)
     if m and m.hunt and m.dying == nil then
@@ -72,13 +81,14 @@ end
 
 -- On its way ------------------------------------------------------------------------------------------
 -- Where it gets its body: on the side it comes from, else the nearest side that has room outdoors where nobody looks. easy: anywhere free.
-local function place(p, h, easy)
+local function place(p, h, easy, far)
+    far = far or H.BODY
     local px, py = p:getX(), p:getY()
     local dx, dy = h.x - px, h.y - py
     local from = math.atan2(dy, dx)
     for i = 0, 11 do
         local a = from + math.pi / 6 * math.floor((i + 1) / 2) * (i % 2 == 0 and 1 or -1)
-        local x, y = math.floor(px + math.cos(a) * H.BODY), math.floor(py + math.sin(a) * H.BODY)
+        local x, y = math.floor(px + math.cos(a) * far), math.floor(py + math.sin(a) * far)
         local sq = getCell():getGridSquare(x, y, 0)
         if sq and sq:isFree(false) and not sq:HasStairs() and not sq:getProperties():has(IsoFlagType.water)
             and (easy or (sq:isOutside() and not P.inSight(x + 0.5, y + 0.5, 0))) then return x, y end
@@ -87,22 +97,50 @@ local function place(p, h, easy)
 end
 
 -- Out, but it hasn't come nearer for a while and nobody sees it: it has no way from there, so it comes from another side.
-local function stuck(p, r, m, now)
-    if m.dying or m.form ~= "copy" or p:getVehicle() ~= nil then m.nearAt = now return end
+-- It has no way to its victim from where it is: from another side, unless somebody sees it.
+function P.huntRound(p, m)
     local x, y = m.zed:getX(), m.zed:getY()
-    local d = T.dist(x, y, p:getX(), p:getY())
-    if m.near == nil or d < H.CLOSE or math.abs(d - m.near) > 2 or P.inSight(x, y, math.floor(m.zed:getZ())) then m.near, m.nearAt = d, now return end
-    if now - (m.nearAt or now) < H.STUCK then return end
+    if P.inSight(x, y, math.floor(m.zed:getZ())) then return end
     local dx, dy = x - p:getX(), y - p:getY()
+    local d = math.max(0.1, math.sqrt(dx * dx + dy * dy))
     -- left or right of where it was, whichever nobody looks at: from a side in view it would end up near the old spot again
     local side = P.inSight(p:getX() - dy / d * H.BODY, p:getY() + dx / d * H.BODY, 0) and -1 or 1
     P.huntKeep(m.victim, p:getX() - side * dy / d * H.BODY, p:getY() + side * dx / d * H.BODY, m.hp, m.kicks)
     P.mimicRemove("no way from there, it comes from another side", m.victim)
 end
+local function stuck(p, r, m, now)
+    if m.dying or m.mode == "flee" or m.form ~= "copy" or p:getVehicle() ~= nil then m.nearAt = now return end
+    local x, y = m.zed:getX(), m.zed:getY()
+    local d = T.dist(x, y, p:getX(), p:getY())
+    if m.near == nil or d < H.CLOSE or math.abs(d - m.near) > 2 or P.inSight(x, y, math.floor(m.zed:getZ())) then m.near, m.nearAt = d, now return end
+    if now - (m.nearAt or now) >= H.STUCK then P.huntRound(p, m) end
+end
+
+-- It hid from its victim's eyes: out of the vehicle, and it comes running from behind. The minute over: as if it had left.
+local function hidden(p, key, r, now)
+    if p:getVehicle() ~= nil then
+        if P.carFor(key, now) >= H.CAR then P.huntLeave(key) end
+        return
+    end
+    if P.mimicOf(key) ~= nil or now < (tryAt[key] or 0) then return end
+    tryAt[key] = now + H.AGAIN
+    local h = r.hunt
+    if h == nil then r.hid = nil return end
+    h.x, h.y = p:getX() - p:getForwardDirectionX() * H.BEHIND, p:getY() - p:getForwardDirectionY() * H.BEHIND
+    local n = (tries[key] or 0) + 1
+    local x, y = place(p, h, n > 5, H.BEHIND)
+    tries[key] = n
+    if x == nil and n < 10 then return end
+    r.hid, tries[key] = nil, 0                       -- no room at all: the usual way, from that side
+    if x == nil then return end
+    P.log("out of the vehicle: it comes from behind " .. key)
+    P.spawnFor(p, { x = x, y = y, z = 0, hp = h.hp, kicks = h.kicks, hunt = true })
+end
 
 local function come(p, key, r, ms, now, looks)
     local m = P.mimicOf(key)
     if m and m.hunt then if looks then stuck(p, r, m, now) end return end
+    if r.hid then return hidden(p, key, r, now) end
     local px, py, car = p:getX(), p:getY(), p:getVehicle() ~= nil
     if r.away then
         r.away = car and H.AWAY or r.away - ms
@@ -142,6 +180,7 @@ end
 function P.huntPlan(p, r)
     local m = P.mimicOf(T.playerKey(p))
     if m and m.hunt then return string.format("Your Mimic is out, %.0f tiles away.", T.dist(m.zed:getX(), m.zed:getY(), p:getX(), p:getY())) end
+    if r.hid then return "Your Mimic is out of your sight and waits for you to get out." end
     if r.away then
         return (r.away > 0 and string.format("Your Mimic is gone. The next one sets out after %.1f more minutes out of a vehicle", r.away / 60000) or "Your Mimic is gone. The next one sets out")
             .. (P.isNight() and "." or ", from 22:00 on.")

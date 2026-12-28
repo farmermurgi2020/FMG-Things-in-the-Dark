@@ -204,6 +204,8 @@ function P.onClient(command, args)
         if item then IsoMolotovCocktail.new(getCell(), args.x, args.y, args.z, args.vx, args.vy, item, getSpecificPlayer(0)) end
     elseif command == "bang" then
         P.shotSound(args.snd, args.x, args.y, args.z)
+    elseif command == "laughs" then
+        P.laughOn(args.victim, args.x, args.y, args.z, args.left)
     elseif command == "knock" then
         P.knock(args)
     elseif command == "haunt" or command == "hauntsay" or command == "boo" or command == "mirrored" then P.onHaunt(command, args)
@@ -295,10 +297,10 @@ end
 
 local function sendPose(now, snd, say, pitch)
     if not isClient() then return end
-    local sig = tostring(pose.fz) .. string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb) .. (pose.r and string.format("%.1f", pose.r) or ""))
+    local sig = tostring(pose.fz) .. string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb) .. (pose.r and string.format("%.1f", pose.r) or "") .. (pose.n and "#" .. pose.n or ""))
     if snd or say or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
         lastPoseSig, lastPoseMs = sig, now
-        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, u = pose.u, s = pose.s, ha = pose.ha, hb = pose.hb, v = pose.v, r = pose.r, fz = pose.fz, snd = snd, say = say, pitch = pitch })
+        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, u = pose.u, s = pose.s, ha = pose.ha, hb = pose.hb, v = pose.v, r = pose.r, n = pose.n, fz = pose.fz, snd = snd, say = say, pitch = pitch })
     end
 end
 
@@ -307,7 +309,9 @@ function P.lurkKnock() mine(function() lurk.knockAt = T.now() end) end
 
 -- Is it out of your sight? You have your back to it, a wall is between you, or it is too far off to make out (owner,
 -- 2026-12-27). Not at once, or a quick turn of the head would set it off and stop it again.
-P.CAR_TILES = 8
+-- You get into a vehicle (owner, 2026-12-28, test CA1). It within so many tiles: it changes on the spot, laughs twice and then only watches you,
+-- and is gone the moment you look away. Farther off: it runs away, until it is GONE tiles from everybody.
+P.CAR = { NEAR = 10, GONE = 40, LAUGHS = 2 }
 P.UNSEEN = { AFTER = 300, FAR = 22, NEAR = 17 }
 local function unseen(me, x, y, now)
     local dx, dy = x - me:getX(), y - me:getY()
@@ -327,14 +331,23 @@ local function copyVictim(now, ms)
     local cell = getCell()
     -- on another floor it comes too, by the stairs (owner, 2026-12-27, test RU2)
     local other = math.floor(me:getZ()) ~= math.floor(zed:getZ())
-    if me:getVehicle() ~= nil then              -- it comes up to 8 tiles and shows its true form there (owner, 2026-12-28); in a test it only waits
+    if me:getVehicle() == nil then lurk.car = nil end
+    if me:getVehicle() ~= nil then              -- a test copy, or god mode: it only waits
         anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
         if P.busy(zed) then pose = nil return end
+        if climb ~= nil then                    -- over the fence first
+            pose = climbing(now)
+            if pose then return sendPose(now) end
+        end
         local x, y = spot()
         local dx, dy = me:getX() - x, me:getY() - y
         local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
-        if S.fight and (rush.climb or rush.steps or len > P.CAR_TILES) then rush.on = true return runAfter(now, ms, me, x, y) end
-        if S.fight and not other and not P.immune(me) then return P.startChange("you sit in a vehicle: it changes") end
+        if S.fight and (rush.climb or rush.steps) then rush.on = true return runAfter(now, ms, me, x, y) end
+        if S.fight and not P.immune(me) then
+            if lurk.car == nil and len > P.CAR.NEAR then return P.runOff(now, x, y, -dx / len, -dy / len, len) end
+            lurk.car = lurk.car or {}
+            return P.startChange("you get into a vehicle near it: it changes")
+        end
         rush, trueKey = {}, "idle_" .. P.weaponClass(me:getVariableString("Weapon"))
         pose = { x = x, y = y, z = zed:getZ(), dx = dx / len, dy = dy / len, k = trueKey }
         return sendPose(now)
@@ -447,6 +460,13 @@ function P.startChange(why)
     P.log(why or "too close: it changes")
 end
 
+function P.runOff(now, x, y, dx, dy, len)
+    P.log(string.format("you get into a vehicle %.0f tiles away: it runs off", len))
+    anchor, shots, climb, attackUntil, rush, chase = nil, {}, nil, 0, {}, {}
+    scene = { step = "flee", t = now, x = x, y = y, dx = dx, dy = dy, car = true, said = now }
+    P.toServer("runoff", {})
+end
+
 local function leap(me, now, x, y, ux, uy)
     pickedHand = pickedHand % 3 + 1          -- one after the other, so a test sees all three
     local grip = P.grip(me)
@@ -476,8 +496,9 @@ local function kickOff(me, mx, my, now)
     P.log(string.format("kicked it %.1f tiles away", T.dist(bx, by, pin.px, pin.py)))
 end
 
+local blowN = 0                  -- counts its blows: the number goes with the pose, or the same blow twice in a row was only shown once (test BD2)
 local function setPose(x, y, dx, dy, k, v, now, skip, rate)         -- rate: how fast its steps go, 1 = as made
-    pose = { x = x, y = y, z = zed:getZ(), dx = dx, dy = dy, k = k, v = v, s = skip, r = rate, ha = S.form == "copy" and "" or nil, hb = S.form == "copy" and "" or nil }
+    pose = { n = P.STRIKE_HIT[k] and blowN or nil, x = x, y = y, z = zed:getZ(), dx = dx, dy = dy, k = k, v = v, s = skip, r = rate, ha = S.form == "copy" and "" or nil, hb = S.form == "copy" and "" or nil }
     sendPose(now)
 end
 
@@ -604,6 +625,7 @@ local function atBoards(w, x, y, z, now)
         return nil
     end
     w.blow, w.lands, w.bx, w.by, w.bash, askedAt = "mv_swipeboth", s.args, s.ux, s.uy, now, now
+    blowN = blowN + 1
     return blowing(w, x, y, now)
 end
 local function getThrough(w, x, y, z, node, now, own)          -- own: with the blows of its true form
@@ -635,6 +657,7 @@ local function getThrough(w, x, y, z, node, now, own)          -- own: with the 
         end
         if P.moveMs("mv_strikehead") > 0 then          -- a door, or boards with no room behind it
             w.blow, w.lands, w.bx, w.by = "mv_strikehead", args, ux, uy
+            blowN = blowN + 1
             return
         end
     end
@@ -724,12 +747,14 @@ local function byStairs(now, ms, me, x, y, z, class, show)
         rush.steps, rush.way = { g = g, along = 0 }, nil
         return byStairs(now, ms, me, x, y, z, class, show)
     end
-    if rush.way == nil or now - (rush.at or 0) > (rush.whole and 700 or 2000) then
-        rush.way, rush.whole = P.wayThrough(cell, x, y, g.ax, g.ay, z, CAN)
-        rush.at = now
-    end
+    P.seek(rush, cell, x, y, g.ax, g.ay, z, CAN, now)
     local step = P.RUSH.SPEED * ms / 1000
-    local nx, ny, wx, wy, node = P.follow(cell, rush.way, x, y, z, step)
+    local nx, ny, wx, wy, node = nil, nil, nil, nil, nil
+    if rush.way then nx, ny, wx, wy, node = P.follow(cell, rush.way, x, y, z, step)
+    else
+        local d = math.max(0.01, T.dist(x, y, g.ax, g.ay))
+        nx, ny, wx, wy = P.meanwhile(cell, x, y, (g.ax - x) / d, (g.ay - y) / d, z, math.min(step, d))
+    end
     if node then
         local kind = P.crossing(cell, math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z)
         if P.JUMP[kind or ""] then
@@ -742,8 +767,27 @@ local function byStairs(now, ms, me, x, y, z, class, show)
         wx, wy = (g.ax - x) / d, (g.ay - y) / d
         nx, ny = x + wx * math.min(step, d), y + wy * math.min(step, d)
     end
-    if nx then show(nx, ny, wx, wy, "sprint_" .. class, 1) else show(x, y, dx / len, dy / len, "idle_" .. class) end
+    if nx then show(nx, ny, wx, wy, "sprint_" .. class, 1) else show(x, y, dx / len, dy / len, (rush.way and "idle_" or "sprint_") .. class) end
+    if nx == nil and node == nil then P.noWay(rush, x, y, z, me, now) end
     return true
+end
+
+-- It stands there without a way to you (test BD1): after 2 seconds the log says where and what is round it, after 10 the server takes it to
+-- another side of you, if nobody sees it. Nothing more may happen in that frame: in single player it is gone by then.
+P.LOST = { TOLD = 2000, MOVE = 10000 }
+function P.noWay(w, x, y, z, me, now)
+    if w.way == nil then return end                  -- still looking
+    if w.lost == nil or T.dist(w.lost.x, w.lost.y, x, y) > 1.5 then w.lost = { at = now, x = x, y = y } return end
+    local l = w.lost
+    if now - l.at > P.LOST.TOLD and not l.told then
+        l.told = true
+        P.log(string.format("no way to you: it stands at %.1f,%.1f, you at %.1f,%.1f on floor %d, %d squares looked at. It is on %s", x, y, me:getX(), me:getY(), math.floor(me:getZ()),
+            w.looked or 0, P.around(getCell(), x, y, z, CAN)))
+    end
+    if now - l.at > P.LOST.MOVE and now - (l.asked or 0) > 1000 then
+        l.asked = now
+        P.toServer("noway", {})
+    end
 end
 
 runAfter = function(now, ms, me, x, y)
@@ -770,13 +814,11 @@ runAfter = function(now, ms, me, x, y)
     local step, nx, ny, wx, wy, node = speed * ms / 1000, nil, nil, nil, nil, nil
     if free then
         step = math.min(step, len)
-        nx, ny, wx, wy, rush.way = x + ux * step, y + uy * step, ux, uy, nil
+        nx, ny, wx, wy, rush.way, rush.look, rush.lost = x + ux * step, y + uy * step, ux, uy, nil, nil, nil
     else
-        if rush.way == nil or now - rush.at > (rush.whole and 700 or 2000) then
-            rush.way, rush.whole = P.wayThrough(cell, x, y, me:getX(), me:getY(), z, CAN)
-            rush.at = now
-        end
-        nx, ny, wx, wy, node = P.follow(cell, rush.way, x, y, z, step)
+        P.seek(rush, cell, x, y, me:getX(), me:getY(), z, CAN, now)
+        if rush.way then nx, ny, wx, wy, node = P.follow(cell, rush.way, x, y, z, step)
+        else nx, ny, wx, wy = P.meanwhile(cell, x, y, ux, uy, z, step) end
         if node then
             local kind = P.crossing(cell, math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z)
             if P.JUMP[kind or ""] then
@@ -791,9 +833,28 @@ runAfter = function(now, ms, me, x, y)
         local bx, by = node.x - (math.floor(x) + 0.5), node.y - (math.floor(y) + 0.5)
         return show(x, y, bx, by, "attack" .. turnTo .. "_" .. ((class == "handgun" or class == "firearm" or class == "chainsaw") and "barehand" or class))
     end
-    if nx == nil then return show(x, y, ux, uy, "idle_" .. class) end
+    if nx == nil then
+        show(x, y, ux, uy, (rush.way and "idle_" or "sprint_") .. class)
+        if node == nil then P.noWay(rush, x, y, z, me, now) end
+        return
+    end
     if speed > (rush.fast and 4.9 or 5.3) then rush.fast = true else rush.fast = nil end
     show(nx, ny, wx, wy, (rush.fast and "sprint_" or "run_") .. class, speed / (rush.fast and P.RUSH.SPEED or P.RUSH.RUN))
+end
+
+-- One step of a copy along a way that isn't to you, with a player's moves.
+function P.copyOn(w, x, y, z, step, now, class)
+    if w.climb == nil then
+        local nx, ny, ux, uy, node = P.follow(getCell(), w.way, x, y, z, step)
+        if node == nil then return nx, ny, ux, uy end
+        local kind = P.crossing(getCell(), math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z)
+        if P.JUMP[kind or ""] == nil then
+            if getThrough(w, x, y, z, node, now) then w.way = nil end
+            return nil
+        end
+        P.climbFrom(w, kind, x, y, node, now, "_" .. class)
+    end
+    return P.climbNow(w, now)
 end
 
 -- Everybody this game knows of.
@@ -817,7 +878,8 @@ local function flee(now, ms, me, v)
     local seen = ahead > 0 and len < 40 and P.openView(me, x, y, z)
     local all = everyone()
     if seen then scene.unseen = nil else scene.unseen = scene.unseen or now end
-    if scene.unseen and now - scene.unseen > 200 and now - (scene.asked or 0) > 500 and (P.nearestOf(all, x, y) >= 30 or now - scene.t > 15500) then
+    if scene.car and S.mode ~= "flee" and now - scene.said > 500 then scene.said = now P.toServer("runoff", {}) end
+    if scene.unseen and now - scene.unseen > 200 and now - (scene.asked or 0) > 500 and (P.nearestOf(all, x, y) >= ((scene.car or S.off) and P.CAR.GONE or 30) or now - scene.t > 15500) then
         scene.asked = now
         P.log(string.format("out of your sight after %.1f s, %.0f tiles away", (now - scene.t) / 1000, len))
         P.toServer("vanish", {})
@@ -832,6 +894,12 @@ local function flee(now, ms, me, v)
         scene.way = way or P.hideaway(cell, x, y, z, me:getX(), me:getY(), CAN)          -- cornered: at least out of sight
         scene.planned = now
         P.log("runs away, " .. #scene.way .. " tiles" .. (way and "" or ", cornered"))
+    end
+    if S.form == "copy" then                 -- it looks like a player, so it runs and climbs like one
+        local class = P.weaponClass(me:getVariableString("Weapon"))
+        local nx, ny, ux, uy, k = P.copyOn(scene, x, y, z, P.RUSH.SPEED * ms / 1000, now, class)
+        if nx then scene.x, scene.y, scene.dx, scene.dy = nx, ny, ux, uy end
+        return setPose(scene.x, scene.y, scene.dx, scene.dy, k or (nx and "sprint_" or "idle_") .. class, v, now)
     end
     local nx, ny, ux, uy, k, skip = goOn(scene, x, y, z, SPEED.run * ms / 1000, now)
     if nx then scene.x, scene.y, scene.dx, scene.dy = nx, ny, ux, uy end
@@ -878,7 +946,6 @@ end
 -- again every few frames, so it slid along behind a slower player and its running sound never got past its beginning (test VD3).
 -- c keeps: v = its speed, mine = yours away from it, run = which of its two gaits.
 P.STAY = { TILES = 1.5, AGAIN = 0.6, RUN = 4.6, WALK = 3.8 }
-P.CARSTAY = { TILES = P.CAR_TILES, AGAIN = 1.5, RUN = 4.6, WALK = 3.8 }          -- you sit in a vehicle
 function P.pace(c, px, py, ux, uy, len, top, ms, stay)
     local K = stay or P.STAY
     if c.px and ms > 0 then
@@ -925,6 +992,21 @@ local function dodge()
     P.log("it dodges")
 end
 
+-- You sit in a vehicle and it was near when you got in: it stands there, laughs twice, then only watches. You look away: it is gone, a shadow
+-- that runs off, and the laugh it was at is heard to its end. You get out: trueForm leaps.
+local function byCar(now, me, x, y, ux, uy, len)
+    local immune = P.immune(me)
+    if lurk.car == nil and not immune and len > P.CAR.NEAR then return P.runOff(now, x, y, -ux, -uy, len) end
+    local c = lurk.car or {}
+    lurk.car = c
+    c.laughAt = c.laughAt or now
+    setPose(x, y, ux, uy, not immune and now - c.laughAt < P.CAR.LAUGHS * P.LAUGH_MS and "mv_laugh" or "mv_stand", nil, now)
+    if not immune and unseen(me, x, y, now) and now - (c.asked or 0) > 1000 then
+        c.asked = now
+        P.toServer("hide", { left = c.laughAt + P.CAR.LAUGHS * P.LAUGH_MS - now })                  -- in single player it is gone now
+    end
+end
+
 -- Runs with nothing to do up close: stands, shows a move, comes at you, or leaps.
 local function trueForm(now, ms)
     local me = getSpecificPlayer(0)
@@ -940,32 +1022,35 @@ local function trueForm(now, ms)
         local nx, ny, wx, wy, k = blowing(chase, x, y, now)
         if nx then return setPose(nx, ny, wx, wy, k, nil, now) end
     end
+    if not car then lurk.car = nil end
     if chase.stand and (car or not sameFloor or not SPEED[S.mode == "pin" and "run" or S.mode] or P.freeWay(getCell(), x, y, me:getX(), me:getY(), z)) then chase.stand = nil end
     if chase.jump or chase.stand then        -- over the fence, or at the boards, first, whatever comes next
         local nx, ny, wx, wy, k, skip = goOn(chase, x, y, z, 0, now)
         if nx then return setPose(nx, ny, wx, wy, k or "true_run", nil, now, skip) end
     end
+    if car then return byCar(now, me, x, y, ux, uy, len) end
     if S.mode == "pin" and not P.immune(me) and sameFloor and len <= P.LEAP_TILES and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
         return leap(me, now, x, y, ux, uy)
     end
     local speed = SPEED[S.mode == "pin" and "run" or S.mode]
     local k, skip, rate = S.mode == "show" and S.show or "mv_stand", nil, nil
-    local stay = car and P.CARSTAY or P.STAY
-    speed = speed and sameFloor and P.pace(chase, me:getX(), me:getY(), ux, uy, len, speed, ms, stay) or 0
-    if car and speed == 0 then k = "mv_laugh" end          -- until it leaves (the server counts the minute) or you get out
+    local top, lost = speed, false
+    speed = speed and sameFloor and P.pace(chase, me:getX(), me:getY(), ux, uy, len, speed, ms) or 0
+    local free = top ~= nil and sameFloor and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z)
+    if speed == 0 and top and sameFloor and not free then speed = SPEED.walk end          -- near, but behind a counter: round it (test BD1)
     if speed > 0 then
         local nx, ny, wx, wy
-        if P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
-            local step = math.max(0, math.min(speed * ms / 1000, len - stay.TILES + 0.2))
-            nx, ny, wx, wy, chase.way = x + ux * step, y + uy * step, ux, uy, nil
+        if free then
+            local step = math.max(0, math.min(speed * ms / 1000, len - P.STAY.TILES + 0.2))
+            nx, ny, wx, wy, chase.way, chase.look, chase.lost = x + ux * step, y + uy * step, ux, uy, nil, nil, nil
         else                                 -- something in between: round it
-            if chase.way == nil or now - chase.at > (chase.whole and 700 or 2000) then
-                chase.way, chase.whole = P.wayThrough(getCell(), x, y, me:getX(), me:getY(), z, CAN)
-                chase.at = now
-            end
+            P.seek(chase, getCell(), x, y, me:getX(), me:getY(), z, CAN, now)
             local jumps
-            nx, ny, wx, wy, jumps, skip = goOn(chase, x, y, z, speed * ms / 1000, now)
+            if chase.way then nx, ny, wx, wy, jumps, skip = goOn(chase, x, y, z, speed * ms / 1000, now)
+            else nx, ny, wx, wy = P.meanwhile(getCell(), x, y, ux, uy, z, speed * ms / 1000) end
             if jumps then return setPose(nx, ny, wx, wy, jumps, nil, now, skip) end
+            lost = nx == nil and (chase.way == nil or chase.way[1] == nil)
+            if nx == nil and chase.way == nil then k, rate = chase.run and "true_run" or "true_walk", 1 end          -- still looking for the way
         end
         if nx then
             x, y, ux, uy, k = nx, ny, wx, wy, chase.run and "true_run" or "true_walk"
@@ -974,6 +1059,7 @@ local function trueForm(now, ms)
     end
     x, y = P.offWalls(getCell(), x, y, z, ms)
     setPose(x, y, ux, uy, k, nil, now, nil, rate)
+    if lost and S.mode == "pin" then P.noWay(chase, x, y, z, me, now) end
 end
 
 -- For the screen (FMGThingsInTheDarkMimicProbeStruggle.lua).
@@ -985,6 +1071,9 @@ Events.OnZombieUpdate.Add(function(z)
     -- It goes where we put it, in both forms (the true one got stuck in zombie lunges over fences, test CH6), so the game's own collision has nothing to say, and it is what starts the zombie lunge over low
     -- fences. The game switches it on again every frame just before this event, so it goes off here (tests MP17, MP18).
     for _, c in pairs(mimics) do
+        -- no vehicle hits it, whoever drives: the game looks at the one touching it right after this event, so clearing what a hit left behind came
+        -- too early and it lay there all the same (test CA3)
+        if z == c.zed and c.S ~= nil and not c.S.dying and z.setVehicle4TestCollision ~= nil then z:setVehicle4TestCollision(nil) end
         if z == c.zed and c.S ~= nil and not c.S.dying and c.key == myKey() and getSpecificPlayer(0):getVehicle() ~= nil then
             -- run over by your vehicle: it stands like a rock (owner, 2026-12-28)
             z:setVehicleCollision(false) z:setKnockedDown(false) z:setStaggerBack(false) z:setHitReaction("")
@@ -1145,7 +1234,7 @@ local function tick()
         return
     end
     busyAt, busyTold = nil, false
-    if iAmVictim() and S.form == "true" and scene == nil and pin == nil and (S.mode == "flee" or S.mode == "back") then
+    if iAmVictim() and scene == nil and pin == nil and (S.mode == "flee" or S.form == "true" and S.mode == "back") then
         P.log("takes up where it left off: " .. S.mode)
         scene = S.mode == "flee" and { step = "flee", t = now, x = zed:getX(), y = zed:getY(), dx = 0, dy = 1 }
             or { step = "crouch", t = now, bx = zed:getX(), by = zed:getY(), dx = 0, dy = 1 }
@@ -1188,7 +1277,7 @@ local function tick()
         if S.lurk then zed:setTargetAndCurrentDirection(S.lurk.dx, S.lurk.dy) return end
         return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim(), nil, current.key)
     end
-    playAnim(zed, pose.k, now, pose.s, pose.r, pose.u)
+    playAnim(zed, pose.k, now, pose.s, pose.r, pose.u, pose.n)
     if pose.k ~= smoked then
         smoked = pose.k
         -- thickest at the moment the body changes: at the end of these two

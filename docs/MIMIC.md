@@ -69,11 +69,16 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - The Mimic comes for the victim at a sprint, looking exactly like them: clothes, hair, gear, weapon in hand.
 - It starts 100 tiles away. **Claude**: the game loads only about 48 tiles round a player, so it travels unseen on the server
   (as the Angel does) at 6 tiles a second and gets a body 36 tiles away, outdoors and where nobody looks if there is such a spot.
-- The victim in a vehicle (owner, 2026-12-28, v0.5.44): 8 tiles off it takes its true form, or keeps it, and laughs for 1 real minute; then it
-  leaves as smoke. Out of the vehicle within that minute: it attacks and leaps at once. Nothing hurts it while its victim sits in the vehicle,
-  and it can't be run over. Once the victim is out, a new one sets out from 100 tiles after 5 real minutes, only from 22:00 to 04:00; getting
-  back in starts the 5 minutes again. One already after its victim doesn't stop at dawn. **Claude**: the new one keeps the wounds and kicks of
-  the last; a minute in the vehicle while it is still on its way counts too; god mode: it only follows.
+- The victim gets into a vehicle (owner, 2026-12-28, v0.5.45; replaces following the car). It never goes after the vehicle.
+  - Within 10 tiles: it takes its true form on the spot, or keeps it, laughs twice, then only watches with its idle sound. The victim looks
+    away: it runs off as smoke and shadow, as at the end of the 2 days, and a laugh it was at is heard to its end where it stood. Out within the minute: it runs up and leaps, or, if it had
+    gone, a copy comes running from 40 tiles behind the victim, out of their sight. Watched for the whole minute it leaves as smoke.
+  - Farther than 10 tiles: it runs away without a laugh and is gone 40 tiles from everybody.
+  - After either, the next one sets out from 100 tiles after 5 real minutes out of the vehicle, only from 22:00 to 04:00; getting back in
+    starts the 5 minutes again. One already after its victim doesn't stop at dawn.
+  - Nothing hurts it while its victim sits in a vehicle, and no vehicle can hit it, whoever drives.
+  - **Claude**: wounds and kicks are kept; a minute in the vehicle while it is still on its way counts too; god mode: it only waits.
+- No way to its victim for 10 seconds and nobody sees it: it comes from another side (v0.5.45). The log says where it stood and what was round it.
 - On another floor it takes the stairs.
 - **Claude** (v0.5.40): the wailing is heard through walls, only by the victim. The mirror sees you whichever way you look.
 - The wailing (option B, a wailing crowd) begins 10 tiles from the mirror and is at its loudest within 1 tile (owner, 2026-12-28, v0.5.41).

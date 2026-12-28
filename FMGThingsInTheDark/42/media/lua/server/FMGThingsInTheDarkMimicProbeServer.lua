@@ -91,12 +91,12 @@ local function state(now, turned)
     M.stateAt = now
     -- fought: zombies keep out of it (FMGThingsInTheDarkMimicProbeCrowd.lua); a shootout with the copy counts for half a minute
     local fought = M.form == "true" or (M.foughtAt ~= nil and now - M.foughtAt < 30000)
-    tellAll("state", { turned = turned, fought = fought, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, lurk = M.lurk, dying = M.dying ~= nil })
+    tellAll("state", { turned = turned, fought = fought, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, off = M.off, lurk = M.lurk, dying = M.dying ~= nil })
 end
 
 local function spawn(player, args)
     if not (P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000)) then return end
-    if T.dist(args.x, args.y, player:getX(), player:getY()) > 40 then return end
+    if T.dist(args.x, args.y, player:getX(), player:getY()) > 42 then return end
     if not T.cfg("Mimics") then return note("Mimics are switched off in the sandbox settings", true) end
     M = of(T.playerKey(player))          -- everybody else's stays
     remove("a new one was asked for")
@@ -258,6 +258,32 @@ local function taken(player)
     if hunt then P.huntEnd(T.playerKey(player), "it killed them") end
 end
 
+-- Its victim got into a vehicle (owner, 2026-12-28, test CA1). Farther than 10 tiles off it runs away: gone 40 tiles from everybody, and the
+-- next one comes after the 5 minutes. Up close it stands and laughs; its victim looks away: it runs off as smoke and shadow, and a laugh it
+-- was at is heard to its end (left ms).
+P.OFF_TILES = 40
+local function runOff(player)
+    if M.mode == "flee" or M.mode == "back" or M.mode == "lost" or M.lurk or M.dying or player:getVehicle() == nil then return end
+    M.off = true
+    setMode("flee")
+    state(T.now())
+end
+local function hide(player, left)
+    if M.mode ~= "pin" or M.form ~= "true" or M.lurk or M.dying or player:getVehicle() == nil then return end
+    left = type(left) == "number" and left == left and math.min(left, 10000) or 0
+    if left > 0 then tellAll("laughs", { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), left = left }) end
+    P.burst(M.zed, player)
+    if M.hunt then return P.huntHide(M.victim) end
+    remove("its victim looked away")
+end
+-- It ran and nobody sees it any more.
+local function away()
+    local hunt, key, off = M.hunt, M.victim, M.off
+    if hunt and off then return P.huntLeave(key, "it ran off from the vehicle") end
+    remove("got away")                   -- no "Fought off Death": only killing it gives that (owner, 2026-12-27)
+    if hunt then P.huntEnd(key, "drove it off") end
+end
+
 -- Is anybody too near to it, or does anybody see it? It is gone only 30 tiles from every player and out of everybody's sight (owner,
 -- 2026-12-27). late = it had no way to get that far: then being out of sight is enough.
 P.GONE_TILES, P.SIGHT_TILES, P.LATE_MS = 30, 40, 15000
@@ -275,7 +301,7 @@ end
 local function watched(late)
     local x, y = M.zed:getX(), M.zed:getY()
     for _, p in ipairs(late and {} or T.players()) do
-        if not p:isDead() and T.dist(p:getX(), p:getY(), x, y) < P.GONE_TILES then return true end
+        if not p:isDead() and T.dist(p:getX(), p:getY(), x, y) < (M.off and P.OFF_TILES or P.GONE_TILES) then return true end
     end
     return P.inSight(x, y, math.floor(M.zed:getZ()))
 end
@@ -285,9 +311,7 @@ local function vanish(player)
     if not M.lurk and M.mode ~= "flee" then return end
     if watched(T.now() - M.modeAt > P.LATE_MS) then return end
     note(M.lurk and "it ran off into the dark" or "it got away")
-    local hunt, key = M.hunt, M.victim
-    remove("got away")                   -- no "Fought off Death": only killing it gives that (owner, 2026-12-27)
-    if hunt then P.huntEnd(key, "drove it off") end
+    away()
 end
 
 -- Behind the door of the second visit (FMGThingsInTheDarkMimicProbeHaunt.lua): its true form on the outer square, looking at the door.
@@ -621,9 +645,12 @@ function P.about(player, command, args)
     elseif command == "pinover" and T.playerKey(player) == M.victim then pinOver(player, args)
     elseif command == "headoff" and T.playerKey(player) == M.victim and M.mode == "lost" then headOff(player)
     elseif command == "cross" and T.playerKey(player) == M.victim and not (M.lurk and not M.lurk.open) then        -- a copy runs after you too
-        if P.breach(M.zed, args, P.DOOR_BLOW) then M.nearAt = T.now() end       -- at work on a door it isn't stuck (tests S24, S25)
+        if P.breach(M.zed, args, P.DOOR_BLOW) then M.nearAt, M.workAt = T.now(), T.now() end       -- at work on a door it isn't stuck (tests S24, S25)
     elseif command == "taken" and T.playerKey(player) == M.victim then taken(player)
     elseif command == "vanish" and T.playerKey(player) == M.victim then vanish(player)
+    elseif command == "runoff" and T.playerKey(player) == M.victim then runOff(player)
+    elseif command == "hide" and T.playerKey(player) == M.victim then hide(player, args.left)
+    elseif command == "noway" and T.playerKey(player) == M.victim and M.hunt and M.mode ~= "flee" and M.mode ~= "back" and M.mode ~= "lost" and player:getVehicle() == nil and T.now() - (M.workAt or 0) > 3000 then P.huntRound(player, M)
     elseif command == "pose" and T.playerKey(player) == M.victim then
         if P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000) and P.num(args.dx, -1.01, 1.01) and P.num(args.dy, -1.01, 1.01) and type(args.k) == "string" then
             args.victim = M.victim
@@ -723,10 +750,7 @@ tickOne = function(now)
     end
     local victim = T.findPlayer(M.victim)
     if (M.mode == "flee" or (M.lurk and M.lurk.open)) and (victim == nil or now - M.modeAt > 60000 or T.dist(victim:getX(), victim:getY(), M.zed:getX(), M.zed:getY()) > P.LEAVE_TILES) then
-        local hunt, key = M.hunt, M.victim
-        remove("got away")
-        if hunt then P.huntEnd(key, "drove it off") end
-        return
+        return away()
     end
     if victim == nil or math.max(math.abs(victim:getX() - M.zed:getX()), math.abs(victim:getY() - M.zed:getY())) > P.LEAVE_TILES then
         keepRecord()

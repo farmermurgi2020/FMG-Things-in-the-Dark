@@ -103,7 +103,7 @@ local CLASS = { ["2handed"] = "two", heavy = "heavy", spear = "spear", handgun =
 function P.weaponClass(weaponVar) return CLASS[weaponVar or ""] or "one" end
 
 -- States in which the game itself moves the zombie (climbing, falling, getting up): hands off until it is done.
-local BUSY = { "climb", "fall", "onground", "getup", "hitreaction", "stagger", "knocked", "bumped" }
+local BUSY = { "climb", "fall", "onground", "getup", "hitreaction", "stagger", "knocked", "bumped", "vehicle" }
 function P.busy(zed)
     local s = string.lower(tostring(zed:getCurrentActionContextStateName()))
     for _, b in ipairs(BUSY) do if string.sub(s, 1, #b) == b then return s end end

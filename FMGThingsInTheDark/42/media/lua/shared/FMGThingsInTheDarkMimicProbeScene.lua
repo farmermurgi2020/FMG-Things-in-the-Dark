@@ -41,9 +41,10 @@ end
 local function part(v) return v - math.floor(v) end
 function P.animator()
     local legs, stride, clockAt, showing, strike, strikeShows, hands, move, moveAt, pace = 0, nil, 0, nil, nil, nil, nil, nil, 0, 1
+    local moveN = nil
     -- skip: a move that begins later in its clip, in ms; rate: how fast it walks, or reloads standing still, 1 = as made; under: the plain
-    -- steps under an action on the move
-    return function(body, key, now, skip, rate, under)
+    -- steps under an action on the move; n: the number of a blow, so the same one twice begins again (test BD2)
+    return function(body, key, now, skip, rate, under, n)
         local clips = T.MimicProbeClips or {}
         local c, slots = clips[key], T.MimicProbeSlots or 6
         local ms, before = math.max(0, math.min(500, now - clockAt)), legs
@@ -67,7 +68,7 @@ function P.animator()
         elseif c.kind == "move" then
             -- each move has a time of its own, so one that fades out stays on its last frame
             stride, showing = nil, key
-            if move ~= key then move, moveAt = key, now - (skip or 0) end
+            if move ~= key or n ~= moveN then move, moveAt, moveN = key, now - (skip or 0), n end
             body:setVariable(c.var, P.moveAt(c, now - moveAt))
         elseif c.kind == "walk" then
             stride, showing = c.ms, key
@@ -185,7 +186,10 @@ end
 -- The quickest way there when it can also go through or over things. can = { door = , window = , low = , tall = }; each costs as many
 -- steps as it takes time. Returns the way (a part marked "cross" needs P.crossing first) and whether it leads all the way.
 P.PASS_COST = { door = 8, low = 6, tall = 16, window = 18, locked = 40 }        -- locked or boarded up: it has to be beaten in, 4 seconds and more. Not higher, or the search runs out before it tries the door
-function P.wayThrough(cell, x, y, tx, ty, z, can, most)
+-- In slices, so that no frame has to do all of it (P.seek): step(n) looks at n more squares, all of them without n, and says whether it is done;
+-- then way, whole and looked are there.
+function P.search(cell, x, y, tx, ty, z, can, most)
+    local s = { x = x, y = y, z = z, tx = tx, ty = ty }
     local gx, gy = math.floor(tx), math.floor(ty)
     local function left(ax, ay)
         local dx, dy = math.abs(ax - gx), math.abs(ay - gy)
@@ -195,14 +199,18 @@ function P.wayThrough(cell, x, y, tx, ty, z, can, most)
     first.h = left(first.x, first.y)
     local known, piles, at, top = { [first.x .. "," .. first.y] = first }, { [first.h] = { first } }, first.h, first.h
     local near, looked = first, 0
-    while at <= top and looked < (most or 700) do
+    local function finish(n, whole) s.way, s.whole, s.looked = wayTo(n), whole, looked return true end
+    s.step = function(slice)
+      local till = slice and looked + slice or 1e9
+      while at <= top and looked < (most or 700) do
+        if looked >= till then return false end
         local pile = piles[at]
         local n = pile and table.remove(pile) or nil
         if n == nil then at = at + 1
         elseif not n.done then
             n.done, looked = true, looked + 1
             if n.h < near.h then near = n end
-            if n.x == gx and n.y == gy then return wayTo(n), true end
+            if n.x == gx and n.y == gy then return finish(n, true) end
             for _, d in ipairs(AROUND) do
                 local nx, ny, straight = n.x + d[1], n.y + d[2], d[1] == 0 or d[2] == 0
                 local key = nx .. "," .. ny
@@ -226,8 +234,60 @@ function P.wayThrough(cell, x, y, tx, ty, z, can, most)
                 end
             end
         end
+      end
+      return finish(near, false)
     end
-    return wayTo(near), false
+    return s
+end
+function P.wayThrough(cell, x, y, tx, ty, z, can, most)          -- all at once
+    local s = P.search(cell, x, y, tx, ty, z, can, most)
+    s.step()
+    return s.way, s.whole, s.looked
+end
+
+-- It has walked on while the way was looked for: the way from where it is now. False: can't get onto it from there.
+local function join(cell, s, x, y, z)
+    local way = s.way
+    if way[1] == nil or (math.floor(s.x) == math.floor(x) and math.floor(s.y) == math.floor(y)) then return true end
+    local last = 0
+    while way[last + 1] and not way[last + 1].cross and last < 12 do last = last + 1 end
+    for i = last, 1, -1 do
+        if P.freeWay(cell, x, y, way[i].x, way[i].y, z) then
+            for _ = 1, i - 1 do table.remove(way, 1) end
+            return true
+        end
+    end
+    local bx, by = math.floor(s.x) + 0.5, math.floor(s.y) + 0.5
+    if not P.freeWay(cell, x, y, bx, by, z) then return false end
+    table.insert(way, 1, { x = bx, y = by })
+    return true
+end
+-- Keeps w.way up to date, a few squares a frame (test CA5: the whole search in one frame was a hitch of 0.1 s). Until the first one is
+-- there w.way is nil; an old way is kept meanwhile. w.whole: it leads all the way.
+P.SEEK = { SLICE = 40, MOST = 2000 }
+function P.seek(w, cell, x, y, tx, ty, z, can, now)
+    local s = w.look
+    if s and (s.z ~= z or T.dist(s.tx, s.ty, tx, ty) > 8) then s = nil end          -- for another place
+    if s == nil and (w.way == nil or now - (w.at or 0) > (w.whole and 700 or 2000)) then s = P.search(cell, x, y, tx, ty, z, can, P.SEEK.MOST) end
+    w.look = s
+    if s == nil or not s.step(P.SEEK.SLICE) then return end
+    w.look, w.at = nil, now
+    if join(cell, s, x, y, z) then w.way, w.whole, w.looked = s.way, s.whole, s.looked end
+end
+-- Until it knows: straight on as far as nothing is in the way, else nil.
+function P.meanwhile(cell, x, y, ux, uy, z, step)
+    if P.canStep(cell, x, y, x + ux * (step + 0.3), y + uy * (step + 0.3), z, true) then return x + ux * step, y + uy * step, ux, uy end
+    return nil
+end
+-- What is round a square, for the log: which of its eight neighbours it can go to.
+function P.around(cell, x, y, z, can)
+    local list, sq = {}, cell:getGridSquare(math.floor(x), math.floor(y), z)
+    for _, d in ipairs(AROUND) do
+        local bx, by = math.floor(x) + d[1], math.floor(y) + d[2]
+        local free = P.canStep(cell, math.floor(x) + 0.5, math.floor(y) + 0.5, bx + 0.5, by + 0.5, z, true)
+        list[#list + 1] = d[1] .. "," .. d[2] .. " " .. (free and "free" or (d[1] == 0 or d[2] == 0) and tostring(P.crossing(cell, math.floor(x), math.floor(y), bx, by, z)) or "no")
+    end
+    return (sq and sq:isFree(false) and "a free square" or "a square with something on it") .. ", round it " .. table.concat(list, "; ")
 end
 
 -- The staircase towards floor tz, one flight: { ax, ay = where it begins for the one who takes it, bx, by = where it comes out, z, to = floors }.
