@@ -1,4 +1,0 @@
-name=FMG TitD Hosted Test
-id=FMGTitDHostedTest
-description=TEST ONLY, never upload. Joins the local test server by itself and runs tests (tools/hosted/run.js, RM-33).
-modversion=1.0

@@ -1,25 +1,6 @@
-// RM-33: the judges must pass the good log and refuse each spoiled one. Run by check.sh, log on stdin.
-const { parse, modErrors, only } = require("./run.js"), tests = require("./tests.js");
-const log = require("fs").readFileSync(0, "utf8");
-let bad = 0;
-function expect(id, name, want, change) {
-  const [c, s] = only(id, parse(log, "client"), parse(log, "server"));
-  const [cc, ss] = (change && change(c, s)) || [c, s];
-  const v = tests[id].verdict(cc, ss);
-  if (v.status !== want) bad++;
-  console.log(`${v.status === want ? "ok " : "BAD"} ${id} ${name}: ${v.status || "no result"}${name === "good log" || v.status !== want ? " | " + v.note : ""}`);
-}
-const each = (l, phase, fn) => l.forEach((e) => { if (e.ev === "sample" && e.phase === phase) fn(e); });
-const at = (c, n) => c.find((e) => e.ev === "phase" && e.name === n).t;
-const srvFrom = (c, s, n, fn) => s.forEach((e) => { if (e.ev === "sample" && e.t >= at(c, n)) fn(e); });
+// RM-33: logs spoiled on purpose, each with what the judge must say then. Run by the pz-hosted-test skill's check.js.
+module.exports = ({ expect, each, at, srvFrom, srvIn }) => {
 const blows = (c, s) => s.filter((e) => e.ev === "door" && e.t > at(c, "locked"));
-for (const id of Object.keys(tests)) {
-  expect(id, "good log", "pass");
-  if (!tests[id].sandbox) expect(id, "god mode on", "", (c) => { c.filter((e) => e.ev === "sample" && e.phase !== "ready")[5].counts = "false"; });
-  expect(id, "stopped early", "", (c, s) => [c.filter((e) => e.ev !== "end"), s]);
-  if (tests[id].scene !== "CROWD") expect(id, "player hurt", "", (c, s) => { s.filter((e) => e.ev === "sample")[5].hp = 90; });
-  expect(id, "server silent", "", (c) => [c, []]);
-}
 expect("HMD5", "M.A.D. too far away", "fail", (c) => each(c, "far", (e) => { e.mad = 0.2; }));
 expect("HMD5", "M.A.D. never starts", "fail", (c) => c.forEach((e) => { if ("mad" in e) e.mad = 0; }));
 expect("HMD5", "panic drops on the player's game", "fail", (c) => { let n = 0; each(c, "near", (e) => { if (++n === 20) e.panic = 0.5; }); });
@@ -43,7 +24,6 @@ expect("HED2", "nothing for the one on the run", "fail", (c, s) => srvFrom(c, s,
 expect("HED2", "only thrown, not running", "", (c) => each(c, "flee", (e) => { e.d = Math.min(e.d, 12); }));
 expect("HED2", "XP not doubled", "fail", (c) => each(c, "kill2", (e) => { e.mult = 0; }));
 expect("HED2", "still there after the first kill", "fail", (c, s) => srvFrom(c, s, "stand2", (e) => { e.buff = "true"; }));
-const srvIn = (c, s, n, fn) => { const p = c.filter((e) => e.ev === "phase"), i = p.findIndex((e) => e.name === n); s.forEach((e) => { if (e.ev === "sample" && e.t >= p[i].t && (!p[i + 1] || e.t < p[i + 1].t)) fn(e); }); };
 expect("HZO1", "one stays close", "fail", (c, s) => { let n = 0; srvIn(c, s, "wait", (e) => { if (++n === 9) e.zd = 6; }); });
 expect("HZO1", "one near the Mimic", "fail", (c) => { let n = 0; each(c, "wait", (e) => { if (++n === 9) e.zdm = 6; }); });
 expect("HZO1", "the player is bitten", "fail", (c, s) => { let n = 0; srvIn(c, s, "wait", (e) => { if (++n > 9) e.hp = 90; }); });
@@ -68,8 +48,4 @@ expect("HHA7", "clock never fast", "", (c, s) => { let h = 3; s.forEach((e) => {
 expect("HHA8", "comes in god mode", "fail", (c) => { c.push({ ev: "knock", t: at(c, "godmode") + 100 }); });
 expect("HHA8", "never comes", "fail", (c, s) => [c.filter((e) => e.ev !== "knock"), s]);
 expect("HHA8", "text silent", "fail", (c) => c.forEach((e) => { if (e.ev === "says") e.text = "x"; }));
-const e1 = modErrors("LOG [FMGThingsInTheDark] mimic probe: error: x\nother"), e2 = modErrors("ERROR Exception thrown\n a\n b vanilla.lua\n");
-const e3 = modErrors("ERROR Exception thrown\n java.nio.file.NoSuchFileException: C:\\x\\FMGThingsInTheDark\\common\\media\\AnimSets at\n");
-if (e1.length !== 1 || e2.length !== 0 || e3.length !== 0) { bad++; console.log("BAD error search"); } else console.log("ok  error search");
-console.log(bad ? bad + " BAD" : "all ok");
-process.exit(bad ? 1 : 0);
+};

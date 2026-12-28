@@ -1,26 +1,6 @@
-// RM-33: decides pass or fail from what both logs really showed. verdict(client, server) gets the log lines of each side from that test only
-// ({ ev, t, ...values }) and returns { status: "pass" | "fail" | "", note }. "" = the test didn't get far enough to say.
-const f = (n) => n.toFixed(2);
-const range = (a, k) => `${f(Math.min(...a.map((s) => s[k])))} to ${f(Math.max(...a.map((s) => s[k])))}`;
-const none = (note) => ({ status: "", note });
-const samples = (l) => l.filter((e) => e.ev === "sample");
-const judge = (checks, extra) => ({ status: checks.every((c) => c[1]) ? "pass" : "fail",
-  note: checks.map((c) => `${c[1] ? "ok" : "NOT OK"}: ${c[0]} (${c[2]})`).join("; ") + (extra ? ". " + extra : "") });
-// what every test needs before it can be judged; failOn = ends that are the mod's fault, not the test's
-// ok.hurt / ok.god = the test itself judges the player's health / switches god mode on
-function unfinished(client, server, failOn = [], ok = {}) {
-  const end = client.find((e) => e.ev === "end"), why = end && end.why.replace(/_/g, " ");
-  const broke = server.find((e) => e.ev === "error");
-  if (broke) return none("error in the test's server part: " + broke.text);
-  if (!ok.god && samples(client).some((s) => s.phase !== "ready" && s.counts !== "true")) return none("god mode, invisible or ghost mode was on");
-  if (!end) return none("not finished: no end in the log");
-  if (why !== "all phases ran") return failOn.includes(why) ? { status: "fail", note: "NOT OK: " + why } : none("not finished: " + why);
-  if (!ok.hurt && samples(server).some((s) => s.hp < 99)) return none("something hurt the test player");
-  if (samples(server).length < 10) return none("too few server readings to judge");
-  return null;
-}
-const phaseAt = (client, n) => (client.find((e) => e.ev === "phase" && e.name === n) || {}).t;
-
+// RM-33: decides pass or fail from what both logs really showed (pz-hosted-test skill: judge.js has the helpers and says what a verdict is).
+module.exports = ({ f, range, none, samples, judge, unfinished, phaseAt, during, both, few, secs, least, clock }) => {
+const exports = {};
 exports.HMD5 = {
   verdict(client, server) {
     const stop = unfinished(client, server);
@@ -129,19 +109,8 @@ exports.HED2 = {
   },
 };
 
-// ---- several tests in one scene (scene = its name in the test mod)
-const during = (client, list, ...names) => {          // the readings of one side while the player's game was in these phases
-  const marks = client.filter((e) => e.ev === "phase");
-  return list.filter((s) => { const p = marks.filter((m) => m.t <= s.t).pop(); return s.ev === "sample" && p && names.includes(p.name); });
-};
-const both = (client, server, ...n) => [during(client, client, ...n), during(client, server, ...n)];
-const few = (n, ...lists) => lists.some((l) => l.length < n);
-const lastFor = (l, ms) => l.filter((s) => s.t >= l[l.length - 1].t - ms);
-const secs = (a, b) => f((b - a) / 1000) + " s";
-const least = (l, k) => Math.min(...l.map((s) => s[k]));
-
 exports.HZO1 = {
-  scene: "CROWD",
+  scene: "CROWD", judges: ["hurt"],
   verdict(client, server) {
     const stop = unfinished(client, server, [], { hurt: true });
     if (stop) return stop;
@@ -161,7 +130,7 @@ exports.HZO1 = {
 };
 
 exports.HSB1 = {
-  scene: "CROWD",
+  scene: "CROWD", judges: ["hurt"],
   verdict(client, server) {
     const stop = unfinished(client, server, [], { hurt: true });
     if (stop) return stop;
@@ -178,7 +147,7 @@ exports.HSB1 = {
 };
 
 exports.HSB2 = {
-  scene: "CROWD",
+  scene: "CROWD", judges: ["hurt"],
   verdict(client, server) {
     const stop = unfinished(client, server, [], { hurt: true });
     if (stop) return stop;
@@ -200,7 +169,7 @@ exports.HSB2 = {
 const NIGHTS = { MimicStartDay: 1, MimicNightChance: 100 };
 const GOD = { god: true };
 exports.HHA3 = {
-  scene: "NIGHTS", sandbox: NIGHTS,
+  scene: "NIGHTS", sandbox: NIGHTS, judges: ["god"],
   verdict(client, server) {
     const stop = unfinished(client, server, [], GOD);
     if (stop) return stop;
@@ -223,7 +192,7 @@ exports.HHA3 = {
 };
 
 exports.HHA11 = {
-  scene: "NIGHTS", sandbox: NIGHTS,
+  scene: "NIGHTS", sandbox: NIGHTS, judges: ["god"],
   verdict(client, server) {
     const stop = unfinished(client, server, [], GOD);
     if (stop) return stop;
@@ -240,7 +209,7 @@ exports.HHA11 = {
 };
 
 exports.HHA7 = {
-  scene: "NIGHTS", sandbox: NIGHTS,
+  scene: "NIGHTS", sandbox: NIGHTS, judges: ["god"],
   verdict(client, server) {
     const stop = unfinished(client, server, [], GOD);
     if (stop) return stop;
@@ -259,9 +228,8 @@ exports.HHA7 = {
   },
 };
 
-const clock = (h) => { const m = Math.floor((((h + 7) % 24) * 60)); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 exports.HHA8 = {
-  scene: "NIGHTS", sandbox: NIGHTS,
+  scene: "NIGHTS", sandbox: NIGHTS, judges: ["god"],
   verdict(client, server) {
     const stop = unfinished(client, server, [], GOD);
     if (stop) return stop;
@@ -279,4 +247,6 @@ exports.HHA8 = {
       ["the visit comes between 22:00 and 04:00", !!k && h >= 15 && h < 21, k ? `knocks at about ${clock(h)}` : "no knock"],
     ]);
   },
+};
+return exports;
 };

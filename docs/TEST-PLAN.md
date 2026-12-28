@@ -693,7 +693,7 @@ With two players (hosted or dedicated, later): one without a stage or at stage 0
 
 ## Hosted tests by Claude (RM-33)
 
-Run by `node tools/hosted/run.js <ID>` on a separate local server (dedicated type, no Steam) with the normal game; only tests the owner has already passed in single player. The marks and notes here are Claude's ("Claude, hosted ..."), taken from the logs of the player's game and the server, not the owner's.
+Run by the `/pz-hosted-test` skill (this mod's part: `tools/hosted/`) on a separate local server (dedicated type, no Steam) with the normal game; only tests the owner has already passed in single player. The marks and notes here are Claude's ("Claude, hosted ..."), taken from the logs of the player's game and the server, not the owner's.
 
 | ID | Steps | Expected |
 |---|---|---|
