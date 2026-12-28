@@ -1,6 +1,6 @@
-// RM-33: one automated test on a real local server with the normal Steam install of the game.
+// RM-33: automated tests on a real local server with the normal Steam install of the game.
 //   node tools/hosted/run.js HMD5 --check    prepares everything and checks memory and ports, starts nothing
-//   node tools/hosted/run.js HMD5            the real run: TAKES OVER THE PC for some minutes, ask the owner for a time first
+//   node tools/hosted/run.js HHA12 HDO1      the real run, one or more tests on one server start: TAKES OVER THE PC for some minutes, ask the owner for a time first
 //   --no-mark  don't write the result to the Workbench
 // Everything is kept in its own folder (HOME below); the owner's Zomboid folder is only read (options.ini). Nothing in the game's folder
 // is written. Stops only the two processes it started itself.
@@ -12,7 +12,7 @@ const GAME = process.env.PZ_DIR || "D:/SteamLibrary/steamapps/common/ProjectZomb
 const HOME = path.join(os.homedir(), "ZomboidHostedTest"), MARKER = path.join(HOME, ".fmg-hosted-test");
 const NAME = "fmghosted", USER = "hosttest", PORT = 16361, SECTION = "Hosted tests by Claude (RM-33)";
 const NEED_GB = 6.5, LIMIT_MIN = 12;
-const args = process.argv.slice(2), TEST = args.find((a) => !a.startsWith("--")), CHECK = args.includes("--check");
+const args = process.argv.slice(2), TESTS = args.filter((a) => !a.startsWith("--")), CHECK = args.includes("--check");
 const tests = require("./tests.js");
 const say = (m) => console.log(new Date().toTimeString().slice(0, 8) + "  " + m);
 const gb = (b) => (b / 2 ** 30).toFixed(1);
@@ -20,7 +20,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const write = (p, t) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); };
 
 function stop(m) { console.error("STOPPED: " + m); process.exit(1); }
-if (require.main === module && !tests[TEST]) stop("name a test: " + Object.keys(tests).join(", "));
+if (require.main === module && (!TESTS.length || TESTS.some((t) => !tests[t]))) stop("name a test: " + Object.keys(tests).join(", "));
 
 // ---- before anything starts
 function gameRunning() {
@@ -41,7 +41,7 @@ function prepare(pass) {
   for (const d of ["Saves", "db", "Server", "mods", "Logs", "Lua", "console.txt", "server-console.txt"]) fs.rmSync(path.join(HOME, d), { recursive: true, force: true });
   fs.cpSync(path.join(ROOT, MOD), path.join(HOME, "mods", MOD), { recursive: true });        // frozen copy: other sessions can go on working
   fs.cpSync(path.join(__dirname, "mod", HELPER), path.join(HOME, "mods", HELPER), { recursive: true });
-  write(runFile(), `FMGTitDHosted.RUN = { user = "${USER}", pass = "${pass}", test = "${TEST}" }\n`);
+  write(runFile(), `FMGTitDHosted.RUN = { user = "${USER}", pass = "${pass}", tests = { ${TESTS.map((t) => `"${t}"`).join(", ")} } }\n`);
   write(path.join(HOME, "mods", "default.txt"), `VERSION = 1,\n\nmods\n{\n    mod = ${MOD},\n    mod = ${HELPER},\n}\n\nmaps\n{\n}\n`);
   // without these marks the game empties the mod list at the first start in a new folder (first trial, 2026-12-28)
   for (const v of ["41_51", "42_00"]) write(path.join(HOME, "mods", `reset-mods-${v}.txt`), "If this file does not exist, default.txt will be reset to empty (no mods active).");
@@ -50,7 +50,7 @@ function prepare(pass) {
     BackupsOnStart: false, BackupsOnVersionChange: false, SleepAllowed: false }).map(([k, v]) => k + "=" + v).join("\r\n") + "\r\n");
   // no ordinary zombies: they would bring panic of their own. Not Zombies = 6 (None): the game then refuses a mod's zombies too, so no Mimic
   // (IsoWorld.getZombiesDisabled, second trial, 2026-12-28)
-  write(path.join(HOME, "Server", NAME + "_SandboxVars.lua"), `SandboxVars = {\n    VERSION = 6,\n    Zombies = 5,\n    ZombieConfig = {\n        PopulationMultiplier = 0.0,\n        PopulationStartMultiplier = 0.0,\n        PopulationPeakMultiplier = 0.0,\n    },\n    ${MOD} = {\n        DebugLog = true,\n    },\n}\n`);
+  write(path.join(HOME, "Server", NAME + "_SandboxVars.lua"), `SandboxVars = {\n    VERSION = 6,\n    Zombies = 5,\n    ZombieConfig = {\n        PopulationMultiplier = 0.0,\n        PopulationStartMultiplier = 0.0,\n        PopulationPeakMultiplier = 0.0,\n    },\n    SurvivorHouseChance = 1,\n    VehicleStoryChance = 1,\n    ZoneStoryChance = 1,\n    ${MOD} = {\n        DebugLog = true,\n    },\n}\n`);
   let o = "";
   try { o = fs.readFileSync(path.join(os.homedir(), "Zomboid", "options.ini"), "utf8"); } catch { stop("can't read the game's options.ini"); }
   for (const [k, v] of Object.entries({ width: 1280, height: 720, fullScreen: false, borderless: false, uncappedFPS: false, frameRate: 30, musicVolume: 0, soundVolume: 0, ambientVolume: 0, jumpScareVolume: 0 })) {
@@ -106,7 +106,14 @@ function modErrors(log) {
   });
   return bad;
 }
-exports.parse = parse; exports.modErrors = modErrors;
+// one test's own lines: the player's game names the test, the server's go by the clock (same PC)
+function only(id, client, server) {
+  const c = client.filter((e) => e.test === id), first = c.find((e) => e.ev === "phase"), end = c.find((e) => e.ev === "end");
+  if (!first) return [c, []];
+  const from = first.t, to = end ? end.t : Infinity;
+  return [client.filter((e) => e.test === id || (e.test === undefined && e.t >= from && e.t <= to)), server.filter((e) => e.t >= from && e.t <= to)];
+}
+exports.only = only; exports.parse = parse; exports.modErrors = modErrors;
 
 const peak = { server: 0, client: 0, free: Infinity };
 function memory() {
@@ -136,8 +143,8 @@ async function until(what, seconds, test, each) {
   }
 }
 
-function mark(v, info) {
-  const file = path.join(ROOT, "docs", "test-results.json"), key = `${SECTION} :: ${TEST}`;
+function mark(id, v, info) {
+  const file = path.join(ROOT, "docs", "test-results.json"), key = `${SECTION} :: ${id}`;
   let r = { tests: {}, sections: {} };
   if (fs.existsSync(file)) r = JSON.parse(fs.readFileSync(file, "utf8"));
   r.tests = r.tests || {};
@@ -176,8 +183,13 @@ async function main() {
       say("click to start: " + (r.stdout || r.stderr).trim().split(/\r?\n/)[0]);
     });
     say("player in the world, test running");
-    await until("end of the test", 180, () => ev("done"));
-    say("test over");
+    let over = 0;
+    await until("end of the tests", 60 + 200 * TESTS.length, () => {
+      const ends = parse(text("client"), "client").filter((e) => e.ev === "end");
+      for (; over < ends.length; over++) say(`${ends[over].test}: ${ends[over].why.replace(/_/g, " ")}`);
+      return ev("alldone");
+    });
+    say("tests over");
     server.stdin.write("quit\n");
     for (let i = 0; i < 25 && (alive(server) || alive(client)); i++) await wait(1000);
   } catch (e) { problem = e.message; }
@@ -185,17 +197,24 @@ async function main() {
   killAll();
   await wait(1500);
 
-  const dir = path.join(HOME, "runs", new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + "_" + TEST);
+  const dir = path.join(HOME, "runs", new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + "_" + TESTS.join("_"));
   fs.mkdirSync(dir, { recursive: true });
   for (const n of [...Object.values(FILES), "server-output.txt", "client-output.txt"]) if (fs.existsSync(path.join(HOME, n))) fs.copyFileSync(path.join(HOME, n), path.join(dir, n));
   const logs = { client: text("client"), server: text("server") };
   const errors = [...modErrors(logs.client).map((e) => "player's game: " + e), ...modErrors(logs.server).map((e) => "server: " + e)];
-  let v = problem ? { status: "", note: problem } : tests[TEST].verdict(parse(logs.client, "client"), parse(logs.server, "server"));
-  if (errors.length) v = { status: v.status && "fail", note: `${v.note}. ${errors.length} error(s) from the mod, first: ${errors[0].slice(0, 200)}` };
-  else if (v.status) v.note += ". No errors from the mod in either log";
-  say(`RESULT ${TEST}: ${v.status || "no result"}: ${v.note}`);
+  if (problem) say("STOPPED EARLY: " + problem);
+  const all = { client: parse(logs.client, "client"), server: parse(logs.server, "server") };
+  let good = 0;
+  for (const id of TESTS) {
+    let v = tests[id].verdict(...only(id, all.client, all.server));
+    if (!v.status && problem) v.note += " (" + problem + ")";
+    if (errors.length) v = { status: v.status && "fail", note: `${v.note}. ${errors.length} error(s) from the mod in this run, first: ${errors[0].slice(0, 200)}` };
+    else if (v.status) v.note += ". No errors from the mod in either log";
+    say(`RESULT ${id}: ${v.status || "no result"}: ${v.note}`);
+    if (v.status === "pass") good++;
+    if (v.status && !args.includes("--no-mark")) { mark(id, v, `v${version}${dirty ? " + uncommitted changes" : ""}`); say(id + " marked on the Workbench"); }
+  }
   say(`memory at most: server ${gb(peak.server)} GB, game ${gb(peak.client)} GB; least free ${gb(peak.free)} GB. Took ${((Date.now() - began) / 60000).toFixed(1)} min. Logs: ${dir}`);
-  if (v.status && !args.includes("--no-mark")) { mark(v, `v${version}${dirty ? " + uncommitted changes" : ""}`); say("marked on the Workbench"); }
-  process.exitCode = v.status === "pass" ? 0 : 1;
+  process.exitCode = good === TESTS.length ? 0 : 1;
 }
 if (require.main === module) main().catch((e) => stop(e.stack));

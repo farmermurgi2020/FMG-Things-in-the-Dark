@@ -698,3 +698,6 @@ Run by `node tools/hosted/run.js <ID>` on a separate local server (dedicated typ
 | ID | Steps | Expected |
 |---|---|---|
 | HMD5 | The owner's MD5 (batch 25): a still copy 15 tiles away; the player walks up to 8 to 9 tiles, waits 20 seconds, then the Mimic is removed | No M.A.D. beyond 10 tiles, it starts at 10; panic full as long as it lasts, on the player's game and the server; M.A.D. ends and panic falls once the Mimic is gone |
+| HHA12 | The owner's HA12 (batch 26): in a house, "First visit now", listen 5 seconds, the player opens that door | Knocks, nothing before the door opens; full panic at once, only falling from then on, on the player's game and the server; stage 0, no Mimic, no M.A.D. |
+| HDO1 | The owner's DO1 (batch 26): a copy outside, the player inside with their back to the shut door; then the same door shut and locked by the player. The copy is removed once it is through | Unlocked: it opens it, no damage. Locked: one blow a second, 125 damage each, until its health is used up |
+| HED2 | The owner's ED2 (batch 25): a Mimic killed as a copy, another one killed while it runs away. The kills and the three won struggles come from the test menu's commands, not from shots and keys | Fought off Death both times: icon, double XP on the player's game and the server; the Mimic is gone |

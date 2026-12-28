@@ -19,3 +19,6 @@ function H.panic(player)
     local max = stat.getMaximumValue and stat:getMaximumValue() or 1
     return player:getStats():get(stat) / max
 end
+
+-- The XP multiplier of one skill, as "Fought off Death" changes it for all of them.
+function H.multiplier(player) return player:getXp():getMultiplier(Perks.Woodwork) end
