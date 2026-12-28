@@ -689,3 +689,12 @@ God mode, invisible and ghost mode **off** unless a test says so. "Set" and "How
 | S35 | Right after S25, with Fought off Death: "How does it stand?" the next night inside a house | No visit comes while you have the icon |
 
 With two players (hosted or dedicated, later): one without a stage or at stage 0 sees the other's Mimic (copy, then true form): stage 1; a taken body: nothing; at stage 1 or 2 nothing changes; with Fought off Death nothing. Both at stage 1 at the same mirror: each gets stage 2 only when they step in front of it themselves. Both at stage 2: two Mimics at once, each only after its own victim, also when the two stand together; killing one leaves the other.
+
+
+## Hosted tests by Claude (RM-33)
+
+Run by `node tools/hosted/run.js <ID>` on a separate local server (dedicated type, no Steam) with the normal game; only tests the owner has already passed in single player. The marks and notes here are Claude's ("Claude, hosted ..."), taken from the logs of the player's game and the server, not the owner's.
+
+| ID | Steps | Expected |
+|---|---|---|
+| HMD5 | The owner's MD5 (batch 25): a still copy 15 tiles away; the player walks up to 8 to 9 tiles, waits 20 seconds, then the Mimic is removed | No M.A.D. beyond 10 tiles, it starts at 10; panic full as long as it lasts, on the player's game and the server; M.A.D. ends and panic falls once the Mimic is gone |
