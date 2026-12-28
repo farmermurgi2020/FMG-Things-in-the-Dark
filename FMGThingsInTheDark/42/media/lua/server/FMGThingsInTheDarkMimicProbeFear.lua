@@ -23,6 +23,19 @@ function P.setFear(player, on)
     P.toClient(player, "fear", { on = on == true })
 end
 
+-- M.A.D.: full panic from the first moment, and it can't fall before M.A.D. is over (owner, 2026-12-27). Each player's game says so once a
+-- second; without that it ends by itself.
+local mad = {}
+function P.setMad(player, on)
+    local key = T.playerKey(player)
+    if on and mad[key] == nil then P.log(key .. " is M.A.D.: full panic") end
+    mad[key] = on and T.now() + 3000 or nil
+    if on then P.madPanic(player) end
+end
+function P.madPanic(p)
+    if T.counts(p) and not p:hasTrait(CharacterTrait.DESENSITIZED) then T.raiseStat(p, CharacterStat.PANIC, 1) end
+end
+
 function P.seesMirror(p)
     local x, y = p:getX(), p:getY()
     return T.isTrapped(math.floor(x), math.floor(y), math.floor(p:getZ()), math.floor(x) + 0.5 + 3 * p:getForwardDirectionX(), math.floor(y) + 0.5 + 3 * p:getForwardDirectionY())
@@ -33,6 +46,7 @@ function P.fearTick(now)
     lastLook = now
     for _, p in ipairs(T.hunters()) do           -- the living; nobody in god mode or invisible
         local key = T.playerKey(p)
+        if mad[key] then if now > mad[key] then mad[key] = nil else P.madPanic(p) end end
         local sees = P.afraid(key) and P.seesMirror(p) or false
         if sees and not p:hasTrait(CharacterTrait.DESENSITIZED) then T.raiseStat(p, CharacterStat.PANIC, 1) end
         if sees ~= (scared[key] == true) then

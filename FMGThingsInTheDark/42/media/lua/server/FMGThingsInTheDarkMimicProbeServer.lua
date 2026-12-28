@@ -487,6 +487,7 @@ function P.onServer(player, command, args)
     if command == "hauntmenu" then return P.hauntMenu(player, args) end
     if command == "fear" then return P.setFear(player, args.on == true) end
     if command == "noshow" then return noShow(player, args) end
+    if command == "mad" then return P.setMad(player, args.on == true) end
     if command == "bodyitem" then
         local item = player:getInventory():AddItem("Base." .. P.BODY)
         if item and isServer() then sendAddItemToContainer(player:getInventory(), item) end
@@ -497,7 +498,7 @@ function P.onServer(player, command, args)
     if command == "remove" then remove("menu")
     elseif command == "lurkseen" and T.playerKey(player) == M.victim and M.lurk then P.lurkSeen(player)
     elseif command == "lurknoticed" and M.lurk then
-        if not M.lurk.open and T.dist(player:getX(), player:getY(), M.zed:getX(), M.zed:getY()) < P.SIGHT_TILES then P.lurkNoticed(player, M.victim, T.playerKey(player)) end
+        if T.dist(player:getX(), player:getY(), M.zed:getX(), M.zed:getY()) < P.SIGHT_TILES then P.lurkNoticed(player, M.victim, T.playerKey(player), M.lurk.open) end
     elseif command == "set" and M.lurk then note("it only stands behind the door now", true)
     elseif command == "set" then
         if P.num(args.delay, 0, 3) then M.delay = args.delay end

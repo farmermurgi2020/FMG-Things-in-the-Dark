@@ -625,3 +625,25 @@ Same session as batch 17. **Quit to desktop and start the game again first** (75
 | ST3 | Hard, Strength 0, then Strength 10 | With Strength 10 every key fills clearly more |
 | ED1 | Win all three struggles and let it run | It runs until it is 30 tiles away and out of sight. No Fought off Death, no other effect |
 | ED2 | Kill it as a copy, another one while it runs away | Fought off Death both times |
+
+- Result: batch closed, 2026-12-27, v0.5.34, single player. 9 pass, 1 fail, 6 not tested (HA9, ST1-ST3, ED1, ED2: the screen went black, no error; now in batch 25). HA2 works, but the shadow's flames should be 60% thinner and lower. RU2 passed; the copy doesn't follow up the stairs. New asks: full panic as long as M.A.D. lasts, everybody hears the knocks of both visits, whoever sees it on the second visit gets stage 1. All in v0.5.35.
+
+## Batch 25: Stairs, panic with M.A.D., struggle difficulty, driving it off (v0.5.35, RM-24, RM-25, RM-26, RM-28, RM-29)
+
+God mode, invisible and ghost mode **off**, all session. If the screen goes black again: right-click > Mimic test > **The screen is black: note why**, then tell me the time.
+
+| ID | Steps | Expected |
+|---|---|---|
+| RU4 | Copy ahead, fight on, near a house with an upper floor: go upstairs and wait; then the same downwards | It runs to the stairs, up or down step by step, and on to you. Look at it on your floor: it copies you again |
+| RU5 | The same, but stop halfway on the stairs with your back to it | It waits at the end of the stairs until you step off |
+| HA2 | "First visit now", open that door | The flames over the running shadow are 60% thinner and lower than before |
+| MD5 | Let a Mimic come within 10 tiles, watch the panic icon; then get away or remove it | Full panic the moment M.A.D. starts, doesn't drop while it lasts, falls normally after it |
+| HA12 | First visit, open the door: watch the panic icon | Full panic at once, falls normally from then on |
+| HA9 | Settings: first day 1, chance 100, "Set: no stage". Sleep in a house on such a night | The knocks wake you, the picture comes back normally, a bit more tired |
+| ST1 | Difficulty Easy: let it choke you three times, win each time | The ring runs down a little faster each time. The kick throws it up to 5 tiles, time enough to get up |
+| ST2 | The same on Normal and on Hard | Normal, second attempt, Strength 5: as in v0.5.33. Hard: clearly faster |
+| ST3 | Hard, Strength 0, then Strength 10 | With Strength 10 every key fills clearly more |
+| ED1 | Win all three struggles and let it run | It runs until it is 30 tiles away and out of sight. No Fought off Death, no other effect |
+| ED2 | Kill it as a copy, another one while it runs away | Fought off Death both times |
+
+With two players (dedicated server, later): both hear the knocks of either visit within 40 tiles; whoever sees the Mimic on the second visit gets stage 1, panic, stress and M.A.D.

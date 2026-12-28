@@ -61,7 +61,38 @@ Events.OnTick.Add(function()
     end
 end)
 
+-- The screen went black for the owner on 2026-12-27 without an error. This writes down everything that can darken it, says it in short, and
+-- takes the game's own black curtain (the one for sleeping) away.
+function P.whyDark()
+    local me, list = getSpecificPlayer(0), {}
+    local function add(name, f)
+        local ok, v = pcall(f)
+        list[#list + 1] = name .. " " .. (ok and (type(v) == "number" and string.format("%.2f", v) or tostring(v)) or "?")
+    end
+    local sq = me:getCurrentSquare()
+    add("time", function() return getGameTime():getTimeOfDay() end)
+    add("curtain", function() return UIManager.getFadeAlpha(0) end)
+    add("asleep", function() return me:isAsleep() end)
+    add("Always Day", function() return me:isAlwaysDayCheat() end)
+    add("daylight", function() return getClimateManager():getDayLightStrength() end)
+    add("night", function() return getClimateManager():getNightStrength() end)
+    add("ambient", function() return getClimateManager():getAmbient() end)
+    add("light where I stand", function() return sq:getLightLevel(0) end)
+    add("in a room", function() return sq:isInARoom() end)
+    add("power", function() return sq:haveElectricity() end)
+    add("M.A.D.", function() return (P.madLevel()) end)
+    add("search view", function() return getSearchMode():isEnabled(0) end)
+    add("NoClip", function() return me:isNoClip() end)
+    add("spot", function() return string.format("%.1f,%.1f,%.1f", me:getX(), me:getY(), me:getZ()) end)
+    local text = table.concat(list, ", ")
+    P.log("why is it dark: " .. text)
+    me:Say(text)
+    pcall(function() UIManager.setFadeBeforeUI(0, false) UIManager.FadeIn(0, 1) end)
+    return text
+end
+
 function P.menu2(menu)
+    menu:addOption("The screen is black: note why", nil, P.whyDark)
     P.hauntMenuOptions(menu)
     P.madMenu(menu)
     menu:addOption("Put its body item in my bag (MP11)", nil, function() P.toServer("bodyitem", {}) end)

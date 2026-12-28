@@ -33,13 +33,15 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Both visits: only at an outside door **without** a window, or a garage door; never a window or a glass door (owner, 2026-12-27).
 - First encounter (gives stage 0): the knocks, then its laugh, deeper and half as loud; no whisper (owner, 2026-12-27).
   Opening it: sound effect, the player coughs and panics, icon appears. No Mimic to be seen: a shadow and a trail of smoke run away from the player,
-  up to 8 tiles, and are gone (owner, 2026-12-27). The Mimic leaves until the next night.
+  up to 8 tiles, and are gone (owner, 2026-12-27; its flames 60% thinner and lower from v0.5.35). The Mimic leaves until the next night.
 - Second encounter (gives stage 1): the next night or later, always the side the player is not on. Noticed by **any** player with the door still
   shut, it laughs and runs all the same (owner, 2026-12-27). **Claude**: that counts as stage 1 too.
 - **It counts whoever opens it** (owner, 2026-12-27), broken in or smashed too. Not opened: nothing happens, it may try another night.
 - **Claude** (v0.5.32): the 3 knocks come three times, 20 seconds apart; opening counts until 70 seconds after the first. It takes the
   nearest such door within 20 tiles; a house with only glass doors gets no visits (v0.5.34). Houses built by players count.
-- Only the victim hears knocks, the laugh with them and wails (owner again, 2026-12-27: so another player may open that door by accident and set it off).
+- Everybody within 40 tiles hears the knocks and the laugh with them, on both visits (owner, 2026-12-27, batch 24; was only the victim). Only the victim is woken by them.
+- Whoever sees it on the second visit, victim or not, door shut or open, gets stage 1 with its panic and stress, and M.A.D. within 10 tiles
+  (owner, 2026-12-27; M.A.D. for the others by Claude). The victim gets stage 1 either way.
 - Sleep (when enabled on the server): knocks wake the victim and tiredness builds up. With sleep off that part is skipped.
 
 ### Stage 1
@@ -50,6 +52,8 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - The victim is fully panicked and stressed at once; both then fade at the normal pace.
 - While it is after the victim the screen is M.A.D. too, stronger the closer it is, only within **10 tiles** (15% at 10, 100% at 2), until it is killed or
   driven off; the same at stage 1, once it is seen or the door is open. Shooting at it has nothing to do with it (owner, 2026-12-27; v0.5.34).
+- Panic is full the moment M.A.D. starts and can only fall once it is over (owner, 2026-12-27; v0.5.35). At the first visit there is no Mimic: full
+  panic at the opened door, falling normally from then on. **Claude**: characters who feel no panic (Desensitized) still don't.
 
 ### Stage 2
 - While in stage 1, the victim hears spirits wailing near any mirror. Coming into a mirror's view (the Angel's area: 1 tile to each side at
@@ -79,6 +83,8 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 
 ### Not seen: it comes
 - Seen over a fence or through a window counts as seen, by the game's own sight (v0.5.34).
+- On another floor it comes by the stairs, step by step, 3.6 tiles a second (owner, 2026-12-27; v0.5.35). **Claude**: while the player is on the
+  stairs it waits at the end of them; with no stairs within 25 tiles it waits.
 - Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again. (Owner again, 2026-12-27: back turned = it
   sprints, so nobody shakes it off by walking away.) v0.5.32: 6 tiles a second, over fences and through doors; it counts as unseen with your back to
   it, a wall between you, or more than 22 tiles away, after 0.3 seconds.

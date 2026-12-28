@@ -39,17 +39,18 @@ local function seen(me, x, y, z)
     return dx * me:getForwardDirectionX() + dy * me:getForwardDirectionY() > 0 and P.openView(me, x, y, z)
 end
 
--- Behind the shut door: does this game's player see it, through a window or from outside? Not in a glance of a few frames, nor when it is
--- hidden in the dark.
+-- Does this game's player see it on the second visit, whoever that is, door shut or not? Not in a glance of a few frames, nor when it is hidden
+-- in the dark. True once it is told to the server.
 local noticing = nil
 function P.lurkWatch(zed, x, y, z, now)
     local me = getSpecificPlayer(0)
-    if me == nil or me:isDead() or (zed:getAlpha(0) or 1) < 0.4 or not seen(me, x, y, z) then noticing = nil return end
+    if me == nil or me:isDead() or (zed:getAlpha(0) or 1) < 0.4 or not seen(me, x, y, z) then noticing = nil return false end
     noticing = noticing or now
-    if now - noticing < P.LURK.NOTICE then return end
-    noticing = now + 1000
+    if now - noticing < P.LURK.NOTICE then return false end
+    noticing = nil
     P.log("I see it at the door")
     P.toServer("lurknoticed", {})
+    return true
 end
 
 -- What it does now, in the victim's game. L keeps where it is in it: { t, step, knockAt, dodgeAt }; open = the door is.

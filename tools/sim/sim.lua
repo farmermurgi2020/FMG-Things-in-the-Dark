@@ -1102,7 +1102,11 @@ do
         P.toServer("remove", {}) run(150) check(a.useless, "for 4 s after it") run(120) check(not a.useless and not b.useless and lazy.useless, "then they are free") for _, z in ipairs({ a, b, c, lazy }) do listed[z] = nil end
         do fresh() run(5) local it, cfg = zed, SandboxVars.FMGThingsInTheDark cfg.Mimics = false run(120) check(not listed[it], "sandbox: Mimics off, it is gone") P.toServer("spawn", { x = 50.5, y = 52.5 }) run(20) check(zed == it, "and none can be made") cfg.Mimics = nil run(120) check(zed == it, "on again: none by itself") end
         -- Fear of Reflections
-        fresh() run(5) local PANIC = CharacterStat.PANIC cell:getGridSquare(50, 58, 0):AddTileObject(IsoObject.new(cell, nil, "mirror")) me.x, me.y, me.fx, me.fy = 50.5, 60.5, 0, -1
+        -- M.A.D. holds the panic up (owner, 2026-12-27)
+        fresh() local PANIC = CharacterStat.PANIC me.stats[PANIC] = 0 me.y = 80.5 run(30) check(me.stats:get(PANIC) == 0, "27 tiles off: no panic") me.y = 60.5 run(3) check(me.stats:get(PANIC) == 100, "M.A.D.: full panic at once")
+        for _ = 1, 40 do me.stats[PANIC] = 60 run(14) check(me.stats:get(PANIC) == 100, "and it can't fall") end P.toServer("remove", {}) run(200) me.stats[PANIC] = 60 run(100) check(me.stats:get(PANIC) == 60, "M.A.D. over: it falls as always")
+        fresh() me.isGodMod = function() return true end me.stats[PANIC] = 0 run(30) check(me.stats:get(PANIC) == 0, "god mode: no panic") P.toServer("remove", {}) run(200)
+        fresh() run(5) P.toServer("remove", {}) run(200) me.stats[PANIC] = 0 cell:getGridSquare(50, 58, 0):AddTileObject(IsoObject.new(cell, nil, "mirror")) me.x, me.y, me.fx, me.fy = 50.5, 60.5, 0, -1
         run(30) check(me.stats:get(PANIC) == 0, "a mirror without the fear: nothing") P.toServer("fear", { on = true }) run(30) check(me.stats:get(PANIC) == 100 and P.fearOn, "with it: full panic, and the icon")
         me.fy = 1 run(20) me.stats[PANIC] = 0 run(30) check(me.stats:get(PANIC) == 0, "my back to it: nothing") me.fy = -1 me.isGodMod = function() return true end run(30) check(me.stats:get(PANIC) == 0, "god mode: nothing") me.isGodMod = function() return false end run(30) check(me.stats:get(PANIC) == 100, "and again")
         me.stats[PANIC] = 0 HOURS = HOURS + 121 run(300) check(me.stats:get(PANIC) == 0 and P.fearOn == false, "over after 5 days") reset()
@@ -1447,6 +1451,48 @@ do
         check(ran and (zed.y > 56 or P.isTrue(zed)), "a house wall between: it sprints round it, " .. tostring(ran) .. " " .. zed.x .. " " .. zed.y) SM.isCouldSee = nil walls = {} P.toServer("remove", {}) run(5)
     end
     runsAtMe()
+    -- up and down the stairs after me (test RU2)
+    local function stairs()
+        fresh() P.toServer("set", { fight = true }) solid, walls, fences = {}, {}, {}
+        local flat, above = cell.getGridSquare, {}
+        cell.getGridSquare = function(c, x, y, z)
+            if z ~= 1 then return flat(c, x, y, z) end
+            local k = x .. "," .. y
+            above[k] = above[k] or setmetatable({ x = x, y = y, z = 1, objs = {} }, SM)
+            return above[k]
+        end
+        local steps = {}
+        local function build() for y = 57, 59 do
+            local s = flat(cell, 55, y, 0) steps[y] = s
+            s.HasStairs = function() return true end s.HasStairTopNorth = function() return y == 57 end
+            s.getApparentZ = function(_, _, fy) return (59 - y + 1 - fy) / 3 end
+        end end
+        build()
+        me.z = 1 me.getZ = function(s) return s.z end me.getCurrentSquare = function(s) return cell:getGridSquare(math.floor(s.x), math.floor(s.y), math.floor(s.z)) end
+        zed.zz = 0 zed.getZ = function(s) return s.zz end zed.setZ = function(s, v) s.zz = v end
+        me.x, me.y, me.fy = 50.5, 50.5, -1
+        local last, jump, half, off = 0, 0, false, 0
+        for _ = 1, 250 do
+            run(1) jump = math.max(jump, math.abs(zed.zz - last)) last = zed.zz
+            if zed.zz > 0.2 and zed.zz < 0.8 then half = true off = math.max(off, math.abs(zed.x - 55.5)) end
+            if zed.zz == 1 then break end
+        end
+        check(zed.zz == 1 and near(zed.x, 55.5) and zed.y < 57, "it comes up the stairs: floor " .. zed.zz .. " at " .. zed.x .. "," .. zed.y)
+        check(half and jump < 0.1 and off < 0.05, "step by step, on the steps: " .. jump .. " " .. off) check(said("takes the stairs up"), "and says so")
+        run(200) check(zed.zz == 1 and (P.isTrue(zed) or string.find(zed.vars.fmgTitDMimicAnim, "change") or me.vars.fmgTitDPinned), "and gets me there, got " .. zed.vars.fmgTitDMimicAnim)
+        P.toServer("remove", {}) run(5)
+        -- down again, and I stand on the steps: it waits
+        fresh() P.toServer("set", { fight = true }) me.getZ = function(s) return s.z end me.z = 0
+        build() zed.zz = 1 zed.getZ = function(s) return s.zz end zed.setZ = function(s, v) s.zz = v end me.fy = 1 me.x, me.y = 55.5, 58.5 run(200)
+        check(zed.zz == 1 and T.dist(zed.x, zed.y, 55.5, 56.5) < 0.5 and string.find(zed.vars.fmgTitDMimicAnim, "^idle"), "I am on the stairs: it waits at the top, " .. zed.x .. "," .. zed.y .. " " .. zed.vars.fmgTitDMimicAnim)
+        me.x, me.y = 50.5, 66.5 run(100) check(zed.zz == 0 and said("takes the stairs down"), "I am off them: down it comes, floor " .. zed.zz)
+        P.toServer("remove", {}) run(5)
+        -- no stairs: it waits
+        for y = 57, 59 do steps[y].HasStairs, steps[y].HasStairTopNorth, steps[y].getApparentZ = nil, nil, nil end
+        fresh() P.toServer("set", { fight = true }) me.getZ = function() return 1 end run(100) check(near(zed.x, 50.5) and near(zed.y, 52.5) and string.find(zed.vars.fmgTitDMimicAnim, "^idle"), "no stairs: it waits")
+        P.toServer("remove", {}) run(5) cell.getGridSquare = flat
+    end
+    stairs()
     -- the haunting, stages 0 and 1 (RM-25)
     local function haunting()
         local V, H = SandboxVars.FMGThingsInTheDark, P.HAUNT
@@ -1516,6 +1562,15 @@ do
         -- somebody sees it before the door is opened (test HA3)
         house() door = opening("IsoDoor", 50) P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 2 }) run(60) z = zed check(rec().stage == 0, "behind the shut door: not seen") me.x, me.y, me.fx, me.fy = 46.5, 52.5, 0.6, 0.8 run(40)
         check(rec().stage == 1 and not door.open and said("seen by P1"), "seen from outside: that counts") run(60) check(z.vars.fmgTitDMimicAnim == "mv_laugh", "it laughs, got " .. z.vars.fmgTitDMimicAnim) me.fx, me.fy = 0, -1 run(1000) check(not listed[z], "and runs all the same")
+        -- somebody else sees it, and hears the knocks (owner, 2026-12-27)
+        house() door = opening("IsoDoor", 50) local p2 = body(player("P2", 48.5, 50.5)) for k, v in pairs(me) do if type(v) == "function" and rawget(p2, k) == nil then p2[k] = v end end p2.fx, p2.fy, p2.worn, p2.inv, p2.data, p2.str, p2.bool, p2.vars, p2.mult, p2.says = 0, 1, {}, bag(), {}, {}, {}, {}, {}, {}
+        local near2 = T.players T.players = function() return { me, p2 } end
+        P.toServer("hauntmenu", { stage = 0 }) told = {} P.toServer("hauntmenu", { visit = 2 }) run(20) check(count("knock") == 2 and told[1] ~= nil, "both of us hear the knocks: " .. count("knock")) z = zed
+        local h = P.savedProbe().haunt P.onServer(p2, "lurknoticed", {}) run(3)
+        check(rec().stage == 1 and h.P2 and h.P2.stage == 1, "the other one sees it: stage 1 for both") check(p2.stats:get(CharacterStat.PANIC) == 100 and p2.stats:get(CharacterStat.STRESS) == 1, "and panic for them")
+        h.P2.stage, h.P2.quiet = 0, 5 P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == 1, "seen on the run: the same") h.P2.stage = nil p2.isGodMod = function() return true end P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == nil, "god mode: nothing")
+        p2.x = 110 told = {} P.toServer("remove", {}) P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 1 }) run(20) check(count("knock") == 1, "too far off to hear them") h.P2 = nil T.players = near2
+        check(P.whyDark() and string.find(me.line, "M.A.D."), "why is it dark: " .. tostring(me.line))
         -- I never look: it goes all the same; and somebody else's Mimic keeps this one away
         house() door = opening("IsoDoor", 50) me.fy = 1 P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 2 }) run(20) z = zed me.stats[CharacterStat.STRESS] = 0 door.open = true run(180) check(listed[z] and z.vars.fmgTitDMimicAnim == "mv_stand", "my back to it: it waits")
         run(1100) check(not listed[z] and me.stats:get(CharacterStat.STRESS) == 0, "and is gone after its laugh")

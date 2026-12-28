@@ -11,7 +11,7 @@ if isClient() then return end
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 P.HAUNT = { FROM = 15, TO = 21,              -- hours after 7:00, when the game counts a new day: 22:00 to 04:00
-    BACK = 48, TRAIL = 8, REACH = 20, ROUNDS = 3, EVERY = 20000, OVER = 70000, TIRED = 0.1 }
+    BACK = 48, TRAIL = 8, REACH = 20, ROUNDS = 3, EVERY = 20000, OVER = 70000, TIRED = 0.1, HEARD = 40 }
 local H = P.HAUNT
 local visits, lastHour, lastLook, lastTell = {}, {}, 0, 0      -- visits[player] = { kind, door, rounds, at, ends }
 
@@ -125,7 +125,7 @@ P.visitOver = finish
 local function answer(key, p, v)
     local d = v.door
     if v.kind == 1 then
-        setStage(key, 0, "opened")
+        if list()[key] == nil or list()[key].stage == nil then setStage(key, 0, "opened") end
         -- something runs off from the door: only its smoke and its shadow are seen
         local x, y = d.out:getX() + 0.5, d.out:getY() + 0.5
         P.tellAll("boo", { x = x, y = y, z = d.z, victim = key, way = P.awayWay(getCell(), x, y, d.z, d.inn:getX() + 0.5, d.inn:getY() + 0.5, H.TRAIL) })
@@ -147,13 +147,25 @@ local function visit(key, v, now)
     if v.rounds < H.ROUNDS and now >= v.at then
         v.rounds, v.at = v.rounds + 1, v.at + H.EVERY
         if p:isAsleep() then p:getStats():add(CharacterStat.FATIGUE, H.TIRED) end
-        P.toClient(p, "knock", { x = v.door.x, y = v.door.y, z = v.door.z, north = v.door.north, low = v.kind == 1, haunt = true })
+        -- everybody near hears both visits (owner, 2026-12-27; was only the victim); only the victim is woken
+        for _, q in ipairs(T.players()) do
+            if q == p or T.dist(q:getX(), q:getY(), v.door.x, v.door.y) < H.HEARD then
+                P.toClient(q, "knock", { x = v.door.x, y = v.door.y, z = v.door.z, north = v.door.north, low = v.kind == 1, haunt = q == p })
+            end
+        end
     end
 end
 
--- Seen behind the door before anybody opened it, by whoever it is: it laughs and runs all the same (owner, 2026-12-27, test HA3).
-function P.lurkNoticed(p, key, who)
-    if visits[key] == nil or visits[key].kind ~= 2 then return end
+-- Seen, by whoever it is. Before anybody opened the door: it laughs and runs all the same (owner, 2026-12-27, test HA3). Whoever sees it on
+-- this visit, before or after, gets stage 1 too, with its panic and stress (owner, 2026-12-27).
+function P.lurkNoticed(p, key, who, open)
+    if who ~= key and T.counts(p) then
+        if visits[who] and visits[who].kind == 1 then finish(who, "it has seen the other one's") end
+        local r = record(who)
+        if r.stage == nil or r.stage < 1 then setStage(who, 1, "saw the one after " .. key) else r.quiet = 0 end
+        P.lurkSeen(p)
+    end
+    if open or visits[key] == nil or visits[key].kind ~= 2 then return end
     visits[key] = nil
     setStage(key, 1, "seen by " .. who)
     P.lurkOpen({ x = p:getX(), y = p:getY() })

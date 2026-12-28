@@ -32,7 +32,7 @@ function P.madLook(s, b)
         dark = mix(0.05, 0.42) + 0.1 * s * b, inside = 0.35 * s * s * b, shake = P.MAD.SHAKE * s * s * (0.35 + 0.65 * b), edge = s * (0.15 + 0.5 * b), bpm = mix(55, 140) }
 end
 
-local level, phase, lastMs, on, byHand, view, look = 0, 0, 0, false, false, nil, nil
+local level, phase, lastMs, on, byHand, view, look, toldAt = 0, 0, 0, false, false, nil, nil, 0
 
 local Edge = ISUIElement:derive("FMGTitDMimicMad")
 function Edge:render()                       -- blood-dark edges that swell with the heart
@@ -56,6 +56,7 @@ local function off(me)
     if me then me:setAimingDelay(0) end
     if view then view:removeFromUIManager() end
     view, look, on, level = nil, nil, false, 0
+    P.toServer("mad", { on = false })
     P.log("M.A.D. off")
 end
 
@@ -80,7 +81,9 @@ function P.madTick(now)
         view = ISUIElement.new(Edge, 0, 0, 1, 1)         -- one pixel, so it never takes a click; it draws outside itself
         view:initialise() view:addToUIManager() view:backMost()
         P.log("M.A.D. on")
+        toldAt = 0
     end
+    if now - toldAt > 1000 then toldAt = now P.toServer("mad", { on = true }) end       -- full panic as long as it lasts (owner, 2026-12-27)
     look = P.madLook(level, P.madBeat(phase))
     phase = (phase + ms * look.bpm / 60000) % 1
     look = P.madLook(level, P.madBeat(phase))

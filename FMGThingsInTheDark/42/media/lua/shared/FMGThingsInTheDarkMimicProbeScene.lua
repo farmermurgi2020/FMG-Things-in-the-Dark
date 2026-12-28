@@ -229,6 +229,51 @@ function P.wayThrough(cell, x, y, tx, ty, z, can, most)
     return wayTo(near), false
 end
 
+-- The staircase towards floor tz, one flight: { ax, ay = where it begins for the one who takes it, bx, by = where it comes out, z, to = floors }.
+-- The game's stairs climb towards smaller x or smaller y; the landing is the next square after the top step, one floor up. Flights of the
+-- building the other one is in come first (the Angel's rule), then the shortest way there and on. nil: none within 25 tiles.
+P.STAIRS_SCAN = 25
+function P.stairsTo(cell, x, y, z, tz, tx, ty, building)
+    local up, low = tz > z, tz > z and z or z - 1
+    local fx, fy = math.floor(x), math.floor(y)
+    local best, score = nil, 1e9
+    for sx = fx - P.STAIRS_SCAN, fx + P.STAIRS_SCAN do
+        for sy = fy - P.STAIRS_SCAN, fy + P.STAIRS_SCAN do
+            local top = cell:getGridSquare(sx, sy, low)
+            local north = top ~= nil and top:HasStairTopNorth()
+            if top ~= nil and (north or top:HasStairTopWest()) then
+                local dx, dy = north and 0 or -1, north and -1 or 0
+                local land, foot = cell:getGridSquare(sx + dx, sy + dy, low + 1), nil
+                for i = 1, 4 do
+                    local s = cell:getGridSquare(sx - dx * i, sy - dy * i, low)
+                    if s == nil or not s:HasStairs() then foot = s break end
+                end
+                if land and foot and land:isFree(false) and foot:isFree(false) then
+                    local a, b = up and foot or land, up and land or foot
+                    local d = T.dist(a:getX(), a:getY(), fx, fy) + T.dist(b:getX(), b:getY(), tx, ty)
+                    if building ~= nil and b:getBuilding() ~= building then d = d + 1000 end
+                    if d < score then
+                        score = d
+                        best = { ax = a:getX() + 0.5, ay = a:getY() + 0.5, bx = b:getX() + 0.5, by = b:getY() + 0.5, z = z, to = up and z + 1 or z - 1 }
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- On the way over that flight, so many tiles from its beginning: where it is, how high (the game's own height of each step), nil at the end.
+function P.onFlight(cell, g, along)
+    local len = T.dist(g.ax, g.ay, g.bx, g.by)
+    if along >= len then return nil end
+    local x, y = g.ax + (g.bx - g.ax) * along / len, g.ay + (g.by - g.ay) * along / len
+    local low = math.min(g.z, g.to)
+    local s = cell:getGridSquare(math.floor(x), math.floor(y), low)
+    if s ~= nil and s:HasStairs() then return x, y, math.min(low + 0.999, s:getApparentZ(x - math.floor(x), y - math.floor(y))) end
+    return x, y, along < len / 2 and g.z or g.to
+end
+
 -- Over a fence or through a window, with the clips a player would use. w keeps it; done when P.climbNow gives no clip.
 function P.climbFrom(w, kind, x, y, to, now, tail)
     local dx, dy = to.x - (math.floor(x) + 0.5), to.y - (math.floor(y) + 0.5)

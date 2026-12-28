@@ -216,10 +216,10 @@ end
 
 local function sendPose(now, snd, say, pitch)
     if not isClient() then return end
-    local sig = string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb) .. (pose.r and string.format("%.1f", pose.r) or ""))
+    local sig = tostring(pose.fz) .. string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb) .. (pose.r and string.format("%.1f", pose.r) or ""))
     if snd or say or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
         lastPoseSig, lastPoseMs = sig, now
-        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, u = pose.u, s = pose.s, ha = pose.ha, hb = pose.hb, v = pose.v, r = pose.r, snd = snd, say = say, pitch = pitch })
+        P.toServer("pose", { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = pose.k, u = pose.u, s = pose.s, ha = pose.ha, hb = pose.hb, v = pose.v, r = pose.r, fz = pose.fz, snd = snd, say = say, pitch = pitch })
     end
 end
 
@@ -245,21 +245,23 @@ local function copyVictim(now, ms)
     if me == nil or me:isDead() then return end
     P.echoTick(me, now, S.delay * 1000)
     local cell = getCell()
-    if math.floor(me:getZ()) ~= math.floor(zed:getZ()) or me:getVehicle() ~= nil then anchor, rush = nil, {} return end
+    -- on another floor it comes too, by the stairs (owner, 2026-12-27, test RU2)
+    local other = math.floor(me:getZ()) ~= math.floor(zed:getZ())
+    if me:getVehicle() ~= nil or (other and not S.fight and rush.steps == nil) then anchor, rush = nil, {} return end
     if climb ~= nil then
         anchor = nil
         pose = climbing(now)
         if pose then return sendPose(now) end
     end
     if P.busy(zed) then anchor, pose = nil, nil return end
-    if S.fight or rush.climb then
+    if S.fight or rush.climb or rush.steps then
         local x, y = spot()
-        local away = rush.climb ~= nil or unseen(me, x, y, now)
+        local away = rush.climb ~= nil or rush.steps ~= nil or other or unseen(me, x, y, now)
         if away ~= (rush.on == true) then
             P.log(away and "you don't see it: it runs at you" or "you see it: it copies you again")
             anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
             P.echoReset()
-            rush = away and { on = true, unseen = rush.unseen, climb = rush.climb } or {}
+            rush = away and { on = true, unseen = rush.unseen, climb = rush.climb, steps = rush.steps } or {}
         end
         if away then return runAfter(now, ms, me, x, y) end
     elseif rush.on then rush, anchor = {}, nil end
@@ -511,17 +513,81 @@ end
 -- changes and leaps. Somebody testing (P.immune) it only follows.
 P.RUSH = { SPEED = 6, RUN = 4.9 }
 local FOLLOW = { TILES = 3, AGAIN = 0.6, RUN = 4.6, WALK = 3.8 }
+P.STAIRS = { SPEED = 3.6, SETTLE = 500 }          -- tiles a second on the steps; ms its new height is held after the landing
+-- You are on another floor, or on the stairs: to the flight, and over it once you have left it. false: nothing to do with stairs.
+local function byStairs(now, ms, me, x, y, z, class, show)
+    local cell = getCell()
+    if rush.steps then
+        local w = rush.steps
+        w.along = w.along + P.STAIRS.SPEED * ms / 1000
+        local nx, ny, nz = P.onFlight(cell, w.g, w.along)
+        local len = T.dist(w.g.ax, w.g.ay, w.g.bx, w.g.by)
+        local dx, dy = (w.g.bx - w.g.ax) / len, (w.g.by - w.g.ay) / len
+        if nx == nil then
+            nx, ny, nz = w.g.bx, w.g.by, w.g.to
+            rush = { on = true, unseen = rush.unseen, level = nz, levelAt = now }
+            P.log("off the stairs on floor " .. nz)
+        end
+        show(nx, ny, dx, dy, "run_" .. class, P.STAIRS.SPEED / P.RUSH.RUN, nz)
+        return true
+    end
+    local here = me:getCurrentSquare()
+    local tz, steps = math.floor(me:getZ()), here ~= nil and here:HasStairs()
+    if tz == z and not steps then rush.flight = nil return false end
+    if tz == z then tz = z + 1 end                                    -- you are on the steps up from its floor: it waits at their foot
+    if rush.flight == nil or rush.flight.z ~= z or now - rush.flightAt > 3000 then
+        local g = P.stairsTo(cell, x, y, z, tz, me:getX(), me:getY(), here and here:getBuilding())
+        if g and (rush.flight == nil or rush.flight.ax ~= g.ax or rush.flight.ay ~= g.ay) then
+            rush.way = nil
+            P.log(string.format("you are on another floor: to the stairs at %d,%d", g.ax, g.ay))
+        elseif g == nil and not rush.noStairs then rush.noStairs = true P.log("no stairs to you: it waits") end
+        rush.flight, rush.flightAt = g, now
+    end
+    local g = rush.flight
+    local dx, dy = me:getX() - x, me:getY() - y
+    local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+    if g == nil then show(x, y, dx / len, dy / len, "idle_" .. class) return true end
+    if T.dist(x, y, g.ax, g.ay) < 0.3 then
+        if steps then show(x, y, dx / len, dy / len, "idle_" .. class) return true end
+        P.log("takes the stairs " .. (g.to > g.z and "up" or "down") .. " after you")
+        rush.steps, rush.way = { g = g, along = 0 }, nil
+        return byStairs(now, ms, me, x, y, z, class, show)
+    end
+    if rush.way == nil or now - (rush.at or 0) > (rush.whole and 700 or 2000) then
+        rush.way, rush.whole = P.wayThrough(cell, x, y, g.ax, g.ay, z, CAN)
+        rush.at = now
+    end
+    local step = P.RUSH.SPEED * ms / 1000
+    local nx, ny, wx, wy, node = P.follow(cell, rush.way, x, y, z, step)
+    if node then
+        local kind = P.crossing(cell, math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z)
+        if P.JUMP[kind or ""] then
+            P.climbFrom(rush, kind, x, y, node, now, "_" .. class)
+            rush.way = nil
+        elseif getThrough(rush, x, y, z, node, now) then rush.way = nil end
+    end
+    if nx == nil and T.dist(x, y, g.ax, g.ay) < 0.8 then              -- the last bit, to the middle of the square
+        local d = T.dist(x, y, g.ax, g.ay)
+        wx, wy = (g.ax - x) / d, (g.ay - y) / d
+        nx, ny = x + wx * math.min(step, d), y + wy * math.min(step, d)
+    end
+    if nx then show(nx, ny, wx, wy, "sprint_" .. class, 1) else show(x, y, dx / len, dy / len, "idle_" .. class) end
+    return true
+end
+
 runAfter = function(now, ms, me, x, y)
     local cell, z, class = getCell(), math.floor(zed:getZ()), P.weaponClass(me:getVariableString("Weapon"))
-    local function show(px, py, dx, dy, k, rate)
+    local function show(px, py, dx, dy, k, rate, height)
         trueKey = k
-        pose = { x = px, y = py, z = zed:getZ(), dx = dx, dy = dy, k = k, r = rate }
+        if height == nil and rush.level and now - rush.levelAt < P.STAIRS.SETTLE then height = rush.level end
+        pose = { x = px, y = py, z = height or zed:getZ(), dx = dx, dy = dy, k = k, r = rate, fz = height }
         sendPose(now)
     end
     if rush.climb then
         local nx, ny, dx, dy, k = P.climbNow(rush, now)
         return show(nx, ny, dx, dy, k or "sprint_" .. class)
     end
+    if byStairs(now, ms, me, x, y, z, class, show) then return end
     local dx, dy = me:getX() - x, me:getY() - y
     local len = math.sqrt(dx * dx + dy * dy)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
@@ -879,9 +945,9 @@ local function tick()
         scene = S.mode == "flee" and { step = "flee", t = now, x = zed:getX(), y = zed:getY(), dx = 0, dy = 1 }
             or { step = "crouch", t = now, bx = zed:getX(), by = zed:getY(), dx = 0, dy = 1 }
     end
-    if S.lurk and not S.lurk.open then
+    if S.lurk and not lurk.told2 then              -- door shut or open, and while it runs: whoever sees it (owner, 2026-12-27)
         local x, y = spot()
-        P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now)
+        if P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now) then lurk.told2 = true end
         if S == nil or zed == nil then return end
     end
     local form = S.form
@@ -925,6 +991,7 @@ local function tick()
     if mine then
         zed:setX(pose.x) zed:setY(pose.y)
         zed:setNextX(pose.x) zed:setNextY(pose.y)
+        if pose.fz then zed:setZ(pose.fz) end           -- on the stairs
     end
 end
 
@@ -960,7 +1027,7 @@ function P.fightSpot()
 end
 
 function P.nearMimic()
-    if S == nil or S.dying or zed == nil or (S.lurk and not S.lurk.open) or not iAmVictim() then return nil end
+    if S == nil or S.dying or zed == nil or (S.lurk and not S.lurk.open) or not (iAmVictim() or lurk.told2) then return nil end
     local me = getSpecificPlayer(0)
     local x, y = spot()
     return T.dist(x, y, me:getX(), me:getY()) + 4 * math.abs(math.floor(zed:getZ()) - math.floor(me:getZ()))
