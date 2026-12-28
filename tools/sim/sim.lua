@@ -1431,7 +1431,7 @@ do
     local taken = { getModData = function() return {} end, getEmitter = function() return { stopAll = function() end } end, kind = "IsoZombie", getPersistentOutfitID = function() return 0 end, isDead = function() return false end, getX = function() return 50 end, getY = function() return 52 end, getZ = function() return 0 end, isUseless = function() return true end }
     P.savedProbe().pids = { ["0"] = true, ["5"] = true } P.savedProbe().left["0"] = { x = 50, y = 52 }
     listed[taken] = true run(60) check(listed[taken], "a taken body (look number 0) stays (tests CH8 to CH10)") listed[taken] = nil
-    local far = { kind = "IsoZombie", getPersistentOutfitID = function() return first.pid end, isDead = function() return false end, getX = function() return 250 end, getY = function() return 52 end, getModData = function() return {} end }
+    local far = { kind = "IsoZombie", getZ = function() return 0 end, getPersistentOutfitID = function() return first.pid end, isDead = function() return false end, getX = function() return 250 end, getY = function() return 52 end, getModData = function() return {} end }
     P.savedProbe().left[tostring(first.pid)] = { x = 50, y = 52 } listed[far] = true run(60) check(listed[far], "an ordinary zombie 200 tiles off with the same look stays") listed[far] = nil
     me.x = me.x - 200 run(300) check(zed ~= first and listed[zed] and near(zed.x, first.x), "I am back, so is it")
     local count = 0 for _ in pairs(listed) do count = count + 1 end check(count == 1, "one of them: " .. count)
@@ -1603,7 +1603,7 @@ do
         check(rec().stage == 1 and me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "opened and seen: stage 1, panic and stress in full")
         run(60) check(z.vars.fmgTitDMimicAnim == "mv_laugh" and everPlayed.Laugh == 1, "it laughs, got " .. z.vars.fmgTitDMimicAnim) check(P.nearMimic() ~= nil and P.madAt(P.nearMimic()) > 0.5, "M.A.D. now, it is close") local x0, y0, t0 = z.x, z.y, NOW for _ = 1, 400 do run(1) if z.vars.fmgTitDMimicAnim ~= "mv_laugh" then break end end check(NOW - t0 > 2800 and NOW - t0 < 4400, "the whole laugh: " .. NOW - t0) run(40) check(z.vars.fmgTitDMimicAnim == "true_flee" and T.dist(x0, y0, z.x, z.y) > 1, "and runs, got " .. z.vars.fmgTitDMimicAnim)
         me.fy = 1 local far = 0 for _ = 1, 900 do if listed[z] then far = T.dist(me.x, me.y, z.x, z.y) end run(1) if not listed[z] then break end end check(not listed[z] and far >= 29.5 and P.xpOn ~= true, "gone 30 tiles away, and that is no win: " .. far) check(rec().stage == 1, "stage 1 stays")
-        check(rec().wake and rec().wake > HOURS and rec().wake - HOURS <= 24 and rec().wake % 24 == 15, "the mirrors begin the next night at 22:00") HOURS = rec().wake - 0.1 run(60) check(rec().quiet == 0 and not P.mirrorsAwake(rec()), "till then nothing counts") HOURS = HOURS + 47.9 run(60) check(rec().stage == 1 and P.mirrorsAwake(rec()), "then they wail, 2 days") HOURS = HOURS + 0.5 run(60) check(rec().stage == 0 and rec().quiet < 1, "2 days: back to stage 0") HOURS = HOURS + 48 run(60) check(rec().stage == nil, "2 more: free")
+        check(rec().wake and rec().wake > HOURS and rec().wake - HOURS <= 24 and rec().wake % 24 == 15, "the mirrors begin the next night at 22:00") local s0, w0 = HOURS, rec().wake HOURS = w0 - 0.1 run(60) check(near(rec().quiet, w0 - 0.1 - s0) and not P.mirrorsAwake(rec()), "the 2 days run from the start, the mirrors are quiet: " .. rec().quiet) HOURS = w0 + 0.1 check(P.mirrorsAwake(rec()), "22:06: they wail") HOURS = w0 + 5.9 check(P.mirrorsAwake(rec()), "03:54: still") HOURS = w0 + 6.1 check(not P.mirrorsAwake(rec()), "04:06: quiet") HOURS = s0 + 47.9 run(60) check(rec().stage == 1, "not quite 2 days") HOURS = s0 + 48.4 run(60) check(rec().stage == 0 and rec().quiet < 1, "2 days: back to stage 0") HOURS = HOURS + 48 run(60) check(rec().stage == nil, "2 more: free")
         -- shot at: aside, nothing more
         house() door = opening("IsoDoor", 50) P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 2 }) run(20) z = zed door.open = true run(30) hit() fire("OnWeaponSwingHitPoint", me, gun) run(3)
         check(string.find(z.vars.fmgTitDMimicAnim, "^mv_dodge") , "a shot: it steps aside, got " .. z.vars.fmgTitDMimicAnim) run(45) check(z.vars.fmgTitDMimicAnim == "true_flee", "then runs, got " .. z.vars.fmgTitDMimicAnim)
@@ -1616,8 +1616,8 @@ do
         local near2 = T.players T.players = function() return { me, p2 } end
         P.toServer("hauntmenu", { stage = 0 }) told = {} P.toServer("hauntmenu", { visit = 2 }) run(20) check(count("knock") == 2 and told[1] ~= nil, "both of us hear the knocks: " .. count("knock")) z = zed
         local h = P.savedProbe().haunt P.onServer(p2, "lurknoticed", {}) run(3)
-        check(rec().stage == 1 and h.P2 and h.P2.stage == 0, "the other one, who had none, sees it: stage 0 for them, one step at a time") P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == 0, "once a visit") check(p2.stats:get(CharacterStat.PANIC) == 100 and p2.stats:get(CharacterStat.STRESS) == 1, "and panic for them")
-        h.P2.stage, h.P2.quiet, h.P2.saw = 0, 5, nil P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == 1 and h.P2.wake and not P.mirrorsAwake(h.P2), "at stage 0 they go to 1, their mirrors next night") h.P2.stage, h.P2.saw = nil, nil p2.isGodMod = function() return true end P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == nil, "god mode: nothing")
+        check(rec().stage == 1 and h.P2 and h.P2.stage == 1 and h.P2.wake and not P.mirrorsAwake(h.P2), "the other one, who had none, sees it: stage 1, their mirrors next night") P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == 1, "and no further") check(p2.stats:get(CharacterStat.PANIC) == 100 and p2.stats:get(CharacterStat.STRESS) == 1, "and panic for them")
+        h.P2.stage, h.P2.quiet = 0, 5 P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == 1 and h.P2.quiet == 0, "from stage 0 to 1, the 2 days begin") h.P2.stage = 0 p2.stats[CharacterStat.PANIC] = 0 P.onServer(p2, "xp", { on = true }) P.onServer(p2, "lurknoticed", {}) check(P.buffed("P2") and h.P2.stage == 0 and p2.stats:get(CharacterStat.PANIC) == 0, "Fought off Death: nothing happens to them") P.onServer(p2, "xp", { on = false }) h.P2.stage = nil p2.isGodMod = function() return true end P.onServer(p2, "lurknoticed", {}) check(h.P2.stage == nil, "god mode: nothing")
         p2.x = 110 told = {} P.toServer("remove", {}) P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 1 }) run(20) check(count("knock") == 1, "too far off to hear them") h.P2 = nil T.players = near2
         check(P.whyDark() and string.find(me.line, "M.A.D."), "why is it dark: " .. tostring(me.line))
         -- I never look: it goes all the same; and somebody else's Mimic keeps this one away
@@ -1650,7 +1650,7 @@ do
         area = { -100, -100, 300, 300 }
         local function rec() return P.savedProbe().haunt.P1 end
         local function begin(stage, x, y)
-            fresh() P.toServer("remove", {}) P.savedProbe().haunt, P.savedProbe().rec, walls, solid = nil, nil, {}, {} T.forgetMirrors()
+            fresh() P.toServer("remove", {}) P.savedProbe().haunt, P.savedProbe().recs, walls, solid = nil, nil, {}, {} T.forgetMirrors()
             me.x, me.y, me.fx, me.fy = x or 50.5, y or 60.5, 0, 1 me.Say = function(_, s) me.line = s end
             me.stats[CharacterStat.PANIC], me.stats[CharacterStat.STRESS] = 0, 0 zed = nil logs = {} everPlayed = {} V = SandboxVars.FMGThingsInTheDark
             P.toServer("hauntmenu", { stage = stage }) run(1)
@@ -1677,14 +1677,30 @@ do
         -- every mirror, only from the next night on, each player for themselves (owner, 2026-12-28)
         local sqs = {} cues = {}
         begin(1) for i = 1, 5 do sqs[i] = cell:getGridSquare(46 + i, 50, 0) sqs[i]:AddTileObject(IsoObject.new(cell, sqs[i], "mirrorS")) end T.forgetMirrors() me.x, me.y = 49.5, 47.5 run(120) check(heard("Wail") == 4 and rec().stage == 1, "five mirrors near: the nearest four wail, " .. heard("Wail"))
-        rec().wake = HOURS + 5 P.toServer("hauntmenu", {}) check(string.find(me.line, "quiet for 5.0 more hours"), "it says when: " .. me.line) P.onClient("haunt", { stage = 1, wail = P.mirrorsAwake(rec()) }) run(150) check(heard("Wail") == 0, "before their night: silent") me.y = 53.5 run(60) check(rec().stage == 1 and #cues == 0, "and they don't see me") me.y = 47.5 rec().wake = nil
+        rec().wake = HOURS - HOURS % 24 + 39 P.toServer("hauntmenu", {}) check(string.find(me.line, string.format("quiet for %.1f more hours", rec().wake - HOURS), 1, true), "it says when: " .. me.line) P.onClient("haunt", { stage = 1, wail = P.mirrorsAwake(rec()) }) run(150) check(heard("Wail") == 0, "before their night: silent") me.y = 53.5 run(60) check(rec().stage == 1 and #cues == 0, "and they don't see me") me.y = 47.5 rec().wake = nil
+        local h0 = HOURS HOURS = HOURS - HOURS % 24 + 24 + 5 me.y = 53.5 run(60) check(rec().stage == 1 and not P.mirrorsAwake(rec()), "at noon: they don't see me") HOURS = HOURS + 10.5 P.toServer("xp", { on = true }) run(60) check(P.mirrorsAwake(rec()) and rec().stage == 1, "at night, but Fought off Death: neither") P.toServer("xp", { on = false }) HOURS = h0 rec().quiet = 0 me.y = 47.5 run(60)
         local p2 = body(player("P2", 49.5, 53.5)) for k, v in pairs(me) do if type(v) == "function" and rawget(p2, k) == nil then p2[k] = v end end p2.fx, p2.fy, p2.worn, p2.inv, p2.data, p2.str, p2.bool, p2.vars, p2.mult, p2.says = 0, 1, {}, bag(), {}, {}, {}, {}, {}, {}
         local h, oneOnly = P.savedProbe().haunt, T.players T.players = function() return { me, p2 } end h.P2 = { stage = 1, quiet = 0 } run(60) check(h.P2.stage == 2 and rec().stage == 1, "P2 steps in front: stage 2 for P2 alone") me.y = 53.5 run(60) check(rec().stage == 2 and h.P2.stage == 2, "then I do: my own stage 2")
         for i = 1, 5 do sqs[i].objs = {} end T.forgetMirrors()
         -- whoever sees the Mimic, copy or true form
-        begin(-1) P.toServer("spawn", { x = 50.5, y = 55.5 }) run(20) h = P.savedProbe().haunt h.P2 = nil p2.x, p2.y = 48.5, 52.5 P.onServer(p2, "sighted", {}) check(h.P2 and h.P2.stage == 0, "P2 sees my copy: stage 0") h.P2.stage = 1 P.onServer(p2, "sighted", {}) check(h.P2.stage == 1, "stage 1 stays 1") h.P2.stage = 2 P.onServer(p2, "sighted", {}) check(h.P2.stage == 2, "stage 2 stays 2")
-        h.P2.stage, h.P2.rest = nil, HOURS + 10 P.onServer(p2, "sighted", {}) check(h.P2.stage == nil, "at rest after their own: nothing") h.P2.rest = nil P.onServer(me, "sighted", {}) check(rec() == nil or rec().stage == nil, "nothing for its victim") P.toServer("remove", {}) P.onServer(p2, "sighted", {}) check(h.P2.stage == nil, "none out: nothing")
-        begin(-1) p2.x, p2.y = 48.5, 70.5 P.onServer(p2, "spawn", { x = 50.5, y = 52.5 }) run(60) check(P.mimicOut() and P.mimicOut().victim == "P2" and (rec() == nil or rec().stage == nil), "P2's Mimic behind my back: nothing") me.fx, me.fy = 0, -1 run(60) check(rec() and rec().stage == 0 and said("I see somebody's Mimic"), "I turn round and see it: stage 0") P.toServer("remove", {}) P.savedProbe().rec = nil
+        begin(-1) P.toServer("spawn", { x = 50.5, y = 55.5 }) run(20) h = P.savedProbe().haunt h.P2 = nil p2.x, p2.y = 48.5, 52.5 P.onServer(p2, "sighted", {}) check(h.P2 and h.P2.stage == 1, "P2 sees my copy: stage 1") h.P2.stage = 0 P.onServer(p2, "sighted", {}) check(h.P2.stage == 1, "from stage 0 too") P.onServer(p2, "sighted", {}) check(h.P2.stage == 1, "stage 1 stays 1") h.P2.stage = 2 P.onServer(p2, "sighted", {}) check(h.P2.stage == 2, "stage 2 stays 2")
+        h.P2.stage = nil P.onServer(p2, "xp", { on = true }) P.onServer(p2, "sighted", {}) check(h.P2.stage == nil, "Fought off Death: nothing") P.onServer(p2, "xp", { on = false }) P.onServer(me, "sighted", {}) check(rec() == nil or rec().stage == nil, "nothing for its victim") P.toServer("remove", {}) P.onServer(p2, "sighted", {}) check(h.P2.stage == nil, "none out: nothing")
+        begin(-1) p2.x, p2.y = 48.5, 70.5 P.onServer(p2, "spawn", { x = 50.5, y = 52.5 }) run(60) check(P.mimicOut() and P.mimicOut().victim == "P2" and (rec() == nil or rec().stage == nil), "P2's Mimic behind my back: nothing") me.fx, me.fy = 0, -1 run(60) check(rec() and rec().stage == 1 and said("I see somebody's Mimic"), "I turn round and see it: stage 1") P.toServer("remove", {}) P.savedProbe().recs = nil
+        -- both at stage 2 at the same time: one each, and each only after its own victim (owner, 2026-12-28)
+        begin(2) p2.x, p2.y, p2.fx, p2.fy = 110.5, 60.5, 0, 1 P.savedProbe().haunt.P2 = { stage = 2, quiet = 0 }
+        local a, b for _ = 1, 1300 do run(1) a, b = P.mimicOf("P1"), P.mimicOf("P2") if a and b then break end end
+        check(a and b and a.zed ~= b.zed and select(2, P.mimicOut()) == 2, "two Mimics out at once")
+        if a and b then
+            local za, zb, sa, sb = a.zed, b.zed, false, false local da, db = T.dist(za.x, za.y, me.x, me.y), T.dist(zb.x, zb.y, p2.x, p2.y)
+            check(da < 40 and db < 40, "each 36 tiles from its own: " .. da .. " / " .. db)
+            local realMe = getSpecificPlayer      -- each player's own game moves their Mimic: the two take turns
+            for i = 1, 1000 do getSpecificPlayer = function(n) if (n or 0) == 0 then return i % 2 == 0 and p2 or me end return nil end run(1) sa, sb = sa or T.dist(za.x, za.y, me.x, me.y) < 11, sb or T.dist(zb.x, zb.y, p2.x, p2.y) < 11 if sa and sb then break end end getSpecificPlayer = realMe
+            check(sa and sb, "each runs up to its own victim: " .. T.dist(za.x, za.y, me.x, me.y) .. " / " .. T.dist(zb.x, zb.y, p2.x, p2.y))
+            check(T.dist(zb.x, zb.y, me.x, me.y) > 40 and T.dist(za.x, za.y, p2.x, p2.y) > 40, "and to nobody else") check(P.isMimic(za) and P.isMimic(zb), "both are known as Mimics")
+            local hp = b.hp P.mimicRemove("sim", "P1") run(3) check(not listed[za] and listed[zb] and P.mimicOf("P2") == b and b.hp == hp, "mine goes, the other one stays")
+            P.setStage("P1", nil, "sim") run(3) check(rec().stage == nil and P.savedProbe().haunt.P2.stage == 2 and P.mimicOf("P2") == b, "my stage 2 over: P2's goes on")
+            P.setStage("P2", nil, "sim") run(3) check(not listed[zb] and P.mimicOut() == nil, "then P2's too")
+        end
         T.players = oneOnly C0.playCue = realCue sq.objs = {} T.forgetMirrors()
         -- its way
         begin(2) check(not out() and T.dist(rec().hunt.x, rec().hunt.y, me.x, me.y) > 98, "sets out 100 tiles away") local t0 = NOW local took = untilOut(1200)
@@ -1692,13 +1708,13 @@ do
         check(P.mimicOut().hp == 20 and P.mimicOut().delay == 0.5, "health and delay from the settings") local seen = {} for _ = 1, 700 do run(1) seen[zed.vars.fmgTitDMimicAnim or ""] = true if P.isTrue(zed) then break end end
         check(seen.sprint_handgun and P.isTrue(zed), "sprints all the way to me and changes")
         P.toServer("remove", {}) check(rec().stage == nil and not out(), "the menu's remove ends it") run(50)
-        -- killed: over, 7 days of rest
+        -- killed: over, Fought off Death
         begin(2) V.MimicHealth, V.MimicDelay = 3, 1.5 rec().hunt = nil untilOut(1200) check(P.mimicOut().hp == 6 and P.mimicOut().delay == 1.5, "other settings") V.MimicHealth, V.MimicDelay = nil, nil
         zed.x, zed.y, me.fy = me.x, me.y - 14, -1 run(3) V.MimicDamageTiles = 16 for _ = 1, 10 do if listed[zed] then zed.x, zed.y = me.x, me.y - 14 hit() end end V.MimicDamageTiles = nil
-        check(said("KILLED") and said("of 6 left") and rec().stage == nil and listed[zed], "14 tiles away with the reach set to 16: killed, stage 2 is over") run(90) check(not listed[zed] and deaths > 0, "and it still dies properly") check(rec().rest > HOURS + 167 and P.xpOn == true, "7 days of rest, Fought off Death")
-        me.stats[CharacterStat.PANIC] = 30 run(30) check(me.stats:get(CharacterStat.PANIC) == 30, "panic may fall") P.toServer("hauntmenu", {}) check(string.find(me.line, "No new one for 7.0 days") or string.find(me.line, "7.0"), "it says so: " .. me.line) P.toServer("xp", { on = false })
+        check(said("KILLED") and said("of 6 left") and rec().stage == nil and listed[zed], "14 tiles away with the reach set to 16: killed, stage 2 is over") run(90) check(not listed[zed] and deaths > 0, "and it still dies properly") check(P.buffed("P1") and P.xpOn == true, "Fought off Death")
+        me.stats[CharacterStat.PANIC] = 30 run(30) check(me.stats:get(CharacterStat.PANIC) == 30, "panic may fall") P.toServer("hauntmenu", {}) check(string.find(me.line, "no Mimic can touch you for 5.0 days"), "it says so: " .. me.line) P.toServer("xp", { on = false })
         -- left behind: on paper again, with its wounds, and after me
-        begin(2) untilOut(1200) P.mimicOut().hp, P.mimicOut().kicks = 7, 2 me.x = me.x + 150 run(3) check(not out() and rec().stage == 2 and rec().hunt.hp == 7, "I am 150 tiles off: it is left behind") check(P.savedProbe().rec == nil, "and doesn't wait there")
+        begin(2) untilOut(1200) P.mimicOut().hp, P.mimicOut().kicks = 7, 2 me.x = me.x + 150 run(3) check(not out() and rec().stage == 2 and rec().hunt.hp == 7, "I am 150 tiles off: it is left behind") check(P.savedProbe().recs.P1 == nil, "and doesn't wait there")
         took = untilOut(1500) check(took and P.mimicOut().hp == 7 and P.mimicOut().kicks == 2, "it comes after me, wounds and kicks kept") me.x = me.x + 150 run(3) rec().hunt.kicks = 3 run(3) check(rec().stage == nil and said("drove it off"), "after the third kick: it is gone for good")
         -- a car
         begin(2) me.getVehicle = function() return {} end run(900) check(not out() and T.dist(rec().hunt.x, rec().hunt.y, me.x, me.y) < 37, "in a car: it waits near") P.toServer("hauntmenu", {}) check(string.find(me.line, "in a vehicle"), "says why: " .. me.line)

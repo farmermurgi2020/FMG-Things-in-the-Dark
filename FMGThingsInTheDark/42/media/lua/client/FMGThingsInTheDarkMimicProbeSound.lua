@@ -33,7 +33,7 @@ function P.soundsOf(key)
 end
 
 P.RUN_ON = 800                       -- ms its running sound goes on after it stopped
--- One mouth for the Mimic and one for each body it took: { loop, shots, fading, key = what it shows, heardAt, at = where }.
+-- One mouth for each Mimic and one for each body it took: { loop, shots, fading, key = what it shows, heardAt, at = where }.
 -- A voice: { name, e, ref, vol, out = fades out, ms = how fast }
 local mouths, lastMs = {}, 0
 local function mouth(id)
@@ -80,12 +80,12 @@ local function grunt(m, now)
     m.gruntAt = now
     m.shots[#m.shots + 1] = begin(m, "Hurt")
 end
-function P.hurtSound() local m = mouth("mimic") if P.VOICE_ON and m.key then grunt(m, T.now()) end end
+function P.hurtSound(of) local m = mouth("mimic " .. of) if P.VOICE_ON and m.key then grunt(m, T.now()) end end
 
--- Told every frame what this game shows, and where. id: which body it took, nil = the Mimic.
-function P.voice(key, x, y, z, now, victim, id)
+-- Told every frame what this game shows, and where. id: which body it took, nil = a Mimic; of: whose.
+function P.voice(key, x, y, z, now, victim, id, of)
     if not P.VOICE_ON then return end
-    local m = mouth(id or "mimic")
+    local m = mouth(id or "mimic " .. tostring(of))
     m.at[1], m.at[2], m.at[3], m.heardAt = x, y, z, now
     local s, me = P.soundsOf(key), getSpecificPlayer(0)
     m.loud = P.loudOf(key, me and T.dist(x, y, me:getX(), me:getY()) or 0, id ~= nil)

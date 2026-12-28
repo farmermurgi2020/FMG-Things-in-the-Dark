@@ -4,7 +4,7 @@ if isServer() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-local backTo, knocks = nil, nil
+local backTo, knocks = nil, {}
 
 -- The knock (MP12): three slow ones, the door shaking each time. Lua can't ask for vanilla's door shake by name, but the
 -- "struggling with a locked door" call does it; its rattle sound is cut, the knock is ours.
@@ -20,14 +20,14 @@ function P.lowLaugh(x, y, z)
 end
 
 function P.knock(args)
-    knocks = { x = args.x, y = args.y, z = args.z, left = 3, at = T.now(), north = args.north }
+    knocks[#knocks + 1] = { x = args.x, y = args.y, z = args.z, left = 3, at = T.now(), north = args.north }
     local me = getSpecificPlayer(0)
     if me and args.haunt and me:isAsleep() then me:forceAwake() P.log("the knocks wake you") end
     if args.haunt then P.lurkKnock() end
     if P.VOICE_ON and args.low then P.lowLaugh(args.x, args.y, args.z) elseif P.VOICE_ON then P.shotSound("FMGTitDMimicProbe_KnockLaugh", args.x, args.y, args.z) end      -- a quiet laugh behind the door (owner, 2026-12-26)
 end
 
-local function knockTick(me, now)
+local function knockTick(me, now, knocks)       -- true once it is over
     if now < knocks.at then return end
     local sq = getCell():getGridSquare(knocks.x, knocks.y, knocks.z)
     local objects, door = sq and sq:getObjects(), nil
@@ -36,7 +36,7 @@ local function knockTick(me, now)
         local fits = instanceof(o, "IsoDoor") or (instanceof(o, "IsoThumpable") and o:isDoor())
         if fits and (knocks.north == nil or o:isNorth() == knocks.north) then door = o end
     end
-    if door == nil then knocks = nil return P.log("the door is not loaded here") end
+    if door == nil then P.log("the door is not loaded here") return true end
     door:forceStruggleEffects(me)
     me:getEmitter():stopSoundByName("DoorIsLocked")
     me:getEmitter():stopSoundByName("GarageDoorLocked")
@@ -44,7 +44,7 @@ local function knockTick(me, now)
     knocks.left, knocks.at = knocks.left - 1, now + KNOCK_MS
     if knocks.left == 0 then
         P.log("3 knocks done, the door's health " .. door:getHealth())
-        knocks = nil
+        return true
     end
 end
 
@@ -53,7 +53,7 @@ Events.OnTick.Add(function()
     local me = getSpecificPlayer(0)
     if me == nil then return end
     local ok, err = pcall(function()
-        if knocks then knockTick(me, T.now()) end
+        for i = #knocks, 1, -1 do if knockTick(me, T.now(), knocks[i]) then table.remove(knocks, i) end end
     end)
     if not ok and err ~= failed then
         failed = err

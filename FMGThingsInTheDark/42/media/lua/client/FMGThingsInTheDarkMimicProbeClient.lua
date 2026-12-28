@@ -1,6 +1,8 @@
 -- FMG Things in the Dark: MIMIC RISK TEST, player side. TEST CODE, see the shared file.
 -- The victim's game works out the copying (it knows the victim's moves first) and sends it on; every game dresses the
 -- zombie and plays its moves; the game that runs the zombie also puts it in its place.
+-- Every victim has a Mimic of their own (owner, 2026-12-28), and this game shows all of them. The values below are those of the one it is busy
+-- with just now; inside() puts them in place for one Mimic and back into its own table afterwards.
 if isServer() then return end
 
 local T = FMGThingsInTheDark
@@ -18,13 +20,66 @@ local lostSince = nil            -- since when this game can't find the zombie i
 local pin = nil                  -- my own struggle: { step, t, meter, key, right }
 local scene = nil                -- what the Mimic does up close: { step, t }, from the change to its flight (victim's game only)
 local pinned = nil               -- the player this game shows lying down
-local dying = nil                -- its zombie while the server lets it die
+local dyings = {}                -- zombies the server lets die
 local smoked = nil               -- the animation the smoke was last looked up for
 local busyAt, busyTold = nil, false      -- since when the game itself moves its true form
 local CAN = { door = true, low = true, tall = true }      -- what its true form goes through or over
 local chase = {}                 -- its way to you, and the fence it is going over
 local lurk = {}                  -- behind the door: see P.lurkNow
 local rush = {}                  -- the copy while you don't see it: { unseen = since when, on, way, climb }
+local playAnim, playerAnim = nil, nil
+local askedAt, shutAt, turnTo = 0, nil, 1
+
+local mimics, current = {}, nil  -- [victim] = its values
+local function blank(key)
+    return { key = key, shots = {}, attackUntil = 0, attackTurn = 1, attackFrom = 0, attackMoves = false, lastPoseMs = 0, lastPoseSig = "", dressedMs = 0, redress = 0,
+        callUntil = 0, lastLookMs = 0, fireLoss = 0, lastFireMs = 0, holds = "", lastTickMs = 0, busyTold = false, chase = {}, lurk = {}, rush = {},
+        playAnim = P.animator(), playerAnim = P.animator(), askedAt = 0, turnTo = 1 }
+end
+local NONE = blank()
+local function store(c)
+    c.S, c.zed, c.look, c.anchor, c.shots, c.attackUntil, c.attackKey = S, zed, look, anchor, shots, attackUntil, attackKey
+    c.attackTurn, c.attackFrom, c.attackMoves, c.pose, c.lastPoseMs, c.lastPoseSig, c.climb = attackTurn, attackFrom, attackMoves, pose, lastPoseMs, lastPoseSig, climb
+    c.lastBusy, c.dressedMs, c.redress, c.call, c.callUntil, c.lastLookMs, c.fireLoss = lastBusy, dressedMs, redress, call, callUntil, lastLookMs, fireLoss
+    c.lastFireMs, c.ownerNote, c.holds, c.lastTickMs, c.trueKey, c.lostSince, c.pin = lastFireMs, ownerNote, holds, lastTickMs, trueKey, lostSince, pin
+    c.scene, c.pinned, c.smoked, c.busyAt, c.busyTold, c.chase, c.lurk = scene, pinned, smoked, busyAt, busyTold, chase, lurk
+    c.rush, c.playAnim, c.playerAnim, c.askedAt, c.shutAt, c.turnTo = rush, playAnim, playerAnim, askedAt, shutAt, turnTo
+end
+local function load(c)
+    S, zed, look, anchor, shots, attackUntil, attackKey = c.S, c.zed, c.look, c.anchor, c.shots, c.attackUntil, c.attackKey
+    attackTurn, attackFrom, attackMoves, pose, lastPoseMs, lastPoseSig, climb = c.attackTurn, c.attackFrom, c.attackMoves, c.pose, c.lastPoseMs, c.lastPoseSig, c.climb
+    lastBusy, dressedMs, redress, call, callUntil, lastLookMs, fireLoss = c.lastBusy, c.dressedMs, c.redress, c.call, c.callUntil, c.lastLookMs, c.fireLoss
+    lastFireMs, ownerNote, holds, lastTickMs, trueKey, lostSince, pin = c.lastFireMs, c.ownerNote, c.holds, c.lastTickMs, c.trueKey, c.lostSince, c.pin
+    scene, pinned, smoked, busyAt, busyTold, chase, lurk = c.scene, c.pinned, c.smoked, c.busyAt, c.busyTold, c.chase, c.lurk
+    rush, playAnim, playerAnim, askedAt, shutAt, turnTo = c.rush, c.playAnim, c.playerAnim, c.askedAt, c.shutAt, c.turnTo
+end
+load(NONE)
+local function inside(c, what, ...)
+    if c == current then return what(...) end
+    local was = current
+    if was then store(was) end
+    load(c)
+    current = c
+    local ok, a, b, d, e, f, g = pcall(what, ...)
+    store(c)
+    current = was
+    load(was or NONE)
+    if not ok then error(a, 0) end
+    return a, b, d, e, f, g
+end
+local function keys()            -- changing a table while going through it isn't safe in the game's Lua
+    local list = {}
+    for key in pairs(mimics) do list[#list + 1] = key end
+    return list
+end
+local function each(what)
+    for _, key in ipairs(keys()) do if mimics[key] then inside(mimics[key], what) end end
+end
+local function myKey() local me = getSpecificPlayer(0) return me and T.playerKey(me) or nil end
+local function mine(what, ...)   -- for the one that is after this game's player, if there is one
+    local c = mimics[myKey() or ""]
+    if c then return inside(c, what, ...) end
+end
 
 local function victimPlayer()
     if S == nil then return nil end
@@ -46,12 +101,11 @@ local function forget()
     climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
     holds, trueKey, scene, chase, lurk, rush = "", nil, nil, {}, {}, {}
     call, callUntil = nil, 0
-    if P.echoReset then P.echoReset() end
+    if P.echoReset and current and current.key == myKey() then P.echoReset() end
     P.endPin()
 end
 
 -- Lying down and getting up: a variable on the player, set by every game that shows them.
-local playAnim, playerAnim = P.animator(), P.animator()
 local function showPinned(player, anim, now)
     if pinned and (pinned ~= player or anim == nil) then
         pinned:clearVariable("fmgTitDPinned")
@@ -82,20 +136,22 @@ function P.endPin()
 end
 
 local function findZed()
-    if P.alive(zed) and P.isMimic(zed) then return zed end
+    local key = current.key
+    local id = P.ids[key]
+    if P.alive(zed) and (zed == P.zeds[key] or isClient() and zed:getOnlineID() == id) then return zed end
     forget()
-    if not isClient() then zed = P.alive(P.zed) and P.zed or nil return zed end
-    if P.id == nil or P.id < 0 then return nil end
+    if not isClient() then zed = P.alive(P.zeds[key]) and P.zeds[key] or nil return zed end
+    if id == nil or id < 0 then return nil end
     local list = getCell():getZombieList()
     for i = 0, list:size() - 1 do
-        if list:get(i):getOnlineID() == P.id then zed = list:get(i) return zed end
+        if list:get(i):getOnlineID() == id then zed = list:get(i) return zed end
     end
     return nil
 end
 
-function P.onClient(command, args)
+local function onMimic(command, args)
     if command == "state" then
-        if S == nil or P.id ~= args.id then
+        if S == nil or P.ids[current.key] ~= args.id then
             forget()
             lostSince = nil      -- or the wait for the last, dead one counts against the new one (test MP14)
         end
@@ -110,17 +166,37 @@ function P.onClient(command, args)
         -- the menu can end it at any time
         if S and S.mode ~= args.mode and (args.mode == "stand" or args.mode == "walk" or args.mode == "run") and not args.turned then scene = nil P.endPin() end
         S = args
-        P.id = args.id
+        P.ids[current.key] = args.id
         if S.dying then
-            dying = findZed()
+            local z = findZed()
+            if z then dyings[z] = true end
             scene = nil
             P.endPin()
         end
     elseif command == "gone" then
         S = nil
-        P.id = nil
+        P.ids[current.key] = nil
         lostSince = nil
         forget()
+    elseif command == "note" then
+        if args.hurt then P.hurtSound(current.key) end
+        local z = S and findZed() or nil
+        if z then z:addLineChatElement(args.t, 1, args.bad and 0.3 or 0.9, args.bad and 0.3 or 0.5) end
+    elseif command == "pose" then
+        pose = args
+        if args.snd and type(args.snd) == "string" then P.shotSound(args.snd, args.x, args.y, args.z) end
+        if args.say then P.sayAs(args.say, args.pitch, args.x, args.y, args.z or 0) end
+    end
+end
+
+function P.onClient(command, args)
+    if command == "state" then
+        mimics[args.victim] = mimics[args.victim] or blank(args.victim)
+        inside(mimics[args.victim], onMimic, command, args)
+    elseif command == "gone" or command == "note" or command == "pose" then
+        if command == "note" then P.log(args.t) end
+        local key = args and args.victim or myKey()
+        if mimics[key] then inside(mimics[key], onMimic, command, args) end
     elseif string.sub(command, 1, 4) == "husk" or command == "shoved" then
         P.onHusk(command, args)
     elseif command == "bang" then
@@ -135,15 +211,6 @@ function P.onClient(command, args)
         P.fearOn = args.on == true
     elseif command == "undress" then
         P.undress(getSpecificPlayer(0), args)
-    elseif command == "note" then
-        P.log(args.t)
-        if args.hurt then P.hurtSound() end
-        local z = findZed()
-        if z then z:addLineChatElement(args.t, 1, args.bad and 0.3 or 0.9, args.bad and 0.3 or 0.5) end
-    elseif command == "pose" then
-        pose = args
-        if args.snd and type(args.snd) == "string" then P.shotSound(args.snd, args.x, args.y, args.z) end
-        if args.say then P.sayAs(args.say, args.pitch, args.x, args.y, args.z or 0) end
     end
 end
 
@@ -224,7 +291,7 @@ local function sendPose(now, snd, say, pitch)
 end
 
 local runAfter                   -- further down
-function P.lurkKnock() lurk.knockAt = T.now() end
+function P.lurkKnock() mine(function() lurk.knockAt = T.now() end) end
 
 -- Is it out of your sight? You have your back to it, a wall is between you, or it is too far off to make out (owner,
 -- 2026-12-27). Not at once, or a quick turn of the head would set it off and stop it again.
@@ -486,7 +553,6 @@ end
 -- Something in its way: a shut door, which the server opens or breaks in, or a fence. True: it needs another way.
 -- The handle first; locked: one blow a second (owner, 2026-12-27; it was three, and one was enough). w.bash: when it last struck.
 P.BLOW_MS = 1000
-local askedAt, shutAt, turnTo = 0, nil, 1
 local function getThrough(w, x, y, z, node, now)
     local bx, by = math.floor(node.x), math.floor(node.y)
     local kind = P.crossing(getCell(), math.floor(x), math.floor(y), bx, by, z)
@@ -825,19 +891,18 @@ local function trueForm(now, ms)
 end
 
 -- For the screen (FMGThingsInTheDarkMimicProbeStruggle.lua).
-function P.pinState() return pin end
+function P.pinState() return mine(function() return pin end) end
 
 -- Its body: the server says it is dead. The game's own fall would pull the long body out of shape, so its body is made at
 -- once from the pose it has (the way Cry of Fear Monsters does it).
 Events.OnZombieUpdate.Add(function(z)
     -- It goes where we put it, in both forms (the true one got stuck in zombie lunges over fences, test CH6), so the game's own collision has nothing to say, and it is what starts the zombie lunge over low
     -- fences. The game switches it on again every frame just before this event, so it goes off here (tests MP17, MP18).
-    if z == zed and S ~= nil and pose ~= nil and not S.dying and (not isClient() or not z:isRemoteZombie()) then
-        z:setCollidable(false)
+    for _, c in pairs(mimics) do
+        if z == c.zed and c.S ~= nil and c.pose ~= nil and not c.S.dying and (not isClient() or not z:isRemoteZombie()) then z:setCollidable(false) end
     end
-    if dying == nil or z ~= dying then return end
-    if not z:isDead() then return end
-    dying = nil
+    if not dyings[z] or not z:isDead() then return end
+    dyings[z] = nil
     if z:isOnDeathDone() then return end
     z:getModData().fmgTitDMimicBody = true
     z:setRagdollFall(true)
@@ -847,7 +912,7 @@ Events.OnZombieUpdate.Add(function(z)
 end)
 
 -- Your attacks, to be copied after the delay.
-Events.OnWeaponSwingHitPoint.Add(function(who, weapon)
+local function mySwing(who, weapon)
     if S ~= nil and S.lurk and zed ~= nil and who == getSpecificPlayer(0) and iAmVictim() then
         local x, y = spot()
         local gun = weapon ~= nil and weapon:isRanged() and not who:isDoShove()
@@ -864,15 +929,17 @@ Events.OnWeaponSwingHitPoint.Add(function(who, weapon)
     local sound = weapon and not who:isDoShove() and weapon:getSwingSound() or nil
     if sound == "" then sound = nil end
     shots[#shots + 1] = { voice = P.gruntOf(class, ranged, who:isDoShove() and who:isAimAtFloor()), at = now, due = now + S.delay * 1000, ranged = ranged, class = class, sound = sound, range = ranged and weapon:getMaxRange(who) or 0 }
-end)
+end
+Events.OnWeaponSwingHitPoint.Add(function(who, weapon) if who == getSpecificPlayer(0) then mine(mySwing, who, weapon) end end)
 
 -- Hits on it: this player's own only; the shared part has already refused the damage.
 function P.onHit(wielder, target, weapon, damage)
-    local me = getSpecificPlayer(0)
-    if me == nil or wielder ~= me or (S ~= nil and S.lurk) then return end
+    local me, whose = getSpecificPlayer(0), nil
+    for key, c in pairs(mimics) do if c.zed == target and c.S ~= nil then whose = c end end
+    if me == nil or wielder ~= me or whose == nil or whose.S.lurk then return end
     if me:isDoShove() and not me:isAimAtFloor() then return end
     local dmg, limb = P.fairDamage(weapon, damage or 0)
-    P.toServer("hit", { d = T.dist(me:getX(), me:getY(), target:getX(), target:getY()), dmg = dmg, limb = limb,
+    P.toServer("hit", { of = whose.key, d = T.dist(me:getX(), me:getY(), target:getX(), target:getY()), dmg = dmg, limb = limb,
         floor = math.floor(me:getZ()) == math.floor(target:getZ()) })
 end
 
@@ -885,7 +952,7 @@ local function watchFire(now, victim)
     if lost > 0 and lost < P.BODY_HP then fireLoss = fireLoss + lost * P.FIRE_FACTOR end
     if now - lastFireMs < 1000 or victim == nil then return end
     lastFireMs = now
-    P.toServer("hit", { w = "fire", d = T.dist(victim:getX(), victim:getY(), zed:getX(), zed:getY()), dmg = fireLoss,
+    P.toServer("hit", { of = current.key, w = "fire", d = T.dist(victim:getX(), victim:getY(), zed:getX(), zed:getY()), dmg = fireLoss,
         floor = math.floor(victim:getZ()) == math.floor(zed:getZ()) })
     fireLoss = 0
 end
@@ -900,8 +967,8 @@ local function tick()
         lostSince = lostSince or now
         if isClient() and iAmVictim() and not S.dying and now - lostSince > 3000 then
             lostSince = now
-            P.log("the Mimic (id " .. tostring(P.id) .. ") never arrived here, asking again")
-            P.toServer("noshow", { id = P.id })
+            P.log("the Mimic (id " .. tostring(P.ids[current.key]) .. ") never arrived here, asking again")
+            P.toServer("noshow", { id = P.ids[current.key] })
         end
         return
     end
@@ -950,7 +1017,7 @@ local function tick()
     if S.dying then
         zed:setVariable("fmgTitDMimicProbe", true)
         playAnim(zed, "true_death", now)
-        P.voice("true_death", zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim())
+        P.voice("true_death", zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim(), nil, current.key)
         return
     end
     watchFire(now, victim)
@@ -979,11 +1046,11 @@ local function tick()
     end
     if not S.lurk and not lurk.saw and not iAmVictim() then     -- anybody who sees it, copy or true form (owner, 2026-12-28)
         local x, y = spot()
-        lurk.saw = P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now, "sighted")
+        lurk.saw = P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now, "sighted", current.key)
     end
     if S.lurk and not lurk.told2 then              -- door shut or open, and while it runs: whoever sees it (owner, 2026-12-27)
         local x, y = spot()
-        if P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now) then lurk.told2 = true end
+        if P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now, "lurknoticed", current.key) then lurk.told2 = true end
         if S == nil or zed == nil then return end
     end
     local form = S.form
@@ -1013,7 +1080,7 @@ local function tick()
         local k = S.form == "true" and "mv_stand" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon"))
         playAnim(zed, k, now)
         if S.lurk then zed:setTargetAndCurrentDirection(S.lurk.dx, S.lurk.dy) return end
-        return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim())
+        return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim(), nil, current.key)
     end
     playAnim(zed, pose.k, now, pose.s, pose.r, pose.u)
     if pose.k ~= smoked then
@@ -1022,7 +1089,7 @@ local function tick()
         if smoked == "mv_copy_change" or smoked == "mv_changeback" then P.smoke(pose.x, pose.y, pose.z or zed:getZ(), P.moveMs(smoked)) end
     end
     -- behind the door it makes no sound but its laugh, its steps aside and its flight
-    if (not S.lurk or pose.k ~= "mv_stand") and (pose.k ~= "mv_knockdoor" or S.mode == "show") then P.voice(pose.k, pose.x, pose.y, pose.z or zed:getZ(), now, iAmVictim()) end
+    if (not S.lurk or pose.k ~= "mv_stand") and (pose.k ~= "mv_knockdoor" or S.mode == "show") then P.voice(pose.k, pose.x, pose.y, pose.z or zed:getZ(), now, iAmVictim(), nil, current.key) end
     if pose.dx ~= 0 or pose.dy ~= 0 then zed:setTargetAndCurrentDirection(pose.dx, pose.dy) end
     if mine then
         zed:setX(pose.x) zed:setY(pose.y)
@@ -1031,16 +1098,15 @@ local function tick()
     end
 end
 
--- How far off the Mimic is that is after me, nil when there is none (dead, driven off, or somebody else's).
 -- The Mimic in its true form as this game shows it, and where; nil while it is a copy, dying or not here.
-function P.trueBody()
+local function trueBody()
     if S == nil or S.dying or S.form ~= "true" or zed == nil or not (P.isTrue(zed) or P.isTrue(zed, P.THIN)) then return nil end
     if pose then return zed, pose.x, pose.y, pose.z or zed:getZ() end
     return zed, zed:getX(), zed:getY(), zed:getZ()
 end
 
 -- Where it dies, while it does (its shadow stays there a while), and round whom zombies keep out of the way.
-function P.dyingAt()
+local function dyingAt()
     if S == nil or not S.dying or zed == nil then return nil end
     if pose then return pose.x, pose.y, pose.z or zed:getZ() end
     return zed:getX(), zed:getY(), zed:getZ()
@@ -1048,7 +1114,7 @@ end
 -- Not only in a fight: whenever it is within 20 tiles of its victim, in either form (owner, 2026-12-27, test ZO1).
 -- Returns where the victim is, the victim, and where the Mimic is.
 P.CROWD_NEAR = 20
-function P.fightSpot()
+local function fightSpot()
     local v = S and victimPlayer() or nil
     if v == nil or v:isDead() then return nil end
     if not T.cfg("MimicKeepAway") then return nil end
@@ -1062,20 +1128,47 @@ function P.fightSpot()
     return v:getX(), v:getY(), v:getZ(), v, mx, my
 end
 
-function P.nearMimic()
+local function nearMimic()
     if S == nil or S.dying or zed == nil or (S.lurk and not S.lurk.open) or not (iAmVictim() or lurk.told2) then return nil end
     local me = getSpecificPlayer(0)
     local x, y = spot()
     return T.dist(x, y, me:getX(), me:getY()) + 4 * math.abs(math.floor(zed:getZ()) - math.floor(me:getZ()))
 end
 
+-- The same for all of them: { key = victim, the answers }, only those with one.
+local function gather(what)
+    local list = {}
+    each(function()
+        local a, b, c, d, e, f = what()
+        if a ~= nil then list[#list + 1] = { current.key, a, b, c, d, e, f } end
+    end)
+    return list
+end
+function P.trueBodies() return gather(trueBody) end
+function P.dyingSpots() return gather(dyingAt) end
+function P.fightSpots() return gather(fightSpot) end
+function P.trueBody() local one = P.trueBodies()[1] if one then return one[2], one[3], one[4], one[5] end end
+function P.fightSpot() local one = P.fightSpots()[1] if one then return one[2], one[3], one[4], one[5], one[6], one[7] end end
+-- How far off the nearest one is that has seen me or is after me, nil when there is none.
+function P.nearMimic()
+    local best = nil
+    for _, one in ipairs(gather(nearMimic)) do if best == nil or one[2] < best then best = one[2] end end
+    return best
+end
+
 Events.OnGameStart.Add(P.watchHands)
 local failed = nil
 Events.OnTick.Add(function()
-    local ok, err = pcall(tick)
-    if not ok and err ~= failed then
-        failed = err
-        P.log("error: " .. tostring(err))
+    for _, key in ipairs(keys()) do
+        local c = mimics[key]
+        if c then
+            local ok, err = pcall(inside, c, tick)
+            if not ok and err ~= failed then
+                failed = err
+                P.log("error: " .. tostring(err))
+            end
+            if c.S == nil and mimics[key] == c then mimics[key] = nil end
+        end
     end
 end)
 
@@ -1085,6 +1178,7 @@ local function spawnAhead(tiles, form)
     P.toServer("spawn", { form = form, x = me:getX() + me:getForwardDirectionX() * tiles, y = me:getY() + me:getForwardDirectionY() * tiles })
 end
 
+local mimicMenu
 Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObjects, test)
     if test or (isClient() and getAccessLevel() ~= "admin") then return end
     local option = context:addOption("Mimic test", nil, nil)
@@ -1095,7 +1189,14 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
     menu:addOption("True form, 8 tiles ahead (MP6)", 8, spawnAhead, "true")
     P.menuHusk(menu)
     P.menu2(menu)
+    local c = mimics[myKey() or ""]
+    for _, key in ipairs(keys()) do c = c or mimics[key] end           -- mine, else anybody's
+    if c then inside(c, mimicMenu, menu, c) end
+end)
+
+mimicMenu = function(menu, c)
     if S == nil or S.dying or S.lurk then return end
+    local fight, copying = S.fight, S.copying
     if S.form == "copy" then menu:addOption("Change into its true form (MP7)", nil, function() P.toServer("set", { form = "true" }) end)
     else
         menu:addOption("Change back into me (MP7)", nil, function() P.toServer("set", { form = "copy" }) end)
@@ -1104,9 +1205,9 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
         end
     end
     menu:addOption("Change and leap at me now", nil, function()
-        if S.form == "copy" and iAmVictim() and findZed() then P.startChange() else P.toServer("set", { mode = "pin" }) end
+        inside(c, function() if S and S.form == "copy" and iAmVictim() and findZed() then P.startChange() else P.toServer("set", { mode = "pin" }) end end)
     end)
-    menu:addOption(S.fight and "Fight: on, it runs at me unseen and changes up close" or "Fight: off, it only copies", nil, function() P.toServer("set", { fight = not S.fight }) end)
+    menu:addOption(S.fight and "Fight: on, it runs at me unseen and changes up close" or "Fight: off, it only copies", nil, function() P.toServer("set", { fight = not fight }) end)
     if S.form == "true" then
         local sub = ISContextMenu:getNew(menu)
         menu:addSubMenu(menu:addOption("Show a move", nil, nil), sub)
@@ -1116,11 +1217,11 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
         end
     end
     menu:addOption("Kill it now (MP14)", nil, function() P.toServer("set", { kill = true }) end)
-    menu:addOption(S.copying and "Stop copying (it stands still)" or "Copy me again", nil, function() P.toServer("set", { copying = not S.copying }) end)
+    menu:addOption(S.copying and "Stop copying (it stands still)" or "Copy me again", nil, function() P.toServer("set", { copying = not copying }) end)
     for _, d in ipairs({ 0, 0.5, 1.5, 3 }) do
         menu:addOption("Shot delay " .. d .. " s" .. (S.delay == d and " (now)" or ""), nil, function() P.toServer("set", { delay = d }) end)
     end
-    menu:addOption("Set it on fire", nil, function() if findZed() then zed:SetOnFire() end end)
-    menu:addOption("Put the fire out", nil, function() if findZed() then zed:StopBurning() end end)
+    menu:addOption("Set it on fire", nil, function() inside(c, function() if findZed() then zed:SetOnFire() end end) end)
+    menu:addOption("Put the fire out", nil, function() inside(c, function() if findZed() then zed:StopBurning() end end) end)
     menu:addOption("Remove it", nil, function() P.toServer("remove", {}) end)
-end)
+end

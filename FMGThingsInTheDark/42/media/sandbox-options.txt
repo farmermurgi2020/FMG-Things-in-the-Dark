@@ -140,11 +140,6 @@ option FMGThingsInTheDark.MimicDamageTiles = {
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicDamageTiles,
 }
 
-option FMGThingsInTheDark.MimicRestDays = {
-    type = integer, min = 0, max = 60, default = 7,
-    page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicRestDays,
-}
-
 option FMGThingsInTheDark.MimicStruggle = {
     type = enum, numValues = 3, default = 1,
     page = FMGThingsInTheDark, translation = FMGThingsInTheDark.MimicStruggle,

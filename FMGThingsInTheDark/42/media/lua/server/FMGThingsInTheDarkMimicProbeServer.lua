@@ -1,16 +1,38 @@
 -- FMG Things in the Dark: MIMIC RISK TEST, server part (also single player). TEST CODE, see the shared file.
--- Owns the one test Mimic: spawns and removes it, keeps its health, decides which damage counts, hurts the victim.
+-- Owns the Mimics, one for each victim (owner, 2026-12-28): spawns and removes them, keeps their health, decides which damage counts, hurts
+-- the victim. M is the one it is busy with just now: everything below is about that one, and with() says which it is.
 if isClient() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 local M = nil            -- { zed, victim, hp, delay, copying, form, mode }
-local lastState, lastSweep, loadedAt = 0, 0, T.now()
+local all = {}           -- every one that is out
+local lastSweep, loadedAt = 0, T.now()
+
+local function of(victim)
+    for _, m in ipairs(all) do if m.victim == victim then return m end end
+    return nil
+end
+-- Does something for that one; nil = for none yet.
+local function with(m, what, ...)
+    local was = M
+    M = m
+    local ok, result = pcall(what, ...)
+    M = was and not was.gone and was or nil          -- it may have been removed meanwhile
+    if not ok then error(result, 0) end
+    return result
+end
 local killing = nil      -- while the game kills the zombie: the weapon its body gets
 
--- What survives a restart or its area unloading (MP15): { rec = { victim, x, y, z, hp, delay, form }, left = { [look number] = { x, y } } }
+-- What survives a restart or its area unloading (MP15): { recs = { [victim] = { victim, x, y, z, hp, delay, form } }, left = { [look number] = { x, y } } }
 local keepDouble, setDouble, foughtOff
 local function saved() return ModData.getOrCreate("FMGTitDMimicProbe") end
+local function waiting()
+    local d = saved()
+    d.recs = d.recs or {}
+    if d.rec then d.recs[d.rec.victim], d.rec = d.rec, nil end          -- up to v0.5.42 there was only one
+    return d.recs
+end
 
 local function allowed(player)
     if not isServer() then return true end
@@ -25,7 +47,7 @@ end
 
 local function note(text, bad, hurt)
     P.log(text)
-    tellAll("note", { t = text, bad = bad == true, hurt = hurt == true })
+    tellAll("note", { t = text, bad = bad == true, hurt = hurt == true, victim = M and M.victim or nil })
 end
 
 P.DOOR_BLOW = 125                     -- a normal door has 500, a sturdy one 800 (owner, 2026-12-27; was 1000)
@@ -33,19 +55,21 @@ P.tellAll, P.note, P.savedProbe, P.allowed = tellAll, note, saved, allowed
 
 local function remove(why, keep)
     if M == nil then return end
-    local zed = M.zed
+    local zed, victim = M.zed, M.victim
     if not keep then
-        saved().rec = nil
+        waiting()[victim] = nil
         if saved().left then saved().left[tostring(M.pid)] = nil end
     end
+    for i = #all, 1, -1 do if all[i] == M then table.remove(all, i) end end
+    M.gone = true
     M = nil
-    P.zed, P.id = nil, nil
+    P.zeds[victim] = nil
     if zed and not zed:isDead() then
         zed:removeFromWorld()
         zed:removeFromSquare()
     end
     P.log("removed (" .. why .. ")")
-    tellAll("gone", { why = why })
+    tellAll("gone", { why = why, victim = victim })
 end
 
 local function freeSquare(x, y, z)
@@ -64,7 +88,7 @@ end
 
 -- turned = the change up close, which shows in the other form from the first moment
 local function state(now, turned)
-    lastState = now
+    M.stateAt = now
     -- fought: zombies keep out of it (FMGThingsInTheDarkMimicProbeCrowd.lua); a shootout with the copy counts for half a minute
     local fought = M.form == "true" or (M.foughtAt ~= nil and now - M.foughtAt < 30000)
     tellAll("state", { turned = turned, fought = fought, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, lurk = M.lurk, dying = M.dying ~= nil })
@@ -74,6 +98,7 @@ local function spawn(player, args)
     if not (P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000)) then return end
     if T.dist(args.x, args.y, player:getX(), player:getY()) > 40 then return end
     if not T.cfg("Mimics") then return note("Mimics are switched off in the sandbox settings", true) end
+    M = of(T.playerKey(player))          -- everybody else's stays
     remove("a new one was asked for")
     local sq = freeSquare(math.floor(args.x), math.floor(args.y), math.floor(args.z or player:getZ()))
     if sq == nil then return note("no free square there", true) end
@@ -95,13 +120,16 @@ local function spawn(player, args)
     M = { zed = zed, victim = T.playerKey(player), hp = args.hp or 2 * T.cfg("MimicHealth"), max = 2 * T.cfg("MimicHealth"), delay = args.delay or T.cfg("MimicDelay"), copying = true, hunt = args.hunt,
         form = args.form or "copy", mode = args.lurk and "lurk" or "stand", lurk = args.lurk, fight = args.fight ~= false, kicks = args.kicks or 0 }
     M.pid = zed:getPersistentOutfitID()
-    P.zed = zed
+    all[#all + 1] = M
+    P.zeds[M.victim] = zed
     P.log(string.format("spawned at %d,%d,%d for %s", sq:getX(), sq:getY(), sq:getZ(), M.victim))
     state(T.now())
 end
 -- For stage 2 (FMGThingsInTheDarkMimicProbeHunt.lua).
-P.spawnFor, P.mimicRemove = spawn, remove
-function P.mimicOut() return M end
+function P.spawnFor(player, args) with(nil, spawn, player, args) end
+function P.mimicRemove(why, victim) with(victim and of(victim) or not victim and all[1] or nil, remove, why) end
+P.mimicOf = of
+function P.mimicOut() return all[1], #all end
 
 -- Dying: it takes its true form in a puff of smoke, falls, and becomes a body with an exact copy of the victim's weapon.
 local function puff()
@@ -262,22 +290,25 @@ local function vanish(player)
 end
 
 -- Behind the door of the second visit (FMGThingsInTheDarkMimicProbeHaunt.lua): its true form on the outer square, looking at the door.
--- lurk = { dx, dy = the way to the door, open, at }. False when another Mimic is out, or waits for its victim to come back.
+-- lurk = { dx, dy = the way to the door, open, at }. False when this player's Mimic is out already, or waits for them to come back.
 function P.lurkAt(player, out, inn)
-    if M ~= nil or saved().rec ~= nil then return false end
-    spawn(player, { x = out:getX(), y = out:getY(), z = out:getZ(), form = "true", fight = false,
+    local key = T.playerKey(player)
+    if of(key) ~= nil or waiting()[key] ~= nil then return false end
+    with(nil, spawn, player, { x = out:getX(), y = out:getY(), z = out:getZ(), form = "true", fight = false,
         lurk = { dx = inn:getX() - out:getX(), dy = inn:getY() - out:getY(), open = false } })
-    return M ~= nil
+    return of(key) ~= nil
 end
 
-function P.lurkOpen(seen)             -- seen = where the one stands who saw it before that
-    if M == nil or not M.lurk then return end
-    M.lurk.open, M.lurk.seen, M.modeAt = true, seen, T.now()
-    state(M.modeAt)
+function P.lurkOpen(victim, seen)     -- seen = where the one stands who saw it before that
+    local m = of(victim)
+    if m == nil or not m.lurk then return end
+    m.lurk.open, m.lurk.seen, m.modeAt = true, seen, T.now()
+    with(m, state, m.modeAt)
 end
 
 function P.unlurk(key)
-    if M and M.lurk and not M.lurk.open and M.victim == key then remove("nobody opened") end
+    local m = of(key)
+    if m and m.lurk and not m.lurk.open then with(m, remove, "nobody opened") end
 end
 
 local function finishDying()
@@ -385,9 +416,19 @@ local function range(player, perk, base)
     return low, low + 1
 end
 
--- "Fought off Death" (docs/MIMIC.md): killing your own Mimic doubles your XP for 5 in-game days. Switched on from the menu it stays.
+-- "Fought off Death" (docs/MIMIC.md): killing your own Mimic doubles your XP for 5 in-game days, and no Mimic can pick you, see you or haunt
+-- you meanwhile; nothing else keeps them away (owner, 2026-12-28; replaces the days of rest). Switched on from the menu it stays.
 P.BUFF_HOURS = 120
 local function ends() local d = saved() d.doubleEnds = d.doubleEnds or {} return d.doubleEnds end
+
+-- Has this player the buff? Second answer: how many hours it lasts still, nil = until it is switched off.
+function P.buffed(key)
+    if doubles()[key] == nil then return false end
+    local till = ends()[key]
+    if till == nil then return true end
+    local left = till - getGameTime():getWorldAgeHours()
+    return left > 0, left
+end
 
 foughtOff = function(player)
     local key = T.playerKey(player)
@@ -435,6 +476,8 @@ setDouble = function(player, on, text)
         addXpMultiplier(player, perk, s.base, low, high)
     end)
 end
+
+function P.buffOff(player, text) if doubles()[T.playerKey(player)] ~= nil then setDouble(player, false, text) end end
 
 -- FMG-RNGesus items: their XP goes past the game's, so the item's own multiplier counts double while the XP is added.
 local function hookRNGesus()
@@ -498,7 +541,7 @@ function P.onServer(player, command, args)
     if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "fear" or command == "bodyitem" or command == "hauntmenu" then
         if not allowed(player) then return P.log(command .. " refused: " .. T.playerKey(player) .. " is not an admin") end
     end
-    if command == "spawn" then return spawn(player, { x = args.x, y = args.y, form = args.form == "true" and "true" or "copy" }) end
+    if command == "spawn" then return P.spawnFor(player, { x = args.x, y = args.y, form = args.form == "true" and "true" or "copy" }) end
     if command == "knock" then return knock(player) end
     if command == "xp" then
         if args.on == true then ends()[T.playerKey(player)] = nil end
@@ -506,15 +549,21 @@ function P.onServer(player, command, args)
     end
     if command == "hauntmenu" then return P.hauntMenu(player, args) end
     if command == "fear" then return P.setFear(player, args.on == true) end
-    if command == "noshow" then return noShow(player, args) end
+    if command == "noshow" then return with(of(T.playerKey(player)), noShow, player, args) end
     if command == "mad" then return P.setMad(player, args.on == true) end
     if command == "bodyitem" then
         local item = player:getInventory():AddItem("Base." .. P.BODY)
         if item and isServer() then sendAddItemToContainer(player:getInventory(), item) end
         return P.log("gave the body item to " .. T.playerKey(player) .. ": " .. tostring(item ~= nil))
     end
-    if M == nil then return end
-    if M.dying then return end
+    -- which one: the one it says (hits, sightings), else the player's own; the test menu takes any there is
+    local m = of(T.playerKey(player)) or all[1]
+    if args.of ~= nil then m = of(args.of) end
+    if m ~= nil and not m.dying then with(m, P.about, player, command, args) end
+end
+
+-- A message about the Mimic M.
+function P.about(player, command, args)
     if command == "remove" then if M.hunt then P.setStage(M.victim, nil, "menu") else remove("menu") end
     elseif command == "lurkseen" and T.playerKey(player) == M.victim and M.lurk then P.lurkSeen(player)
     elseif command == "sighted" and not M.lurk then
@@ -542,6 +591,7 @@ function P.onServer(player, command, args)
     elseif command == "vanish" and T.playerKey(player) == M.victim then vanish(player)
     elseif command == "pose" and T.playerKey(player) == M.victim then
         if P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000) and P.num(args.dx, -1.01, 1.01) and P.num(args.dy, -1.01, 1.01) and type(args.k) == "string" then
+            args.victim = M.victim
             tellAll("pose", args, player)
         end
     end
@@ -558,9 +608,11 @@ local function keepRecord()
     data.left = data.left or {}
     -- 0 is no look number: every body that was a player has it (tests CH8 to CH10)
     if M.pid ~= nil and M.pid ~= 0 then data.left[tostring(M.pid)] = { x = M.zed:getX(), y = M.zed:getY() } end
-    if M.lurk then data.rec = nil return end            -- that visit is over then
-    if M.hunt then data.rec = nil return P.huntKeep(M.victim, M.zed:getX(), M.zed:getY(), M.hp, M.kicks) end      -- stage 2: it comes after you from there
-    data.rec = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form,
+    local recs = waiting()
+    recs[M.victim] = nil
+    if M.lurk then return end            -- that visit is over then
+    if M.hunt then return P.huntKeep(M.victim, M.zed:getX(), M.zed:getY(), M.hp, M.kicks) end      -- stage 2: it comes after you from there
+    recs[M.victim] = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form,
         fight = M.fight, kicks = M.kicks }
 end
 
@@ -574,40 +626,56 @@ local function sweep(now)
             local z = list:get(i)
             local pid = z:getPersistentOutfitID()
             local was = pid ~= 0 and data.left[tostring(pid)] or nil
-            if was and (M == nil or z ~= M.zed) and not z:isDead() and z:getModData().fmgTitDHusk == nil and T.dist(was.x, was.y, z:getX(), z:getY()) <= P.LEFT_TILES then
+            local ours, known = false, false
+            if was then for _, m in ipairs(all) do ours, known = ours or m.zed == z, known or m.pid == pid end end
+            if was and not ours and not z:isDead() and z:getModData().fmgTitDHusk == nil and T.dist(was.x, was.y, z:getX(), z:getY()) <= P.LEFT_TILES then
                 note(string.format("a leftover plain zombie at %.0f,%.0f: removed", z:getX(), z:getY()))
                 z:removeFromWorld()
                 z:removeFromSquare()
-                if M == nil or pid ~= M.pid then data.left[tostring(pid)] = nil end
+                if not known then data.left[tostring(pid)] = nil end
             end
         end
     end
     if not T.cfg("Mimics") then
-        data.rec = nil                   -- one that waits for its victim to come back is gone too
-        if M ~= nil and not M.dying then note("Mimics were switched off") remove("switched off") end
+        data.recs = {}                   -- the ones that wait for their victim to come back are gone too
+        for i = #all, 1, -1 do
+            local m = all[i]
+            if not m.dying then with(m, note, "Mimics were switched off") with(m, remove, "switched off") end
+        end
         return
     end
-    local rec = data.rec
-    if M ~= nil or rec == nil or now - loadedAt < 5000 then return end
-    local victim = T.findPlayer(rec.victim)
-    if victim == nil or victim:isDead() or T.dist(victim:getX(), victim:getY(), rec.x, rec.y) > P.RESUME_TILES then return end
-    if getCell():getGridSquare(math.floor(rec.x), math.floor(rec.y), math.floor(rec.z)) == nil then return end
-    P.log(string.format("its victim is near again: back at %.0f,%.0f with %.1f health", rec.x, rec.y, rec.hp))
-    spawn(victim, rec)
+    if now - loadedAt < 5000 then return end
+    for _, victim in ipairs(T.players()) do
+        local key = T.playerKey(victim)
+        local rec = waiting()[key]
+        if rec ~= nil and of(key) == nil and not victim:isDead() and T.dist(victim:getX(), victim:getY(), rec.x, rec.y) <= P.RESUME_TILES
+            and getCell():getGridSquare(math.floor(rec.x), math.floor(rec.y), math.floor(rec.z)) ~= nil then
+            P.log(string.format("its victim is near again: back at %.0f,%.0f with %.1f health", rec.x, rec.y, rec.hp))
+            P.spawnFor(victim, rec)
+        end
+    end
 end
+
+local tickOne            -- below
 
 Events.OnTick.Add(function()
     local now = T.now()
     if now - lastSweep >= 1000 then
         lastSweep = now
         for _, p in ipairs(T.players()) do
-            if M == nil or M.mode ~= "lost" or T.playerKey(p) ~= M.victim then headOff(p) end
+            local m = of(T.playerKey(p))
+            if m == nil or m.mode ~= "lost" then headOff(p) end
             takeBodyItem(p)
             keepDouble(p)
         end
         sweep(now)
     end
-    if M == nil then return end
+    local list = {}
+    for i, m in ipairs(all) do list[i] = m end
+    for _, m in ipairs(list) do if not m.gone then with(m, tickOne, now) end end
+end)
+
+tickOne = function(now)
     if M.zed:isDead() then
         note("FAIL: the game itself killed it", true)
         return remove("died for real")
@@ -648,8 +716,8 @@ Events.OnTick.Add(function()
         note(string.format("your health: %.0f before that shot, %.0f now", M.wound.before, M.wound.who:getBodyDamage():getOverallBodyHealth()))
         M.wound = nil
     end
-    if now - lastState >= 500 then
+    if now - M.stateAt >= 500 then
         keepRecord()
         state(now)
     end
-end)
+end

@@ -89,7 +89,6 @@ local DEFAULTS = {
     MimicHealth = 10,      -- its health, in zombies' worth (about 2 each)
     MimicDelay = 0.5,      -- seconds its shots come after yours (owner, 2026-12-26)
     MimicDamageTiles = 10, -- its victim can hurt it only this near (owner, 2026-12-26)
-    MimicRestDays = 7,     -- in-game days without a new Mimic after stage 2
     MimicStruggle = 1,     -- the choke: 1 easy, 2 normal, 3 hard (owner, 2026-12-27)
     MimicNightChance = 10, -- % per night for each player inside a building; 0 = nobody new is picked
     AngelTrapXp = 20,      -- % of its level's XP for each item in hand or worn when an Angel is trapped (FMG-RNGesus; owner, 2026-12-26)

@@ -9,8 +9,8 @@ local T = FMGThingsInTheDark
 local P = T.MimicProbe
 P.VOID = { REACH = 1.7, DARK = 0.42, RISE = 250, CLOSE = 3500, WISPS = 9, CYCLE = 1800,      -- tiles, darkness of one patch, ms, ms, smoke, ms
     REST = 90000, GO = 15000 }                 -- its shadow on the ground after its death: stays, then fades, ms (owner, 2026-12-27: a minute or two)
-local patches, seen, place, view, lastMs = {}, 0, nil, nil, 0
-local rests, wasDying = {}, false            -- the shadows of its deaths: { x, y, z, at, patches }
+local voids, view, lastMs = {}, nil, 0       -- voids[victim] = { patches, seen, place = where it is }, one for each Mimic
+local rests, wasDying = {}, {}            -- the shadows of its deaths: { x, y, z, at, patches }
 
 -- The ground: one torn black patch, two tiles across, per square it was on, all together a trail. The game stands such a picture on the
 -- point it is put at, so it goes one square further to the front; with a wall in between it would show on the wall's other side.
@@ -57,7 +57,7 @@ local ghosts = {}                    -- what ran from the first door: { way, z, 
 local View = ISUIElement:derive("FMGTitDMimicVoid")
 function View:render()
     if T.cfg("MimicFlames") == false then return end          -- the flames beside it (sandbox; owner, 2026-12-27)
-    if place and seen > 0 then self:wisps(place, seen) end
+    for _, v in pairs(voids) do if v.seen > 0 then self:wisps(v.place, v.seen) end end
     for _, g in ipairs(ghosts) do if not g.over then self:wisps(g, g.strength) end end
 end
 function View:wisps(place, seen)
@@ -77,9 +77,12 @@ end
 
 -- Its flames die with it; the black ground stays a while. The one on its body would be cut off square by the game (test MD3).
 local function restTick(now, ms)
-    local x, y, z = P.dyingAt()
-    if x and not wasDying then rests[#rests + 1] = { x = x, y = y, z = math.floor(z), at = now, patches = {} } P.log("its shadow stays") end
-    wasDying = x ~= nil
+    local dying = {}
+    for _, d in ipairs(P.dyingSpots()) do
+        dying[d[1]] = true
+        if not wasDying[d[1]] then rests[#rests + 1] = { x = d[2], y = d[3], z = math.floor(d[4]), at = now, patches = {} } P.log("its shadow stays") end
+    end
+    wasDying = dying
     for i = #rests, 1, -1 do
         local r, me = rests[i], getSpecificPlayer(0)
         local want = math.max(0, math.min(1, 1 - (now - r.at - P.VOID.REST) / P.VOID.GO))
@@ -155,37 +158,37 @@ function P.voidTick(now)
     lastMs = now
     restTick(now, ms)
     ghostTick(now, ms)
-    local zed, x, y, z = P.trueBody()
-    if zed then place = { x = x, y = y, z = math.floor(z) } end
-    local running = false
-    for _, g in ipairs(ghosts) do if not g.over then running = true end end
-    if place == nil and not running and view then view:removeFromUIManager() view = nil end
-    if running and view == nil then
-        view = ISUIElement.new(View, 0, 0, 1, 1)
-        view:initialise() view:addToUIManager() view:backMost()
+    local bodies, draws, over = {}, false, {}
+    for _, b in ipairs(P.trueBodies()) do
+        bodies[b[1]] = b[2]
+        local v = voids[b[1]] or { patches = {}, seen = 0 }
+        if voids[b[1]] == nil then P.log("the void is with it") end
+        v.place, voids[b[1]] = { x = b[3], y = b[4], z = math.floor(b[5]) }, v
     end
-    if place == nil then return end
-    -- only as visible as it is itself: behind a wall nothing gives it away
-    local want = zed and math.max(0, math.min(1, zed:getAlpha(0) or 1)) or 0
-    if seen < want then seen = math.min(want, seen + ms / 400) else seen = math.max(want, seen - ms / 700) end
-    ground(patches, place.x, place.y, place.z, ms, zed and seen or 0)
-    if seen > 0 and view == nil then
+    for key, v in pairs(voids) do
+        -- only as visible as it is itself: behind a wall nothing gives it away
+        local zed = bodies[key]
+        local want = zed and math.max(0, math.min(1, zed:getAlpha(0) or 1)) or 0
+        if v.seen < want then v.seen = math.min(want, v.seen + ms / 400) else v.seen = math.max(want, v.seen - ms / 700) end
+        ground(v.patches, v.place.x, v.place.y, v.place.z, ms, zed and v.seen or 0)
+        draws = draws or v.seen > 0
+        local left = zed ~= nil or v.seen > 0
+        for _ in pairs(v.patches) do left = true end
+        if not left then over[#over + 1] = key end
+    end
+    for _, key in ipairs(over) do voids[key] = nil P.log("the void has closed") end
+    for _, g in ipairs(ghosts) do if not g.over then draws = true end end
+    if draws and view == nil then
         view = ISUIElement.new(View, 0, 0, 1, 1)         -- one pixel, so it never takes a click; it draws outside itself
         view:initialise() view:addToUIManager() view:backMost()
-        P.log("the void is with it")
-    elseif seen <= 0 and view and not running then
+    elseif view and not draws then
         view:removeFromUIManager()
         view = nil
-    end
-    if zed == nil and seen <= 0 then
-        for _ in pairs(patches) do return end
-        place = nil
-        P.log("the void has closed")
     end
 end
 
 function P.restPatches() local n, most = 0, 0 for _, r in ipairs(rests) do for _, p in pairs(r.patches) do n, most = n + 1, math.max(most, p.a) end end return n, most end
-function P.voidPatches() local n, most = 0, 0 for _, p in pairs(patches) do n, most = n + 1, math.max(most, p.a) end return n, most end
+function P.voidPatches() local n, most = 0, 0 for _, v in pairs(voids) do for _, p in pairs(v.patches) do n, most = n + 1, math.max(most, p.a) end end return n, most end
 
 local failed = nil
 Events.OnTick.Add(function()

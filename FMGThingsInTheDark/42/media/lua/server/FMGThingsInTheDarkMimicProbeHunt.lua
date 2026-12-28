@@ -3,8 +3,8 @@
 -- Stage 1: coming into a mirror's view gives stage 2, whichever way you look: it is the mirror that sees you. Each player for themselves.
 -- Stage 2: full panic and stress until it is over. The Mimic starts 100 tiles away and comes at a sprint, on paper as long as it is far off;
 -- 36 tiles away it gets its body (the copy, FMGThingsInTheDarkMimicProbeServer.lua). Left behind, it is on paper again and comes after you.
--- Over when it is killed, driven off for good, or has killed you: no new one for some days. 2 in-game days without its hands on you: stage 1.
--- One Mimic at a time is in the world: with two players at stage 2 the second one's waits 36 tiles away.
+-- Over when it is killed, driven off for good, or has killed you. 2 in-game days without its hands on you: stage 1.
+-- Everybody at stage 2 has a Mimic of their own, all of them at the same time; each only goes for its own victim (owner, 2026-12-28).
 -- Saved with the haunting's record: hunt = { x, y, hp, kicks }.
 if isClient() then return end
 
@@ -30,15 +30,15 @@ function P.huntEnd(key, why)
     local r = P.hauntOf(key)
     if r.stage ~= 2 then return end
     P.setStage(key, nil, why)
-    r.due, r.rest = nil, P.hauntHours() + 24 * T.cfg("MimicRestDays")
+    r.due = nil
 end
 
 -- The stage is not 2 (any more): nothing comes, and one that is out goes. One that dies finishes that first.
 function P.huntOff(key, why)
     P.hauntOf(key).hunt = nil
     tryAt[key], tries[key] = nil, nil
-    local m = P.mimicOut()
-    if m and m.hunt and m.victim == key and m.dying == nil then P.mimicRemove(why) end
+    local m = P.mimicOf(key)
+    if m and m.hunt and m.dying == nil then P.mimicRemove(why, key) end
 end
 
 -- On its way ------------------------------------------------------------------------------------------
@@ -68,12 +68,12 @@ local function stuck(p, r, m, now)
     -- left or right of where it was, whichever nobody looks at: from a side in view it would end up near the old spot again
     local side = P.inSight(p:getX() - dy / d * H.BODY, p:getY() + dx / d * H.BODY, 0) and -1 or 1
     P.huntKeep(m.victim, p:getX() - side * dy / d * H.BODY, p:getY() + side * dx / d * H.BODY, m.hp, m.kicks)
-    P.mimicRemove("no way from there, it comes from another side")
+    P.mimicRemove("no way from there, it comes from another side", m.victim)
 end
 
 local function come(p, key, r, ms, now, looks)
-    local m = P.mimicOut()
-    if m and m.hunt and m.victim == key then if looks then stuck(p, r, m, now) end return end
+    local m = P.mimicOf(key)
+    if m and m.hunt then if looks then stuck(p, r, m, now) end return end
     local px, py = p:getX(), p:getY()
     if r.hunt == nil then
         local a = math.rad(ZombRand(360))
@@ -97,18 +97,18 @@ local function come(p, key, r, ms, now, looks)
         return
     end
     tries[key] = 0
-    P.savedProbe().rec = nil             -- a test Mimic that waited somewhere
+    if P.savedProbe().recs then P.savedProbe().recs[key] = nil end      -- a test Mimic that waited somewhere
     P.spawnFor(p, { x = x, y = y, z = 0, hp = h.hp, kicks = h.kicks, hunt = true })
 end
 
 -- For the test menu.
 function P.huntPlan(p, r)
-    local m = P.mimicOut()
-    if m and m.hunt and m.victim == T.playerKey(p) then return string.format("Your Mimic is out, %.0f tiles away.", T.dist(m.zed:getX(), m.zed:getY(), p:getX(), p:getY())) end
+    local m = P.mimicOf(T.playerKey(p))
+    if m and m.hunt then return string.format("Your Mimic is out, %.0f tiles away.", T.dist(m.zed:getX(), m.zed:getY(), p:getX(), p:getY())) end
     if r.hunt == nil then return "Your Mimic sets out now." end
     local d = T.dist(r.hunt.x, r.hunt.y, p:getX(), p:getY())
     if d > H.BODY + 1 then return string.format("Your Mimic is on its way, %.0f tiles away.", d) end
-    return "Your Mimic waits near you: " .. (p:getVehicle() ~= nil and "you are in a vehicle." or m ~= nil and "another one is out." or "no room for it yet.")
+    return "Your Mimic waits near you: " .. (p:getVehicle() ~= nil and "you are in a vehicle." or m ~= nil and "your test Mimic is out." or "no room for it yet.")
 end
 
 function P.huntTick(now)
@@ -120,7 +120,7 @@ function P.huntTick(now)
     for _, p in ipairs(T.players()) do
         local key = T.playerKey(p)
         local r = not p:isDead() and P.hauntOf(key) or nil
-        if r and P.mirrorsAwake(r) and looks and T.counts(p) and p:getVehicle() == nil then
+        if r and P.mirrorsAwake(r) and looks and T.counts(p) and p:getVehicle() == nil and not P.buffed(key) then
             local sees, x, y = T.isTrapped(math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()), nil, nil)
             if sees then
                 P.setStage(key, 2, string.format("the mirror at %d,%d has seen them", x, y))

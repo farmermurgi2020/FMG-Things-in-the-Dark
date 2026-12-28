@@ -56,8 +56,6 @@
     "Sandbox_FMGThingsInTheDark.MimicDelay_tooltip": "A Mimic that copies you fires this long after you do.",
     "Sandbox_FMGThingsInTheDark.MimicDamageTiles": "Mimics: how near you must be to hurt it, in tiles",
     "Sandbox_FMGThingsInTheDark.MimicDamageTiles_tooltip": "Only its victim can hurt a Mimic, and only within this distance.",
-    "Sandbox_FMGThingsInTheDark.MimicRestDays": "Mimics: days of rest after a fight",
-    "Sandbox_FMGThingsInTheDark.MimicRestDays_tooltip": "In-game days before a new Mimic can pick a player whose last one was killed, was driven off or won.",
     "Sandbox_FMGThingsInTheDark.MimicStruggle": "Mimics: struggle difficulty",
     "Sandbox_FMGThingsInTheDark.MimicStruggle_tooltip": "How fast the ring runs down while a Mimic chokes you. Each of its three attempts is harder than the last, and a stronger character gets more out of every key.",
     "Sandbox_FMGThingsInTheDark.MimicStruggle_option1": "Easy",

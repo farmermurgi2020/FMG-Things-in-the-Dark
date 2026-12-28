@@ -16,7 +16,7 @@ local ICONS = {
         update = function(i) local s = P.STAGE_ICONS[P.hauntStage] i.name, i.lines, i.pic = s.name, s.lines, s.pic end },
     { id = "mad", name = "M.A.D.", bad = true, lines = { "Your Mimic is near you.", "The closer it is, the less you see and the worse you aim.", "Kill it or drive it off." },
         on = function() return P.madLevel and P.madLevel() or 0 end },
-    { id = "death", name = "Fought off Death", lines = { "You Fought Yourself and Won!", "Double XP for your skills." },
+    { id = "death", name = "Fought off Death", lines = { "You Fought Yourself and Won!", "Double XP for your skills.", "No Mimic can find you." },
         update = function(i) i.lines[2] = P.xpText() end, on = function() return P.xpOn and 1 or 0 end },
     { id = "fear", name = "Fear of Reflections", bad = true, lines = { "Can't Look at a Mirror, Anymore.", "Facing a mirror makes you panic." }, on = function() return P.fearOn and 1 or 0 end },
 }

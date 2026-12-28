@@ -12,7 +12,7 @@ fight with a copy of yourself.
 | Stage | Icon text | How you get it | How you move on | Left alone for 2 days |
 |---|---|---|---|---|
 | 0 | "I feel like I am being watched" | Open the door or window it knocks on | Open the door it knocks on, a later night | Free, the Mimic leaves |
-| 1 | "What was that!?" | Opening that second door | Come into a mirror's view | Back to stage 0 |
+| 1 | "What was that!?" | Opening that second door, or seeing anybody's Mimic | Come into a mirror's view | Back to stage 0 |
 | 2 | "Am I going MAD?!?, is that me?" | A mirror sees you | Survive or kill the copy | Back to stage 1 |
 
 Days count only while the victim is online. Everybody sees the Mimic; only its victim can hurt or kill it (owner, 2026-12-27).
@@ -41,10 +41,12 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   nearest such door within 20 tiles; a house with only glass doors gets no visits (v0.5.34). Houses built by players count.
 - Everybody within 40 tiles hears the knocks and the laugh with them, on both visits (owner, 2026-12-27, batch 24; was only the victim). Only the victim is woken by them.
 - Whoever sees it on the second visit, door shut or open, gets panic, stress, and M.A.D. within 10 tiles (owner, 2026-12-27; M.A.D. for the
-  others by Claude), and goes **one** stage up: 0 to 1, none to 0 (owner, 2026-12-28). The victim gets stage 1 either way.
-- **Whoever sees somebody's Mimic**, copy or true form, gets stage 0 if they have no stage. Any stage they have stays. A taken body, seen or killed,
-  does nothing (owner, 2026-12-28). **Claude**: nor does a Mimic seen in the 7 days of rest after your own.
-- **Stages go one step at a time** (owner, 2026-12-28): up by that stage's condition, down after 2 in-game days without it.
+  others by Claude), and gets stage 1 (owner, 2026-12-28).
+- **Whoever sees somebody's Mimic**, copy or true form, whenever it is, gets stage 1, from no stage or from stage 0. Stages 1 and 2 stay as they are. A taken body,
+  seen or killed, does nothing (owner, 2026-12-28).
+- **"Fought off Death" protects**: while a player has it (5 in-game days after killing their Mimic) no visit, no mirror and no Mimic they see can start or
+  raise a stage. Nothing else protects them (owner, 2026-12-28; replaces the 7 days of rest). **Claude**: a taken body still attacks them, as it hunts anybody.
+- **Down one stage after 2 in-game days** without the next step, at every stage, counted from the moment the stage begins (owner, 2026-12-28).
 - Sleep (when enabled on the server): knocks wake the victim and tiredness builds up. With sleep off that part is skipped.
 
 ### Stage 1
@@ -59,9 +61,9 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   panic at the opened door, falling normally from then on. **Claude**: characters who feel no panic (Desensitized) still don't.
 
 ### Stage 2
-- The mirrors begin at 22:00 of the night **after** the second visit, never the same night (owner, 2026-12-28). **Claude**: from then on day and
-  night, and the 2 days without a step count from then too.
-- While in stage 1, the victim hears spirits wailing from every mirror near them, in any house (**Claude**: the nearest four at once). Coming into a mirror's view (the Angel's area: 1 tile to each side at
+- The mirrors begin at 22:00 of the night **after** the second visit, never the same night (owner, 2026-12-28). They wail and see from 22:00 to
+  04:00 only, the hours of the visits; by day they are quiet (owner, 2026-12-28). The 2 days without a step count from the start of the stage.
+- While in stage 1, the victim hears spirits wailing from every mirror near them, in any house, the nearest four at once. Coming into a mirror's view (the Angel's area: 1 tile to each side at
   1-2 tiles, 2 at 3-4, 3 at 5) gives stage 2, to that player alone: others at stage 1 nearby set off their own (owner, 2026-12-28).
 - Panic and stress stay at full until the stage ends.
 - The Mimic comes for the victim at a sprint, looking exactly like them: clothes, hair, gear, weapon in hand.
@@ -75,9 +77,10 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   later (Workbench pick "Lost Soul B", v0.5.42). Only the victim hears any of it.
 - **Claude**: left behind (44 tiles) it comes after you again, with the health and the kicks it had. No way to you for 20 seconds with nobody
   looking: it comes from another side.
-- Over once it is killed, driven off for good, or has killed you; then no new one for 7 in-game days (sandbox MimicRestDays). If you die of something else
+- Over once it is killed, driven off for good, or has killed you. If you die of something else
   the stage stays and it sets out for your next character. 2 in-game days without it getting its hands on you: back to stage 1.
-- **Not built yet**: one Mimic at a time on the whole server. With two players at stage 2 the second one's waits. "Mimics per player 1 to 10" needs the same change.
+- **Every player at stage 2 has a Mimic of their own**, any number at the same time (owner, 2026-12-28, v0.5.43). Each starts 100 tiles from its own victim and only ever goes for them.
+- **Not built yet**: "Mimics per player 1 to 10".
 
 ## 3. The confrontation
 

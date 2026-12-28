@@ -3,12 +3,12 @@
 -- One visit a night at most, between 22:00 and 04:00, to a player who is inside a building:
 --   no stage: the night's chance decides; 3 slow knocks at an outside door you can't see through, three times over. Opened (by anyone): stage 0.
 --   stage 0: every night, at such a door again; it stands behind that door. Opened, or anyone sees it there: stage 1.
--- One step at a time, up or down (owner, 2026-12-28): up by that stage's own condition, or from none to 0 for whoever sees a Mimic, copy or
--- true form (never a taken body). Seeing one changes nothing for a player who has a stage, but on a second visit 0 becomes 1.
--- 2 in-game days without that: back one stage, counted only while the player is in the game and alive.
--- Stage 1 from a visit: the mirrors begin the next night at 22:00 (owner, 2026-12-28), the 2 days with them.
+-- Whoever sees somebody's Mimic, at a door, as a copy or in its true form (never a taken body), gets stage 1 unless they are there or further
+-- already (owner, 2026-12-28). "Fought off Death" keeps all of it away.
+-- 2 in-game days without the next step: back one stage. They count from the moment the stage begins, while the player is in the game and alive.
+-- Stage 1: the mirrors wail and see from 22:00 to 04:00 only, from the next night on (owner, 2026-12-28).
 -- Saved per player name: { stage, quiet = hours since the last step, night = the last night looked at, due = hour of its visit,
--- wake = the mirrors are quiet before this hour, rest = no new Mimic before this hour }
+-- wake = the mirrors are quiet before this hour, -1 = awake by day too (test menu) }
 if isClient() then return end
 
 local T = FMGThingsInTheDark
@@ -27,7 +27,12 @@ local function tell(p)
     P.toClient(p, "haunt", { stage = r.stage or -1, wail = P.mirrorsAwake(r) })
 end
 
-function P.mirrorsAwake(r) return r.stage == 1 and hours() >= (r.wake or 0) end
+function P.mirrorsAwake(r)
+    if r.stage ~= 1 then return false end
+    if r.wake == -1 then return true end
+    local at = hours()
+    return at >= (r.wake or 0) and at % 24 >= H.FROM and at % 24 < H.TO
+end
 -- The next 22:00 that isn't in the night going on now.
 local function nextNight()
     local at = hours()
@@ -37,7 +42,7 @@ end
 
 local function setStage(key, stage, why)
     local r = record(key)
-    r.wake = stage == 1 and (r.stage or -1) < 1 and why ~= "menu" and nextNight() or nil
+    r.wake = stage == 1 and (why == "menu" and -1 or (r.stage or -1) < 1 and nextNight()) or nil
     r.stage, r.quiet = stage, 0
     if stage ~= 2 then P.huntOff(key, why) end
     P.log("haunting of " .. key .. ": " .. (stage and "stage " .. stage or "over") .. " (" .. why .. ")")
@@ -150,7 +155,7 @@ local function answer(key, p, v)
     end
     setStage(key, 1, "opened")
     visits[key] = nil
-    P.lurkOpen()
+    P.lurkOpen(key)
 end
 
 local function visit(key, v, now)
@@ -173,34 +178,27 @@ local function visit(key, v, now)
 end
 
 -- Seen, by whoever it is. Before anybody opened the door: it laughs and runs all the same (owner, 2026-12-27, test HA3). Whoever sees it on
--- this visit, before or after, goes one stage up too, 0 to 1 or none to 0, once a visit, with panic and stress (owner, 2026-12-27 / 28).
+-- this visit, before or after, gets stage 1 too, with its panic and stress (owner, 2026-12-27).
 function P.lurkNoticed(p, key, who, open)
-    if who ~= key and T.counts(p) then
-        if visits[who] and visits[who].kind == 1 then finish(who, "it has seen the other one's") end
-        local r = record(who)
-        if r.saw ~= P.id then
-            r.saw = P.id
-            if r.stage == nil then P.sighted(p, key) elseif r.stage == 0 then setStage(who, 1, "saw the one after " .. key) end
-        end
+    if who ~= key and T.counts(p) and not P.buffed(who) then
+        P.sighted(p, key)
         P.lurkSeen(p)
     end
     if open or visits[key] == nil or visits[key].kind ~= 2 then return end
     visits[key] = nil
     setStage(key, 1, "seen by " .. who)
-    P.lurkOpen({ x = p:getX(), y = p:getY() })
+    P.lurkOpen(key, { x = p:getX(), y = p:getY() })
 end
 
--- Somebody else than its victim has seen the Mimic, a copy or not: none becomes stage 0 (owner, 2026-12-28). **Claude**: not in the days of
--- rest after your own; and the visit comes the next night at the earliest.
+-- Somebody else than its victim has seen the Mimic, a copy or not: stage 1, whatever they had below that (owner, 2026-12-28).
 function P.sighted(p, victim)
-    local key, at = T.playerKey(p), hours()
+    local key = T.playerKey(p)
     local r = record(key)
-    if key == victim or r.stage ~= nil or not T.counts(p) then return end
-    if r.rest and at < r.rest then return P.log(key .. " saw the Mimic of " .. victim .. ": still at rest") end
+    if key == victim or (r.stage or 0) >= 1 or not T.counts(p) then return end
+    if P.buffed(key) then return P.log(key .. " saw the Mimic of " .. victim .. ": Fought off Death, nothing happens") end
     if visits[key] then P.visitOver(key, "it has seen the other one's") end
-    r.night, r.due = math.floor(at / 24), nil
-    if at % 24 < H.FROM then r.night = r.night - 1 end
-    setStage(key, 0, "saw the Mimic of " .. victim)
+    r.due = nil
+    setStage(key, 1, "saw the Mimic of " .. victim)
 end
 
 -- Its victim sees it (FMGThingsInTheDarkMimicProbeLurk.lua reports it).
@@ -210,9 +208,10 @@ function P.lurkSeen(p)
 end
 
 -- The clock ------------------------------------------------------------------------------------------
-local function chance(r, day)
+local function chance(key, r, day)
+    if P.buffed(key) then return 0 end
     if r.stage == 0 then return 100 end
-    if r.stage ~= nil or day < T.cfg("MimicStartDay") or (r.rest and hours() < r.rest) then return 0 end
+    if r.stage ~= nil or day < T.cfg("MimicStartDay") then return 0 end
     return T.cfg("MimicNightChance")
 end
 
@@ -222,7 +221,7 @@ local function look(p, now)
     local passed = lastHour[key] and math.max(0, at - lastHour[key]) or 0
     lastHour[key] = at
     if r.stage then
-        if at >= (r.wake or 0) then r.quiet = r.quiet + passed end
+        r.quiet = r.quiet + passed
         if r.quiet >= H.BACK and visits[key] == nil then
             local left = r.stage > 0 and r.stage - 1 or nil
             setStage(key, left, "2 days without a step")
@@ -233,14 +232,14 @@ local function look(p, now)
     if r.night ~= night then
         if not T.counts(p) or not P.isInside(p) then return end      -- the night's chance is taken when the player is in a building
         r.night, r.due = night, nil
-        local share = chance(r, night + 1)
+        local share = chance(key, r, night + 1)
         if ZombRand(100) < share then
             r.due = at + (H.TO - hour) * 0.8 * ZombRand(100) / 100
             P.log(string.format("%s: it comes tonight, in %.1f hours (chance %d%%)", key, r.due - at, share))
         elseif share > 0 then P.log(key .. ": not tonight (chance " .. share .. "%)") end
     end
     if r.due == nil or at < r.due or not T.counts(p) then return end
-    if r.stage ~= nil and r.stage >= 1 then r.due = nil return end
+    if (r.stage or 0) >= 1 or P.buffed(key) then r.due = nil return end
     if begin(p, r.stage == 0 and 2 or 1, now) then r.due = nil else r.due = at + 0.1 end      -- tried again until the night is over
 end
 
@@ -269,25 +268,29 @@ function P.hauntMenu(p, args)
     local text = nil
     if args.stage ~= nil then
         if visits[key] then finish(key, "menu") end
+        if args.stage >= 0 then P.buffOff(p, "Fought off Death taken away for the test.") end
         setStage(key, (args.stage == 0 or args.stage == 1 or args.stage == 2) and args.stage or nil, "menu")
-        r.night, r.due, r.rest = nil, nil, nil
+        r.night, r.due = nil, nil
         tell(p)
     elseif args.visit == 1 or args.visit == 2 then
+        P.buffOff(p, "Fought off Death taken away for the test.")
         local ok, why = begin(p, args.visit, T.now())
         if not ok then text = "It can't come: " .. why end
     elseif args.skip == true then
-        if r.stage == nil then text = "No stage to wait out" elseif r.wake and hours() < r.wake then r.wake = r.wake - 24 else r.quiet = r.quiet + 24 end
+        if r.stage == nil then text = "No stage to wait out" else r.quiet, r.wake = r.quiet + 24, r.wake and r.wake ~= -1 and r.wake - 24 or r.wake end
     end
     if text == nil and args.visit == nil then
         local at = hours()
-        local day, hour, share = math.floor(at / 24) + 1, at % 24, chance(r, math.floor(at / 24) + 1)
+        local day, hour, share = math.floor(at / 24) + 1, at % 24, chance(key, r, math.floor(at / 24) + 1)
         local plan
         if r.stage == 2 then plan = P.huntPlan(p, r)
         elseif not T.counts(p) then plan = "It never comes while god mode, invisible or ghost mode is on."        -- tests HA8, HA9: it just said "no visit"
+        elseif P.buffed(key) then
+            local _, left = P.buffed(key)
+            plan = "Fought off Death: no Mimic can touch you" .. (left and string.format(" for %.1f days.", left / 24) or ".")
         elseif r.due then plan = string.format("It comes in %.1f hours.", math.max(0, r.due - at))
-        elseif r.stage == 1 and not P.mirrorsAwake(r) then plan = string.format("The mirrors are quiet for %.1f more hours, until 22:00.", r.wake - at)
+        elseif r.stage == 1 and not P.mirrorsAwake(r) then plan = string.format("The mirrors are quiet for %.1f more hours, until 22:00.", math.max(r.wake or 0, hour < H.FROM and at - hour + H.FROM or at - hour + 24 + H.FROM) - at)
         elseif r.stage == 1 then plan = "No visits at this stage. Keep out of every mirror's view."
-        elseif r.stage == nil and r.rest and at < r.rest then plan = string.format("No new one for %.1f days.", (r.rest - at) / 24)
         elseif r.night == day - 1 then plan = "Not again tonight."
         elseif share == 0 then plan = day < T.cfg("MimicStartDay") and "It starts on day " .. T.cfg("MimicStartDay") .. "." or "The chance is 0%."
         elseif hour < H.FROM or hour >= H.TO then plan = "Tonight's chance: " .. share .. "%, decided at 22:00."

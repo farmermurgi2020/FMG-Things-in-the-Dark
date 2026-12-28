@@ -42,15 +42,15 @@ end
 
 -- Does this game's player see it on the second visit, whoever that is, door shut or not? Not in a glance of a few frames, nor when it is hidden
 -- in the dark. True once it is told to the server.
-local noticing = nil
-function P.lurkWatch(zed, x, y, z, now, command)
+local noticing = {}              -- [its zombie] = since when
+function P.lurkWatch(zed, x, y, z, now, command, of)
     local me = getSpecificPlayer(0)
-    if me == nil or me:isDead() or (zed:getAlpha(0) or 1) < 0.4 or not seen(me, x, y, z) then noticing = nil return false end
-    noticing = noticing or now
-    if now - noticing < P.LURK.NOTICE then return false end
-    noticing = nil
-    P.log(command and "I see somebody's Mimic" or "I see it at the door")
-    P.toServer(command or "lurknoticed", {})
+    if me == nil or me:isDead() or (zed:getAlpha(0) or 1) < 0.4 or not seen(me, x, y, z) then noticing[zed] = nil return false end
+    noticing[zed] = noticing[zed] or now
+    if now - noticing[zed] < P.LURK.NOTICE then return false end
+    noticing[zed] = nil
+    P.log(command == "sighted" and "I see somebody's Mimic" or "I see it at the door")
+    P.toServer(command, { of = of })
     return true
 end
 
@@ -93,7 +93,7 @@ end
 -- Its icon, for FMGThingsInTheDarkMimicProbeIcons.lua. Pictures: picked on the Workbench 2026-12-27.
 P.STAGE_ICONS = {
     [0] = { name = "I feel like I am being watched", pic = "stage0", lines = { "Something knocked, and you opened.", "It comes back at night. Leave the door shut for 2 days and it gives up." } },
-    [1] = { name = "What was that!?", pic = "stage1", lines = { "You have seen it, and it has seen you.", "From the next night on the mirrors wail: come into the view of one and it finds you. Kept away from them for 2 days it loses your trail." } },
+    [1] = { name = "What was that!?", pic = "stage1", lines = { "You have seen it, and it has seen you.", "From the next night on the mirrors wail, 22:00 to 04:00: come into the view of one and it finds you. Kept away from them for 2 days it loses your trail." } },
     [2] = { name = "Am I going MAD?!?, is that me?", pic = "stage2", lines = { "A mirror has seen you. It is coming, and it looks like you.", "Look at it and it copies you, look away and it runs at you. Kill it or drive it off." } },
 }
 
@@ -236,7 +236,7 @@ function P.hauntMenuOptions(menu)
     local sub = ISContextMenu:getNew(menu)
     menu:addSubMenu(menu:addOption("Haunting", nil, nil), sub)
     for _, o in ipairs({ { "How does it stand?", {} }, { "First visit now (gives stage 0)", { visit = 1 } }, { "Second visit now (gives stage 1)", { visit = 2 } },
-        { "Set: no stage", { stage = -1 } }, { "Set: stage 0", { stage = 0 } }, { "Set: stage 1", { stage = 1 } }, { "Set: stage 2 (it comes from 100 tiles away)", { stage = 2 } }, { "24 hours without a step", { skip = true } } }) do
+        { "Set: no stage", { stage = -1 } }, { "Set: stage 0", { stage = 0 } }, { "Set: stage 1 (the mirrors are awake at once, by day too)", { stage = 1 } }, { "Set: stage 2 (it comes from 100 tiles away)", { stage = 2 } }, { "24 hours without a step", { skip = true } } }) do
         sub:addOption(o[1], nil, function() P.toServer("hauntmenu", o[2]) end)
     end
 end

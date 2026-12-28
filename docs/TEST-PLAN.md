@@ -665,26 +665,27 @@ Small: can be done together with the first batch of stage 2.
 
 - Result: batch closed, 2026-12-27, v0.5.39, single player. 5 pass, 1 fail. HA2: the puff was still far too thick, and the shadow should run on, up to 30 tiles, and fade slowly. Measured: at its thickest the puff was 98% solid. Changes in v0.5.40, tests in batch 27.
 
-## Batch 27: Stage 2, from the mirror to the end, and the puff again (v0.5.42, RM-25, RM-26)
+## Batch 27: Stage 2, from the mirror to the end, and the puff again (v0.5.43, RM-25, RM-26)
 
-God mode, invisible and ghost mode **off** unless a test says so. "Set" and "How does it stand?" are in right-click > Mimic test > Haunting; the second one says how far away it is. The game must have been closed to the desktop once (new sound). Bring a gun.
+God mode, invisible and ghost mode **off** unless a test says so. "Set" and "How does it stand?" are in right-click > Mimic test > Haunting; the second one says how far away it is. The game must have been closed to the desktop once (new sound). Bring a gun. "Set: stage 1" wakes the mirrors at once, by day too; after a real visit they wail only from 22:00 to 04:00.
 
 | ID | Steps | Expected |
 |---|---|---|
 | HA2 | "First visit now", open that door, follow the shadow | The puff at the door and the smoke of the trail are see-through, 60% less solid. The shadow runs away from you up to 30 tiles, or into a corner, and fades there over 5 seconds |
 | S21 | "Set: stage 1". Walk up to a mirror from the side or from behind a wall, then away again | From 10 tiles wailing (your option B) comes from every mirror near you (up to 4 at once), louder the closer you are, loudest within 1 tile, silent farther off. The stage stays 1. In another house the same |
 | S22 | Step in front of that mirror, once facing it, once (set stage 1 again) with your back to it | Stage 2 at once: new icon, panic and stress full. The wailing plays right up to that moment. Then Lost Soul and the laugh together, once, as in your Workbench pick; then the idle sound, quiet, for 60 seconds, fading out slowly. The wailing is gone after 15 seconds |
-| S33 | "Second visit now", open the door, then walk up to a mirror the same night. Ask "How does it stand?" | Stage 1, but the mirrors are quiet and don't see you. It says how many hours are left until 22:00 |
-| S34 | Then "24 hours without a step" once and walk up to a mirror again | The mirrors wail now, and stepping in front of one gives stage 2 |
+| S33 | "Second visit now", open the door, then walk up to a mirror the same night. Ask "How does it stand?" | Stage 1, but the mirrors are quiet and don't see you. It says how many hours are left until 22:00, and that the 2 days are counting already |
+| S34 | Then "24 hours without a step" once. Walk up to a mirror by day, and again between 22:00 and 04:00 (speed up time) | By day quiet, and it doesn't see you. At night they wail, and stepping in front of one gives stage 2 |
 | S23 | "Set: stage 2" outdoors, look round, ask "How does it stand?" now and then | It starts 100 tiles away, after about 10 seconds it is 36 tiles away, then it runs up to you as your copy, mostly from where you don't look. Panic and stress stay full all the time |
 | S24 | The same inside a house, downstairs, doors shut; once more upstairs | It finds its way in, by the doors and the stairs |
-| S25 | Fight it: shoot it dead as a copy | Stage 2 is over, Fought off Death, panic falls. "How does it stand?" says no new one for 7 days |
-| S26 | "Set: stage 2" again, win all three struggles, let it run | Once it is gone stage 2 is over, no Fought off Death, 7 days of rest |
+| S25 | Fight it: shoot it dead as a copy | Stage 2 is over, Fought off Death, panic falls. "How does it stand?" says no Mimic can touch you for 5 days |
+| S26 | "Set: stage 2" again, win all three struggles, let it run | Once it is gone stage 2 is over, no Fought off Death. Nothing protects you: from the next night on a new one can come |
 | S27 | "Set: stage 2", let it win | You die; the new character has Fear of Reflections, no stage 2 |
 | S28 | "Set: stage 2", get into a car before it arrives; let it come and get out; then drive off for good | It waits as long as you sit in the car (or stops 8 tiles away). Drive off: it is left behind, comes after you, and is there again when you get out |
 | S29 | Shoot it once or twice, then "Take me 200 tiles away" | It comes after you, with the health it had left (the text over it when you hit it) |
 | S30 | "Set: stage 2", save and quit while it is on its way, load again | Still stage 2, it goes on from where it was |
 | S31 | "Set: stage 2", then "24 hours without a step" twice, without letting it reach you | Back to stage 1, it leaves |
 | S32 | Sandbox: health 3, delay 2 seconds, distance to hurt it 15 tiles; "Set: stage 2" | It dies after much less, its shots come 2 seconds after yours, hits count up to 15 tiles |
+| S35 | Right after S25, with Fought off Death: "How does it stand?" the next night inside a house | No visit comes while you have the icon |
 
-With two players (dedicated server, later): one without a stage sees the other's Mimic (copy, then true form): stage 0; a taken body: nothing; at stage 1 or 2 nothing changes. Both at stage 1 at the same mirror: each gets stage 2 only when they step in front of it themselves. Both at stage 2. Only one Mimic is out at a time; the second player's waits until the first is over.
+With two players (hosted or dedicated, later): one without a stage or at stage 0 sees the other's Mimic (copy, then true form): stage 1; a taken body: nothing; at stage 1 or 2 nothing changes; with Fought off Death nothing. Both at stage 1 at the same mirror: each gets stage 2 only when they step in front of it themselves. Both at stage 2: two Mimics at once, each only after its own victim, also when the two stand together; killing one leaves the other.
