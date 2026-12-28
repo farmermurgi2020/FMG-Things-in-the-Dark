@@ -202,6 +202,8 @@ for (const [cls, legs, hit] of [["one", "one"], ["two", "two"], ["heavy", "heavy
   }
   for (const n of [1, 2]) info[`strike${n}_${cls}`] = `{ ms = ${Math.round(length(read(legs)) / TICKS / QUICK * 1000)}, kind = "attack" }`;
 }
+// a molotov or bomb, as the player throws it (vanilla's speed: 1.83 s, out of the hand at 0.55 s = P.THROW_LEAD)
+for (const n of [1, 2]) write(`attack${n}_throw`, "Bob_AttackThrowMolotov", 0.8, false);
 for (const n of [1, 2]) { write(`attack${n}_barehand`, "Bob_Shove", 1, false); write(`attack${n}_knife`, "Bob_AttackKnife01_Hit", 1, false); }
 // low fences, as the player does it: hands on the fence at a walk, a leap over it at a run or sprint (vanilla's speeds)
 const VAULT = { one: "", two: "2handed", heavy: "Heavy", spear: "Spear", handgun: "Handgun", firearm: "Firearm", chainsaw: "2handed" };

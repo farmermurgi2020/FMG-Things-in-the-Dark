@@ -5,14 +5,40 @@
 -- 36 tiles away it gets its body (the copy, FMGThingsInTheDarkMimicProbeServer.lua). Left behind, it is on paper again and comes after you.
 -- Over when it is killed, driven off for good, or has killed you. 2 in-game days without its hands on you: stage 1.
 -- Everybody at stage 2 has a Mimic of their own, all of them at the same time; each only goes for its own victim (owner, 2026-12-28).
--- Saved with the haunting's record: hunt = { x, y, hp, kicks }.
+-- In a vehicle for a minute: it goes up in smoke. Out of the vehicle for 5 minutes on end, a new copy sets out, but only between 22:00 and
+-- 04:00; one that is after you doesn't stop at dawn (owner, 2026-12-28).
+-- Saved with the haunting's record: hunt = { x, y, hp, kicks }, away = ms until the next one sets out.
 if isClient() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
-P.HUNT = { FROM = 100, BODY = 36, SPEED = 6, LOOK = 250, AGAIN = 1000, STUCK = 20000, CLOSE = 12, START = 5000 }      -- tiles, tiles a second, ms
+P.HUNT = { FROM = 100, BODY = 36, SPEED = 6, LOOK = 250, AGAIN = 1000, STUCK = 20000, CLOSE = 12, START = 5000,      -- tiles, tiles a second, ms
+    CAR = 60000, AWAY = 300000, RUN = 8 }                   -- ms in a vehicle until it leaves, ms until the next one; the smoke's first tiles
 local H = P.HUNT
-local lastMs, lastLook, startedAt, tryAt, tries = nil, 0, T.now(), {}, {}
+local lastMs, lastLook, startedAt, tryAt, tries, carAt = nil, 0, T.now(), {}, {}, {}
+
+-- How long that player has been sitting in a vehicle.
+function P.carFor(key, now) return carAt[key] and now - carAt[key] or 0 end
+
+-- It bursts into the smoke and shadow of the first visit, which race off, away from its victim. For every game.
+function P.burst(zed, p)
+    local x, y, z = zed:getX(), zed:getY(), math.floor(zed:getZ())
+    local px, py = p:getX(), p:getY()
+    P.log(string.format("it goes up in smoke at %.0f,%.0f", x, y))
+    P.tellAll("boo", { x = x, y = y, z = z, thick = true, fx = px, fy = py, way = P.awayWay(getCell(), x, y, z, px, py, H.RUN) })
+end
+
+-- Its victim stays in the vehicle: gone for now, wounds and kicks kept.
+function P.huntLeave(key)
+    local r, m, p = P.hauntOf(key), P.mimicOf(key), T.findPlayer(key)
+    r.away = H.AWAY
+    if m and m.hunt then
+        P.huntKeep(key, m.zed:getX(), m.zed:getY(), m.hp, m.kicks)
+        if p then P.burst(m.zed, p) end
+        P.mimicRemove("its victim stays in the vehicle", key)
+    end
+    P.log(key .. ": the next one sets out after 5 minutes out of a vehicle, at night")
+end
 
 -- Called by the fight ---------------------------------------------------------------------------------
 function P.huntKeep(key, x, y, hp, kicks)
@@ -24,7 +50,7 @@ end
 function P.huntStep(key) P.hauntOf(key).quiet = 0 end
 
 -- Its victim died of something else: the stage stays, and it sets out for the next character from far away.
-function P.huntAgain(key) P.hauntOf(key).hunt = nil end
+function P.huntAgain(key) P.hauntOf(key).hunt, P.hauntOf(key).away = nil, nil end
 
 function P.huntEnd(key, why)
     local r = P.hauntOf(key)
@@ -35,10 +61,13 @@ end
 
 -- The stage is not 2 (any more): nothing comes, and one that is out goes. One that dies finishes that first.
 function P.huntOff(key, why)
-    P.hauntOf(key).hunt = nil
+    P.hauntOf(key).hunt, P.hauntOf(key).away = nil, nil
     tryAt[key], tries[key] = nil, nil
-    local m = P.mimicOf(key)
-    if m and m.hunt and m.dying == nil then P.mimicRemove(why, key) end
+    local m, p = P.mimicOf(key), T.findPlayer(key)
+    if m and m.hunt and m.dying == nil then
+        if p then P.burst(m.zed, p) end              -- never just gone (owner, 2026-12-28, test S31)
+        P.mimicRemove(why, key)
+    end
 end
 
 -- On its way ------------------------------------------------------------------------------------------
@@ -74,7 +103,15 @@ end
 local function come(p, key, r, ms, now, looks)
     local m = P.mimicOf(key)
     if m and m.hunt then if looks then stuck(p, r, m, now) end return end
-    local px, py = p:getX(), p:getY()
+    local px, py, car = p:getX(), p:getY(), p:getVehicle() ~= nil
+    if r.away then
+        r.away = car and H.AWAY or r.away - ms
+        if r.away > 0 or not P.isNight() then return end
+        r.away = nil
+        local a, h = math.rad(ZombRand(360)), r.hunt
+        if h then h.x, h.y = px + math.cos(a) * H.FROM, py + math.sin(a) * H.FROM end
+        P.log("the next one sets out for " .. key)
+    elseif P.carFor(key, now) >= H.CAR then return P.huntLeave(key) end          -- it never caught up with the car
     if r.hunt == nil then
         local a = math.rad(ZombRand(360))
         r.hunt = { x = px + math.cos(a) * H.FROM, y = py + math.sin(a) * H.FROM, hp = 2 * T.cfg("MimicHealth"), kicks = 0 }
@@ -88,7 +125,7 @@ local function come(p, key, r, ms, now, looks)
         h.x, h.y = h.x + (px - h.x) / d * step, h.y + (py - h.y) / d * step
         d = d - step
     end
-    if d > H.BODY + 1 or p:getVehicle() ~= nil or m ~= nil or now < (tryAt[key] or 0) then return end
+    if d > H.BODY + 1 or car or m ~= nil or now < (tryAt[key] or 0) then return end
     tryAt[key] = now + H.AGAIN
     local x, y = place(p, h, (tries[key] or 0) >= 5)
     if x == nil then
@@ -105,6 +142,10 @@ end
 function P.huntPlan(p, r)
     local m = P.mimicOf(T.playerKey(p))
     if m and m.hunt then return string.format("Your Mimic is out, %.0f tiles away.", T.dist(m.zed:getX(), m.zed:getY(), p:getX(), p:getY())) end
+    if r.away then
+        return (r.away > 0 and string.format("Your Mimic is gone. The next one sets out after %.1f more minutes out of a vehicle", r.away / 60000) or "Your Mimic is gone. The next one sets out")
+            .. (P.isNight() and "." or ", from 22:00 on.")
+    end
     if r.hunt == nil then return "Your Mimic sets out now." end
     local d = T.dist(r.hunt.x, r.hunt.y, p:getX(), p:getY())
     if d > H.BODY + 1 then return string.format("Your Mimic is on its way, %.0f tiles away.", d) end
@@ -120,6 +161,7 @@ function P.huntTick(now)
     for _, p in ipairs(T.players()) do
         local key = T.playerKey(p)
         local r = not p:isDead() and P.hauntOf(key) or nil
+        carAt[key] = p:getVehicle() ~= nil and (carAt[key] or now) or nil
         if r and P.mirrorsAwake(r) and looks and T.counts(p) and p:getVehicle() == nil and not P.buffed(key) then
             local sees, x, y = T.isTrapped(math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()), nil, nil)
             if sees then

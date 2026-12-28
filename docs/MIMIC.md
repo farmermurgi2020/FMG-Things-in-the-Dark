@@ -69,7 +69,12 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - The Mimic comes for the victim at a sprint, looking exactly like them: clothes, hair, gear, weapon in hand.
 - It starts 100 tiles away. **Claude**: the game loads only about 48 tiles round a player, so it travels unseen on the server
   (as the Angel does) at 6 tiles a second and gets a body 36 tiles away, outdoors and where nobody looks if there is such a spot.
-- If the victim is in a vehicle it waits nearby (36 tiles off without a body, 8 tiles off with one). On another floor it takes the stairs.
+- The victim in a vehicle (owner, 2026-12-28, v0.5.44): 8 tiles off it takes its true form, or keeps it, and laughs for 1 real minute; then it
+  leaves as smoke. Out of the vehicle within that minute: it attacks and leaps at once. Nothing hurts it while its victim sits in the vehicle,
+  and it can't be run over. Once the victim is out, a new one sets out from 100 tiles after 5 real minutes, only from 22:00 to 04:00; getting
+  back in starts the 5 minutes again. One already after its victim doesn't stop at dawn. **Claude**: the new one keeps the wounds and kicks of
+  the last; a minute in the vehicle while it is still on its way counts too; god mode: it only follows.
+- On another floor it takes the stairs.
 - **Claude** (v0.5.40): the wailing is heard through walls, only by the victim. The mirror sees you whichever way you look.
 - The wailing (option B, a wailing crowd) begins 10 tiles from the mirror and is at its loudest within 1 tile (owner, 2026-12-28, v0.5.41).
 - The moment the mirror has you (owner, 2026-12-28): the Weeping Angel's Lost Soul and, at the same moment and about as loud, the
@@ -78,7 +83,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - **Claude**: left behind (44 tiles) it comes after you again, with the health and the kicks it had. No way to you for 20 seconds with nobody
   looking: it comes from another side.
 - Over once it is killed, driven off for good, or has killed you. If you die of something else
-  the stage stays and it sets out for your next character. 2 in-game days without it getting its hands on you: back to stage 1.
+  the stage stays and it sets out for your next character. 2 in-game days without it getting its hands on you: back to stage 1; it bursts into the smoke of the first visit, which races away (owner, 2026-12-28, v0.5.44).
 - **Every player at stage 2 has a Mimic of their own**, any number at the same time (owner, 2026-12-28, v0.5.43). Each starts 100 tiles from its own victim and only ever goes for them.
 - **Not built yet**: "Mimics per player 1 to 10".
 
@@ -94,6 +99,8 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - The Mimic never heals. The victim heals the normal vanilla way, and that is their edge (owner, 2026-12-26); MimicDelay is
   there to tune the balance.
 
+- Explosives (owner, 2026-12-28, v0.5.44): it throws back what the victim throws (molotovs, pipe bombs and so on), after its shot delay, real, with
+  fire and damage. **Claude**: a bomb with a timer or sensor lies on the ground until it goes off, so it could be picked up.
 - It has the victim's voice too (owner, 2026-12-27): swing grunts, shouts and whispers with the hand to the mouth, same voice and pitch, over its own quiet undertone.
   The taken body doesn't: that one makes the Mimic's sounds.
 - God mode, invisible or ghost mode: it follows and copies but never changes or leaps (owner, 2026-12-27).
@@ -105,6 +112,9 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   stairs it waits at the end of them; with no stairs within 25 tiles it waits.
 - Doors (owner, 2026-12-27; v0.5.37): it opens unlocked ones; a locked one it strikes once a second for 125, so a normal door (500) holds about 4
   seconds, a sturdy one (800) about 7. The taken body is about the same (1.1 seconds). **Claude**: it goes round a locked door when an open way is close.
+- Boards (v0.5.44): 350 a blow, then the board side is gone; beating on a door no longer counts as "no way". In its true form (owner, 2026-12-28)
+  it breaks a door with its head and boards with both arms: it steps back 0.7 tiles first, so the claws just reach the wood, then goes up to the door
+  again. **Claude**: no room behind it: its head at the boards too. Left swipe, right swipe and both arms are made for any fight; not used for one yet.
 - Look away and it sprints at the victim again, until it reaches them or they look back. Then it copies again. (Owner again, 2026-12-27: back turned = it
   sprints, so nobody shakes it off by walking away.) v0.5.32: 6 tiles a second, over fences and through doors; it counts as unseen with your back to
   it, a wall between you, or more than 22 tiles away, after 0.3 seconds.

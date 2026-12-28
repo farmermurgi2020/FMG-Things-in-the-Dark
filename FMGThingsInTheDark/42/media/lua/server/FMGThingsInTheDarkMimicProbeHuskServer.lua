@@ -120,7 +120,7 @@ local function listOf(inv)
 end
 
 -- A shut door or window in its way (the taken body and the Mimic itself). try = only the handle. Opened when it isn't locked or the
--- body has the key, else broken: power off the door's health at each blow, barricades first.
+-- body has the key, else broken: power off the door's health at each blow, barricades first. True when a blow has landed on something.
 function P.breach(who, args, power)
     for _, k in ipairs({ "x", "y", "x2", "y2" }) do if not P.num(args[k], 0, 100000) then return end end
     if not P.num(args.z, -32, 32) or math.abs(args.x - args.x2) + math.abs(args.y - args.y2) ~= 1 then return end
@@ -132,7 +132,15 @@ function P.breach(who, args, power)
     if boards then
         if args.try then return end
         boards:Damage(350)
-        return sound("ZombieThumpWood")
+        sound("ZombieThumpWood")
+        -- Damage() only counts down: broken boards stay up and keep the door shut until somebody takes them away, as the game's own
+        -- zombies do (tests S24, S25: 24 blows and no way in)
+        if boards:isDestroyed() then
+            local sq = boards:getSquare()
+            if isServer() then sq:transmitRemoveItemFromSquare(boards) else sq:RemoveTileObject(boards) end
+            P.log("the boards on one side are broken")
+        end
+        return true
     end
     if kind == "window" then
         if args.try or thing:isInvincible() or thing:IsOpen() or thing:isSmashed() then return end
@@ -156,9 +164,10 @@ function P.breach(who, args, power)
     if args.try then return P.log("a locked door") end
     thing:setHealth(thing:getHealth() - power)
     sound("ZombieThumpWood")
-    if thing:getHealth() > 0 then return end
+    if thing:getHealth() > 0 then return true end
     P.log("a door is broken in")
     if not IsoDoor.destroyDoubleDoor(thing) and not IsoDoor.destroyGarageDoor(thing) then thing:destroy() end
+    return true
 end
 
 -- Bodies that got up, just now or before the game was closed.

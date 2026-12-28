@@ -199,6 +199,9 @@ function P.onClient(command, args)
         if mimics[key] then inside(mimics[key], onMimic, command, args) end
     elseif string.sub(command, 1, 4) == "husk" or command == "shoved" then
         P.onHusk(command, args)
+    elseif command == "flies" then          -- only to be seen: what it does comes from the server, the game's own bottles work the same way
+        local item = instanceItem(args.type)
+        if item then IsoMolotovCocktail.new(getCell(), args.x, args.y, args.z, args.vx, args.vy, item, getSpecificPlayer(0)) end
     elseif command == "bang" then
         P.shotSound(args.snd, args.x, args.y, args.z)
     elseif command == "knock" then
@@ -247,12 +250,21 @@ local function moveName(me, moving, mx, my, fx, fy)
 end
 
 -- On the move its legs keep walking under the swing or shot (test MP17: it slid along on still legs).
+P.THROW_LEAD = 550                -- ms from the start of its throw until the thing leaves its hand
 local function fireShot(s, me, fx, fy, moving, sx, sy)
+    if s.leaves then
+        local x, y = spot()
+        return P.toServer("throw", { n = s.n, x = x, y = y, dx = fx, dy = fy, far = s.far })
+    end
     attackTurn = 3 - attackTurn
     attackMoves = moving and s.class ~= "barehand" and s.class ~= "knife"
     attackKey = "attack" .. (attackMoves and P.strafe(sx, sy, fx, fy) or "") .. attackTurn .. "_" .. s.class
     attackFrom = T.now()
     attackUntil = T.now() + (s.ranged and 450 or 900)
+    if s.far then
+        if not attackMoves then attackKey, attackUntil = "attack" .. attackTurn .. "_throw", T.now() + P.THROW_MS end      -- on the move: a swing on walking legs
+        table.insert(shots, 1, { leaves = true, n = s.n, far = s.far, due = T.now() + P.THROW_LEAD })
+    end
     callUntil = 0
     local x, y = spot()
     if s.sound then P.shotSound(s.sound, x, y, zed:getZ()) end
@@ -315,13 +327,14 @@ local function copyVictim(now, ms)
     local cell = getCell()
     -- on another floor it comes too, by the stairs (owner, 2026-12-27, test RU2)
     local other = math.floor(me:getZ()) ~= math.floor(zed:getZ())
-    if me:getVehicle() ~= nil then              -- it comes up to 8 tiles and waits there until you get out (design, stage 2)
+    if me:getVehicle() ~= nil then              -- it comes up to 8 tiles and shows its true form there (owner, 2026-12-28); in a test it only waits
         anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
         if P.busy(zed) then pose = nil return end
         local x, y = spot()
         local dx, dy = me:getX() - x, me:getY() - y
         local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
         if S.fight and (rush.climb or rush.steps or len > P.CAR_TILES) then rush.on = true return runAfter(now, ms, me, x, y) end
+        if S.fight and not other and not P.immune(me) then return P.startChange("you sit in a vehicle: it changes") end
         rush, trueKey = {}, "idle_" .. P.weaponClass(me:getVariableString("Weapon"))
         pose = { x = x, y = y, z = zed:getZ(), dx = dx / len, dy = dy / len, k = trueKey }
         return sendPose(now)
@@ -428,10 +441,10 @@ end
 local HANDS = { "lefthand", "righthand", "bothhands" }
 local pickedHand = 0
 
-function P.startChange()
+function P.startChange(why)
     scene = { step = "break", t = T.now() }
     anchor, shots, climb, attackUntil, rush = nil, {}, nil, 0, {}
-    P.log("too close: it changes")
+    P.log(why or "too close: it changes")
 end
 
 local function leap(me, now, x, y, ux, uy)
@@ -553,9 +566,49 @@ end
 -- Something in its way: a shut door, which the server opens or breaks in, or a fence. True: it needs another way.
 -- The handle first; locked: one blow a second (owner, 2026-12-27; it was three, and one was enough). w.bash: when it last struck.
 P.BLOW_MS = 1000
-local function getThrough(w, x, y, z, node, now)
+-- Its true form's own blows (owner, 2026-12-28): the head for doors, both arms for boards, one arm for a fight later on. When each lands (ms).
+-- Without the clips (the game wasn't closed since) the old knock.
+P.STRIKE_HIT = { mv_strikehead = 500, mv_swipeboth = 567, mv_swipeleft = 400, mv_swiperight = 400 }
+P.BOARDS = { BACK = 0.7, SPEED = 3 }              -- both arms reach 1.2 tiles: it stands that far from the boards (tiles, tiles a second)
+-- In the middle of a blow: where it stands, which way and the clip. The blow lands on the way.
+local function blowing(w, x, y, now)
+    if w.blow == nil then return nil end
+    if w.stand then w.stand.at = now end
+    if w.lands and now - w.bash >= P.STRIKE_HIT[w.blow] then
+        local args = w.lands
+        w.lands = nil
+        P.toServer("cross", args)
+    end
+    if now - w.bash >= P.moveMs(w.blow) then w.blow = nil return nil end
+    return x, y, w.bx, w.by, w.blow
+end
+-- At a boarded door: a step back, both arms until the boards are gone, then up to the door again. nil: finished.
+local function atBoards(w, x, y, z, now)
+    local s = w.stand
+    local ms = math.min(100, now - s.at)
+    s.at = now
+    if w.blow then
+        local nx, ny, ux, uy, k = blowing(w, x, y, now)
+        if nx then return nx, ny, ux, uy, k end
+    end
+    local kind, door = P.crossing(getCell(), s.args.x, s.args.y, s.args.x2, s.args.y2, z)
+    local up = kind == "door" and door ~= nil and door:isBarricaded()
+    local gx, gy = up and s.x or s.hx, up and s.y or s.hy
+    local d, step = T.dist(x, y, gx, gy), P.BOARDS.SPEED * ms / 1000
+    if d > 0.02 then
+        local f = math.min(1, step / d)
+        return x + (gx - x) * f, y + (gy - y) * f, s.ux, s.uy, "true_walk"
+    end
+    if not up then
+        w.stand, shutAt = nil, nil                -- the handle first, then its head
+        return nil
+    end
+    w.blow, w.lands, w.bx, w.by, w.bash, askedAt = "mv_swipeboth", s.args, s.ux, s.uy, now, now
+    return blowing(w, x, y, now)
+end
+local function getThrough(w, x, y, z, node, now, own)          -- own: with the blows of its true form
     local bx, by = math.floor(node.x), math.floor(node.y)
-    local kind = P.crossing(getCell(), math.floor(x), math.floor(y), bx, by, z)
+    local kind, thing = P.crossing(getCell(), math.floor(x), math.floor(y), bx, by, z)
     if kind == nil then node.cross = nil return end
     if P.JUMP[kind] then
         P.log("jumps a " .. kind .. " fence")
@@ -571,7 +624,21 @@ local function getThrough(w, x, y, z, node, now)
         if w.bash == nil or now - w.bash > 1.5 * P.BLOW_MS then P.log("beats on a locked door") end
         w.bash, turnTo = now, 3 - turnTo
     end
-    P.toServer("cross", { x = math.floor(x), y = math.floor(y), x2 = bx, y2 = by, z = z, try = new or nil })
+    local args = { x = math.floor(x), y = math.floor(y), x2 = bx, y2 = by, z = z, try = new or nil }
+    if own and not new then
+        local ux, uy, hx, hy = bx - args.x, by - args.y, args.x + 0.5, args.y + 0.5
+        local sx, sy = hx - ux * P.BOARDS.BACK, hy - uy * P.BOARDS.BACK
+        if P.moveMs("mv_swipeboth") > 0 and thing and thing:isBarricaded() and P.canStep(getCell(), hx, hy, sx, sy, z, true) then
+            P.log("a boarded door: a step back, both arms")
+            w.stand = { x = sx, y = sy, hx = hx, hy = hy, ux = ux, uy = uy, args = args, at = now }
+            return
+        end
+        if P.moveMs("mv_strikehead") > 0 then          -- a door, or boards with no room behind it
+            w.blow, w.lands, w.bx, w.by = "mv_strikehead", args, ux, uy
+            return
+        end
+    end
+    P.toServer("cross", args)
 end
 
 -- One step along its way, over fences as well: from a run it takes off early. Returns where it is, its direction and, during a jump, the
@@ -590,8 +657,18 @@ local function goOn(w, x, y, z, step, now)
         local nx, ny, ux, uy, k, skip = P.jumpNow(w, now)
         return nx, ny, ux, uy, k, skip
     end
+    if w.stand then
+        local nx, ny, ux, uy, k = atBoards(w, x, y, z, now)
+        if nx then return nx, ny, ux, uy, k end
+    end
+    if w.blow then
+        local nx, ny, ux, uy, k = blowing(w, x, y, now)
+        if nx then return nx, ny, ux, uy, k end
+    end
     local nx, ny, ux, uy, node = P.follow(getCell(), w.way, x, y, z, step)
-    if node and getThrough(w, x, y, z, node, now) then w.way = nil end
+    if node and getThrough(w, x, y, z, node, now, true) then w.way = nil end
+    if w.stand then return atBoards(w, x, y, z, now) end
+    if w.blow then return blowing(w, x, y, now) end
     if nx == nil and node and node.cross and w.bash and now - w.bash < 1.2 * P.BLOW_MS then
         local dx, dy = node.x - (math.floor(x) + 0.5), node.y - (math.floor(y) + 0.5)
         local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
@@ -801,6 +878,7 @@ end
 -- again every few frames, so it slid along behind a slower player and its running sound never got past its beginning (test VD3).
 -- c keeps: v = its speed, mine = yours away from it, run = which of its two gaits.
 P.STAY = { TILES = 1.5, AGAIN = 0.6, RUN = 4.6, WALK = 3.8 }
+P.CARSTAY = { TILES = P.CAR_TILES, AGAIN = 1.5, RUN = 4.6, WALK = 3.8 }          -- you sit in a vehicle
 function P.pace(c, px, py, ux, uy, len, top, ms, stay)
     local K = stay or P.STAY
     if c.px and ms > 0 then
@@ -857,20 +935,28 @@ local function trueForm(now, ms)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
     local ux, uy, z = dx / len, dy / len, math.floor(zed:getZ())
     local sameFloor = math.floor(me:getZ()) == z
-    if chase.jump then                       -- over the fence first, whatever comes next
+    local car = me:getVehicle() ~= nil and S.mode == "pin"
+    if chase.blow then                       -- a blow is finished, though the door is gone at half of it
+        local nx, ny, wx, wy, k = blowing(chase, x, y, now)
+        if nx then return setPose(nx, ny, wx, wy, k, nil, now) end
+    end
+    if chase.stand and (car or not sameFloor or not SPEED[S.mode == "pin" and "run" or S.mode] or P.freeWay(getCell(), x, y, me:getX(), me:getY(), z)) then chase.stand = nil end
+    if chase.jump or chase.stand then        -- over the fence, or at the boards, first, whatever comes next
         local nx, ny, wx, wy, k, skip = goOn(chase, x, y, z, 0, now)
-        return setPose(nx, ny, wx, wy, k or "true_run", nil, now, skip)
+        if nx then return setPose(nx, ny, wx, wy, k or "true_run", nil, now, skip) end
     end
     if S.mode == "pin" and not P.immune(me) and sameFloor and len <= P.LEAP_TILES and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
         return leap(me, now, x, y, ux, uy)
     end
     local speed = SPEED[S.mode == "pin" and "run" or S.mode]
     local k, skip, rate = S.mode == "show" and S.show or "mv_stand", nil, nil
-    speed = speed and sameFloor and P.pace(chase, me:getX(), me:getY(), ux, uy, len, speed, ms) or 0
+    local stay = car and P.CARSTAY or P.STAY
+    speed = speed and sameFloor and P.pace(chase, me:getX(), me:getY(), ux, uy, len, speed, ms, stay) or 0
+    if car and speed == 0 then k = "mv_laugh" end          -- until it leaves (the server counts the minute) or you get out
     if speed > 0 then
         local nx, ny, wx, wy
         if P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
-            local step = math.max(0, math.min(speed * ms / 1000, len - P.STAY.TILES + 0.2))
+            local step = math.max(0, math.min(speed * ms / 1000, len - stay.TILES + 0.2))
             nx, ny, wx, wy, chase.way = x + ux * step, y + uy * step, ux, uy, nil
         else                                 -- something in between: round it
             if chase.way == nil or now - chase.at > (chase.whole and 700 or 2000) then
@@ -899,6 +985,11 @@ Events.OnZombieUpdate.Add(function(z)
     -- It goes where we put it, in both forms (the true one got stuck in zombie lunges over fences, test CH6), so the game's own collision has nothing to say, and it is what starts the zombie lunge over low
     -- fences. The game switches it on again every frame just before this event, so it goes off here (tests MP17, MP18).
     for _, c in pairs(mimics) do
+        if z == c.zed and c.S ~= nil and not c.S.dying and c.key == myKey() and getSpecificPlayer(0):getVehicle() ~= nil then
+            -- run over by your vehicle: it stands like a rock (owner, 2026-12-28)
+            z:setVehicleCollision(false) z:setKnockedDown(false) z:setStaggerBack(false) z:setHitReaction("")
+            if not z:isOnFire() then z:setHealth(P.BODY_HP) end
+        end
         if z == c.zed and c.S ~= nil and c.pose ~= nil and not c.S.dying and (not isClient() or not z:isRemoteZombie()) then z:setCollidable(false) end
     end
     if not dyings[z] or not z:isDead() then return end
@@ -912,6 +1003,13 @@ Events.OnZombieUpdate.Add(function(z)
 end)
 
 -- Your attacks, to be copied after the delay.
+P.THROW_MS = 1700
+local throwing = 0
+-- How far you throw: to the cursor, with a controller as far as it goes (IsoGameCharacter.Throw).
+local function throwFar(who, weapon)
+    local most, sq = weapon:getMaxRange(), who:getJoypadBind() == -1 and who:getAttackTargetSquare() or nil
+    return sq and math.min(most, T.dist(who:getX(), who:getY(), sq:getX(), sq:getY())) or most
+end
 local function mySwing(who, weapon)
     if S ~= nil and S.lurk and zed ~= nil and who == getSpecificPlayer(0) and iAmVictim() then
         local x, y = spot()
@@ -928,7 +1026,14 @@ local function mySwing(who, weapon)
     if who:isDoShove() or var == "barehand" or var == "" or var == nil then class = "barehand" elseif var == "knife" then class = "knife" end
     local sound = weapon and not who:isDoShove() and weapon:getSwingSound() or nil
     if sound == "" then sound = nil end
-    shots[#shots + 1] = { voice = P.gruntOf(class, ranged, who:isDoShove() and who:isAimAtFloor()), at = now, due = now + S.delay * 1000, ranged = ranged, class = class, sound = sound, range = ranged and weapon:getMaxRange(who) or 0 }
+    local far, wait = nil, S.delay * 1000
+    if not who:isDoShove() and P.thrown(weapon) then
+        throwing = throwing + 1
+        far, wait, ranged, class = throwFar(who, weapon), math.max(0, wait - P.THROW_LEAD), false, "one"
+        P.toServer("threw", { n = throwing })         -- now, while you still have it
+        P.log(string.format("you throw a %s %.0f tiles", weapon:getFullType(), far))
+    end
+    shots[#shots + 1] = { far = far, n = throwing, voice = P.gruntOf(class, ranged, who:isDoShove() and who:isAimAtFloor()), at = now, due = now + wait, ranged = ranged, class = class, sound = sound, range = ranged and weapon:getMaxRange(who) or 0 }
 end
 Events.OnWeaponSwingHitPoint.Add(function(who, weapon) if who == getSpecificPlayer(0) then mine(mySwing, who, weapon) end end)
 
@@ -938,6 +1043,7 @@ function P.onHit(wielder, target, weapon, damage)
     for key, c in pairs(mimics) do if c.zed == target and c.S ~= nil then whose = c end end
     if me == nil or wielder ~= me or whose == nil or whose.S.lurk then return end
     if me:isDoShove() and not me:isAimAtFloor() then return end
+    if weapon and weapon.getModData and (weapon:getModData() or {}).fmgTitDThrown then return end      -- its own bomb
     local dmg, limb = P.fairDamage(weapon, damage or 0)
     P.toServer("hit", { of = whose.key, d = T.dist(me:getX(), me:getY(), target:getX(), target:getY()), dmg = dmg, limb = limb,
         floor = math.floor(me:getZ()) == math.floor(target:getZ()) })
@@ -1157,8 +1263,25 @@ function P.nearMimic()
 end
 
 Events.OnGameStart.Add(P.watchHands)
+-- Short hangs while a Mimic is there, for the log: how long, and how much of it was this file's work (test S28).
+P.HANG_MS = 100
+local frameAt, ourMs, hangAt = 0, 0, 0
+local function hang(now)
+    local gone, list = now - frameAt, nil
+    frameAt = now
+    if gone < P.HANG_MS or gone > 10000 or now - hangAt < 500 then return end
+    for key, c in pairs(mimics) do
+        if c.S then list = (list or "") .. string.format(" %s: %s, %s, %s;", key, c.S.form, tostring(c.S.mode), c.pose and tostring(c.pose.k) or "-") end
+    end
+    if list == nil then return end
+    hangAt = now
+    P.log(string.format("a hang of %d ms, the Mimic's part %d ms.%s", gone, ourMs, list))
+end
+
 local failed = nil
 Events.OnTick.Add(function()
+    local begun = T.now()
+    hang(begun)
     for _, key in ipairs(keys()) do
         local c = mimics[key]
         if c then
@@ -1170,6 +1293,7 @@ Events.OnTick.Add(function()
             if c.S == nil and mimics[key] == c then mimics[key] = nil end
         end
     end
+    ourMs = T.now() - begun
 end)
 
 -- Right-click menu ----------------------------------------------------------------------------------
@@ -1211,7 +1335,7 @@ mimicMenu = function(menu, c)
     if S.form == "true" then
         local sub = ISContextMenu:getNew(menu)
         menu:addSubMenu(menu:addOption("Show a move", nil, nil), sub)
-        for _, m in ipairs({ { "mv_laugh", "Laugh" }, { "mv_knockdoor", "Knock at a door" }, { "mv_dodgeleft", "Dodge left" }, { "mv_dodgeright", "Dodge right" }, { "true_flee", "Run away (on the spot)" },
+        for _, m in ipairs({ { "mv_laugh", "Laugh" }, { "mv_knockdoor", "Knock at a door" }, { "mv_strikehead", "Head bang (doors)" }, { "mv_swipeboth", "Swipe with both arms (boards)" }, { "mv_swipeleft", "Swipe left" }, { "mv_swiperight", "Swipe right" }, { "mv_dodgeleft", "Dodge left" }, { "mv_dodgeright", "Dodge right" }, { "true_flee", "Run away (on the spot)" },
             { "true_hitleft", "Hit from the left" }, { "true_hitright", "Hit from the right" }, { "true_fall", "Fall" }, { "true_getup", "Get up" } }) do
             sub:addOption(m[2], nil, function() P.toServer("set", { show = m[1] }) end)
         end

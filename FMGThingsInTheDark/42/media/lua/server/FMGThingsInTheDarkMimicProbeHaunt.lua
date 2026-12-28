@@ -29,10 +29,9 @@ end
 
 function P.mirrorsAwake(r)
     if r.stage ~= 1 then return false end
-    if r.wake == -1 then return true end
-    local at = hours()
-    return at >= (r.wake or 0) and at % 24 >= H.FROM and at % 24 < H.TO
+    return hours() >= (r.wake or 0) and P.isNight()
 end
+function P.isNight() local at = hours() % 24 return at >= H.FROM and at < H.TO end
 -- The next 22:00 that isn't in the night going on now.
 local function nextNight()
     local at = hours()
@@ -42,7 +41,8 @@ end
 
 local function setStage(key, stage, why)
     local r = record(key)
-    r.wake = stage == 1 and (why == "menu" and -1 or (r.stage or -1) < 1 and nextNight()) or nil
+    r.wake = stage == 1 and why ~= "menu" and (r.stage or -1) < 1 and nextNight() or nil       -- from the menu: tonight's already count (test S21)
+    if stage == 2 then r.away = nil end
     r.stage, r.quiet = stage, 0
     if stage ~= 2 then P.huntOff(key, why) end
     P.log("haunting of " .. key .. ": " .. (stage and "stage " .. stage or "over") .. " (" .. why .. ")")
@@ -277,8 +277,9 @@ function P.hauntMenu(p, args)
         local ok, why = begin(p, args.visit, T.now())
         if not ok then text = "It can't come: " .. why end
     elseif args.skip == true then
-        if r.stage == nil then text = "No stage to wait out" else r.quiet, r.wake = r.quiet + 24, r.wake and r.wake ~= -1 and r.wake - 24 or r.wake end
+        if r.stage == nil then text = "No stage to wait out" else r.quiet, r.wake = r.quiet + 24, r.wake and r.wake - 24 end
     end
+    if args.away == true then if r.away then r.away = 0 else text = "It isn't waiting for that: get into a vehicle for a minute first." end end
     if text == nil and args.visit == nil then
         local at = hours()
         local day, hour, share = math.floor(at / 24) + 1, at % 24, chance(key, r, math.floor(at / 24) + 1)

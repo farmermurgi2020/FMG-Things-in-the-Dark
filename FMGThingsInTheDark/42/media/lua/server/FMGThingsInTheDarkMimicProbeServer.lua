@@ -119,7 +119,7 @@ local function spawn(player, args)
     zed:getItemVisuals():clear()
     M = { zed = zed, victim = T.playerKey(player), hp = args.hp or 2 * T.cfg("MimicHealth"), max = 2 * T.cfg("MimicHealth"), delay = args.delay or T.cfg("MimicDelay"), copying = true, hunt = args.hunt,
         form = args.form or "copy", mode = args.lurk and "lurk" or "stand", lurk = args.lurk, fight = args.fight ~= false, kicks = args.kicks or 0 }
-    M.pid = zed:getPersistentOutfitID()
+    M.pid, M.bornAt = zed:getPersistentOutfitID(), T.now()
     all[#all + 1] = M
     P.zeds[M.victim] = zed
     P.log(string.format("spawned at %d,%d,%d for %s", sq:getX(), sq:getY(), sq:getZ(), M.victim))
@@ -162,7 +162,8 @@ local function turn(to)
     if to == "true" and M.form == "copy" then
         M.form = "true"
         setMode("pin")
-        if M.hunt then P.huntStep(M.victim) end
+        local victim = T.findPlayer(M.victim)
+        if M.hunt and not (victim and victim:getVehicle() ~= nil) then P.huntStep(M.victim) end       -- at your car it never got its hands on you
     elseif to == "copy" and M.form == "true" and M.mode == "back" then
         M.form = "copy"
         setMode("stand")
@@ -362,6 +363,7 @@ local function hit(player, args)
     if victim == nil or T.dist(victim:getX(), victim:getY(), M.zed:getX(), M.zed:getY()) > reach + 4 then
         return note(where .. ": NO damage (the server has them farther apart)", true)
     end
+    if victim:getVehicle() ~= nil then return note(where .. ": NO damage (its victim sits in a vehicle)") end      -- owner, 2026-12-28
     local dmg = math.min(args.dmg, 5)
     M.hp = M.hp - dmg
     M.foughtAt = T.now()
@@ -388,6 +390,36 @@ local function shot(player, args)
     if isServer() then sendDamage(player) end
     M.wound = { who = player, before = before, at = T.now() + 1000 }     -- the game works out the new health a little later
     note("its shot hit " .. M.victim .. " (" .. tostring(args.why) .. ")")
+end
+
+-- You throw an explosive, it throws the same, a real one (owner, 2026-12-28). What you had in your hand is looked up here at that moment, so
+-- a player's game can't make up others. It counts as thrown by you: it hurts you whatever the server's rules are, others only where players
+-- may hurt each other.
+local function threw(player, args)
+    local item = player:getPrimaryHandItem()
+    if T.playerKey(player) ~= M.victim or not P.num(args.n, 0, 1e9) or not P.thrown(item) then return end
+    M.threw = M.threw or {}
+    M.threw[#M.threw + 1] = { n = args.n, type = item:getFullType(), timer = item:getExplosionTimer(), range = item:getMaxRange() }
+    if #M.threw > 10 then table.remove(M.threw, 1) end
+end
+local function throw(player, args)
+    if T.playerKey(player) ~= M.victim or M.form ~= "copy" or M.dying then return end
+    if not (P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000) and P.num(args.dx, -1.01, 1.01) and P.num(args.dy, -1.01, 1.01) and P.num(args.far, 0, 50)) then return end
+    if T.dist(args.x, args.y, M.zed:getX(), M.zed:getY()) > 4 then return end
+    local what = nil
+    for i, one in ipairs(M.threw or {}) do if one.n == args.n then what = table.remove(M.threw, i) break end end
+    local item = what and instanceItem(what.type) or nil
+    if item == nil then return end
+    if P.num(what.timer, 1, 100000) then item:setExplosionTimer(what.timer) end
+    item:getModData().fmgTitDThrown = true
+    local far, z = math.min(args.far, what.range), M.zed:getZ()
+    local vx, vy = args.dx * far, args.dy * far
+    local sq = getCell():getGridSquare(math.floor(args.x + vx), math.floor(args.y + vy), math.floor(z))
+    if sq then item:setAttackTargetSquare(sq) end
+    IsoMolotovCocktail.new(getCell(), args.x, args.y, z + 0.6, vx * 0.4, vy * 0.4, item, player)      -- the game's own numbers (IsoGameCharacter.Throw)
+    if isServer() then tellAll("flies", { type = what.type, x = args.x, y = args.y, z = z + 0.6, vx = vx * 0.4, vy = vy * 0.4 }) end
+    M.foughtAt = T.now()
+    note(string.format("it throws a %s back, %.0f tiles", what.type, far))
 end
 
 -- MP11: the body item must not stay with anyone
@@ -583,10 +615,13 @@ function P.about(player, command, args)
         state(T.now())
     elseif command == "hit" then hit(player, args)
     elseif command == "shot" then shot(player, args)
+    elseif command == "threw" then threw(player, args)
+    elseif command == "throw" then throw(player, args)
     elseif command == "turn" and T.playerKey(player) == M.victim then turn(args.to)
     elseif command == "pinover" and T.playerKey(player) == M.victim then pinOver(player, args)
     elseif command == "headoff" and T.playerKey(player) == M.victim and M.mode == "lost" then headOff(player)
-    elseif command == "cross" and T.playerKey(player) == M.victim and not (M.lurk and not M.lurk.open) then P.breach(M.zed, args, P.DOOR_BLOW)     -- a copy runs after you too
+    elseif command == "cross" and T.playerKey(player) == M.victim and not (M.lurk and not M.lurk.open) then        -- a copy runs after you too
+        if P.breach(M.zed, args, P.DOOR_BLOW) then M.nearAt = T.now() end       -- at work on a door it isn't stuck (tests S24, S25)
     elseif command == "taken" and T.playerKey(player) == M.victim then taken(player)
     elseif command == "vanish" and T.playerKey(player) == M.victim then vanish(player)
     elseif command == "pose" and T.playerKey(player) == M.victim then
@@ -703,6 +738,12 @@ tickOne = function(now)
         remove(shot and "its shot killed its victim" or "its victim died another way")
         if hunt then if shot then P.huntEnd(key, "its shot killed them") else P.huntAgain(key) end end
         return
+    end
+    -- in a vehicle: it has had its laugh, and goes up in smoke (owner, 2026-12-28)
+    if victim:getVehicle() ~= nil and not M.lurk and M.mode ~= "flee" and M.mode ~= "back" and M.mode ~= "lost" and math.min(P.carFor(M.victim, now), now - M.bornAt) >= P.HUNT.CAR then
+        if M.hunt then return P.huntLeave(M.victim) end
+        P.burst(M.zed, victim)
+        return remove("its victim stays in the vehicle")
     end
     -- the victim's game went quiet in the middle of a scene: end it
     if (M.mode == "back" or M.mode == "lost") and now - M.modeAt > 15000 then

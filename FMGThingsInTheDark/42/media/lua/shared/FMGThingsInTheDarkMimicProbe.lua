@@ -77,6 +77,13 @@ function P.fairDamage(weapon, damage)
     return damage / P.LIMB, true
 end
 
+-- An explosive that is thrown (molotov, pipe bomb, smoke bomb ...), not a ball.
+function P.thrown(weapon)
+    if weapon == nil or not instanceof(weapon, "HandWeapon") or weapon.getPhysicsObject == nil then return false end
+    local flies = weapon:getPhysicsObject()
+    return flies ~= nil and string.sub(string.lower(tostring(flies)), -4) ~= "ball"
+end
+
 -- The mirror ---------------------------------------------------------------------------------------
 -- The mirror stands halfway between the two, square to the line between them: walk towards it and it walks towards you.
 -- (nx, ny) = the line's direction, length 1.

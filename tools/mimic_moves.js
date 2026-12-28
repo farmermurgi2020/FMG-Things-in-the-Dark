@@ -410,8 +410,8 @@ for (const [kind, [tag, thing]] of Object.entries(KINDS)) {
 }
 
 // ---- over fences (approved 2026-12-27; WAIT = names of moves the owner hasn't approved yet, they stay out of the game) -----------------------------------------------------------------------
-const FENCE = require("./mimic_fences.js")({ hermite, tween, change, strip, STAND }), WAIT = [];
-Object.assign(MOVES, FENCE.moves); Object.assign(TRAVEL, FENCE.travel);
+const FENCE = require("./mimic_fences.js")({ hermite, tween, change, strip, STAND }), STRIKES = require("./mimic_strikes.js")({ hermite, tween, change, strip, STAND, door: DOOR, mimic, J, at, turnOnly }), WAIT = [...STRIKES.wait];
+Object.assign(MOVES, FENCE.moves, STRIKES.moves); Object.assign(TRAVEL, FENCE.travel);
 
 // ---- the change: the copy breaks down onto its hands, the Mimic unfolds out of the same pose --------------------------------------------
 // Two clips on two skeletons. Frame SWAP is the one where the bodies are exchanged: hips, hands and feet are in the same places.

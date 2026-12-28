@@ -16,7 +16,8 @@ function P.onHaunt(command, args)
     elseif command == "hauntsay" then
         if me then me:Say(args.t) end
     elseif command == "mirrored" then P.mirrored(args)
-    elseif command == "boo" then     -- the first door is opened: smoke, its sound, you cough
+    elseif command == "boo" then     -- the first door is opened: smoke, its sound, you cough; thick: it was there itself, and is gone behind that
+        if args.thick then P.smoke(args.x, args.y, args.z, 0) end
         P.smoke(args.x, args.y, args.z, 0, P.GHOST.BURST, P.GHOST.DIM)
         P.ghostRun(args.way, args.z, args.fx, args.fy)
         if P.VOICE_ON then P.shotSound("FMGTitDMimicProbe_Change", args.x, args.y, args.z) end
@@ -236,7 +237,8 @@ function P.hauntMenuOptions(menu)
     local sub = ISContextMenu:getNew(menu)
     menu:addSubMenu(menu:addOption("Haunting", nil, nil), sub)
     for _, o in ipairs({ { "How does it stand?", {} }, { "First visit now (gives stage 0)", { visit = 1 } }, { "Second visit now (gives stage 1)", { visit = 2 } },
-        { "Set: no stage", { stage = -1 } }, { "Set: stage 0", { stage = 0 } }, { "Set: stage 1 (the mirrors are awake at once, by day too)", { stage = 1 } }, { "Set: stage 2 (it comes from 100 tiles away)", { stage = 2 } }, { "24 hours without a step", { skip = true } } }) do
+        { "Set: no stage", { stage = -1 } }, { "Set: stage 0", { stage = 0 } }, { "Set: stage 1 (the mirrors are awake from now on, 22:00 to 04:00)", { stage = 1 } }, { "Set: stage 2 (it comes from 100 tiles away)", { stage = 2 } }, { "24 hours without a step", { skip = true } },
+        { "After the vehicle: the 5 minutes are over", { away = true } } }) do
         sub:addOption(o[1], nil, function() P.toServer("hauntmenu", o[2]) end)
     end
 end

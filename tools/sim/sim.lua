@@ -222,8 +222,8 @@ local function reload()
     end
 end
 local function section(s) realPrint(s) end
--- PART (tools/sim/run.sh runs both at once): "angels" = 1 to 14, "mimic" = 14 and 15, nil = everything
-if PART ~= "mimic" then
+-- PART (tools/sim/run.sh runs them all at once): "angels" = 1 to 14, "mimic" = 14 and 15, "stage2" = the hunt in 15, nil = everything
+if (PART == nil or PART == "angels") then
 
 section("1. open ground: four Angels side by side chase one player")
 reset() player("P1", 50.5, 60.5)
@@ -778,6 +778,7 @@ do
     local function said(p) for _, l in ipairs(logs) do if string.find(l, p) then return true end end return false end
     local near = function(a, b) return math.abs(a - b) < 0.05 end
 
+    if PART ~= "stage2" then         -- stage 2 below runs on its own at the same time (tools/sim/run.sh)
     fresh() run(5)
     check(near(zed.fx, 0) and near(zed.fy, 1), "faces me while I face it")
     run(50, 0.04, 0) check(near(zed.x, 52.5) and near(zed.y, 52.5), "I step 2 tiles east, so does it: " .. zed.x .. "," .. zed.y)
@@ -1347,7 +1348,7 @@ do
     hx, hy = house() door(hx, hy, true, 5) zed.inv.haveThisKeyId = function(_, id) return id == 5 and {} or nil end took = reaches(500) check(took ~= nil and not doorAt.broken, "with the key it just opens it") zed.inv.haveThisKeyId = function() return nil end
     doorAt = nil hx, hy = house() opening(hx, hy) windowAt = thing({ x = hx, y = hy, y2 = hy - 1 })
     windowAt.IsOpen = function() return false end windowAt.isSmashed = function(w) return w.broken == true end windowAt.isBarricaded = function(w) return (w.boards or 0) > 0 end windowAt.isInvincible = function() return false end windowAt.smashWindow = function(w) w.broken = true end
-    windowAt.boards = 2 windowAt.getBarricadeOnSameSquare = function(w) return { Damage = function() w.boards = w.boards - 1 end } end windowAt.broken = false
+    windowAt.boards = 2 windowAt.getBarricadeOnSameSquare = function(w) local b b = { Damage = function() w.hits = (rawget(w, "hits") or 0) + 1 end, isDestroyed = function() return w.hits >= 3 end, getSquare = function() return { RemoveTileObject = function(_, o) if o == b then w.boards, w.hits = w.boards - 1, 0 end end } end } return b end windowAt.broken = false
     local vaulted = false for _ = 1, 700 do run(1) if string.find(anim(), "^vaultstart_") then vaulted = true end if T.dist(me.x, me.y, zed.x, zed.y) < 1.4 then break end end
     check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4 and windowAt.broken and vaulted, "boards off, window in, climbs through")
     windowAt = nil hx, hy = house() opening(hx, hy) fences[K(hx, hy, 0) .. ">" .. K(hx, hy - 1, 0)] = "low" vaulted = false
@@ -1491,7 +1492,45 @@ do
         fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { fight = true }) me.fy = 1 beaten("the copy at a normal door", "^attack") P.toServer("remove", {}) run(5)
         fresh() wall(true, 800) d.health0 = 800 P.toServer("set", { fight = true }) me.fy = 1 beaten("at a sturdy one", "^attack") P.toServer("remove", {}) run(5)
         fresh() wall(false, 500) P.toServer("set", { fight = true }) me.fy = 1 run(120) check(d.open and not d.broken, "not locked: it just opens it") P.toServer("remove", {}) run(5)
-        fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { mode = "run" }) beaten("its true form", "^mv_knockdoor") P.toServer("remove", {}) run(5)
+        fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { mode = "run" }) local C = T.MimicProbeClips local had = { C.mv_swipeboth, C.mv_strikehead } check(#had == 2 and C.mv_swipeleft and C.mv_swiperight, "its own blows are there") C.mv_swipeboth, C.mv_strikehead = nil, nil
+        beaten("its true form without the new blows", "^mv_knockdoor") P.toServer("remove", {}) run(5)
+        -- a door: its head, once a second, landing after half of it (owner, 2026-12-28)
+        C.mv_swipeboth, C.mv_strikehead = had[1], had[2]
+        local function blows(n) local order, last, late, off, there = {}, nil, {}, {}, {}
+            for _ = 1, n do run(1) local k, m = zed.vars.fmgTitDMimicAnim, #d.blows if k ~= last and (string.find(k, "^mv_str") or string.find(k, "^mv_sw")) then order[#order + 1] = { k, NOW, math.abs(zed.y - 56) } end last = k if d.open then break end end
+            return order, last end
+        fresh() wall(true, 1500) P.toServer("set", { mode = "run" }) local order, last = blows(1200) local others, late = 0, {} for i, o in ipairs(order) do if o[1] ~= "mv_strikehead" then others = others + 1 end late[i] = d.blows[i] and d.blows[i][1] - o[2] or 0 end
+        check(d.broken and #d.blows == 12 and #order >= 1 and others == 0, "its true form at a door: 12 blows, all with its head, got " .. #d.blows .. ", others " .. others)
+        check(late[1] and late[1] >= 460 and late[1] <= 540, "it lands after half of it: " .. tostring(late[1])) check(last == "mv_strikehead", "the last one isn't cut off when the door goes") run(60) check(zed.y > 56, "then it comes through") P.toServer("remove", {}) run(5)
+        -- boards on both sides (tests S24, S25): the game only counts their health down, they are up until somebody takes them away
+        local sides, taken local function board() d.health0, sides, taken = 500, { 1000, 700 }, 0
+        for i = 1, 2 do local b b = { Damage = function(_, n) sides[i] = sides[i] - n end, isDestroyed = function() return sides[i] <= 0 end, getSquare = function() return { RemoveTileObject = function(_, o) if o == b then sides[i] = nil taken = taken + 1 end end } end }
+            d[i == 1 and "getBarricadeOnSameSquare" or "getBarricadeOnOppositeSquare"] = function() return sides[i] and b or nil end end
+        d.isBarricaded = function() return sides[1] ~= nil or sides[2] ~= nil end end fresh() wall(true, 500) board()
+        P.toServer("set", { fight = true }) me.fy = 1 beaten("a boarded door", "^attack") check(taken == 2, "both sides' boards are taken down: " .. taken) P.toServer("remove", {}) run(5)
+        -- its true form at boards: a step back and both arms, then up to the door and its head (owner, 2026-12-28); no room behind it: its head
+        for _, room in ipairs({ true, false }) do
+            fresh() wall(true, 500) board() if not room then for x = 50, 52 do for y = 54, 54 do solid[K(x, y, 0)] = true end end end
+            P.toServer("set", { mode = "run" }) run(3)
+            local seen, near, headAt, jump, px, py = {}, 9, nil, 0, zed.x, zed.y for _ = 1, 1500 do run(1) local k = zed.vars.fmgTitDMimicAnim jump = math.max(jump, T.dist(px, py, zed.x, zed.y)) px, py = zed.x, zed.y seen[k] = (seen[k] or 0) + 1 if k == "mv_swipeboth" then near = math.min(near, 56 - zed.y) end if k == "mv_strikehead" and not headAt then headAt = { sides[1] == nil and sides[2] == nil, 56 - zed.y } end if d.open then break end end
+            check(d.broken and taken == 2, "boards, " .. (room and "room" or "no room") .. " behind it: it gets through, " .. taken)
+            if room then check(seen.mv_swipeboth and near > 1.15 and near < 1.3, "both arms, 1.2 tiles from the boards: " .. near) check(headAt and headAt[1] and near and headAt[2] < 0.7, "its head only once the boards are gone, back at the door: " .. tostring(headAt and headAt[2])) check(jump < 0.25, "it walks there and back, no jumps: " .. jump)
+            else check(seen.mv_swipeboth == nil and headAt ~= nil, "no both arms without room: its head") end
+            run(60) check(zed.y > 56, "then it comes in") P.toServer("remove", {}) run(5)
+        end
+        fresh() wall(false, 500) d.isBarricaded = function() return true end walls[K(58, 56, 0) .. ">" .. K(58, 55, 0)] = nil walls[K(58, 55, 0) .. ">" .. K(58, 56, 0)] = nil local node = nil
+        local w = P.wayThrough(cell, 51.5, 60.5, 51.5, 50.5, 0, { door = true }) for _, q in ipairs(w) do if q.cross then node = q end end check(node == nil, "boards cost more than a way round 7 tiles off") P.toServer("remove", {}) run(5)
+        -- I throw a molotov, it throws one back (owner, 2026-12-28)
+        local thrown, real, got = {}, instanceItem, nil IsoMolotovCocktail = { new = function(_, x, y, z, vx, vy, item, who) thrown[#thrown + 1] = { x = x, y = y, z = z, vx = vx, vy = vy, item = item, who = who, t = NOW } end }
+        local function bomb(flies) local b = body({ kind = "HandWeapon", data = {} }) function b:getPhysicsObject() return flies end function b:getFullType() return "Base.Molotov" end function b:getMaxRange() return 10 end function b:getModData() return self.data end function b:getExplosionTimer() return 7 end function b:setExplosionTimer(v) self.timer = v end function b:getSwingSound() return "Throw" end return b end
+        instanceItem = function(n) if n == "Base.Molotov" then return bomb("Base.Molotov") end return real(n) end
+        solid, fences, walls, d = {}, {}, {}, nil fresh() me.getJoypadBind = function() return -1 end me.str.Weapon = "throwing" run(5) me.hand = bomb("Base.Molotov") local t0 = NOW fire("OnWeaponSwingHitPoint", me, me.hand) me.hand = nil
+        local showed = false for _ = 1, 60 do run(1) if string.find(zed.vars.fmgTitDMimicAnim, "^attack._throw$") then showed = true end end got = thrown[1]
+        check(#thrown == 1 and showed, "it throws once, with the throw's own move: " .. #thrown) check(got and near(got.x, zed.x) and got.vy > 3.9 and got.vy < 4.1 and near(got.vx, 0) and near(got.z, 0.6), "as far as I did, towards me") check(got and got.t - t0 >= 500 and got.t - t0 <= 620, "after the shot delay: " .. tostring(got and got.t - t0))
+        check(got and got.who == me and got.item.data.fmgTitDThrown and got.item.timer == 7, "it counts as mine, with my timer") me.str.Weapon = "handgun" me.hand = gun
+        zed.avoid = nil logs = {} fire("OnWeaponHitCharacter", me, zed, got and got.item, 3) check(not said("of 20 left"), "its own bomb takes nothing off it") hit(bomb("Base.Molotov")) check(said("of 20 left"), "mine does")
+        me.hand = bomb("Base.Ball") fire("OnWeaponSwingHitPoint", me, me.hand) me.hand = gun run(60) check(#thrown == 1, "a ball: none back") P.toServer("threw", { n = 99 }) P.toServer("throw", { n = 99, x = zed.x, y = zed.y, dx = 0, dy = 1, far = 5 }) me.hand = gun P.toServer("threw", { n = 98 }) P.toServer("throw", { n = 98, x = zed.x, y = zed.y, dx = 0, dy = 1, far = 5 }) check(#thrown == 1, "nor for something I never had")
+        instanceItem = real P.toServer("remove", {}) run(5)
         fresh() wall(true, 500) walls[K(58, 56, 0) .. ">" .. K(58, 55, 0)] = nil walls[K(58, 55, 0) .. ">" .. K(58, 56, 0)] = nil P.toServer("set", { fight = true }) me.fy = 1 run(200) check(not d.open and zed.y > 56, "a gap 7 tiles off: it goes round rather than beat the door") P.toServer("remove", {}) run(5)
         SM.isDoorBlockedTo = realBlocked SM.getDoorTo = realTo walls = {}
     end
@@ -1642,9 +1681,13 @@ do
         fresh() P.toServer("remove", {})
     end
     haunting()
+    end
     -- stage 2 (RM-26): a mirror sees me, it comes from 100 tiles away, and how it ends
     local function hunting()
         local V, realProps = SandboxVars.FMGThingsInTheDark, rawget(SM, "getProperties")
+        ISWorldObjectContextMenu, Keyboard = ISWorldObjectContextMenu or {}, Keyboard or { KEY_SPACE = 57 }
+        isKeyDown, isMouseButtonDown = isKeyDown or function() return false end, isMouseButtonDown or function() return false end
+        local ghosts, realGhost = {}, P.ghostRun P.GHOST = P.GHOST or {} P.ghostRun = function(way, z, fx, fy) ghosts[#ghosts + 1] = { way = way, fx = fx, fy = fy } end
         local water = false NOW = NOW + 500000      -- the test before this one called the haunting's clock with later times
         function SM:isOutside() return true end function SM:getProperties() return { has = function() return water end } end
         area = { -100, -100, 300, 300 }
@@ -1653,6 +1696,7 @@ do
             fresh() P.toServer("remove", {}) P.savedProbe().haunt, P.savedProbe().recs, walls, solid = nil, nil, {}, {} T.forgetMirrors()
             me.x, me.y, me.fx, me.fy = x or 50.5, y or 60.5, 0, 1 me.Say = function(_, s) me.line = s end
             me.stats[CharacterStat.PANIC], me.stats[CharacterStat.STRESS] = 0, 0 zed = nil logs = {} everPlayed = {} V = SandboxVars.FMGThingsInTheDark
+            local hour = HOURS % 24 if hour < 15.5 or hour > 19 then HOURS = HOURS + (39.5 - hour) % 24 end          -- half past ten in the evening
             P.toServer("hauntmenu", { stage = stage }) run(1)
         end
         local function out() local m = P.mimicOut() return m ~= nil and m.hunt == true end
@@ -1718,9 +1762,28 @@ do
         took = untilOut(1500) check(took and P.mimicOut().hp == 7 and P.mimicOut().kicks == 2, "it comes after me, wounds and kicks kept") me.x = me.x + 150 run(3) rec().hunt.kicks = 3 run(3) check(rec().stage == nil and said("drove it off"), "after the third kick: it is gone for good")
         -- a car
         begin(2) me.getVehicle = function() return {} end run(900) check(not out() and T.dist(rec().hunt.x, rec().hunt.y, me.x, me.y) < 37, "in a car: it waits near") P.toServer("hauntmenu", {}) check(string.find(me.line, "in a vehicle"), "says why: " .. me.line)
-        me.getVehicle = function() return nil end run(60) check(out(), "I get out: there it is") me.getVehicle = function() return {} end run(400) d = T.dist(zed.x, zed.y, me.x, me.y) check(d > 7 and d < 8.3 and zed.vars.fmgTitDMimicAnim == "idle_handgun", "back in: it stops 8 tiles off and stands, " .. d .. " " .. zed.vars.fmgTitDMimicAnim)
+        me.getVehicle = function() return nil end run(60) check(out(), "I get out: there it is") me.getVehicle = function() return {} end run(400) d = T.dist(zed.x, zed.y, me.x, me.y) check(d > 7 and d < 8.5 and P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "mv_laugh", "back in: 8 tiles off it shows its true form and laughs, " .. d .. " " .. zed.vars.fmgTitDMimicAnim)
+        do
+            local car = function() return {} end local none = function() return nil end
+            local hp = P.mimicOut().hp logs = {} for _ = 1, 5 do hit() end check(P.mimicOut().hp == hp and said("sits in a vehicle"), "nothing hurts it meanwhile")
+            local did = {} zed.setVehicleCollision = function(_, v) did.c = v end zed.setKnockedDown = function(_, v) did.k = v end health = 6 run(1) check(did.c == false and did.k == false and health == P.BODY_HP, "my car can't knock it down")
+            me.x = me.x + 12 run(250) d = T.dist(zed.x, zed.y, me.x, me.y) check(d < 8.6, "I drive 12 tiles on: it follows, " .. d) ghosts, clouds = {}, {}
+            run(2100) check(out(), "55 seconds: still there") run(450) local r = rec() check(not out() and P.mimicOut() == nil and r.stage == 2, "after a minute it is gone, the stage stays")
+            check(#ghosts == 1 and near(ghosts[1].fx, me.x) and #clouds > 0 and #ghosts[1].way > 1 and T.dist(ghosts[1].way[#ghosts[1].way].x, ghosts[1].way[#ghosts[1].way].y, me.x, me.y) > 12, "in smoke that races off, away from me")
+            check(r.away > 299000, "5 minutes") run(100) check(r.away == P.HUNT.AWAY, "they don't begin before I am out") me.getVehicle = none run(500) check(r.away > 289000 and r.away < 291000, "now they run: " .. r.away) P.toServer("hauntmenu", {}) check(string.find(me.line, "after 4.8 more minutes"), "it says so: " .. me.line)
+            me.getVehicle = car run(2) check(r.away == P.HUNT.AWAY, "back in: they begin again") me.getVehicle = none r.away = 1000 r.hunt.hp, r.hunt.kicks = 9, 1 local day = HOURS HOURS = HOURS + 12 run(1500) check(r.away <= 0 and not out(), "by day none sets out") P.toServer("hauntmenu", {}) check(string.find(me.line, "from 22:00 on"), "it says when: " .. me.line)
+            HOURS = day + 24 local most = 0 took = nil for i = 1, 1500 do run(1) local _, n = P.mimicOut() most = math.max(most, n) if out() and took == nil then took = i end if took and i > took + 100 then break end end check(took and took > 400 and P.mimicOut().hp == 9 and P.mimicOut().kicks == 1 and most == 1, "at night one comes again from 100 tiles away, its wounds kept: " .. tostring(took))
+            -- out of the car within the minute
+            begin(2) untilOut(1200) me.getVehicle = car for _ = 1, 700 do run(1) if zed.vars.fmgTitDMimicAnim == "mv_laugh" then break end end check(P.isTrue(zed), "in the car again") local leapt = false me.getVehicle = none for _ = 1, 200 do run(1) if zed.vars.fmgTitDMimicAnim == "mv_leap" then leapt = true break end end check(leapt, "I get out: it leaps at once") P.toServer("remove", {}) run(200)
+            -- driving about before it ever got near; god mode: it only follows
+            begin(2) me.getVehicle = car run(3100) check(rec().away ~= nil and not out(), "a minute in the car with it still on its way: gone too") P.toServer("hauntmenu", { away = true }) check(rec().away == 0, "the menu's shortcut") me.getVehicle = none check(untilOut(1200), "the next one comes")
+            me.isGodMod = function() return true end me.getVehicle = car run(400) check(not P.isTrue(zed), "god mode: no change at the car") me.isGodMod = function() return false end me.getVehicle = none
+            -- one that is after me doesn't stop at dawn
+            begin(2) untilOut(1200) HOURS = HOURS + 9 run(50) check(out(), "dawn: it stays after me") 
+        end
         -- no way from there
         begin(2) untilOut(1200) local zx, zy = zed.x, zed.y for x = -1, 1 do for y = -1, 1 do if x ~= 0 or y ~= 0 then solid[K(math.floor(zx) + x, math.floor(zy) + y, 0)] = true end end end
+        local realBreach = P.breach P.breach = function() return true end for _ = 1, 26 do run(50) P.toServer("cross", { x = 0, y = 0, x2 = 0, y2 = 0, z = 0 }) end check(not said("comes from another side") and out(), "beating on something for 26 s: it isn't stuck") P.breach = realBreach
         run(1100) check(said("comes from another side"), "walled in for 20 s: from another side") run(100) check(out() and T.dist(zed.x, zed.y, zx, zy) > 15, "there it is") solid = {}
         local dice = ZombRand for i = 0, 7 do ZombRand = function(n) return (i * 45 + 10) % n end begin(2) untilOut(1200) local ax, ay = zed.x, zed.y for x = -1, 1 do for y = -1, 1 do if x ~= 0 or y ~= 0 then solid[K(math.floor(ax) + x, math.floor(ay) + y, 0)] = true end end end
             run(900) local back = nil for _ = 1, 400 do run(1) if said("comes from another side") and out() then back = T.dist(zed.x, zed.y, ax, ay) break end end check(back and back > 25, "walled in, coming from " .. i * 45 + 10 .. " degrees: well away from there, " .. tostring(back)) solid = {} end ZombRand = dice
@@ -1728,15 +1791,16 @@ do
         begin(2) water = true run(1500) check(not out() and said("no room for it"), "water everywhere: it waits") water = false run(100) check(out(), "then it comes")
         begin(2) P.toServer("spawn", { x = 50.5, y = 52.5 }) P.toServer("set", { fight = false }) run(900) check(not out(), "another one is out: it waits its turn") P.toServer("remove", {}) run(100) check(out(), "now")
         V.Mimics = false run(80) check(not out() and P.mimicOut() == nil, "Mimics off: gone") me.stats[CharacterStat.PANIC] = 10 run(30) check(me.stats:get(CharacterStat.PANIC) == 10, "no panic from it either") V.Mimics = nil
-        begin(2) untilOut(1200) HOURS = HOURS + 48.1 run(60) check(rec().stage == 1 and not out(), "2 days: back to stage 1, it leaves ")
+        begin(2) untilOut(1200) ghosts, clouds = {}, {} HOURS = HOURS + 48.1 run(60) check(rec().stage == 1 and not out(), "2 days: back to stage 1, it leaves ") check(#ghosts == 1 and #clouds > 0, "in smoke, not just gone (test S31)")
+        begin(1) check(P.mirrorsAwake(rec()), "stage 1 from the menu at night: the mirrors are awake") HOURS = HOURS + 12 check(not P.mirrorsAwake(rec()), "by day they are quiet (test S21)") HOURS = HOURS + 12 check(P.mirrorsAwake(rec()), "and awake again the next night")
         -- I die of something else; its shot kills me; it takes me over
         begin(2) untilOut(1200) me.isDead = function() return true end run(3) check(rec().stage == 2 and rec().hunt == nil and not out(), "I die another way: the stage stays") me.isDead = function() return false end run(3) check(rec().hunt and T.dist(rec().hunt.x, rec().hunt.y, me.x, me.y) > 98, "it sets out again for the next one")
         untilOut(1200) P.mimicOut().shotAt = NOW me.isDead = function() return true end run(3) check(rec().stage == nil and P.afraid("P1"), "its shot: over, and the next one fears reflections") P.setFear(me, false)
         -- another floor, from far off: first to me, no search for stairs in every frame
         begin(2) untilOut(1200) me.getZ = function() return 1 end local scans, real = 0, P.stairsTo P.stairsTo = function(...) scans = scans + 1 return real(...) end run(450) d = T.dist(zed.x, zed.y, me.x, me.y) check(d < 10.5 and d > 2 and not P.isTrue(zed), "I am upstairs with no stairs near: it comes up to me and waits, " .. d) check(scans <= 6, "looks for stairs every 3 s only: " .. scans) P.stairsTo = real
-        begin(-1) SM.getProperties = realProps area = { 0, 0, 120, 120 } P.savedProbe().haunt = nil fresh() P.toServer("remove", {}) run(5)
+        P.ghostRun = realGhost begin(-1) SM.getProperties = realProps area = { 0, 0, 120, 120 } P.savedProbe().haunt = nil fresh() P.toServer("remove", {}) run(5)
     end
-    hunting()
+    if PART ~= "mimic" then hunting() end
     -- multiplayer: the wait for a dead Mimic must not count against the next one (test MP14)
     local asked, realSend = 0, sendClientCommand
     isClient = function() return true end

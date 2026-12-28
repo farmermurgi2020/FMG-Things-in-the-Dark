@@ -16,9 +16,9 @@ public class Sim {
         zombie.Lua.LuaManager.thread = thread;
         List<Path> files = new ArrayList<>();
         try (var s = Files.walk(lua)) { s.filter(p -> p.toString().endsWith(".lua")).sorted().forEach(files::add); }
-        String part = args.length > 2 ? args[2] : null;         // angels or mimic: that half of the checks only
+        String part = args.length > 2 ? args[2] : null;         // angels, mimic or stage2: that part of the checks only
         if (part != null) env.rawset("PART", part);
-        for (Path p : files) { load(p, env); if (!"mimic".equals(part)) System.out.println("syntax ok: " + lua.relativize(p)); }
+        for (Path p : files) { load(p, env); if (part == null || "angels".equals(part)) System.out.println("syntax ok: " + lua.relativize(p)); }
         env.rawset("print", (JavaFunction) (f, n) -> { System.out.println(n > 0 ? String.valueOf(f.get(0)) : ""); return 0; });
         env.rawset("runFile", (JavaFunction) (f, n) -> {
             try { thread.call(load(lua.resolve((String) f.get(0)), env), new Object[0]); } catch (IOException e) { throw new RuntimeException(e); }

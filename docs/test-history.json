@@ -332,6 +332,24 @@
       "fail": 1,
       "open": 0,
       "summary": "Passed: panic at the first door, struggle settings and attempts further apart, Strength 0, locked doors against the copy and the true form. Failed: the puff at the first door is still too thick, and the shadow should run up to 30 tiles and fade slowly (HA2). Changes in v0.5.40, tests in batch 27."
+    },
+    {
+      "at": "2026-12-28 09:19 EST",
+      "section": "Hosted tests by Claude (RM-33)",
+      "version": "0.5.43",
+      "pass": 11,
+      "fail": 0,
+      "open": 0,
+      "summary": "Run by Claude on a local server, not by the owner. Passed: M.A.D. from 10 tiles, both visits, no damage on the second visit, stages wearing off, visit at night, locked doors, Fought off Death, zombies keeping away, both sandbox switches. Not covered: sounds, real shots and key tapping."
+    },
+    {
+      "at": "2026-12-28 13:15 EST",
+      "section": "Batch 27: Stage 2, from the mirror to the end, and the puff again",
+      "version": "0.5.43",
+      "pass": 12,
+      "fail": 4,
+      "open": 0,
+      "summary": "Passed: see-through puff, mirrors quiet by day after a real visit, its way to you, killing it, driving it off, losing, left behind, save and load, running out after 2 days, settings, protection. Failed: mirrors wail by day after the menu's \"Set: stage 1\" (S21, S22), it never gets through a barricaded door (S24), cars need another solution (S28). Wishes: leave in smoke when stage 2 runs out, three blows for doors, copied explosives."
     }
   ]
 }

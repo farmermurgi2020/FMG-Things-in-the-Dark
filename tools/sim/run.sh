@@ -7,14 +7,15 @@ ROOT="$(pwd -W 2>/dev/null || pwd)"
 GAME="${PZ_DIR:-D:/SteamLibrary/steamapps/common/ProjectZomboid}"
 JDK="${JDK:-$HOME/tools/jdk25}"
 cd "$GAME"
-# The Angels' and the Mimic's checks need nothing from each other: both at once, printed one after the other.
-half() { "$JDK/bin/java" -cp projectzomboid.jar "$ROOT/tools/sim/Sim.java" "$ROOT/FMGThingsInTheDark/42/media/lua" "$ROOT/tools/sim/sim.lua" "$1"; }
-OUT="$(mktemp)"
-trap 'rm -f "$OUT"' EXIT
-half mimic > "$OUT" 2>&1 &
-MIMIC=$!
+# The parts need nothing from each other: all at once, printed one after the other.
+part() { "$JDK/bin/java" -cp projectzomboid.jar "$ROOT/tools/sim/Sim.java" "$ROOT/FMGThingsInTheDark/42/media/lua" "$ROOT/tools/sim/sim.lua" "$1"; }
+OUT="$(mktemp -d)"
+trap 'rm -rf "$OUT"' EXIT
 bad=0
-half angels || bad=1
+part mimic > "$OUT/mimic" 2>&1 & MIMIC=$!
+part stage2 > "$OUT/stage2" 2>&1 & STAGE2=$!
+part angels || bad=1
 wait "$MIMIC" || bad=1
-cat "$OUT"
+wait "$STAGE2" || bad=1
+cat "$OUT/mimic" "$OUT/stage2"
 exit $bad
