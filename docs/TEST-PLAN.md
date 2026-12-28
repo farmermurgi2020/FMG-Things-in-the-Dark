@@ -650,7 +650,7 @@ With two players (dedicated server, later): both hear the knocks of either visit
 
 - Result: batch closed, 2026-12-27, v0.5.35, single player. 7 pass, 3 fail, 1 skip. HA2: the running shadow's flames were fine, the big puff at the door was meant. HA12: no panic, as god mode was on (20:58 to 21:04 in the log; the game resets all stats then). ST2: no difference to feel between settings or attempts. HA9 skipped: the owner plays without sleep, left for somebody who does. Changes in v0.5.36, tests in batch 26. Open question from RU4: how long doors should hold (one blow now), owner decides.
 
-## Batch 26: Puff at the door, panic, struggle further apart, locked doors (v0.5.37, RM-25, RM-26, RM-28)
+## Batch 26: Puff at the door, panic, struggle further apart, locked doors (v0.5.38, RM-25, RM-26, RM-28)
 
 Small: can be done together with the first batch of stage 2.
 
@@ -659,5 +659,6 @@ Small: can be done together with the first batch of stage 2.
 | HA2 | "First visit now", open that door | The puff at the door is 60% smaller and see-through; the shadow running off has its flames back |
 | HA12 | God mode **off**. First visit, open the door, watch the panic icon | Full panic at once, falls normally from then on |
 | ST2 | Strength 5: all three struggles on Easy, then Normal, then Hard | Each struggle clearly harder than the one before, each setting clearly harder than the last. Hard, second: a long fight. Hard, third: only by tapping much faster than you usually do (about 6 keys a second) |
+| ST4 | Normal, Strength 0: all three struggles | The first two can be won, the second only just; the third can't, however fast you tap |
 | DO1 | A copy ahead, fight on: go into a house, lock the door, turn your back; once more with an unlocked door | Locked: it strikes the door once a second, a normal door breaks after about 4 seconds, a sturdy one after about 7. Unlocked: it just opens it |
 | DO2 | The same with its true form ("run" from the menu) | It pounds on the door at the same speed, no laugh |
