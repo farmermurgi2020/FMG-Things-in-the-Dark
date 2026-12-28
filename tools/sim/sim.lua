@@ -1658,13 +1658,22 @@ do
         local function out() local m = P.mimicOut() return m ~= nil and m.hunt == true end
         local function untilOut(n) for i = 1, n do run(1) if out() then return i end end return nil end
         -- the mirror
+        local cues, C0 = {}, T.Client local realCue = C0.playCue C0.playCue = function(a) cues[#cues + 1] = a.s cues.at = NOW end
         begin(1) local sq = cell:getGridSquare(50, 50, 0) sq:AddTileObject(IsoObject.new(cell, sq, "mirrorS")) T.forgetMirrors()
-        me.y = 63.5 run(100) check(heard("Wail") == 0, "13 tiles from a mirror: silent") me.y = 58.5 run(100) local n, w = heard("Wail") check(n == 1 and near(w.x, 50.5) and near(w.y, 50.5) and w.vol > 0.15 and w.vol < 0.5, "8 tiles: it wails, softly: " .. tostring(w and w.vol)) check(rec().stage == 1, "not in its view yet")
+        me.y = 63.5 run(100) check(heard("Wail") == 0, "13 tiles from a mirror: silent") me.y = 58.5 run(100) local n, w = heard("Wail") check(n == 1 and near(w.x, 50.5) and near(w.y, 50.5) and near(w.vol, 0.3), "8 tiles: it wails, softly: " .. tostring(w and w.vol)) check(rec().stage == 1, "not in its view yet") check(P.wailAt(10.1) == 0 and P.wailAt(9.9) > 0.05 and P.wailAt(9.9) < 0.15 and P.wailAt(1) == 1 and P.wailAt(0.4) == 1 and P.wailAt(1.5) < 1, "from 10 tiles on, in full at 1 tile")
         me.y = 48.5 run(100) check(rec().stage == 1, "behind it: nothing") me.x, me.y = 55.5, 51.5 run(100) check(rec().stage == 1 and P.wailing() > 0.5, "beside it: only louder, " .. P.wailing())
         me.isGodMod = function() return true end me.x, me.y = 50.5, 53.5 run(60) check(rec().stage == 1, "god mode: it doesn't see me") me.isGodMod = function() return false end me.fy = 1 run(60)
         check(rec().stage == 2 and P.hauntStage == 2 and said("the mirror at 50,50 has seen"), "in its view with my back to it: stage 2") check(P.STAGE_ICONS[2] and P.STAGE_ICONS[2].name == "Am I going MAD?!?, is that me?", "its icon")
         check(me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "full panic and stress") me.stats[CharacterStat.PANIC], me.stats[CharacterStat.STRESS] = 20, 0.1 run(20) check(me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "and they stay there")
-        run(100) check(heard("Wail") == 0, "the mirrors are silent now") sq.objs = {} T.forgetMirrors()
+        -- what the mirror does then (owner, 2026-12-28): impact, laugh, quiet idle, the wailing gone after 15 s
+        check(#cues == 1 and (cues[1] == "FMGTitD_AngelLostSoul" or cues[1] == "FMGTitD_AngelDuel"), "an Angel's movement sound, once: " .. table.concat(cues, " ")) local at0 = cues.at local laughed, idled, last, up, both, over
+        local laughs = everPlayed.Laugh or 0 zed = nil for _ = 1, 1000 do
+            if P.mimicOut() then P.mimicRemove("sim: not now") end run(1) local ln = heard("Laugh") local n2, i2 = heard("Idle") local v, el = P.wailing(), NOW - at0
+            if last and v > last + 0.001 then up = true end last = v if ln > 0 then laughed = laughed or el if n2 > 0 then both = true end end if n2 > 0 then idled = idled or el check(i2.vol <= 0.351, "the idle sound is quieter") end
+            if heard("Wail") == 0 then over = over or el end
+        end
+        check(laughed and laughed >= 3400 and laughed < 6000 and (everPlayed.Laugh or 0) == laughs + 1, "then the laugh, once: after " .. tostring(laughed)) check(idled and idled - laughed > 4000 and idled - laughed < 4700 and not both, "then its idle sound: after " .. tostring(idled))
+        check(over and over > 14800 and over < 15200 and not up, "the wailing only fades, gone after " .. tostring(over)) check(#cues == 1 and heard("Idle") == 0 and heard("Laugh") == 0, "and then it is quiet") C0.playCue = realCue sq.objs = {} T.forgetMirrors()
         -- its way
         begin(2) check(not out() and T.dist(rec().hunt.x, rec().hunt.y, me.x, me.y) > 98, "sets out 100 tiles away") local t0 = NOW local took = untilOut(1200)
         local d = took and T.dist(zed.x, zed.y, me.x, me.y) or 0 check(took and d > 34 and d < 40, "gets its body 36 tiles away: " .. d) check(NOW - t0 > 9500 and NOW - t0 < 12500, "after 64 tiles at 6 a second: " .. NOW - t0) check(took and not P.inSight(zed.x, zed.y, 0), "where I don't look")

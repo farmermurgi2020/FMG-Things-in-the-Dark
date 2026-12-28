@@ -120,7 +120,10 @@ function P.huntTick(now)
         local r = not p:isDead() and P.hauntOf(key) or nil
         if r and r.stage == 1 and looks and T.counts(p) and p:getVehicle() == nil then
             local sees, x, y = T.isTrapped(math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ()), nil, nil)
-            if sees then P.setStage(key, 2, string.format("the mirror at %d,%d has seen them", x, y)) end
+            if sees then
+                P.setStage(key, 2, string.format("the mirror at %d,%d has seen them", x, y))
+                P.toClient(p, "mirrored", { x = x, y = y, z = math.floor(p:getZ()) })
+            end
         end
         if r and r.stage == 2 then
             if looks and T.counts(p) then              -- full until it is over (design)

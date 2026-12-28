@@ -665,15 +665,15 @@ Small: can be done together with the first batch of stage 2.
 
 - Result: batch closed, 2026-12-27, v0.5.39, single player. 5 pass, 1 fail. HA2: the puff was still far too thick, and the shadow should run on, up to 30 tiles, and fade slowly. Measured: at its thickest the puff was 98% solid. Changes in v0.5.40, tests in batch 27.
 
-## Batch 27: Stage 2, from the mirror to the end, and the puff again (v0.5.40, RM-25, RM-26)
+## Batch 27: Stage 2, from the mirror to the end, and the puff again (v0.5.41, RM-25, RM-26)
 
-God mode, invisible and ghost mode **off** unless a test says so. "Set" and "How does it stand?" are in right-click > Mimic test > Haunting; the second one says how far away it is. The game must have been closed to the desktop once (new sound). Bring a gun. The wail is option A for now: pick yours on the Workbench, Approvals > Sounds.
+God mode, invisible and ghost mode **off** unless a test says so. "Set" and "How does it stand?" are in right-click > Mimic test > Haunting; the second one says how far away it is. The game must have been closed to the desktop once (new sound). Bring a gun.
 
 | ID | Steps | Expected |
 |---|---|---|
 | HA2 | "First visit now", open that door, follow the shadow | The puff at the door and the smoke of the trail are see-through, 60% less solid. The shadow runs away from you up to 30 tiles, or into a corner, and fades there over 5 seconds |
-| S21 | "Set: stage 1". Walk up to a mirror from the side or from behind a wall, then away again | From 10 tiles wailing comes from the mirror, louder the closer you are, silent farther off. The stage stays 1 |
-| S22 | Step in front of that mirror, once facing it, once (set stage 1 again) with your back to it | Stage 2 at once: new icon, panic and stress full, the wailing stops |
+| S21 | "Set: stage 1". Walk up to a mirror from the side or from behind a wall, then away again | From 10 tiles wailing (your option B) comes from the mirror, louder the closer you are, loudest within 1 tile, silent farther off. The stage stays 1 |
+| S22 | Step in front of that mirror, once facing it, once (set stage 1 again) with your back to it | Stage 2 at once: new icon, panic and stress full. The sound of a moving Weeping Angel once, then the Mimic's laugh once, then its idle sound, quieter. The wailing fades all the while and is gone after 15 seconds |
 | S23 | "Set: stage 2" outdoors, look round, ask "How does it stand?" now and then | It starts 100 tiles away, after about 10 seconds it is 36 tiles away, then it runs up to you as your copy, mostly from where you don't look. Panic and stress stay full all the time |
 | S24 | The same inside a house, downstairs, doors shut; once more upstairs | It finds its way in, by the doors and the stairs |
 | S25 | Fight it: shoot it dead as a copy | Stage 2 is over, Fought off Death, panic falls. "How does it stand?" says no new one for 7 days |

@@ -127,7 +127,7 @@ function P.onClient(command, args)
         P.shotSound(args.snd, args.x, args.y, args.z)
     elseif command == "knock" then
         P.knock(args)
-    elseif command == "haunt" or command == "hauntsay" or command == "boo" then P.onHaunt(command, args)
+    elseif command == "haunt" or command == "hauntsay" or command == "boo" or command == "mirrored" then P.onHaunt(command, args)
     elseif command == "xp" then
         P.xpOn = args.on == true
         if args.t then getSpecificPlayer(0):Say(args.t) end

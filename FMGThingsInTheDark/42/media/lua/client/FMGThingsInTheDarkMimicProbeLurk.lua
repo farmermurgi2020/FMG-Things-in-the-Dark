@@ -15,6 +15,7 @@ function P.onHaunt(command, args)
         P.hauntStage = args.stage
     elseif command == "hauntsay" then
         if me then me:Say(args.t) end
+    elseif command == "mirrored" then P.mirrored(args)
     elseif command == "boo" then     -- the first door is opened: smoke, its sound, you cough
         P.smoke(args.x, args.y, args.z, 0, P.GHOST.BURST, P.GHOST.DIM)
         P.ghostRun(args.way, args.z, args.fx, args.fy)
@@ -108,8 +109,59 @@ end
 
 -- Stage 1: wailing from the nearest mirror on your floor, louder the closer you are (docs/MIMIC.md, stage 2). Only you hear it. It carries twice as
 -- far as the mirror's own view, walls or not: that is the warning. The squares round you are looked through one row a frame.
-P.WAIL = { REACH = 10, RISE = 1500, LEAST = 0.15 }
+-- From 10 tiles on, in full at 1 tile (owner, 2026-12-28).
+P.WAIL = { REACH = 10, FULL = 1, RISE = 1500, LEAST = 0.1 }
 local wail = { row = 0, vol = 0, last = 0 }
+function P.wailAt(d)
+    local W = P.WAIL
+    if d > W.REACH then return 0 end
+    return W.LEAST + (1 - W.LEAST) * math.min(1, (W.REACH - d) / (W.REACH - W.FULL))
+end
+
+-- The mirror has seen you (owner, 2026-12-28): the sound of a moving Weeping Angel, once; as it dies down the Mimic's laugh, once; then its
+-- idle sound, quieter. The wailing goes on meanwhile and is gone 15 seconds after the first sound, the idle sound right after it. All from the mirror.
+-- LAUGH_AT: ms until that sound is low enough (3.5 and 5.5 s in, measured); LAUGH: once through.
+P.MIRROR = { FADE = 15000, LAUGH_AT = { FMGTitD_AngelLostSoul = 3500, FMGTitD_AngelDuel = 5500 }, LAUGH = 4300, OUT = 250, IDLE = 0.35, IDLE_IN = 1000, IDLE_OUT = 2000 }
+local scene = nil                    -- { t, x, y, z, from = how loud the wailing was, laughAt, laugh, idle }
+function P.mirrored(args)
+    local me = getSpecificPlayer(0)
+    if me == nil then return end
+    local x, y = args.x + 0.5, args.y + 0.5
+    local step = T.Angel.cues.step
+    local impact = step[ZombRand(#step) + 1]
+    P.mirrorQuiet()
+    scene = { t = T.now(), x = x, y = y, z = args.z, from = math.max(wail.vol, P.wailAt(T.dist(x, y, me:getX(), me:getY()))), laughAt = P.MIRROR.LAUGH_AT[impact] or 4000 }
+    T.Client.playCue({ s = impact, x = args.x, y = args.y, z = args.z })
+    P.log("the mirror has you: " .. impact)
+end
+-- One sound of the scene, kept at that loudness; vol nil or 0: it ends. Returns what to keep of it.
+local function keep(s, name, vol)
+    if vol == nil or vol <= 0 then if s then s.e:stopSoundLocal(s.ref) end return nil end
+    if s == nil or not s.e:isPlaying(s.ref) then
+        if not P.VOICE_ON then return nil end
+        local e = getWorld():getFreeEmitter(scene.x, scene.y, scene.z)
+        local ref = e:playSoundImpl("FMGTitDMimicProbe_" .. name, false, nil)
+        if ref == nil or ref == 0 then return nil end
+        s = { e = e, ref = ref }
+    end
+    s.e:setPos(scene.x, scene.y, scene.z)
+    s.e:setVolume(s.ref, vol)
+    return s
+end
+function P.mirrorQuiet()
+    if scene then keep(scene.laugh, nil, 0) keep(scene.idle, nil, 0) end
+    scene = nil
+end
+function P.mirrorTick(now)
+    if scene == nil then return end
+    local me, C, el = getSpecificPlayer(0), P.MIRROR, now - scene.t
+    if me == nil or me:isDead() or el >= C.FADE + C.IDLE_OUT then P.mirrorQuiet() return end
+    local laugh = el - scene.laughAt
+    scene.laugh = keep(scene.laugh, "Laugh", laugh >= 0 and laugh < C.LAUGH and math.min(1, (C.LAUGH - laugh) / C.OUT) or 0)
+    local idle = laugh - C.LAUGH
+    scene.idle = keep(scene.idle, "Idle", idle > 0 and C.IDLE * math.min(1, idle / C.IDLE_IN, (C.FADE + C.IDLE_OUT - el) / C.IDLE_OUT) or 0)
+end
+
 function P.wailTick(now)
     local me, W = getSpecificPlayer(0), P.WAIL
     local ms = math.max(0, math.min(200, now - wail.last))
@@ -131,9 +183,12 @@ function P.wailTick(now)
     local want = 0
     if wail.at and math.floor(me:getZ()) == wail.at.z then
         local d = T.dist(wail.at.x, wail.at.y, me:getX(), me:getY())
-        if d <= W.REACH + 1 then want = W.LEAST + (1 - W.LEAST) * math.max(0, 1 - d / W.REACH) end
+        want = P.wailAt(d)
     end
-    if wail.vol < want then wail.vol = math.min(want, wail.vol + ms / W.RISE) else wail.vol = math.max(want, wail.vol - ms / W.RISE) end
+    if scene then                    -- it has you: fading, wherever you go
+        wail.x, wail.y, wail.z = scene.x, scene.y, scene.z
+        wail.vol = math.max(0, scene.from * (1 - (now - scene.t) / P.MIRROR.FADE))
+    elseif wail.vol < want then wail.vol = math.min(want, wail.vol + ms / W.RISE) else wail.vol = math.max(want, wail.vol - ms / W.RISE) end
     if wail.vol <= 0 then
         if wail.ref then wail.e:stopSoundLocal(wail.ref) P.log("the mirrors are silent") end
         wail.e, wail.ref = nil, nil
@@ -164,7 +219,7 @@ end
 
 local failed = nil
 Events.OnTick.Add(function()
-    local ok, err = pcall(function() P.lurkTick(T.now()) P.wailTick(T.now()) end)
+    local ok, err = pcall(function() P.lurkTick(T.now()) P.mirrorTick(T.now()) P.wailTick(T.now()) end)
     if not ok and err ~= failed then
         failed = err
         P.log("error: " .. tostring(err))

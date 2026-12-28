@@ -63,7 +63,11 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - It starts 100 tiles away. **Claude**: the game loads only about 48 tiles round a player, so it travels unseen on the server
   (as the Angel does) at 6 tiles a second and gets a body 36 tiles away, outdoors and where nobody looks if there is such a spot.
 - If the victim is in a vehicle it waits nearby (36 tiles off without a body, 8 tiles off with one). On another floor it takes the stairs.
-- **Claude** (v0.5.40): the wailing carries 10 tiles, walls or not, only for the victim. The mirror sees you whichever way you look.
+- **Claude** (v0.5.40): the wailing is heard through walls, only by the victim. The mirror sees you whichever way you look.
+- The wailing (option B, a wailing crowd) begins 10 tiles from the mirror and is at its loudest within 1 tile (owner, 2026-12-28, v0.5.41).
+- The moment the mirror has you (owner, 2026-12-28): a moving Weeping Angel's sound, once (Lost Soul or Duel); then the Mimic's laugh, once; then its idle
+  sound, quieter. The wailing fades meanwhile and is gone 15 seconds after that first sound. **Claude**: the idle sound stops 2 seconds later; only the
+  victim hears any of it.
 - **Claude**: left behind (44 tiles) it comes after you again, with the health and the kicks it had. No way to you for 20 seconds with nobody
   looking: it comes from another side.
 - Over once it is killed, driven off for good, or has killed you; then no new one for 7 in-game days (sandbox MimicRestDays). If you die of something else
