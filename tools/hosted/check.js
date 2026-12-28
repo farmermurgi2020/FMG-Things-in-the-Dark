@@ -15,9 +15,9 @@ const srvFrom = (c, s, n, fn) => s.forEach((e) => { if (e.ev === "sample" && e.t
 const blows = (c, s) => s.filter((e) => e.ev === "door" && e.t > at(c, "locked"));
 for (const id of Object.keys(tests)) {
   expect(id, "good log", "pass");
-  expect(id, "god mode on", "", (c) => { c.filter((e) => e.ev === "sample" && e.phase !== "ready")[5].counts = "false"; });
+  if (!tests[id].sandbox) expect(id, "god mode on", "", (c) => { c.filter((e) => e.ev === "sample" && e.phase !== "ready")[5].counts = "false"; });
   expect(id, "stopped early", "", (c, s) => [c.filter((e) => e.ev !== "end"), s]);
-  expect(id, "player hurt", "", (c, s) => { s.filter((e) => e.ev === "sample")[5].hp = 90; });
+  if (tests[id].scene !== "CROWD") expect(id, "player hurt", "", (c, s) => { s.filter((e) => e.ev === "sample")[5].hp = 90; });
   expect(id, "server silent", "", (c) => [c, []]);
 }
 expect("HMD5", "M.A.D. too far away", "fail", (c) => each(c, "far", (e) => { e.mad = 0.2; }));
@@ -43,6 +43,31 @@ expect("HED2", "nothing for the one on the run", "fail", (c, s) => srvFrom(c, s,
 expect("HED2", "only thrown, not running", "", (c) => each(c, "flee", (e) => { e.d = Math.min(e.d, 12); }));
 expect("HED2", "XP not doubled", "fail", (c) => each(c, "kill2", (e) => { e.mult = 0; }));
 expect("HED2", "still there after the first kill", "fail", (c, s) => srvFrom(c, s, "stand2", (e) => { e.buff = "true"; }));
+const srvIn = (c, s, n, fn) => { const p = c.filter((e) => e.ev === "phase"), i = p.findIndex((e) => e.name === n); s.forEach((e) => { if (e.ev === "sample" && e.t >= p[i].t && (!p[i + 1] || e.t < p[i + 1].t)) fn(e); }); };
+expect("HZO1", "one stays close", "fail", (c, s) => { let n = 0; srvIn(c, s, "wait", (e) => { if (++n === 9) e.zd = 6; }); });
+expect("HZO1", "one near the Mimic", "fail", (c) => { let n = 0; each(c, "wait", (e) => { if (++n === 9) e.zdm = 6; }); });
+expect("HZO1", "the player is bitten", "fail", (c, s) => { let n = 0; srvIn(c, s, "wait", (e) => { if (++n > 9) e.hp = 90; }); });
+expect("HZO1", "too few zombies", "", (c) => each(c, "wait", (e) => { e.zn = 3; }));
+expect("HZO1", "none was close to begin with", "", (c) => { each(c, "zombies", (e) => { e.zclose = 0; }); each(c, "leave", (e) => { e.zclose = 0; }); });
+expect("HSB1", "none comes", "fail", (c) => { for (const p of ["free", "again"]) each(c, p, (e) => { e.zd = 11; }); });
+expect("HSB1", "they stay after it", "fail", (c) => each(c, "wait2", (e) => { e.zd = 3; }));
+expect("HSB1", "switch never arrives", "", (c, s) => s.forEach((e) => { if (e.away) e.away = "true"; }));
+expect("HSB2", "it stays", "fail", (c, s) => srvIn(c, s, "off", (e) => { e.out = 1; }));
+expect("HSB2", "a new one comes all the same", "fail", (c) => each(c, "refused", (e) => { e.d = 8; }));
+expect("HSB2", "no Mimic to begin with", "", (c) => each(c, "still", (e) => { e.d = -1; }));
+expect("HSB2", "it never comes back", "fail", (c) => { c.find((e) => e.ev === "phase" && e.name === "zombies").t += 10000; });
+expect("HHA3", "runs without its laugh", "fail", (c, s) => { const t = s.find((e) => e.ev === "door" && e.open === "true" && e.t >= at(c, "open") - 500).t; c.forEach((e) => { if (e.ev === "sample" && e.d >= 0 && e.t > t + 1500) e.d += 5; }); });
+expect("HHA3", "gone too early", "fail", (c) => { for (const p of ["strike", "strike2"]) each(c, p, (e) => { e.d = Math.min(e.d, 12); }); });
+expect("HHA3", "no stage", "fail", (c) => each(c, "gone", (e) => { e.stage = 0; }));
+expect("HHA3", "no stress", "fail", (c, s) => s.forEach((e) => { e.stress = 0.2; }));
+expect("HHA11", "it is hurt", "fail", (c, s) => { s.filter((e) => e.ev === "strike")[1].hplost = 2; });
+expect("HHA11", "it was gone already", "", (c, s) => { s.filter((e) => e.ev === "strike")[1].there = "false"; });
+expect("HHA7", "falls too early", "fail", (c, s) => { const a = s.find((e) => e.stage === 1); s.forEach((e) => { if (e.hours > a.hours + 20 && e.stage === 1) e.stage = 0; }); });
+expect("HHA7", "never falls", "fail", (c, s) => { for (const e of s) if (e.stage < 1 && e.hours > 20) e.stage = 1; });
+expect("HHA7", "clock never fast", "", (c, s) => { let h = 3; s.forEach((e) => { if (e.hours) e.hours = h += 0.002; }); });
+expect("HHA8", "comes in god mode", "fail", (c) => { c.push({ ev: "knock", t: at(c, "godmode") + 100 }); });
+expect("HHA8", "never comes", "fail", (c, s) => [c.filter((e) => e.ev !== "knock"), s]);
+expect("HHA8", "text silent", "fail", (c) => c.forEach((e) => { if (e.ev === "says") e.text = "x"; }));
 const e1 = modErrors("LOG [FMGThingsInTheDark] mimic probe: error: x\nother"), e2 = modErrors("ERROR Exception thrown\n a\n b vanilla.lua\n");
 const e3 = modErrors("ERROR Exception thrown\n java.nio.file.NoSuchFileException: C:\\x\\FMGThingsInTheDark\\common\\media\\AnimSets at\n");
 if (e1.length !== 1 || e2.length !== 0 || e3.length !== 0) { bad++; console.log("BAD error search"); } else console.log("ok  error search");

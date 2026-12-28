@@ -11,9 +11,12 @@ const ROOT = path.join(__dirname, "..", ".."), MOD = "FMGThingsInTheDark", HELPE
 const GAME = process.env.PZ_DIR || "D:/SteamLibrary/steamapps/common/ProjectZomboid";
 const HOME = path.join(os.homedir(), "ZomboidHostedTest"), MARKER = path.join(HOME, ".fmg-hosted-test");
 const NAME = "fmghosted", USER = "hosttest", PORT = 16361, SECTION = "Hosted tests by Claude (RM-33)";
-const NEED_GB = 6.5, LIMIT_MIN = 12;
+const NEED_GB = 6.5, LIMIT_MIN = 25;
 const args = process.argv.slice(2), TESTS = args.filter((a) => !a.startsWith("--")), CHECK = args.includes("--check");
 const tests = require("./tests.js");
+// what the player's game plays: the scenes the named tests are in, each once
+const SCENES = [...new Set(TESTS.filter((t) => tests[t]).map((t) => tests[t].scene || t))];
+const OPTIONS = Object.assign({ DebugLog: true }, ...TESTS.map((t) => (tests[t] || {}).sandbox || {}));
 const say = (m) => console.log(new Date().toTimeString().slice(0, 8) + "  " + m);
 const gb = (b) => (b / 2 ** 30).toFixed(1);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,7 +44,7 @@ function prepare(pass) {
   for (const d of ["Saves", "db", "Server", "mods", "Logs", "Lua", "console.txt", "server-console.txt"]) fs.rmSync(path.join(HOME, d), { recursive: true, force: true });
   fs.cpSync(path.join(ROOT, MOD), path.join(HOME, "mods", MOD), { recursive: true });        // frozen copy: other sessions can go on working
   fs.cpSync(path.join(__dirname, "mod", HELPER), path.join(HOME, "mods", HELPER), { recursive: true });
-  write(runFile(), `FMGTitDHosted.RUN = { user = "${USER}", pass = "${pass}", tests = { ${TESTS.map((t) => `"${t}"`).join(", ")} } }\n`);
+  write(runFile(), `FMGTitDHosted.RUN = { user = "${USER}", pass = "${pass}", tests = { ${SCENES.map((t) => `"${t}"`).join(", ")} } }\n`);
   write(path.join(HOME, "mods", "default.txt"), `VERSION = 1,\n\nmods\n{\n    mod = ${MOD},\n    mod = ${HELPER},\n}\n\nmaps\n{\n}\n`);
   // without these marks the game empties the mod list at the first start in a new folder (first trial, 2026-12-28)
   for (const v of ["41_51", "42_00"]) write(path.join(HOME, "mods", `reset-mods-${v}.txt`), "If this file does not exist, default.txt will be reset to empty (no mods active).");
@@ -50,7 +53,7 @@ function prepare(pass) {
     BackupsOnStart: false, BackupsOnVersionChange: false, SleepAllowed: false }).map(([k, v]) => k + "=" + v).join("\r\n") + "\r\n");
   // no ordinary zombies: they would bring panic of their own. Not Zombies = 6 (None): the game then refuses a mod's zombies too, so no Mimic
   // (IsoWorld.getZombiesDisabled, second trial, 2026-12-28)
-  write(path.join(HOME, "Server", NAME + "_SandboxVars.lua"), `SandboxVars = {\n    VERSION = 6,\n    Zombies = 5,\n    ZombieConfig = {\n        PopulationMultiplier = 0.0,\n        PopulationStartMultiplier = 0.0,\n        PopulationPeakMultiplier = 0.0,\n    },\n    SurvivorHouseChance = 1,\n    VehicleStoryChance = 1,\n    ZoneStoryChance = 1,\n    ${MOD} = {\n        DebugLog = true,\n    },\n}\n`);
+  write(path.join(HOME, "Server", NAME + "_SandboxVars.lua"), `SandboxVars = {\n    VERSION = 6,\n    Zombies = 5,\n    ZombieConfig = {\n        PopulationMultiplier = 0.0,\n        PopulationStartMultiplier = 0.0,\n        PopulationPeakMultiplier = 0.0,\n    },\n    SurvivorHouseChance = 1,\n    VehicleStoryChance = 1,\n    ZoneStoryChance = 1,\n    ${MOD} = {\n${Object.entries(OPTIONS).map(([k, v]) => `        ${k} = ${v},\n`).join("")}    },\n}\n`);
   let o = "";
   try { o = fs.readFileSync(path.join(os.homedir(), "Zomboid", "options.ini"), "utf8"); } catch { stop("can't read the game's options.ini"); }
   for (const [k, v] of Object.entries({ width: 1280, height: 720, fullScreen: false, borderless: false, uncappedFPS: false, frameRate: 30, musicVolume: 0, soundVolume: 0, ambientVolume: 0, jumpScareVolume: 0 })) {
@@ -108,6 +111,7 @@ function modErrors(log) {
 }
 // one test's own lines: the player's game names the test, the server's go by the clock (same PC)
 function only(id, client, server) {
+  id = tests[id].scene || id;
   const c = client.filter((e) => e.test === id), first = c.find((e) => e.ev === "phase"), end = c.find((e) => e.ev === "end");
   if (!first) return [c, []];
   const from = first.t, to = end ? end.t : Infinity;
@@ -184,7 +188,7 @@ async function main() {
     });
     say("player in the world, test running");
     let over = 0;
-    await until("end of the tests", 60 + 200 * TESTS.length, () => {
+    await until("end of the tests", 60 + 500 * SCENES.length, () => {
       const ends = parse(text("client"), "client").filter((e) => e.ev === "end");
       for (; over < ends.length; over++) say(`${ends[over].test}: ${ends[over].why.replace(/_/g, " ")}`);
       return ev("alldone");

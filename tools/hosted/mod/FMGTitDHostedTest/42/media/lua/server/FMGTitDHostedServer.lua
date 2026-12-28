@@ -1,6 +1,7 @@
 -- TEST ONLY (RM-33). The server's own view of the test player, twice a second, and of one door, at every change.
 if not isServer() then return end
 local H = FMGTitDHosted
+local keep = false                      -- true while a test wants ordinary zombies
 local last, watched = 0, nil            -- watched = { o = the door, sq = its square, was = what was last written down }
 
 local function doorState()
@@ -47,8 +48,45 @@ local function house(p)
     return { ok = true, x = d.x, y = d.y, z = z, north = d.north, ix = d.inn:getX(), iy = d.inn:getY(), ox = d.out:getX(), oy = d.out:getY(), deep = deep, far = far }
 end
 
+-- Eight ordinary zombies in a ring round the player, all outdoors: one shut in a house can't walk away (third run of ZO1, 2026-12-28).
+local function crowd(p)
+    keep = true
+    local n = 0
+    for i = 0, 31 do
+        if n >= 8 then break end
+        local a, r = i * 2.4 + 0.4, 6 + i % 4
+        local x, y = math.floor(p:getX() + math.cos(a) * r), math.floor(p:getY() + math.sin(a) * r)
+        local sq = getCell():getGridSquare(x, y, 0)
+        if sq and sq:isFree(false) and sq:isOutside() and sq:getBuilding() == nil then
+            local list = addZombiesInOutfit(x, y, 0, 1, nil, 0)
+            local z = list and list:size() > 0 and list:get(0)
+            if z then
+                z:setOwner(nil)            -- a reused one can still be marked as sent, and would never reach the player's game
+                z:setOwnerPlayer(nil)
+                n = n + 1
+            end
+        end
+    end
+    H.emit("crowd", { made = n })
+end
+
+-- A blow with a bat through the game's own damage code.
+local function strike(p)
+    local M = FMGThingsInTheDark.MimicProbe.mimicOut()
+    if M == nil then return H.emit("strike", { there = false }) end
+    local before, hp = M.zed:getHealth(), M.hp
+    M.zed:Hit(instanceItem("Base.BaseballBat"), p, 2, false, 1)
+    H.emit("strike", { there = true, lost = before - M.zed:getHealth(), hplost = hp - M.hp, dead = M.zed:isDead() })
+end
+
 Events.OnClientCommand.Add(function(module, command, player, args)
-    if module ~= "FMGTitDHosted" or command ~= "house" then return end
+    if module ~= "FMGTitDHosted" then return end
+    if command ~= "house" then
+        local run = { crowd = crowd, strike = strike, clear = function() keep = false end }
+        local ok, err = pcall(run[command], player)
+        if not ok then H.emit("error", { text = command .. ": " .. tostring(err) }) end
+        return
+    end
     local ok, r = pcall(house, player)
     if not ok then r = { ok = false, why = "error: " .. tostring(r) } end
     H.emit("house", r)
@@ -57,6 +95,7 @@ end)
 
 -- Ordinary zombies go: one bit the test player to death at the open door (fourth run, 2026-12-28), and they bring panic of their own.
 local function sweep()
+    if keep then return end
     local P, found = FMGThingsInTheDark.MimicProbe, {}
     local list = getCell() and getCell():getZombieList()
     for i = 0, (list and list:size() or 0) - 1 do
@@ -75,8 +114,13 @@ local function sample()
     if T == nil then return end
     for _, p in ipairs(T.players()) do
         local key = T.playerKey(p)
-        local _, out = T.MimicProbe.mimicOut()
-        H.emit("sample", { who = key, x = p:getX(), y = p:getY(), hp = p:getBodyDamage():getOverallBodyHealth(), panic = H.panic(p), counts = T.counts(p), buff = T.MimicProbe.buffed(key) == true, mult = H.multiplier(p), out = out })
+        local M, out = T.MimicProbe.mimicOut()
+        local r, c = T.MimicProbe.hauntOf(key), H.crowd(p)
+        H.care(p)
+        sendServerCommand(p, "FMGTitDHosted", "clock", { h = getGameTime():getTimeOfDay() })
+        H.emit("sample", { who = key, x = p:getX(), y = p:getY(), hp = p:getBodyDamage():getOverallBodyHealth(), panic = H.panic(p), counts = T.counts(p), buff = T.MimicProbe.buffed(key) == true, mult = H.multiplier(p), out = out,
+            md = M and T.dist(M.zed:getX(), M.zed:getY(), p:getX(), p:getY()) or -1, hours = getGameTime():getWorldAgeHours(), stage = r.stage or -1, quiet = r.quiet or 0,
+            stress = H.stat(p, CharacterStat.STRESS), zn = c.n, zd = c.d, zdm = c.dm, zclose = c.close, mimics = T.cfg("Mimics"), away = T.cfg("MimicKeepAway") })
     end
 end
 

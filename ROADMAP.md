@@ -36,7 +36,7 @@ Current version: 0.5.8
 - [ ] RM-21 Entity 002: the Death Angel, from A Quiet Place (feature) – owner, 2026-12-25; silhouette on the thumbnail, not named on the Workshop page yet
 - [ ] RM-31 Mimic zones: rectangles in the Things In The Dark Zone Manager that decide where Mimics spawn (feature) – owner, 2026-12-27; after RM-26
 - [ ] RM-9 More entities from pop culture (feature) – one RM each when picked
-- [ ] RM-33 Automated hosted tests: a script starts a local server and the game, a test player goes through tests already passed in single player, marks go to the Workbench (chore) – owner, 2026-12-28; working since 2026-12-28 (`tools/hosted/run.js`), passed on v0.5.43: HMD5, HHA12, HDO1, HED2
+- [ ] RM-33 Automated hosted tests: a script starts a local server and the game, a test player goes through tests already passed in single player, marks go to the Workbench (chore) – owner, 2026-12-28; working since 2026-12-28 (`tools/hosted/run.js`), passed on v0.5.43: see docs/TEST-PLAN.md, "Hosted tests by Claude"
 
 ## Done
 - [x] RM-1 Design and exploration (feature) – docs/DESIGN.md §3 – v0.1.0

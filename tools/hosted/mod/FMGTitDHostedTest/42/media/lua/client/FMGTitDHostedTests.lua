@@ -42,7 +42,13 @@ local function place()
     goTo(X, Y)
     H.emit("placed", { x = X, y = Y, dx = DX, dy = DY })
 end
-local function calm() return { n = "calm", s = 90, done = function() return H.panic(me()) < 0.05 end, why = "the player didn't calm down" } end
+-- The game's clock, as the admin's chat command sets it.
+local function speed(n) SendCommandToServer("/setTimeSpeed " .. n) H.emit("speed", { x = n }) end
+local function calm() return { n = "calm", s = 90, start = function() if H.panic(me()) >= 0.05 then speed(20) end end, done = function()
+    if H.panic(me()) >= 0.05 then return false end
+    speed(1)
+    return true
+end, why = "the player didn't calm down" } end
 local function spawn(form, tiles)
     me():faceLocation(X + tiles * DX, Y + tiles * DY)
     send("spawn", { form = form, x = X + tiles * DX, y = Y + tiles * DY })
@@ -166,6 +172,77 @@ H.tests.HED2 = {
     { n = "kill2", s = 8, start = function() send("set", { kill = true }) end },
 }
 
+-- Several tests in one scene (owner, 2026-12-28: more tests in one run). tools/hosted/tests.js says which tests a scene holds.
+-- soft = not reaching done() isn't the end: the judge decides and the rest goes on.
+local tell = function(command) sendClientCommand(me(), "FMGTitDHosted", command, {}) end
+-- As the admin's sandbox panel does it.
+local function option(name, value)
+    local all = getSandboxOptions():newCopy()
+    all:getOptionByName("FMGThingsInTheDark." .. name):setValue(value)
+    all:sendToServer()
+end
+local function god(on)
+    me():setGodMod(on)
+    sendPlayerExtraInfo(me())
+end
+
+-- CROWD = SB2, ZO1, SB1: the switch for Mimics, then ordinary zombies round the player and a Mimic, then their switch.
+local lastNoise = 0
+local function nearest() return H.crowd(me()).d end
+H.tests.CROWD = {
+    { n = "place", s = 6, start = place },
+    { n = "spawn", s = 12, start = function() spawn("copy", 8) end, done = appeared, why = NEVER },
+    { n = "still", s = 3 },
+    { n = "off", s = 5, start = function() option("Mimics", false) end },
+    { n = "refused", s = 5, start = function() spawn("copy", 8) end },
+    { n = "on", s = 3, start = function() option("Mimics", true) end },
+    { n = "back", s = 10, soft = true, start = function() spawn("copy", 8) end, done = appeared },
+    { n = "zombies", s = 10, start = function() tell("crowd") end, done = function() return H.crowd(me()).n >= 5 end, why = "the zombies never reached the player's game" },
+    { n = "leave", s = 20 },
+    { n = "wait", s = 20 },
+    { n = "free", s = 40, soft = true, start = function() option("MimicKeepAway", false) end, done = function()
+        if getTimestampMs() - lastNoise > 2000 then lastNoise = getTimestampMs() addSound(me(), X, Y, 0, 30, 30) end
+        return nearest() <= 4
+    end },
+    { n = "again", s = 18, start = function() option("MimicKeepAway", true) end },
+    { n = "wait2", s = 6 },
+}
+
+-- NIGHTS = HA3, HA11, HA7, HA8 on one clock: the second visit gives stage 1, two days without a step take it away again, and with no stage
+-- left the first night visit can come. Time runs 200 times as fast while there is nothing to measure.
+local FAST = 200
+local stageIs = function(n) return function() return mimic().hauntStage == n end end
+-- The server's clock, 0 = midnight: the player's game counts from another start, and runs ahead while time is fast.
+local serverHour = 0
+Events.OnServerCommand.Add(function(module, command, args) if module == "FMGTitDHosted" and command == "clock" then serverHour = args.h end end)
+local hour = function() return serverHour end
+Events.OnServerCommand.Add(function(module, command, args)
+    if module == "FMGTitDMimicProbe" and command == "hauntsay" then H.emit("says", { text = args.t }) end
+end)
+H.tests.NIGHTS = {
+    house(),
+    { n = "todoor", s = 3, start = toDoor },
+    calm(),
+    { n = "stage0", s = 5, start = function() send("hauntmenu", { stage = 0 }) end, done = stageIs(0), why = "stage 0 couldn't be set" },
+    { n = "visit", s = 15, start = function() knocks = 0 send("hauntmenu", { visit = 2 }) end, done = function() return knocks > 0 end, why = "no visit came" },
+    { n = "listen", s = 3 },
+    { n = "open", s = 6, start = function() act(ISOpenCloseDoor:new(me(), door())) end, done = isOpen, why = "the player couldn't open the door" },
+    { n = "look", s = 2, start = function() me():faceLocation(inward(-6)) end },
+    { n = "strike", s = 14, soft = true, start = function() tell("strike") end, done = function() local d = near() return d == nil or d > 6 end },
+    { n = "strike2", s = 75, soft = true, start = function() tell("strike") end, done = function() return near() == nil end },
+    { n = "gone", s = 3 },
+    { n = "outside", s = 4, start = place },
+    { n = "days", s = 260, soft = true, start = function() speed(FAST) end, done = stageIs(0) },
+    { n = "slow", s = 3, start = function() speed(1) end },
+    { n = "skip", s = 8, soft = true, start = function() send("hauntmenu", { skip = true }) send("hauntmenu", { skip = true }) end, done = stageIs(-1) },
+    { n = "inside", s = 4, start = toDoor },
+    { n = "shut", s = 4, start = function() if isOpen() then act(ISOpenCloseDoor:new(me(), door())) end end },
+    { n = "evening", s = 120, start = function() knocks = 0 god(true) speed(FAST) end, done = function() local h = hour() return h >= 22.5 end, why = "the evening never came" },
+    { n = "godmode", s = 4, start = function() speed(1) send("hauntmenu") end },
+    { n = "night", s = 60, soft = true, start = function() god(false) speed(30) end, done = function() return knocks > 0 end },
+    { n = "knocked", s = 4, start = function() speed(1) end },
+}
+
 -- One after the other ---------------------------------------------------------------------------------
 local queue, name, phases, at, began, lastSample, ready, over = nil, nil, nil, 0, 0, 0, nil, nil
 local pause = 0
@@ -183,8 +260,10 @@ end
 local function finish(why)
     H.emit("end", { test = name, why = why or "all phases ran" })
     phases = nil
+    speed(1)
     if not me():isDead() then
         send("remove")
+        tell("clear")
         send("hauntmenu", { stage = -1 })
     end
     nextTest()
@@ -213,9 +292,24 @@ local function tick()
     if p == nil or ready == nil then return end
     if now - lastSample >= 500 then
         lastSample = now
+        local c = H.crowd(p)
+        H.care(p)
         H.emit("sample", { test = name or "none", phase = phases and phases[at] and phases[at].n or "ready", d = near() or -1, mad = mimic().madLevel(),
             panic = H.panic(p), counts = FMGThingsInTheDark.counts(p), dead = p:isDead(), user = p:getUsername(), stage = mimic().hauntStage, xp = buffed(),
-            icon = iconShown(), mult = H.multiplier(p) })
+            icon = iconShown(), mult = H.multiplier(p), stress = H.stat(p, CharacterStat.STRESS), zn = c.n, zd = c.d, zdm = c.dm, zclose = c.close })
+    end
+    -- one line for each ordinary zombie, every 4 s
+    if name == "CROWD" and now - (H.zedsAt or 0) > 4000 then
+        H.zedsAt = now
+        local list = getCell():getZombieList()
+        for i = 0, list:size() - 1 do
+            local z = list:get(i)
+            if not mimic().isMimic(z) then
+                local sq = z:getCurrentSquare()
+                H.emit("zed", { id = z:getOnlineID(), x = z:getX(), y = z:getY(), d = FMGThingsInTheDark.dist(z:getX(), z:getY(), p:getX(), p:getY()), remote = z:isRemoteZombie(), off = z:isUseless(),
+                    state = z:getCurrentActionContextStateName(), target = z:getTarget() ~= nil, outside = sq ~= nil and sq:isOutside(), busy = tostring(mimic().busy(z)), held = mimic().crowdHeld() })
+            end
+        end
     end
     if queue == nil then
         if now - ready < 10000 then return end
@@ -230,7 +324,7 @@ local function tick()
     local ph = phases[at]
     if ph.done and ph.done() then return enter(now) end
     if now - began >= ph.s * 1000 then
-        if ph.done then return finish(ph.why) end
+        if ph.done and not ph.soft then return finish(ph.why) end
         enter(now)
     end
 end
