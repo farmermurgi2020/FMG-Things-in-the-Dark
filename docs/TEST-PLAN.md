@@ -900,6 +900,21 @@ No new animations. At night, "Set: stage 2" in right-click > Mimic test. **After
 
 - Result: batch closed, 2026-12-29, v0.5.54, single player. All 4 pass.
 
+## Batch 38: In over crates, copying across floors, its change at the door (v0.5.56, RM-26, RM-28)
+
+Where: single
+
+**Quit to the desktop once before it** (new animations). God mode, invisible and ghost mode **off** (top line of the Mimic test menu).
+
+| ID | Steps | Expected |
+|---|---|---|
+| CR1 | Upstairs room, a crate right behind the window, nothing else open to you. True form outside, "run at me", you 1 to 2 tiles behind the crate | Up the wall, through the glass, over the crate on all fours, lands, stands up in its true form and leaps |
+| CR2 | The same with 2 or more in a row (counter, tables, crates mixed), the copy ("Set: stage 2"), you 5 tiles or more behind the last | It crawls over all of them without a stop, hands and knees on the tops, and stands up as your copy |
+| FL1 | On a roof near its edge, or upstairs at a window, the copy on the ground within 10 tiles in plain view. Walk, crouch, aim, shoot | It stands and copies you from down there. Step back until you can't see it: it comes |
+| FL3 | Shut in a room with a window on the same floor, the door locked, the copy outside. Watch it, hide, once look out again before it is there | It runs to the window or door as the copy, changes there and breaks in; looked at on the way it stops and copies. Near you it leaps, else it is the copy again |
+| MP20 | Aim and walk in all 8 directions, bare hands and a gun; shout meanwhile | Its legs go your way, no swinging to and fro, no long-weapon stance with bare hands. It shouts without raising a hand |
+| VO4 | Mimic test > "My voice while it chokes me": try A to G, take the best into a struggle | One fits: keep it on the Workbench (Sounds) |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single
@@ -913,7 +928,7 @@ No hurry: only when it comes up by itself.
 | LA7 | Get into a car while it is breaking or climbing its way to you | It stops being on its way to you and does what it always does at a vehicle |
 
 - Progress 2026-12-29, v0.5.55, single player: CL3, LA7 pass. The log has both: up and down a wall of 2 floors over a tall fence; up to a boarded window, then the laugh and gone as its victim looked away.
-- Found by the owner: with a crate or something else it can't pass behind a window, the Mimic gets stuck. Decided by the owner (2026-12-29): it crawls over it, however many stand in a row, and lands on all fours. The moves are drawn (`FMGTitD_Mimic_Moves_v14.blend`), waiting for approval in Blender; not in the game yet. In the log it came in through the window on floor 1 and then waited: "no stairs, ladder or wall to you".
+- Found by the owner: with a crate or something else it can't pass behind a window, the Mimic gets stuck. Decided by the owner (2026-12-29): it crawls over it, however many stand in a row, and lands on all fours. The moves are drawn (`FMGTitD_Mimic_Moves_v14.blend`), approved the same day, in the game with v0.5.56 (batch 38, CR1, CR2). In the log it came in through the window on floor 1 and then waited: "no stairs, ladder or wall to you".
 
 ## Hosted tests by Claude (RM-33)
 
@@ -1014,7 +1029,7 @@ Round E: walls, stairs, breaking in
 | HBD5 | Claude | =BD5 | |
 | HBR1 | Claude | =BR1 | |
 | HBR2 | Claude | =BR2 | |
-| HBR4 | Claude | =BR4 | |
+| HBR4 | Claude | =BR4 | It comes up to the door or furniture as the copy, changes there, breaks it, is the copy again (v0.5.56) |
 | HBR5 | Claude | =BR5 | |
 | HBR6 | Claude | =BR6 | |
 | HBR7 | Claude | =BR7 | |
@@ -1042,7 +1057,7 @@ Round F: climbing and waiting
 | HHI4 | Claude | =HI4 | |
 | HHI5 | Claude | =HI5 | |
 | HHI6 | Claude | =HI6 | |
-| HHI7 | Claude | =HI7 | |
+| HHI7 | Claude | =HI7 | It waits while watched. Then it runs to the window or door as the copy, changes there and breaks in, also when looked at again (v0.5.56) |
 
 Round G: upstairs windows, leaps, marked points
 
@@ -1065,6 +1080,9 @@ Round G: upstairs windows, leaps, marked points
 | HLW7 | Claude | =LW7 | |
 | HPT3 | Claude | =PT3 | |
 | HPT4 | Claude | =PT4 | |
+| HCR1 | Claude | =CR1 | |
+| HCR2 | Claude | =CR2 | |
+| HFL3 | Claude | =FL3 | |
 
 Round H: Angels
 
@@ -1133,6 +1151,23 @@ Host the game yourself (Host button, debug mode, debug logging on), at night, go
 | HST2 | Together | =ST2 Normal is enough. | | Tap the keys, does it feel right hosted | Keys a second, length, result |
 | HS27 | Together | =S27 | | Lose, make a new character | Death, stage and fear of the new one |
 | HCH8 | Together | =CH8 | | Go back to your old body | At what distance it gets up, weapon, items |
+
+- Result: closed, 2026-12-29, v0.5.55 on 42.23.0, the owner hosting: 21 pass, HWA1, HWA2, HDF1, HDF3 fail. No errors from this mod in either log.
+- Found: between floors the game's own sight always says "not seen", so a watched copy came running instead of copying (HWA1, HWA2, HDF1; HDF3 couldn't be tested). On the same floor it changed on the spot when the owner hid instead of at the window (HWA2). In multiplayer the server's order to take a zombie away reaches the player's game seconds late: it stood frozen by the car (HCA3) and its thin body stayed in the player's corpse (HS27); a second laugh began over the first and broke off. HMP17: a hand raised in a shout while strafing, and only 4 of 8 stepping directions. All fixed in v0.5.56: batch 38 and "Local hosted 3".
+- Claude's part, from the logs: HCA5 31 hitches, longest 783 ms, one with more than 5 ms from the Mimic (80 ms, as it ran away). HDF2 at 15.1 tiles no damage to the copy, its shot took 20 (the owner: right so). HEX1 thrown back 8 tiles within a second. HEX2 thrown back 6 and 10 tiles, 5 damage each. HEX3 20 health in 46 seconds of fire, none beyond 10 tiles. HCA3 no damage from the car. HST2 30 struggles, 28 won: Easy 2.2 / 2.6 / 2.8 seconds with 6 / 9 / 10 keys, Normal 2.8 / 3.8 / 6.4 with 9 / 14 / 26, Hard 3.2 / 6.6 won with 12 / 29, the third lost after 7.8 with 35. HS27 stage 2 over, Fear of Reflections 5 days. HCH8 the body got up at 5.5 tiles; lost with bare hands, so no weapon to take.
+- "Another one right after I killed one with fire": no fault. The burned one came from the test menu at 10:45:02 and had nothing to do with the stage; stage 2, set at 10:46:57, had its own waiting.
+
+## Local hosted 3: what only shows hosted (v0.5.56)
+
+Where: hosted
+
+After batch 38. **Quit to the desktop once before it** (new animations). God mode, invisible and ghost mode **off**.
+
+| ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
+|---|---|---|---|---|---|
+| HCA12 | Together | "Set: stage 2", let it come within 10 tiles, get into a car, look away while it laughs, look back | Gone at once with smoke and shadow, nothing stands frozen. The laugh is heard once to its end, not cut off | Freeze, laugh | When it was gone in both games |
+| HS36 | Together | "Set: stage 2", lose the struggle, look at your body from the death screen or with the new character | No thin black body left in or beside your corpse | Your corpse | When it was gone in both games |
+| HFL1 | Together | =FL1 Then let it shoot you, within 10 tiles | It copies you and both can be hurt; not with a floor between you | Shoot | Distance and damage of each shot |
 
 ## Dedicated 2: the Mimic with two players (RM-26, RM-33)
 

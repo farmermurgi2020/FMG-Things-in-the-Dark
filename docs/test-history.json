@@ -458,6 +458,15 @@
       "fail": 0,
       "open": 1,
       "summary": "Passed: over a tall fence on a roof's edge (CL3), into a car while it climbs (LA7). PT1 stays open. Found: with a crate or the like behind a window the Mimic gets stuck; either it breaks it as it lands, or it crawls over it with a new animation."
+    },
+    {
+      "at": "2026-12-29 11:15 EST",
+      "section": "Local hosted 2: with you, one session",
+      "version": "0.5.55",
+      "pass": 21,
+      "fail": 4,
+      "open": 0,
+      "summary": "Hosted by the owner. Failed: the copy doesn't copy when watched from another floor (HWA1, HWA2, HDF1; HDF3 not testable). Also found: it changed on the spot instead of at the window, froze by the car, its thin body stayed in the player's corpse, a cut-off laugh, a raised hand while strafing. All fixed in v0.5.56. Wanted: the player's own voice in the struggle."
     }
   ]
 }

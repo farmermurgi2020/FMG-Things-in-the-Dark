@@ -93,6 +93,32 @@ module.exports = function ({ hermite, tween, change, swingKeys, windowTop, land,
   }
   const moves = { Crawl_In: [T_IN, false, u => go.in(u * T_IN)], Crawl_Over: [T_OVER, true, u => { const s = go.over(u * T_OVER); return shift(s, TILE * u - FROM); }], Crawl_Down: [T_DOWN, false, u => go.down(u * T_DOWN)],
     Crawl_OneCrate_Near: whole(1, true), Crawl_OneCrate_Far: whole(1, false), Crawl_ThreeCrates_Near: whole(3, true), Crawl_ThreeCrates_Far: whole(3, false) };
+  // For the game (approved 2026-12-29, v14): the same three pieces with what the mod moves taken out: tiles past the wall and height. hang = where the climb
+  // (mimic_climb.js, game) has it as it hangs on the frame. The mod lifts it by how much the things there are higher than the lowest ones (LOWEST), so
+  // the clips are that much lower than drawn: over a counter it adds up to the approved move exactly.
+  // _R: for a climb that is the other way round; Down ends in the same pose as the other one, which has no other side.
+  const LOWEST = 24;
+  function game({ way, up, storey, flip }) {
+    const soft = f => { f = Math.max(0, Math.min(1, f)); return f * f * (3 - 2 * f); }, base = (34 - LOWEST) / 96 * storey, seam = S.p[2];
+    const list = (n, f) => Array.from({ length: n + 1 }, (_, i) => +f(i).toFixed(4)), out = {}, first = go.in(0).p[2];
+    const at = { in: i => go.in(i).p[2] + (way - first) * (1 - soft(i / T_IN)), over: i => seam - TILE * i / T_OVER, down: i => go.down(i).p[2] + (MID - END.p[2]) * soft(i / T_DOWN) };
+    for (const [p, n] of [["in", T_IN], ["down", T_DOWN]]) {          // never backwards, though its hips swing back a little
+      const z = []; for (let i = 0; i <= n; i++) z.push(Math.min(i ? z[i - 1] : 9, at[p](i)));
+      at[p] = i => { const a = Math.min(n, Math.floor(i + 1e-6)), b = Math.min(n, a + 1); return z[a] + (z[b] - z[a]) * (i - a); };
+    }
+    let cross = 0; while (at.in(cross) > 0) cross++;
+    const rise = i => (up - 1) * (1 - soft(i / (cross - 1))), lift = { in: i => soft((i - cross) / (T_IN - 3 - cross)), over: () => 1, down: i => 1 - soft((i - 8) / 16) };
+    const MIRROR = flip(END), apart = (a, b, k) => typeof a === "number" ? (b - a) * k : Array.isArray(a) ? a.map((x, i) => apart(x, b[i], k)) : Object.fromEntries(Object.keys(a).map(n => [n, apart(a[n], b[n], k)]));
+    const plus = (a, d) => typeof a === "number" ? a + (d || 0) : Array.isArray(a) ? a.map((x, i) => plus(x, d && d[i])) : Object.fromEntries(Object.keys(a).map(n => [n, plus(a[n], d && d[n])]));
+    const other = (part, i) => { const s = flip(go[part](i)); return part === "down" ? plus(s, apart(MIRROR, END, soft(i / 12))) : s; };
+    const piece = (name, part, frames) => { const down = i => -(part === "in" ? rise(i) * storey : 0) - base * lift[part](i);
+      out["ClimbCrawl_" + name] = [frames, false, u => shift(go[part](u * frames), -at[part](u * frames), down(u * frames))];
+      out["ClimbCrawl_" + name + "_R"] = [frames, false, u => shift(other(part, u * frames), -at[part](u * frames), down(u * frames))]; };
+    piece("In", "in", T_IN); piece("Over", "over", T_OVER); piece("Down", "down", T_DOWN);
+    const tiles = p => i => -p(i) / TILE, table = { crawlin: list(T_IN, tiles(at.in)), crawlover: list(T_OVER, tiles(at.over)), crawldown: list(T_DOWN, tiles(at.down)) };
+    for (const [n, a] of Object.entries(table)) for (let i = 1; i < a.length; i++) if (a[i] < a[i - 1] - .002) throw Error(n + " goes back at " + i + ": " + a[i - 1] + " " + a[i]);
+    return { moves: out, table, lowest: LOWEST, hit: HIT, rise: list(T_IN, rise), liftin: list(T_IN, lift.in), liftdown: list(T_DOWN, lift.down) };
+  }
   const swapAt = n => T_IN + T_OVER * (n - 1) + T_DOWN;
-  return { moves, wait: Object.keys(moves).map(n => "Mimic_" + n), MID, info: { top: TOP, tile: TILE, hit: HIT, from: FROM, in: T_IN, over: T_OVER, down: T_DOWN, far: { Crawl_OneCrate_Far: [swapAt(1), MID], Crawl_ThreeCrates_Far: [swapAt(3), MID - 2 * TILE] } } };
+  return { game, moves, wait: Object.keys(moves).map(n => "Mimic_" + n), MID, info: { top: TOP, tile: TILE, hit: HIT, from: FROM, in: T_IN, over: T_OVER, down: T_DOWN, far: { Crawl_OneCrate_Far: [swapAt(1), MID], Crawl_ThreeCrates_Far: [swapAt(3), MID - 2 * TILE] } } };
 };

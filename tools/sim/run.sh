@@ -11,6 +11,13 @@ cd "$GAME"
 part() { "$JDK/bin/java" -cp projectzomboid.jar "$ROOT/tools/sim/Sim.java" "$ROOT/FMGThingsInTheDark/42/media/lua" "$ROOT/tools/sim/sim.lua" "$1"; }
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
+# run.sh doors roofs = only these parts (while working on one thing); ship.sh always runs all.
+if [ $# -gt 0 ]; then
+  pids=(); for p in "$@"; do part "$p" > "$OUT/$p" 2>&1 & pids+=($!); done
+  bad=0; for i in "${pids[@]}"; do wait "$i" || bad=1; done
+  for p in "$@"; do echo "== $p"; cat "$OUT/$p"; done
+  exit $bad
+fi
 bad=0
 part mimic > "$OUT/mimic" 2>&1 & MIMIC=$!
 part stage2 > "$OUT/stage2" 2>&1 & STAGE2=$!

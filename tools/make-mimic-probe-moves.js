@@ -85,6 +85,7 @@ function poolOf(name, i, last) {
   if (!/^Mimic_Climb/.test(name)) return null;
   const soft = f => { f = Math.max(0, Math.min(1, f)); return f * f * (3 - 2 * f); };
   const on = /_(Low|Tall)$/.test(name) ? POOL.OVER : POOL.ON;
+  if (/^Mimic_ClimbCrawl_Down/.test(name)) return soft((i - last + POOL.ON) / POOL.ON);
   return /^Mimic_Climb(Up|Down)_/.test(name) ? Math.max(1 - soft(i / POOL.OFF), soft((i - last + on) / on)) : 0;
 }
 const TRAVEL = {}, report = [], worst = { place: 0, turn: 0, at: "" };
@@ -307,6 +308,11 @@ FMGThingsInTheDark.MimicProbeWindow = { SWING = ${all.climb.window.swing}, HIT =
 FMGThingsInTheDark.MimicProbeOver = { SPLICE = ${all.climb.over.splice}, WAY = ${all.climb.over.way}, UNIT = ${all.climb.over.unit}, HIPS = ${all.climb.over.hips},
     round = { ${all.climb.over.round.join(", ")} },
     leap = { ${all.climb.over.leap.join(", ")} } }
+-- In through a window over what stands behind it: the frame its hand breaks the glass, the lowest thing the clips are made for (96 = a floor). Tiles past
+-- the wall in each frame: into the first tile, over one more, down behind the last. rise = floors below the floor in there, before it is through the
+-- wall; liftin, liftdown = how much of the height of those things counts.
+FMGThingsInTheDark.MimicProbeCrawl = { HIT = ${all.climb.crawl.hit}, LOWEST = ${all.climb.crawl.lowest},
+${Object.entries({ ...all.climb.crawl.table, rise: all.climb.crawl.rise, liftin: all.climb.crawl.liftin, liftdown: all.climb.crawl.liftdown }).map(([n, a]) => `    ${n} = { ${a.join(", ")} },\n`).join("")}}
 `);
 const mb = fs.readdirSync(MEDIA + DIR).reduce((s, f) => s + fs.statSync(MEDIA + DIR + f).size, 0) / 1e6;
 console.log(`${report.length} moves written (${mb.toFixed(0)} MB), read back: at most ${(worst.place * 1835).toFixed(2)} mm off (${worst.at}); heads: ${heads.join("; ")}`);

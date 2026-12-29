@@ -77,7 +77,7 @@ function P.leapWays(cell, t, z)
         local g = { kind = "wall", edge = t.edge, rx = t.rx, ry = t.ry, n = n, dx = -dx, dy = -dy, mx = t.rx + dx + 0.5, my = t.ry + dy + 0.5, low = z, high = t.tz, up = true, z = z, to = t.tz,
             base = base, laps = 0, rise = 0, lx = lx, ly = ly, leaps = #moves, jump = how == "jump" and unit or nil, side = dir < 0 and "_r" or "" }
         P.leapParts(g, node, moves, node.j - (how == "jump" and 1 or 0), rounds - at.j, unit)
-        found[#found + 1] = g
+        found[#found + 1] = P.crawlsIn(g, t.crawl)
     end
     local least = 0                                                -- the lowest it can hang on the window's own piece of wall: it gets there about then
     while least <= rounds and not solid(0, 0, hips(least) - LOW, n - 1) do least = least + 1 end
@@ -147,7 +147,7 @@ function P.onLeaps(g, ms)
     local over, name = T.MimicProbeOver, "climb" .. g.base .. g.edge
     local frame = P.moveMs(g.k) / g.frames
     local all = (g.frames + g.more) * frame
-    if g.edge == "window" and g.swing == nil then g.swing, g.hit = all - T.MimicProbeWindow.SWING * frame, all - (T.MimicProbeWindow.SWING - T.MimicProbeWindow.HIT) * frame end
+    P.atWindow(g, all, frame)
     if ms >= all then return g.bx, g.by, g.to, nil end
     local at = ms / frame
     local c, s, past, h, k, since, part = g.c, g.s, nil, nil, g.k, 0, 0

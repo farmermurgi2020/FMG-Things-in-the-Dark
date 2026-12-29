@@ -2,6 +2,68 @@
   "intro": "The Mimic: listen to the options and keep one per moment (loops repeat by themselves). None fits? Mark redo and say what is missing. Below the open ones: every clip the mod ships.",
   "groups": [
     {
+      "title": "Your own voice while the Mimic chokes you (keep one; hear it in the game)",
+      "pick": true,
+      "sounds": [
+        {
+          "id": "struggle-A",
+          "file": "in the game: CorpseDragging",
+          "ingame": true,
+          "when": "The game's voice for dragging a body, in the voice your character has. Right click > Mimic test > My voice while it chokes me > A: plays once at once, then through every struggle",
+          "loop": false,
+          "source": "Vanilla sound, played by its name, not copied"
+        },
+        {
+          "id": "struggle-B",
+          "file": "in the game: CorpseHighEffort",
+          "ingame": true,
+          "when": "The game's voice for high effort, in the voice your character has. Right click > Mimic test > My voice while it chokes me > B: plays once at once, then through every struggle",
+          "loop": false,
+          "source": "Vanilla sound, played by its name, not copied"
+        },
+        {
+          "id": "struggle-C",
+          "file": "in the game: MeleeAttackHeavy",
+          "ingame": true,
+          "when": "The game's voice for a heavy swing, in the voice your character has. Right click > Mimic test > My voice while it chokes me > C: plays once at once, then through every struggle",
+          "loop": false,
+          "source": "Vanilla sound, played by its name, not copied"
+        },
+        {
+          "id": "struggle-D",
+          "file": "in the game: PainFromHitBlunt",
+          "ingame": true,
+          "when": "The game's voice for pain from a blow, in the voice your character has. Right click > Mimic test > My voice while it chokes me > D: plays once at once, then through every struggle",
+          "loop": false,
+          "source": "Vanilla sound, played by its name, not copied"
+        },
+        {
+          "id": "struggle-E",
+          "file": "in the game: ClimbWindow",
+          "ingame": true,
+          "when": "The game's voice for climbing in at a window, in the voice your character has. Right click > Mimic test > My voice while it chokes me > E: plays once at once, then through every struggle",
+          "loop": false,
+          "source": "Vanilla sound, played by its name, not copied"
+        },
+        {
+          "id": "struggle-F",
+          "file": "in the game: PainFromScratch",
+          "ingame": true,
+          "when": "The game's voice for being scratched by a zombie, in the voice your character has. Right click > Mimic test > My voice while it chokes me > F: plays once at once, then through every struggle",
+          "loop": false,
+          "source": "Vanilla sound, played by its name, not copied"
+        },
+        {
+          "id": "struggle-G",
+          "file": "in the game: PainFromLacerate",
+          "ingame": true,
+          "when": "The game's voice for being torn open by a zombie, in the voice your character has. Right click > Mimic test > My voice while it chokes me > G: plays once at once, then through every struggle",
+          "loop": false,
+          "source": "Vanilla sound, played by its name, not copied"
+        }
+      ]
+    },
+    {
       "title": "The Mimic, the whole mirror sequence, round 2",
       "sounds": [
         {

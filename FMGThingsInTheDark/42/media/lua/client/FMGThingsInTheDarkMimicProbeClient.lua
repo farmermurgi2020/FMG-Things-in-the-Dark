@@ -162,6 +162,7 @@ local function onMimic(command, args)
         if S and S.form ~= args.form then
             -- on every game the other half of the change starts at once, on the spot
             local half = args.turned and (args.form == "true" and "mv_change" or "mv_copy_changeback")
+            if half and args.form == "copy" and pose and string.sub(tostring(pose.k), 1, 13) == "mv_climbcrawl" then P.smoke(pose.x, pose.y, pose.z or 0, 0) end          -- no smoke before it: it was still crawling
             pose = half and pose and { x = pose.x, y = pose.y, z = pose.z, dx = pose.dx, dy = pose.dy, k = half, v = pose.v, ha = "", hb = "" } or nil
             anchor, climb, shots, look, redress, chase = nil, nil, {}, nil, 0, {}
             if scene and half then scene.step, scene.t = args.form == "true" and "unfold" or "stand", T.now() else scene = nil P.endPin() end
@@ -177,6 +178,10 @@ local function onMimic(command, args)
             P.endPin()
         end
     elseif command == "gone" then
+        -- In multiplayer the server's word that a zombie is gone takes seconds, and until then it stood there in its last pose: laughing in front of the car,
+        -- thin and half inside your body (owner, 2026-12-29, test HCA3 and the losing scene). So every game takes it away itself. Not one that dies: that leaves a body.
+        local z = isClient() and S and not S.dying and (args == nil or args.why ~= "killed") and findZed() or nil
+        if z and not z:isDead() then z:removeFromWorld() z:removeFromSquare() P.log("its zombie is taken away here") end
         S = nil
         P.ids[current.key] = nil
         lostSince = nil
@@ -209,6 +214,7 @@ function P.onClient(command, args)
         P.shotSound(args.snd, args.x, args.y, args.z)
     elseif command == "laughs" then
         P.laughOn(args.victim, args.x, args.y, args.z, args.left)
+        if mimics[args.victim] then inside(mimics[args.victim], onMimic, "gone", { why = "its victim looked away" }) end          -- it is gone now, or it would begin another laugh and break that off
     elseif command == "knock" then
         P.knock(args)
     elseif command == "haunt" or command == "hauntsay" or command == "boo" or command == "mirrored" then P.onHaunt(command, args)
@@ -246,8 +252,8 @@ local function setAnchor(me)
     anchor = { px = me:getX(), py = me:getY(), mx = x, my = y, nx = dx / len, ny = dy / len }
 end
 
-local function moveName(me, moving, mx, my, fx, fy)
-    if me:isAiming() then return moving and "aim" .. P.strafe(mx, my, fx, fy) or "aim" end
+local function moveName(me, moving, way)
+    if me:isAiming() then return moving and "aim" .. way or "aim" end
     if not moving then return me:isSneaking() and "sneak" or "idle" end
     if me:isSprinting() then return "sprint" end
     if me:isRunning() then return "run" end
@@ -458,9 +464,8 @@ local function copyVictim(now, ms)
         local x, y = spot()
         local gone, onIt = unseen(me, x, y, now), rush.climb ~= nil or rush.steps ~= nil
         local way = S.fight and not onIt and not P.immune(me) and gate(now, me, x, y, math.floor(zed:getZ())) or nil
-        -- nothing open leads to you (owner, 2026-12-28): it stays down there and copies all you do, steps and shots too (owner, 2026-12-29, test HI2). You look away: something to break, its true form on the
-        -- spot; a wall to climb, it runs to the foot of it first, outside, and changes there (owner, 2026-12-29; byStairs)
-        if way == "shut" and gone then return P.startWork({}, "no open way to you and you look away: its true form") end
+        -- nothing open leads to you (owner, 2026-12-28): it stays down there and copies all you do, steps and shots too (owner, 2026-12-29, test HI2). You look away: it runs
+        -- up to what is in its way, a window, a door, the foot of a wall, and only there takes its true form (owner, 2026-12-29, test HWA2; getThrough, byStairs)
         local waits = (way == "shut" or way == "wall" or way == "none") and not gone
         if waits then
             if not rush.waits then
@@ -534,9 +539,11 @@ local function copyVictim(now, ms)
     -- a swing begun standing still ends when you start to walk, one begun walking when you stop
     if now < attackUntil and moving ~= attackMoves and now - attackFrom > 150 then attackUntil = 0 end
     local class = P.weaponClass(me:getVariableString("Weapon"))
-    local plain = moveName(me, moving, sx, sy, fx, fy) .. "_" .. class
+    current.strafe = moving and P.strafe8(sx, sy, fx, fy, current.strafe) or nil
+    local plain = moveName(me, moving, current.strafe) .. "_" .. class
     local key = now < attackUntil and attackKey or plain
-    local act = now >= attackUntil and (now < callUntil and { k = call } or P.actionOf(me, moving)) or nil
+    -- aiming on the move you only shout, without a hand to your mouth (owner, 2026-12-29, test HMP17)
+    local act = now >= attackUntil and (now < callUntil and not (moving and me:isAiming()) and { k = call } or P.actionOf(me, moving)) or nil
     local actKey = act and act.k
     if act and moving then       -- on walking legs, where there is such an animation (test MP8)
         actKey = act.k .. "_" .. P.wayOf(me:isAiming(), me:isRunning() or me:isSprinting(), P.strafe(sx, sy, fx, fy))
@@ -620,9 +627,9 @@ local function kickOff(me, mx, my, now)
 end
 
 local blowN = 0                  -- counts its blows: the number goes with the pose, or the same blow twice in a row was only shown once (test BD2)
-local function setPose(x, y, dx, dy, k, v, now, skip, rate)         -- rate: how fast its steps go, 1 = as made
+local function setPose(x, y, dx, dy, k, v, now, skip, rate, n)      -- rate: how fast its steps go, 1 = as made
     local h = chase.level and now - chase.levelAt < P.STAIRS.SETTLE and chase.level or nil          -- just off the stairs or a wall
-    pose = { n = P.STRIKE_HIT[k] and blowN or nil, x = x, y = y, z = h or zed:getZ(), fz = h, dx = dx, dy = dy, k = k, v = v, s = skip, r = rate, ha = S.form == "copy" and "" or nil, hb = S.form == "copy" and "" or nil }
+    pose = { n = n or P.STRIKE_HIT[k] and blowN or nil, x = x, y = y, z = h or zed:getZ(), fz = h, dx = dx, dy = dy, k = k, v = v, s = skip, r = rate, ha = S.form == "copy" and "" or nil, hb = S.form == "copy" and "" or nil }
     sendPose(now)
 end
 
@@ -651,6 +658,7 @@ local function held(now, ms, me)
     end
     if T.dist(me:getX(), me:getY(), pin.px, pin.py) > 0.05 then me:setX(pin.px) me:setY(pin.py) end      -- the two push each other
     if pin.step == "choke" then
+        P.chokeVoice(me, now)
         local right, wrong = 0, 0
         for _, k in ipairs(pressed()) do
             pin.tapAt = now
@@ -903,6 +911,15 @@ local FOLLOW = { TILES = 3, AGAIN = 0.6, RUN = 4.6, WALK = 3.8 }
 P.STAIRS = { SPEED = 3.6, SETTLE = 500 }          -- tiles a second on the steps; ms its new height is held after the landing
 P.NEAR_STAIRS = 10
 P.TRUE_STAIRS = 4.9                                -- its true form: 1.35 times as fast, long legs
+-- On all fours behind what it crawled over (owner, 2026-12-29): you as near as a copy has to be to change: it gets up in its true form; else it gets up as
+-- the copy. Without a fight (a test) it stays what it is.
+local function landed(now, x, y, z, w, k)
+    local me = getSpecificPlayer(0)
+    local near = not S.fight or P.immune(me) or (math.floor(me:getZ()) == z and T.dist(x, y, me:getX(), me:getY()) < P.CHANGE_TILES
+        and T.clearLine(getCell(), math.floor(x), math.floor(y), z, math.floor(me:getX()), math.floor(me:getY())))
+    P.log(string.format("over it and down on all fours, you %.1f tiles away: %s", T.dist(x, y, me:getX(), me:getY()), near and "up in its true form" or "up as the copy"))
+    scene = { step = near and "unfold" or "rise", t = now, x = x, y = y, dx = w.g.dx, dy = w.g.dy, k = k, n = w.n, s = w.skip }
+end
 -- On its way over the flight r.steps: stairs, a wall or a ladder.
 local function onFlight(r, now, ms, class, show)
     local cell, w, speed = getCell(), r.steps, class and P.STAIRS.SPEED or P.TRUE_STAIRS
@@ -915,7 +932,10 @@ local function onFlight(r, now, ms, class, show)
             current.next, current.level, current.levelAt = w.g.next, nz, now
             P.log("off the " .. w.g.kind .. " on floor " .. nz)
         end
-        return show(nx, ny, w.g.dx, w.g.dy, k or class and "idle_" .. class or "mv_stand", nil, nz, skip, n)
+        local crawled = k == nil and w.g.crawl and r == chase and "mv_climbcrawl_down" .. (w.g.side or "") or nil
+        show(nx, ny, w.g.dx, w.g.dy, k or crawled or class and "idle_" .. class or "mv_stand", nil, nz, skip, n)
+        if crawled then landed(now, nx, ny, nz, w, crawled) end
+        return
     end
     w.along = w.along + speed * ms / 1000
     local nx, ny, nz = P.onFlight(cell, w.g, w.along)
@@ -930,7 +950,7 @@ local function onFlight(r, now, ms, class, show)
     show(nx, ny, dx, dy, class and "run_" .. class or "true_run", class and speed / P.RUSH.RUN or speed / SPEED.run, nz)
 end
 local function getOn(r, g, x, y)
-    local what = g.kind and (g.up and "up" or "down") .. string.format(" the %s at %d,%d, %d floors%s", g.kind, g.mx, g.my, g.n, g.edge and ", " .. g.edge .. (g.jump and ", a jump past the open floor" or "") .. ((g.leaps or 0) > 0 and ", " .. g.leaps .. " leaps" or "") or "") or "takes the stairs " .. (g.to > g.z and "up" or "down") .. " after you"
+    local what = g.kind and (g.up and "up" or "down") .. string.format(" the %s at %d,%d, %d floors%s", g.kind, g.mx, g.my, g.n, g.edge and ", " .. g.edge .. (g.crawl and ", over " .. g.crawl.n .. " behind it" or "") .. (g.jump and ", a jump past the open floor" or "") .. ((g.leaps or 0) > 0 and ", " .. g.leaps .. " leaps" or "") or "") or "takes the stairs " .. (g.to > g.z and "up" or "down") .. " after you"
     P.log(what)
     P.tellPoint((string.gsub(what, " after you", "")))
     r.steps, r.way, r.look = { g = g, along = 0, at = 0, x0 = x, y0 = y }, nil, nil
@@ -1234,6 +1254,7 @@ local function upClose(now, ms)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
     local ux, uy, el = dx / len, dy / len, now - scene.t
     local step = scene.step
+    if step == "unfold" and scene.dx then ux, uy = scene.dx, scene.dy end          -- up from its crawl
     if scene.work and scene.work.x2 then ux, uy = scene.work.x2 - scene.work.x, scene.work.y2 - scene.work.y end          -- it looks at what it will break
     if step == "break" then
         setPose(x, y, ux, uy, "mv_copy_change", nil, now)
@@ -1245,6 +1266,10 @@ local function upClose(now, ms)
             if scene.work and scene.work.flight then chase.flight, chase.flightAt, chase.quick = scene.work.flight, now, true end          -- the copy has tried the handle, if it got that far
             scene = nil
         end
+    elseif step == "rise" then              -- still on all fours until the server has made it the copy
+        setPose(scene.x, scene.y, scene.dx, scene.dy, scene.k, nil, now, scene.s, nil, scene.n)
+        if not scene.asked then scene.asked = true P.toServer("turn", { to = "copy", crawl = true })
+        elseif el > 3000 then scene.step, scene.t = "unfold", now end
     elseif step == "off" then
         local f = P.travel("off", el / P.moveMs(scene.k))
         setPose(scene.x + (scene.bx - scene.x) * f, scene.y + (scene.by - scene.y) * f, scene.dx, scene.dy, scene.k, v, now)

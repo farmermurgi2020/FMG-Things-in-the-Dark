@@ -158,7 +158,7 @@ end
 -- Up close (owner, 2026-12-26). The victim's game plays it and reports; what it does to the world happens here.
 local function setMode(mode) M.mode, M.modeAt = mode, T.now() end
 
-local function turn(to, work)
+local function turn(to, work, crawl)
     if to == "true" and M.form == "copy" then
         M.form = "true"
         setMode(work and "work" or "pin")          -- work: only to break something, then a copy again
@@ -169,7 +169,7 @@ local function turn(to, work)
         if M.hunt then P.huntStep(M.victim) end
         M.foughtAt = T.now()
         return state(T.now())
-    elseif to == "copy" and M.form == "true" and (M.mode == "back" or M.mode == "work") then
+    elseif to == "copy" and M.form == "true" and (M.mode == "back" or M.mode == "work" or crawl and M.mode == "pin" and M.fight) then          -- crawl: in through a window, its victim not near
         M.form = "copy"
         setMode("stand")
     else return end
@@ -645,7 +645,7 @@ function P.about(player, command, args)
     elseif command == "shot" then shot(player, args)
     elseif command == "threw" then threw(player, args)
     elseif command == "throw" then throw(player, args)
-    elseif command == "turn" and T.playerKey(player) == M.victim then turn(args.to, args.work == true)
+    elseif command == "turn" and T.playerKey(player) == M.victim then turn(args.to, args.work == true, args.crawl == true)
     elseif command == "pinover" and T.playerKey(player) == M.victim then pinOver(player, args)
     elseif command == "headoff" and T.playerKey(player) == M.victim and M.mode == "lost" then headOff(player)
     elseif command == "cross" and T.playerKey(player) == M.victim and not (M.lurk and not M.lurk.open) then        -- a copy runs after you too

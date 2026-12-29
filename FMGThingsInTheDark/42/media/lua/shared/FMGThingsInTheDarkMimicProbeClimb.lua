@@ -52,10 +52,68 @@ local function floored(sq) return sq ~= nil and sq:TreatAsSolidFloor() end
 local function footing(sq) return sq:isFree(false) and not sq:HasStairs() and not sq:isVehicleIntersecting() end
 P.footing = footing
 
+-- Can somebody at (ax, ay, az) see one who stands at (bx, by, bz) on another floor? A straight line from the eyes to the chest: no floor and no wall in between,
+-- windows, open doors and fences are no bar. Heights in floors.
+P.EYES = { EYE = 0.65, CHEST = 0.45, STEP = 0.1 }
+local function shutEdge(cell, ax, ay, bx, by, z)
+    local sq, north = cell:getGridSquare(math.max(ax, bx), math.max(ay, by), z), ax == bx          -- a wall belongs to the square south or east of it
+    local on = onEdge(sq, north)
+    if on == "wall" then return not windowOn(sq, north) end
+    if on ~= "door" then return false end
+    local a, b = cell:getGridSquare(ax, ay, z), cell:getGridSquare(bx, by, z)
+    return a ~= nil and b ~= nil and a:isDoorBlockedTo(b)
+end
+function P.viewAcross(cell, ax, ay, az, bx, by, bz)
+    local h1, h2 = az + P.EYES.EYE, bz + P.EYES.CHEST
+    local n = math.max(1, math.ceil(math.max(T.dist(ax, ay, bx, by), 2 * math.abs(h2 - h1)) / P.EYES.STEP))
+    local px, py, pz = math.floor(ax), math.floor(ay), math.floor(h1)
+    for i = 1, n do
+        local f = i / n
+        local qx, qy, qz = math.floor(ax + (bx - ax) * f), math.floor(ay + (by - ay) * f), math.floor(h1 + (h2 - h1) * f)
+        if qx ~= px and qy ~= py then            -- over a corner: past either side of it
+            if (shutEdge(cell, px, py, qx, py, pz) or shutEdge(cell, qx, py, qx, qy, pz)) and (shutEdge(cell, px, py, px, qy, pz) or shutEdge(cell, px, qy, qx, qy, pz)) then return false end
+        elseif (qx ~= px or qy ~= py) and shutEdge(cell, px, py, qx, qy, pz) then return false end
+        if qz ~= pz and floored(cell:getGridSquare(qx, qy, math.max(pz, qz))) then return false end
+        px, py, pz = qx, qy, qz
+    end
+    return true
+end
+
+-- Something low stands behind the window (owner, 2026-12-29): in over the sill and over that on all fours, one tile after the other, and down behind the last.
+-- How high (96 = a floor) what blocks that square is, nil when it can't be crawled over: too high, or something without a top. MOST = tiles in a row.
+P.CRAWL = { LOW = 14, HIGH = 46, MOST = 10 }
+function P.crawlTop(sq)
+    if not floored(sq) or sq:isFree(false) or sq:HasStairs() or sq:isVehicleIntersecting() then return nil end
+    local list, top = sq:getObjects(), nil
+    for i = 0, list:size() - 1 do
+        local o = list:get(i)
+        local is = o.getProperties and o:getProperties() or nil
+        if is ~= nil and (is:has(IsoFlagType.solid) or is:has(IsoFlagType.solidtrans)) then
+            local h = o.getSurfaceOffsetNoTable and o:getSurfaceOffsetNoTable() or 0          -- of a stacked crate: from the floor
+            if h < P.CRAWL.LOW or h > P.CRAWL.HIGH then return nil end
+            top = math.max(top or 0, h)
+        end
+    end
+    return top
+end
+-- From the free square (x, y) towards (dx, dy): only such things up to a window? Returns the square at the window, how many there are and the highest top.
+function P.crawlRow(cell, x, y, z, dx, dy)
+    local high = 0
+    for n = 1, P.CRAWL.MOST do
+        local qx, qy = x + dx * n, y + dy * n
+        local top = P.crawlTop(cell:getGridSquare(qx, qy, z))
+        if top == nil or onEdge(cell:getGridSquare(math.max(qx, qx - dx), math.max(qy, qy - dy), z), dx == 0) ~= nil then return nil end
+        high = math.max(high, top)
+        if P.windowAt(cell, qx, qy, qx + dx, qy + dy, z) then return qx, qy, n, high end
+    end
+    return nil
+end
+
 -- Can the wall below the edge of the square (rx, ry, tz) towards (dx, dy) be climbed? Returns the floor it begins on, what is on the edge
 -- ("flat", "low", "tall", and going up "window": in through that, owner, 2026-12-29) and how bad it is. Without a floor: nil, and what is on the edge and
 -- how bad that is, for a way by leaps (P.leapWays).
-function P.ledge(cell, rx, ry, tz, dx, dy, up)
+-- over: it crawls in over what stands behind that window (P.crawlRow).
+function P.ledge(cell, rx, ry, tz, dx, dy, up, over)
     local r, o = cell:getGridSquare(rx, ry, tz), cell:getGridSquare(rx + dx, ry + dy, tz)
     if r == nil or floored(o) then return nil end
     local north, mine = dx == 0, dx < 0 or dy < 0          -- a wall belongs to the square south or east of it
@@ -68,7 +126,7 @@ function P.ledge(cell, rx, ry, tz, dx, dy, up)
     local hole, win = false, nil
     if edge == "wall" and up and P.moveMs("mv_climbup_1_window") > 0 then hole, win = windowOn(w, north) end
     if hole then
-        if not footing(r) or (win ~= nil and win:isInvincible()) then return nil end          -- furniture right behind it: no room to land
+        if not (over or footing(r)) or (win ~= nil and win:isInvincible()) then return nil end          -- something right behind it: only by crawling
         edge = "window"
     elseif edge == "wall" then          -- the game's rule for a tall fence: a wall outdoors with nothing above it (P.fence)
         if r:getBuilding() ~= nil or (o ~= nil and o:getBuilding() ~= nil) or w:has(IsoFlagType.CantClimb) or onEdge(at(tz + 1), north) ~= nil then return nil end
@@ -110,6 +168,13 @@ function P.laps(n, edge)
 end
 
 -- The way up that wall, or down it: { kind, ax, ay = where it begins for the one who takes it, bx, by, z, to, dx, dy = towards the wall }.
+-- crawl = { n = tiles behind the window it crawls over, top = how high }: it lands behind the last of them.
+function P.crawlsIn(g, crawl)
+    if crawl == nil then return g end
+    g.crawl = { n = crawl.n, lift = math.max(0, crawl.top - T.MimicProbeCrawl.LOWEST) / 96 }
+    g.bx, g.by = g.mx + g.dx * (crawl.n + 1), g.my + g.dy * (crawl.n + 1)
+    return g
+end
 local function wallWay(rx, ry, tz, dx, dy, z0, edge, up)
     local fx, fy, ix, iy = rx + dx + 0.5, ry + dy + 0.5, -dx, -dy
     local base, laps, rise = P.laps(tz - z0, edge)
@@ -266,6 +331,17 @@ function P.wayUp(cell, x, y, z, tx, ty, tz, ladders, can)
             end
             for i, d in ipairs(ROUND) do
                 local nx, ny = a[1] + d[1], a[2] + d[2]
+                -- a window with something low behind it, this the first free square after that
+                if up and i <= 4 and T.MimicProbeCrawl ~= nil and P.crawlTop(cell:getGridSquare(nx, ny, level)) and footing(cell:getGridSquare(a[1], a[2], level)) then
+                    local rx, ry, n, top = P.crawlRow(cell, a[1], a[2], level, d[1], d[2])
+                    if rx then
+                        local z0, edge, cost = P.ledge(cell, rx, ry, level, d[1], d[2], up, true)
+                        local crawl = { n = n, top = top }
+                        cost = (cost or 0) + 2 * n
+                        if quick and level > z and edge == "window" then gaps[#gaps + 1] = { rx = rx, ry = ry, dx = d[1], dy = d[2], tz = level, edge = edge, tiles = behind + a[3] + cost, next = above, crawl = crawl } end
+                        if z0 and edge == "window" then offer("wall", P.crawlsIn(wallWay(rx, ry, level, d[1], d[2], z0, edge, up), crawl), cost, a[3]) end
+                    end
+                end
                 if not seen[nx .. "," .. ny] then
                     local free, more = P.canStep(cell, a[1] + 0.5, a[2] + 0.5, nx + 0.5, ny + 0.5, level, true), i <= 4 and 1 or 1.5
                     if not free and i <= 4 then
@@ -314,7 +390,33 @@ end
 -- So many ms into the climb: where it is, how high, the clip and since when it shows; k = nil: it has arrived. Outside the wall it stays just
 -- below the floor up there, or the game would take it for standing on the square under the roof. Also since when the clip shows and which round of
 -- its middle this is: every round the clip has to go back.
+-- From hanging on the frame of a window over what stands behind it, ms since then (the clips: tools/mimic_crawl.js).
+local function onCrawl(g, ms)
+    local c, tail, n, lift = T.MimicProbeCrawl, g.side or "", g.crawl.n, g.crawl.lift
+    local IN, OVER, DOWN = P.moveMs("mv_climbcrawl_in"), P.moveMs("mv_climbcrawl_over"), P.moveMs("mv_climbcrawl_down")
+    local past, h, k, since, lap = nil, nil, "in", 0, 0
+    local last = IN + (n - 1) * OVER
+    if ms < IN then
+        past = P.along(c.crawlin, ms / IN)
+        h = past < 0 and math.min(g.high - 0.001, g.high + P.along(c.rise, ms / IN)) or g.high + lift * P.along(c.liftin, ms / IN)
+    elseif ms < last then
+        lap = math.floor((ms - IN) / OVER)
+        since = IN + lap * OVER
+        past, h, k = lap + P.along(c.crawlover, (ms - since) / OVER), g.high + lift, "over"
+    elseif ms < last + DOWN then
+        since = last
+        past, h, k = n - 1 + P.along(c.crawldown, (ms - last) / DOWN), g.high + lift * P.along(c.liftdown, (ms - last) / DOWN), "down"
+    else return g.bx, g.by, g.to, nil end
+    return g.mx + g.dx * (past + 0.5), g.my + g.dy * (past + 0.5), h, "mv_climbcrawl_" .. k .. tail, g.swing + since, lap
+end
+-- all = when the climb would be over: from when on it hangs on the window's frame, and when it hits the glass.
+function P.atWindow(g, all, frame)
+    if g.edge ~= "window" or g.swing ~= nil then return end
+    g.swing = all - T.MimicProbeWindow.SWING * frame
+    g.hit = g.swing + (g.crawl and T.MimicProbeCrawl.HIT or T.MimicProbeWindow.HIT) * frame
+end
 function P.onWall(g, ms)
+    if g.crawl and g.swing and ms >= g.swing then return onCrawl(g, ms - g.swing) end
     if g.parts then return P.onLeaps(g, ms) end
     local k = "mv_climb" .. (g.up and "up_" or "down_") .. g.base .. "_" .. g.edge
     local one, name = P.moveMs(k), "climb" .. g.base .. g.edge
@@ -322,7 +424,7 @@ function P.onWall(g, ms)
     local frame = one / frames
     local all = one + g.laps * LAP.LEN * frame
     if ms >= all then return g.bx, g.by, g.to, nil end
-    if g.edge == "window" and g.swing == nil then g.swing, g.hit = all - T.MimicProbeWindow.SWING * frame, all - (T.MimicProbeWindow.SWING - T.MimicProbeWindow.HIT) * frame end
+    P.atWindow(g, all, frame)
     local at = (g.up and ms or all - ms) / frame                    -- frames from the foot of the wall
     local lap = math.max(0, math.min(g.laps, math.floor((at - LAP.BEGIN) / LAP.LEN)))
     local own = at - lap * LAP.LEN                                  -- the frame of the clip

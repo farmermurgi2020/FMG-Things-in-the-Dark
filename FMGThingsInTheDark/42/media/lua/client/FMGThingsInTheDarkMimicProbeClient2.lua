@@ -91,7 +91,27 @@ function P.whyDark()
     return text
 end
 
+-- Your own voice while it chokes you (owner, 2026-12-29, test HSN2): the game's voices, played by name in the voice your character has. Off until the owner
+-- has picked one (Workbench, Sounds: struggle-A to -G).
+local VOICES = { { "A, dragging", "CorpseDragging" }, { "B, high effort", "CorpseHighEffort" }, { "C, heavy swing", "MeleeAttackHeavy" }, { "D, pain from a blow", "PainFromHitBlunt" }, { "E, climbing in", "ClimbWindow" },
+    { "F, a zombie's scratch", "PainFromScratch" }, { "G, a zombie's tear", "PainFromLacerate" } }
+local voice, nextVoice = nil, 0
+function P.chokeVoice(me, now)
+    if voice == nil or now < nextVoice then return end
+    nextVoice = now + 1100 + ZombRand(700)
+    me:transmitPlayerVoiceSound(voice)
+end
+local function voiceMenu(menu)
+    local sub = ISContextMenu:getNew(menu)
+    menu:addSubMenu(menu:addOption("My voice while it chokes me", nil, nil), sub)
+    for _, v in ipairs(VOICES) do
+        sub:addOption(v[1] .. (voice == v[2] and " (now)" or ""), nil, function() voice = v[2] P.log("struggle voice " .. v[1]) getSpecificPlayer(0):transmitPlayerVoiceSound(voice) end)
+    end
+    sub:addOption("None" .. (voice == nil and " (now)" or ""), nil, function() voice = nil end)
+end
+
 function P.menu2(menu)
+    voiceMenu(menu)
     menu:addOption("The screen is black: note why", nil, P.whyDark)
     P.hauntMenuOptions(menu)
     P.madMenu(menu)

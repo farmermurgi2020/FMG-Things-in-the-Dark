@@ -17,9 +17,9 @@ for (const dir of ["fmg_titd_mimicprobe", "fmg_titd_mimicprobe_moves"]) for (con
     const G = pose(c, F, i * 160), T = p => mul(inverse(BIND[p]), G[p]), a = T("Bip01_Pelvis"), b = T("Bip01_DressFront"), row = m => { const v = [m[0], m[1], m[2]], l = Math.hypot(...v); return v.map(x => x / l); };
     k.push(Math.max(0, row(a).reduce((s, x, j) => s + x * row(b)[j], 0))); feet.push(Math.min(pos(G.Bip01_L_Foot)[1], pos(G.Bip01_R_Foot)[1]));
   }
-  const climb = /^M_Climb/.test(name), up = /^M_ClimbUp_/.test(name), mid = k.slice(17, n - 16), air = k.some((x, i) => i > n - 17 && x > .2 && feet[i] - feet[n] > .3);
+  const climb = /^M_Climb/.test(name), up = /^M_ClimbUp_/.test(name), down = /^M_ClimbCrawl_Down/.test(name), mid = k.slice(17, n - 16), air = k.some((x, i) => i > n - 17 && x > .2 && feet[i] - feet[n] > .3);
   climb ? climbs++ : others++;
-  const ok = !climb ? k.every(x => x > .99) : up ? k[0] > .99 && k[n] > .99 && mid.every(x => x < .02) && !air : k.every(x => x < .02);
+  const ok = !climb ? k.every(x => x > .99) : up ? k[0] > .99 && k[n] > .99 && mid.every(x => x < .02) && !air : down ? k[n] > .99 && k.slice(0, n - 16).every(x => x < .02) : k.every(x => x < .02);
   if (!ok) { bad++; console.log("POOL " + name + ": " + k.map(x => x.toFixed(2)).join(" ")); }
   if (show && climb) console.log(name, n, "feet, last 24 frames:", feet.slice(-24).map(y => (y - feet[n]).toFixed(2)).join(" "), "| first:", feet.slice(0, 18).map(y => (y - feet[0]).toFixed(2)).join(" "));
 }

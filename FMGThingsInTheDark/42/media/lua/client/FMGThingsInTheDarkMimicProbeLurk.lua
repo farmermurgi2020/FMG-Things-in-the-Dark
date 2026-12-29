@@ -27,11 +27,14 @@ end
 
 -- Nothing but fences, windows and air between me and that spot? The game's own sight, what is lit up on the screen; it was only a line that no
 -- wall may cross, and to that a tall fence and some windows are walls (test RU2).
+-- On another floor that sight says no though you look right at it from a roof (owner, 2026-12-29, tests HWA1, HWA2, HDF1): there the line from your eyes
+-- to its chest counts (P.viewAcross).
 function P.openView(me, x, y, z)
     local sq = getCell():getGridSquare(math.floor(x), math.floor(y), z)
     if sq == nil then return false end
     if sq.isCouldSee ~= nil and sq:isCouldSee(0) == true then return true end
-    return math.floor(me:getZ()) == z and T.clearLine(getCell(), math.floor(me:getX()), math.floor(me:getY()), z, math.floor(x), math.floor(y))
+    if math.floor(me:getZ()) ~= z then return P.viewAcross(getCell(), me:getX(), me:getY(), me:getZ(), x, y, z) end
+    return T.clearLine(getCell(), math.floor(me:getX()), math.floor(me:getY()), z, math.floor(x), math.floor(y))
 end
 
 -- Do I see it at (x, y)? For everybody's game.

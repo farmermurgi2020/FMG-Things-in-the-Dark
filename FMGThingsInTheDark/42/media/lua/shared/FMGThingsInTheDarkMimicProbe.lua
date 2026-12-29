@@ -98,6 +98,17 @@ function P.strafe(mx, my, fx, fy)
     if math.abs(ahead) >= math.abs(right) then return ahead >= 0 and "fwd" or "back" end
     return right > 0 and "right" or "left"
 end
+-- The same in eight directions, as you step while you aim (owner, 2026-12-29, test HMP17: slantwise it went to and fro between two of the four). was =
+-- the last answer: that one is kept a little past its share, or it still would.
+local EIGHT = { "fwd", "fwdright", "right", "backright", "back", "backleft", "left", "fwdleft" }
+function P.strafe8(mx, my, fx, fy, was)
+    local deg = math.deg(math.atan2(-mx * fy + my * fx, mx * fx + my * fy))
+    for i, name in ipairs(EIGHT) do
+        local off = math.abs((deg - (i - 1) * 45 + 540) % 360 - 180)
+        if name == was and off <= 30 then return was end
+    end
+    return EIGHT[math.floor((deg + 382.5) / 45) % 8 + 1]
+end
 
 local CLASS = { ["2handed"] = "two", heavy = "heavy", spear = "spear", handgun = "handgun", firearm = "firearm", chainsaw = "chainsaw" }
 function P.weaponClass(weaponVar) return CLASS[weaponVar or ""] or "one" end

@@ -181,7 +181,9 @@ function moving(key, clip, speed) {
 for (const [cls, c] of Object.entries(C)) {
   for (const p of ["idle", "walk", "run", "sprint", "sneak", "sneakwalk"]) moving(`${p}_${cls}`, names(c[p] + ".xml")[0], SPEED[p]);
   const s = names(c.strafe + ".xml");
-  ["aim", null, "aimfwd", "aimback", "aimright", "aimleft"].forEach((p, i) => p && moving(`${p}_${cls}`, s[i], p === "aim" ? SPEED.aim : 1));
+  ["aim", null, "aimfwd", "aimback", "aimright", "aimleft", "aimbackleft", "aimbackright", "aimfwdright", "aimfwdleft"].forEach((p, i) => {
+    if (i > 5 && !new RegExp(`Walk${i < 8 ? "Bwd" : "Aim"}.*Diag${/left$/.test(p) ? "L" : "R"}$`).test(s[i])) throw Error(cls + ": the diagonal steps have changed: " + s[i]);
+    if (p) moving(`${p}_${cls}`, s[i], p === "aim" ? SPEED.aim : 1); });
   // two copies of every attack, used in turn, so a quick second shot starts its clip again
   for (const n of [1, 2]) write(`attack${n}_${cls}`, c.hit, 1, false);
   ["fwd", "back", "right", "left"].forEach((d, i) => {

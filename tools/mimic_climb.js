@@ -244,5 +244,5 @@ module.exports = function ({ hermite, tween, change, fence }) {
     const over = { splice: LAND, way: +(-DEEP * 1.5).toFixed(4), unit: +(step / STOREY).toFixed(4), hips: +(DOWN / STOREY).toFixed(4), round: list(REACH * 2, i => share(i / REACH / 2, 1)), leap: list(LEAP, PROG) };
     return { over, moves: out, travel, rise, window: { swing: SWING, hit: HIT, kick: moves.Climb_WindowBoards[0] } };
   }
-  return { game, moves, swingKeys, window: { ...WINDOW, floor: STOREY, glass, gap: GAP }, wait: Object.keys(moves).map(n => "Mimic_" + n), walls: { Climb_Wall: [2.4, 0], Climb_FlatRoof: [STOREY, 0], Climb_LowFence: [STOREY, LOW], Climb_TallFence: [STOREY, TALL], Climb_TwoFloors: [STOREY * 2, 0] } };
+  return { game, moves, swingKeys, flip, STOREY, window: { ...WINDOW, floor: STOREY, glass, gap: GAP }, wait: Object.keys(moves).map(n => "Mimic_" + n), walls: { Climb_Wall: [2.4, 0], Climb_FlatRoof: [STOREY, 0], Climb_LowFence: [STOREY, LOW], Climb_TallFence: [STOREY, TALL], Climb_TwoFloors: [STOREY * 2, 0] } };
 };

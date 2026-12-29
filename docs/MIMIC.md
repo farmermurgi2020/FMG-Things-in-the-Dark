@@ -128,7 +128,9 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   from roof to roof. When it runs away from a roof it takes the wall too.
 - Up to you by the shortest way (owner, 2026-12-29, test BR3, v0.5.51): when up a wall and in through a window on your floor is shorter than the stairs, it does that. It hangs on the top
   of the frame, swings back and smashes in with both legs; boards it kicks off first, 350 a kick. The true form always, the copy when you don't see it (it changes at the foot of
-  the wall). **Claude**: counted in tiles, doors it has to break included; a wall counts 6 tiles more for the copy; not through a window with furniture right behind it.
+  the wall). **Claude**: counted in tiles, doors it has to break included; a wall counts 6 tiles more for the copy; not through a window with something high right behind it.
+- Something low behind that window (owner, 2026-12-29, v0.5.56; crates, counters, tables, beds: tops of 14 to 46, a floor is 96): it smashes the glass with one hand, drags itself in and crawls over it on all fours, tile
+  after tile, up to 10 in a row, lands on all fours behind the last and stands up: its victim within 2.2 tiles in its true form, else as the copy. Fridges, wardrobes and two stacked crates stay in its way. **Not on the ground floor yet**: the moves begin hanging on the wall.
 - Nothing to climb from right under the window (owner, 2026-12-29, batch 35, v0.5.52): it goes up the wall beside it and leaps across, sideways or slanting
   up, 2 tiles at a time, then climbs on and goes in as usual. **Claude**: 5 leaps at most, also onto a wall up to 3 tiles nearer or farther back; one tile left
   over it climbs sideways; if only the lowest floor is open there it jumps up past it. Only when that can be shorter than its other ways; not on the way down.
@@ -137,10 +139,10 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - **Claude**: its true form has no ladder moves and climbs the wall beside it;
   climbing down is the approved climb played backwards; it doesn't climb where a door is on the edge of the roof or a floor sticks out over the wall.
 - Nothing open leads to the player (owner, 2026-12-28, v0.5.49; a roof, a room shut off by a locked door, boards, furniture or built walls): the copy
-  waits as long as they see it, and copies all they do from there, shots too (owner, 2026-12-29, v0.5.51; it only stood and looked until then). They look away (0.3 seconds, or something hides it): it takes its true form on the spot and
-  breaks its way to them; if only a wall leads to them it runs to the foot of it first, outside, and changes there (owner, 2026-12-29, v0.5.50). It climbs up, and stays in it when they look back. Once an open way leads to them it is the copy again; within reach it
+  waits as long as they see it, and copies all they do from there, shots too (owner, 2026-12-29, v0.5.51; it only stood and looked until then). They look away (0.3 seconds, or something hides it): it runs up to the door, window or furniture as the copy, takes its true form there (v0.5.56; until then on the spot) and
+  breaks its way to them; looked at again on the way there it stops and copies; if only a wall leads to them it runs to the foot of it first, outside, and changes there (owner, 2026-12-29, v0.5.50). It climbs up, and stays in it when they look back. Once an open way leads to them it is the copy again; within reach it
   leaps. Nothing it could break or climb: it stays a copy. **Claude**: open stairs, ladders, unlocked doors and low fences it takes though it is watched, or staring would
-  hold it off; a player in the middle of a roof doesn't see the ground, so that counts as looking away.
+  hold it off; a player in the middle of a roof doesn't see the ground, so that counts as looking away; at its edge or at an upstairs window they do (`P.viewAcross`, v0.5.56).
 - Walls and corners (owner's tests BD1, CA5; v0.5.46): a low panel in front of a house wall is a wall, only a low wall or fence on its own is jumped.
   It goes slantwise only with both squares beside it free. If it ends up in furniture all the same, it steps back out to where it stood last, never through a wall.
 - Doors (owner, 2026-12-27; v0.5.37): it opens unlocked ones; a locked one it strikes once a second for 125, so a normal door (500) holds about 4
@@ -157,6 +159,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 ### Damage
 - Only the victim can hurt it directly, and only within **10 tiles** (sandbox), on whatever floor either of them is (owner, 2026-12-29, test WA1).
 - The copy's shot hurts the victim on another floor too, within the same 10 tiles. **Claude**: with a clear view between them, so never through a floor or wall.
+- On the same floor its shot also hurts from farther than that, though the victim can't hurt it from there (owner, 2026-12-29, test HDF2).
 - Fire and other surroundings hurt it no matter who caused them, also only within 10 tiles of the victim.
 - It has much more health than a zombie (sandbox MimicHealth).
 - Melee is no way out: at melee range it leaps on you.

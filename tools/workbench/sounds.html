@@ -46,14 +46,14 @@ function render(){
   let loopShown=false;
   for(const [box,want] of [[main,false],[old,true]])data.groups.forEach((g,gi)=>{
     const sounds=g.sounds.filter(s=>done.has(s.id)===want);if(!sounds.length||(g.picked&&!want))return;
-    const loop=gi===1&&!loopShown;if(loop)loopShown=true;
+    const loop=g.title.startsWith("Grab")&&!loopShown;if(loop)loopShown=true;
     const sec=document.createElement("section");sec.innerHTML="<h2>"+esc(g.title)+"</h2>";
     if(loop)sec.insertAdjacentHTML("beforeend",'<div class="loop"><button id="loopBtn">Play the grab loop (5 s + 3 s fade)</button><span>random clips back to back, as in game</span></div>');
     for(const s of sounds){
       const a=data.approvals[s.id]||{verdict:"",note:""};
       const row=document.createElement("div");row.className="row "+a.verdict;
-      row.innerHTML='<div class="id">'+esc(s.id)+'<small>'+esc(s.file)+(s.missing?" (missing!)":" · "+Math.round(s.bytes/1024)+" KB")+'</small></div>'+
-        '<div class="when">'+esc(s.when)+'<small>'+esc(s.source)+'</small><audio controls preload="none"'+(s.loop?" loop":"")+' src="/snd/'+esc(s.file)+'"></audio></div>'+
+      row.innerHTML='<div class="id">'+esc(s.id)+'<small>'+esc(s.file)+(s.ingame?"":s.missing?" (missing!)":" · "+Math.round(s.bytes/1024)+" KB")+'</small></div>'+
+        '<div class="when">'+esc(s.when)+'<small>'+esc(s.source)+'</small>'+(s.ingame?"":'<audio controls preload="none"'+(s.loop?" loop":"")+' src="/snd/'+esc(s.file)+'"></audio>')+'</div>'+
         '<div><div class="btns">'+["keep","redo"].map(v=>'<button class="'+v+(a.verdict===v?" on":"")+'" data-v="'+v+'">'+v+'</button>').join("")+
         '</div><textarea placeholder="What to change (start, end, volume, another part of the pack)">'+esc(a.note)+'</textarea></div>';
       const ta=row.querySelector("textarea");let tm;
