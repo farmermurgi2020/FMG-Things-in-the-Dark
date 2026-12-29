@@ -861,12 +861,16 @@ No new animations. At night, "Set: stage 2" in right-click > Mimic test. **After
 
 - Result: batch closed, 2026-12-29, v0.5.51, single player. All 11 pass. Asked for: damage both ways between floors (WA1), leaps along a wall over a gap in the ground. The error while barricading is the game's own (plank cursor at a map edge without a square, `buildRecipeCode.lua:53`).
 
-## Batch 36: Leaps along the wall, damage between floors (v0.5.52, RM-26, RM-28)
+## Batch 36: Leaps along the wall, damage between floors, run to a point (v0.5.53, RM-26, RM-28)
 
-**New animations: quit to the desktop once before this batch.** At night, "Set: stage 2" in right-click > Mimic test. God mode, invisible and ghost mode **off** (that menu's top line says so). For LW1 to LW6 stay upstairs behind a window and let it come. If it does something odd, note the time: the log says which way it took and how many leaps.
+**New animations: quit to the desktop once before this batch.** Start the game in **debug mode**: the test menu is now in right-click > Debug > Mimic test. Best watched from outside with PT1 to PT3: LW1 to LW5, LW7 and LW8 all work with a marked point upstairs instead of you, god mode and invisible may be on there. LW6 and DF1 to DF3 need you as the victim: at night, "Set: stage 2", those modes **off**. If it does something odd, note the time: the log says which way it took and how many leaps.
 
 | ID | Steps | Expected |
 |---|---|---|
+| PT1 | Without debug mode, right-click; then in debug mode | Without: no Mimic test anywhere. With: it is in the Debug menu |
+| PT2 | Outside, right-click on an upper floor or roof of a house, Debug > Mimic test > Run to a point > "Mark here on floor ..." | It lists only floors with something to stand on at that spot; a blue circle marks the one you picked |
+| PT3 | Stay outside, look at the house, same menu: "A new one 8 tiles ahead of me runs to the point" | It goes there as it would to you, by the stairs, a wall or a window, whichever is shortest. You see it all the way up the wall. A note over your head says each step and when it is there. It leaves you alone |
+| PT4 | Mark another point, "Run to the point"; then "True form: run at me" | It goes to the new point; after that it comes to you again |
 | LW1 | A house where the ground under your upstairs window is blocked (hedge, crates, a parked car) for 3 tiles or more, wall beside it free. The stairs far away or blocked | It climbs the free wall beside it, leaps across to under your window and swings in |
 | LW2 | The same with the free wall on the other side of the window | The same, mirrored |
 | LW3 | A window 2 floors up or higher, blocked below in the same way | It leaps slanting up, never climbs slanting, then goes on straight up |

@@ -132,6 +132,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Nothing to climb from right under the window (owner, 2026-12-29, batch 35, v0.5.52): it goes up the wall beside it and leaps across, sideways or slanting
   up, 2 tiles at a time, then climbs on and goes in as usual. **Claude**: 5 leaps at most, also onto a wall up to 3 tiles nearer or farther back; one tile left
   over it climbs sideways; if only the lowest floor is open there it jumps up past it. Only when that can be shorter than its other ways; not on the way down.
+- To watch that from outside (owner, 2026-12-29, v0.5.53): debug mode, right-click > Debug > Mimic test > "Run to a point"; mark a square on any floor, its true form goes there as it would to you.
 - **Claude**: its true form has no ladder moves and climbs the wall beside it;
   climbing down is the approved climb played backwards; it doesn't climb where a door is on the edge of the roof or a floor sticks out over the wall.
 - Nothing open leads to the player (owner, 2026-12-28, v0.5.49; a roof, a room shut off by a locked door, boards, furniture or built walls): the copy

@@ -693,6 +693,7 @@ do
     runFile("client/FMGThingsInTheDarkMimicProbeClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeHuskClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient2.lua")
+    runFile("client/FMGThingsInTheDarkMimicProbePoint.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeHaunt.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeHunt.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeLurk.lua")
@@ -2041,6 +2042,42 @@ do
             -- nothing to begin on at all: it stays down
             begin(45.5, 55.5, 0, 55.5, 55.5, 2) house(2, 60, 0, nil, function() for y = 40, 70 do solid[K(51, y, 0)] = true end for x = 51, 62 do solid[K(x, 51, 0)] = true solid[K(x, 59, 0)] = true end for y = 51, 59 do solid[K(61, y, 0)] = true end end) s = watch(500, inside) check(not s.done and zed.zz == 0 and not said("error"), "no wall it can get to: it stays down") P.toServer("remove", {}) run(5)
             begin(45.5, 55.5, 0, 55.5, 55.5, 2) house(2, 60) s = watch(1500, inside) check(s.done and not has(s, "climbleap") and s.anims.mv_climbup_2_window, "ground under the window: straight up, no leaps") P.toServer("remove", {}) run(5)
+            -- the test menu's "run to a point" (owner, 2026-12-29): I stay outside, in god mode, it goes to the square I marked. The menu: only in debug mode, inside the game's own
+            do
+                local marks, halos, shown = 0, {}, 0 P.madMenu = P.madMenu or function() end
+                getWorldMarkers = function() return { addGridSquareMarker = function() marks = marks + 1 return { remove = function() marks = marks - 1 end } end } end
+                begin(45.5, 55.5, 0, 38.5, 55.5, 0) house(2, 60) P.toServer("remove", {}) run(5)
+                local god, halo, texts = me.isGodMod, me.setHaloNote, getText me.isGodMod = function() return true end me.setHaloNote = function(_, x) halos[#halos + 1] = x end getText = function(x) return x end
+                local sq = cell:getGridSquare(57, 55, 2)
+                local function menuOf(debug)
+                    local all = {}
+                    local function menu(name) local m = { name = name, options = {} } all[#all + 1] = m
+                        function m:addOption(n, target, fn, a) local o = { name = n, target = target, fn = fn, a = a, on = m } m.options[#m.options + 1] = o return o end
+                        function m:addSubMenu(o, sub) o.subOption = sub end function m:getSubMenu(x) return x end
+                        function m:getOptionFromName(n) for _, o in ipairs(m.options) do if o.name == n then return o end end end return m end
+                    ISContextMenu = { getNew = function() return menu("sub") end }
+                    isDebugEnabled = function() return debug end getMouseX, getMouseY = function() return 57.5 end, function() return 55.5 end screenToIsoX, screenToIsoY = function(_, x) return x end, function(_, _, y) return y end
+                    local top = menu("top") if debug then top:addSubMenu(top:addOption("ContextMenu_Debug"), menu("debug")) end
+                    fire("OnFillWorldObjectContextMenu", 0, top, {}, false)
+                    return top, all
+                end
+                local function pick(all, what) for _, m in ipairs(all) do for _, o in ipairs(m.options) do if string.find(o.name, what, 1, true) then return o end end end end
+                local top = menuOf(false) check(#top.options == 0, "not in debug mode: no Mimic test menu")
+                local top2, all = menuOf(true) check(#top2.options == 1 and pick(all, "Mimic test") and pick(all, "Mimic test").on.name == "debug", "debug mode: inside the Debug menu")
+                local mark = pick(all, "Mark here on floor 2") check(mark and mark.target == sq and pick(all, "Mark here on floor 0") and not pick(all, "Mark here on floor 3") and not pick(all, "runs to the point"), "the floors under the mouse, none in the air")
+                mark.fn(mark.target, mark.a) check(marks == 1 and P.point ~= nil, "marked")
+                local _, all2 = menuOf(true) local go = pick(all2, "A new one 8 tiles ahead") me.fx, me.fy = 1, 0
+                local make = addZombiesInOutfit addZombiesInOutfit = function(...) local l = make(...) zed.zz = 0 zed.getZ = function(s) return s.zz end zed.setZ = function(s, v) s.zz = v end zed.setbClimbing = function(s, v) s.hangs = v end return l end
+                go.fn(go.target, go.a) addZombiesInOutfit = make
+                zed.setAlphaAndTarget = function(_, n, a) if n == 0 and a == 1 then shown = shown + 1 end end
+                s = watch(2500, function() return halos[#halos] == "Mimic: it is at the point" end)
+                local order = table.concat(s.order, " ") check(s.done and zed.zz == 2 and T.dist(zed.x, zed.y, 57.5, 55.5) < 2 and win.broken and s.anims.mv_climbup_2_window and me.x == 38.5, "to the point through the window, I stay outside: floor " .. zed.zz .. " " .. order)
+                check(s.jump < 0.12 and s.hop < 0.6 and s.held and s.inside and shown > 50, "smooth, and shown all the way: " .. s.jump .. " " .. s.hop .. " " .. shown) run(100) check(T.dist(zed.x, zed.y, 57.5, 55.5) < 2 and not said("error"), "it stays there")
+                P.markPoint(cell:getGridSquare(44, 55, 0)) P.runToPoint(false) check(marks == 1, "the old mark is gone") s = watch(800, function() return halos[#halos] == "Mimic: no way up or down to it" end) check(s.done and zed.zz == 2, "no stairs down from there: it says so, " .. tostring(halos[#halos]))
+                zed.x, zed.y, zed.zz = 46.5, 60.5, 0 P.runToPoint(false) s = watch(800, function() return halos[#halos] == "Mimic: it is at the point" end) check(s.done, "a point on the ground")
+                local _, all3 = menuOf(true) local after = pick(all3, "True form: run at me") after.fn() s = watch(600, function() return T.dist(zed.x, zed.y, 38.5, 55.5) < 2 end) check(s.done, "run at me: to me again, not the point")
+                me.isGodMod, me.setHaloNote, getText = god, halo, texts P.toServer("remove", {}) run(5)
+            end
             -- stairs as well: whatever is shorter. Their foot is at (sx, 60), the way in beside it
             local function stairsAt(sx) for y = 57, 59 do local q = flat(cell, sx, y, 0) q.HasStairs = function() return true end q.HasStairTopNorth = function() return y == 57 end q.getApparentZ = function(_, _, fy) return (59 - y + 1 - fy) / 3 end local u = up[K(sx, y, 1)] u.TreatAsSolidFloor = function() return false end u.isFree = u.TreatAsSolidFloor end end
             local function noStairs(sx) for y = 57, 59 do local q = flat(cell, sx, y, 0) q.HasStairs, q.HasStairTopNorth, q.getApparentZ = nil, nil, nil end end

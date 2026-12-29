@@ -930,7 +930,9 @@ local function onFlight(r, now, ms, class, show)
     show(nx, ny, dx, dy, class and "run_" .. class or "true_run", class and speed / P.RUSH.RUN or speed / SPEED.run, nz)
 end
 local function getOn(r, g, x, y)
-    P.log(g.kind and (g.up and "up" or "down") .. string.format(" the %s at %d,%d, %d floors%s", g.kind, g.mx, g.my, g.n, g.edge and ", " .. g.edge .. (g.jump and ", a jump past the open floor" or "") .. ((g.leaps or 0) > 0 and ", " .. g.leaps .. " leaps" or "") or "") or "takes the stairs " .. (g.to > g.z and "up" or "down") .. " after you")
+    local what = g.kind and (g.up and "up" or "down") .. string.format(" the %s at %d,%d, %d floors%s", g.kind, g.mx, g.my, g.n, g.edge and ", " .. g.edge .. (g.jump and ", a jump past the open floor" or "") .. ((g.leaps or 0) > 0 and ", " .. g.leaps .. " leaps" or "") or "") or "takes the stairs " .. (g.to > g.z and "up" or "down") .. " after you"
+    P.log(what)
+    P.tellPoint((string.gsub(what, " after you", "")))
     r.steps, r.way, r.look = { g = g, along = 0, at = 0, x0 = x, y0 = y }, nil, nil
 end
 -- You are on another floor, or on the stairs: to the flight, and over it once you have left it. false: nothing to do with stairs.
@@ -980,7 +982,7 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
             if g and (was == nil or was.ax ~= g.ax or was.ay ~= g.ay) then
                 r.way, r.look = nil, nil
                 P.log(string.format("you are out of its reach on floor %d: to the %s at %d,%d%s", tz, g.edge == "window" and "window" or g.kind or "stairs", g.ax, g.ay, r.tiles and string.format(", %.0f tiles", r.tiles) or ""))
-            elseif g == nil and not r.noStairs then r.noStairs = true P.log("no stairs, ladder or wall to you: it waits") end
+            elseif g == nil and not r.noStairs then r.noStairs = true P.log("no stairs, ladder or wall to you: it waits") P.tellPoint("no way up or down to it") end
             r.flight = g
         end
         if r.flight == nil and tz == z then return false end
@@ -1054,8 +1056,9 @@ function P.noWay(w, x, y, z, me, now)
         l.told = true
         P.log(string.format("no way to you: it stands at %.1f,%.1f, you at %.1f,%.1f on floor %d, %d squares looked at. It is on %s", x, y, me:getX(), me:getY(), math.floor(me:getZ()),
             w.looked or 0, P.around(getCell(), x, y, z, CAN)))
+        P.tellPoint("no way to it from here")
     end
-    if now - l.at > P.LOST.MOVE and now - (l.asked or 0) > 1000 then
+    if not P.pointOn and now - l.at > P.LOST.MOVE and now - (l.asked or 0) > 1000 then
         l.asked = now
         P.toServer("noway", {})
     end
@@ -1354,6 +1357,7 @@ end
 local function trueForm(now, ms)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() or P.busy(zed) then return end
+    me = P.aim(S.mode, me)                   -- a test: a marked square instead of you
     local x, y = spot()
     -- on the steps and just off them the mod says how high it stands
     local function show(px, py, dx, dy, k, rate, height, skip, n)
@@ -1777,16 +1781,23 @@ end)
 
 -- Right-click menu ----------------------------------------------------------------------------------
 local function spawnAhead(tiles, form)
+    P.pointOn = false
     local me = getSpecificPlayer(0)
     P.toServer("spawn", { form = form, x = me:getX() + me:getForwardDirectionX() * tiles, y = me:getY() + me:getForwardDirectionY() * tiles })
 end
 
+P.spawnAhead = spawnAhead
+function P.chaseAnew() mine(function() if not (chase.steps or chase.jump) then chase = { level = chase.level, levelAt = chase.levelAt } end end) end
+
 local mimicMenu
 Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObjects, test)
-    if test or (isClient() and getAccessLevel() ~= "admin") then return end
-    local option = context:addOption("Mimic test", nil, nil)
-    local menu = ISContextMenu:getNew(context)
-    context:addSubMenu(option, menu)
+    -- only in debug mode, inside the game's own Debug menu, which is there already (owner, 2026-12-29)
+    if test or not isDebugEnabled() or (isClient() and getAccessLevel() ~= "admin") then return end
+    local debug = context:getOptionFromName(getText("ContextMenu_Debug"))
+    local parent = debug and debug.subOption and context:getSubMenu(debug.subOption) or context
+    local option = parent:addOption("Mimic test", nil, nil)
+    local menu = ISContextMenu:getNew(parent)
+    parent:addSubMenu(option, menu)
     local on = P.cheats(getSpecificPlayer(0))
     if on then menu:addOption("It only follows you: " .. on .. " is on. Switch off", getSpecificPlayer(0), P.cheatsOff) end
     menu:addOption("Copy of me, 8 tiles ahead", 8, spawnAhead)
@@ -1796,6 +1807,7 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
     P.menu2(menu)
     local c = mimics[myKey() or ""]
     for _, key in ipairs(keys()) do c = c or mimics[key] end           -- mine, else anybody's
+    P.pointMenu(menu, playerNum, c ~= nil)
     if c then inside(c, mimicMenu, menu, c) end
 end)
 
@@ -1806,7 +1818,7 @@ mimicMenu = function(menu, c)
     else
         menu:addOption("Change back into me (MP7)", nil, function() P.toServer("set", { form = "copy" }) end)
         for _, m in ipairs({ { "stand", "True form: stand still" }, { "walk", "True form: walk at me" }, { "run", "True form: run at me" } }) do
-            menu:addOption(m[2] .. (S.mode == m[1] and " (now)" or ""), nil, function() P.toServer("set", { mode = m[1] }) end)
+            menu:addOption(m[2] .. (S.mode == m[1] and " (now)" or ""), nil, function() P.pointOn = false P.toServer("set", { mode = m[1] }) end)
         end
     end
     menu:addOption("Change and leap at me now", nil, function()
