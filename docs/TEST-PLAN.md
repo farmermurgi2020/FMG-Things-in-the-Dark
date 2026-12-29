@@ -867,7 +867,6 @@ No new animations. At night, "Set: stage 2" in right-click > Mimic test. **After
 
 | ID | Steps | Expected |
 |---|---|---|
-| PT1 | Without debug mode, right-click; then in debug mode | Without: no Mimic test anywhere. With: it is in the Debug menu |
 | PT2 | Outside, right-click on an upper floor or roof of a house, Debug > Mimic test > Run to a point > "Mark here on floor ..." | It lists only floors with something to stand on at that spot; a blue circle marks the one you picked |
 | PT3 | Stay outside, look at the house, same menu: "A new one 8 tiles ahead of me runs to the point" | It goes there as it would to you, by the stairs, a wall or a window, whichever is shortest. You see it all the way up the wall. A note over your head says each step and when it is there. It leaves you alone |
 | PT4 | Mark another point, "Run to the point"; then "True form: run at me" | It goes to the new point; after that it comes to you again |
@@ -883,12 +882,26 @@ No new animations. At night, "Set: stage 2" in right-click > Mimic test. **After
 | DF2 | The same, more than 10 tiles away | Neither is hurt |
 | DF3 | The copy on the floor right above or below you, a floor between | Its shots don't hurt you through the floor |
 
+- Result: batch closed, 2026-12-29, v0.5.53, single player. 14 pass, 0 fail; PT1 put off by the owner, it moved to "Open for later" (the menu does show in the Debug menu). Asked for: no shadow on the ground while it climbs. The 6 seconds it stands before it climbs stay (the owner likes them).
+
+## Batch 37: No shadow while it climbs (v0.5.54, RM-26)
+
+**Changed animations: quit to the desktop once before this batch.** Debug mode, "Run to a point" is enough.
+
+| ID | Steps | Expected |
+|---|---|---|
+| SH1 | A marked point on a roof or upper floor, watch it go up the wall from outside | As it starts to climb, the black shadow under its feet shrinks and fades in about half a second, on the ground too. None on the wall; the black flames on and beside it stay and go up with it |
+| SH2 | The same, watch it arrive: over a flat edge, and in through a window | Once its feet are on the floor the shadow spreads out from under it again |
+| SH3 | A way with a leap along the wall, or a boarded window | No shadow flashes up between climb, leap and kicks |
+| SH4 | It walks, runs, leaps at you and chokes you | The shadow is there as always |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 No hurry: only when it comes up by itself.
 
 | ID | Steps | Expected |
 |---|---|---|
+| PT1 | Without debug mode, right-click; then in debug mode | Without: no Mimic test anywhere. With: it is in the Debug menu |
 | CL3 | You on a flat roof with a tall fence on its edge and no stairs to it, the true form after you | It climbs up and goes over the tall fence in one move, about 3 seconds |
 | LA7 | Get into a car while it is breaking or climbing its way to you | It stops being on its way to you and does what it always does at a vehicle |
 

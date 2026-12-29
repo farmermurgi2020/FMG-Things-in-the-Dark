@@ -1690,7 +1690,7 @@ end
 -- The Mimic in its true form as this game shows it, and where; nil while it is a copy, dying or not here.
 local function trueBody()
     if S == nil or S.dying or S.form ~= "true" or zed == nil or not (P.isTrue(zed) or P.isTrue(zed, P.THIN)) then return nil end
-    if pose then return zed, pose.x, pose.y, pose.z or zed:getZ() end
+    if pose then return zed, pose.x, pose.y, pose.z or zed:getZ(), string.sub(tostring(pose.k), 1, 8) == "mv_climb" end          -- on a wall?
     return zed, zed:getX(), zed:getY(), zed:getZ()
 end
 

@@ -78,15 +78,28 @@ function globals(who, f, full, order = body[who].order) {
 // the inverse of a matrix that also has a size
 const back = m => { const k = len(m.slice(0, 3)), r = inverse(m.map((x, i) => i < 12 ? x / k : x)); return mul(r, scaled(1 / k)); };
 
+// How much of the pool under it shows in a climb (owner, 2026-12-29): it shrinks and fades while it leaves the ground and spreads out again as it lands.
+// The skirt's bone says so to the shader: turned round the hips, cos of the angle = how much. No other clip turns it.
+const POOL = { BONE: "Bip01_DressFront", OFF: 16, ON: 16, OVER: 8 };      // OVER: its feet land later when it comes over a railing or fence
+function poolOf(name, i, last) {
+  if (!/^Mimic_Climb/.test(name)) return null;
+  const soft = f => { f = Math.max(0, Math.min(1, f)); return f * f * (3 - 2 * f); };
+  const on = /_(Low|Tall)$/.test(name) ? POOL.OVER : POOL.ON;
+  return /^Mimic_Climb(Up|Down)_/.test(name) ? Math.max(1 - soft(i / POOL.OFF), soft((i - last + on) / on)) : 0;
+}
 const TRAVEL = {}, report = [], worst = { place: 0, turn: 0, at: "" };
 function clipFile(c) {
-  const who = c.who, order = c.order || body[who].order, name = "FMGTitDMimicProbe_" + (who === "mimic" ? "M_" : "P_") + c.name.replace(/^(Mimic|Player)_/, "");
+  const who = c.who, climbs = poolOf(c.name, 0, 1) !== null, order = c.order || (climbs ? [...body[who].order, POOL.BONE] : body[who].order), name = "FMGTitDMimicProbe_" + (who === "mimic" ? "M_" : "P_") + c.name.replace(/^(Mimic|Player)_/, "");
   // the change is two clips that meet at one frame: the copy up to it, the Mimic from there on
   const list = c.name === "Copy_Change" ? c.frames.slice(0, SWAP + 1) : c.name === "Mimic_Change" ? c.frames.slice(SWAP) : c.frames;
   const want = list.map((f, i) => {
     const G = globals(who, f, c.full, order);
     // the head that opens goes on halfway through losing: its jaw sits closed on the head from then on, not on the left hand (test CH7)
     if (/^Player_Lose/.test(c.name) && i >= Math.floor(list.length / 2) - 1) G[JAW] = mul(mul(move(END.HINGE), inverse(stand.Bip01_Head)), G.Bip01_Head);
+    if (climbs) {
+      const s = poolOf(c.name, i, list.length - 1), n = Math.sqrt(1 - s * s), P = J.Bip01_Pelvis, turn = [s, 0, -n, 0, 0, 1, 0, 0, n, 0, s, 0, 0, 0, 0, 1];
+      G[POOL.BONE] = mul(mul(mul(mul(mul(BIND[POOL.BONE], move(P.map(x => -x))), turn), move(P)), inverse(BIND.Bip01_Pelvis)), G.Bip01_Pelvis);
+    }
     return G;
   });
   if (c.travel) TRAVEL[/^Mimic_(Leap|Land|ThrownOff|FenceLow|FenceTall)/.exec(c.name)[1]] = c.travel;

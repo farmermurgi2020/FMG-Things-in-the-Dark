@@ -422,6 +422,15 @@
       "fail": 0,
       "open": 0,
       "summary": "All pass: it copies you while it waits, climbs and swings in through upstairs windows, kicks boards off, takes the shorter of wall and stairs. Asked for: you and the copy can hurt each other between floors within the damage radius (WA1); sideways and slanting leaps along a wall where a gap in the ground keeps it from the window. The error while barricading comes from the game itself."
+    },
+    {
+      "at": "2026-12-29 07:09 EST",
+      "section": "Batch 36: Leaps along the wall, damage between floors, run to a point",
+      "version": "0.5.53",
+      "pass": 14,
+      "fail": 0,
+      "open": 1,
+      "summary": "All tested pass: leaps along the wall sideways and slanting up, the hotel tower, boards after a leap, the copy, damage between floors, run to a point. PT1 (menu without debug mode) kept for later. Asked for: no shadow on the ground while it climbs, it spreads out again on landing. The pause before it climbs stays."
     }
   ]
 }

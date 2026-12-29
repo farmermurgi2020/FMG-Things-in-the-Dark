@@ -1038,6 +1038,19 @@ do
         fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) local deep = zed.getZ zed.getZ = function() return -1 end run(60) check(P.voidPatches() == 0, "in a cellar no pictures on the ground (batch 30)") zed.getZ = deep
         fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) run(60) SandboxVars.FMGThingsInTheDark.MimicFlames = false smokes = 0 draw() check(smokes == 0 and P.voidPatches() > 0, "flames beside it off: none, its ground stays")
         SandboxVars.FMGThingsInTheDark.MimicFlames = nil draw() check(smokes > 0, "on: there they are") P.toServer("remove", {}) run(300)
+        -- on a wall: no shadow on the ground, back where it lands; the shreds go up with it (batch 36)
+        do
+            fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) run(60)
+            local bodiesOf, wall, high, ys = P.trueBodies, true, 1.5, {}
+            P.trueBodies = function() local l = bodiesOf() for _, b in ipairs(l) do b[5], b[6] = high, wall end return l end
+            local toY = isoToScreenY isoToScreenY = function(p, x, y, z) ys[#ys + 1] = z return toY and toY(p, x, y, z) or 0 end
+            local _, d0 = P.voidPatches() run(5) local _, d1 = P.voidPatches() run(60) local left = P.voidPatches()
+            check(d0 > 0.9 and d1 < d0 and d1 > 0.3 and left == 0, "on a wall its shadow on the ground fades, slowly: " .. d0 .. ", " .. d1 .. ", squares left " .. left)
+            smokes = 0 draw() check(smokes > 0 and ys[#ys] == 1.5, "the shreds stay and go up with it: " .. smokes .. " at " .. tostring(ys[#ys]))
+            wall, high = false, 0 run(5) local _, u1 = P.voidPatches() run(60) local n2, u2 = P.voidPatches()
+            check(u1 < 0.7 and n2 >= 6 and u2 > 0.9, "it spreads out again where it lands: " .. u1 .. ", " .. u2 .. ", " .. n2 .. " squares")
+            P.trueBodies, isoToScreenY = bodiesOf, toY P.toServer("remove", {}) run(300)
+        end
         -- icons
         local colour = { getR = function() return 0.8 end, getG = function() return 0.2 end, getB = function() return 0.2 end } local mouse = 0
         getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 1080 end, getZoom = function() return 1 end, getOptionMoodleSize = function() return 2 end, getBadHighlitedColor = function() return colour end, getGoodHighlitedColor = function() return colour end } end
@@ -1962,7 +1975,7 @@ do
         begin(54.5, 55.5, 2, 68.5, 55.5, 1) block(52, 52, 57, 58, 2) block(65, 52, 70, 58, 1) P.toServer("set", { mode = "pin" }) s = watch(3000, leaps)
         check(s.done and s.anims.mv_climbdown_2_flat and s.anims.mv_climbup_1_flat and zed.zz == 1, "from a high roof to a low one: " .. zed.zz) P.toServer("remove", {}) run(5)
         -- the game holds it halfway (a hit): no fall, no jump, the clip goes on where it was
-        begin(45.5, 55.5, 0, 54.5, 55.5, 2) block(52, 52, 57, 58, 2) P.toServer("set", { mode = "pin" }) watch(1500, function() return zed.zz > 0.8 end) local h, kk = zed.zz, "fmgTitDMv_climbup_2_flat" local f0 = zed.vars[kk]
+        begin(45.5, 55.5, 0, 54.5, 55.5, 2) block(52, 52, 57, 58, 2) P.toServer("set", { mode = "pin" }) watch(1500, function() return zed.zz > 0.8 end) do local b = P.trueBodies()[1] check(b and b[6] == true, "on the wall it says so, for its shadow") end local h, kk = zed.zz, "fmgTitDMv_climbup_2_flat" local f0 = zed.vars[kk]
         zed.state = "hitreaction" run(20) check(zed.zz == h and rawget(zed, "hangs") == true, "held by the game: it hangs there") zed.state = nil run(2) check(zed.zz - h < 0.1 and zed.vars[kk] - f0 < 0.05, "and goes on from there: " .. zed.zz - h .. " " .. zed.vars[kk] - f0)
         s = watch(1500, leaps) check(s.done and zed.zz == 2, "up in the end") P.toServer("remove", {}) run(5)
         -- it runs away from up there (I get into a vehicle): down the wall, not stuck in a corner of the roof

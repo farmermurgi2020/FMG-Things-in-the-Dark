@@ -97,7 +97,7 @@ function readMesh(text) {      // points, normals, uv, triangles, weights per bo
 // the Mimic's body without the void round it (make-mimic-probe-body.js: its points come last, their u is 2 or more)
 function noVoid(mesh) {
   const at = mesh.uv.findIndex(t => t[0] > 1.5), n = at < 0 ? mesh.v.length : at, cut = a => a.slice(0, n);
-  return { v: cut(mesh.v), normal: cut(mesh.normal), uv: cut(mesh.uv), f: mesh.f.filter(t => t.every(i => i < n)), bones: mesh.bones.map(b => { const k = b.ids.map((id, i) => i).filter(i => b.ids[i] < n); return { ...b, ids: k.map(i => b.ids[i]), w: k.map(i => b.w[i]) }; }) };
+  return { v: cut(mesh.v), normal: cut(mesh.normal), uv: cut(mesh.uv), f: mesh.f.filter(t => t.every(i => i < n)), bones: mesh.bones.map(b => { const k = b.ids.map((id, i) => i).filter(i => b.ids[i] < n); return { ...b, ids: k.map(i => b.ids[i]), w: k.map(i => b.w[i]) }; }).filter(b => b.ids.length) };
 }
 function skinned(mesh, G) {
   const out = mesh.v.map(() => [0, 0, 0]);
@@ -145,6 +145,9 @@ for (const s of "LR") {
 }
 seat("Bip01_BackPack", turnOnly(BIND.Bip01_Head));
 seat("Bip01", snap(stand.Bip01));
+// says how much of the pool shows (make-mimic-probe-moves.js, POOL). The same as the hips: the game leaves a bone that a clip doesn't name unturned, and then
+// the pool is whole
+BIND.Bip01_DressFront = BIND.Bip01_Pelvis;
 
 const LEGS = (J.Bip01_Pelvis[1] - 0) / (pos(stand.Bip01_Pelvis)[1]);     // how much longer its steps are
 

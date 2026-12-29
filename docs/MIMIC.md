@@ -132,6 +132,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Nothing to climb from right under the window (owner, 2026-12-29, batch 35, v0.5.52): it goes up the wall beside it and leaps across, sideways or slanting
   up, 2 tiles at a time, then climbs on and goes in as usual. **Claude**: 5 leaps at most, also onto a wall up to 3 tiles nearer or farther back; one tile left
   over it climbs sideways; if only the lowest floor is open there it jumps up past it. Only when that can be shorter than its other ways; not on the way down.
+- Before it goes up it stands a few seconds, as if thinking (owner, 2026-12-29: keep it): it is looking for its way, about 6 seconds measured. It has no shadow on the wall (v0.5.54).
 - To watch that from outside (owner, 2026-12-29, v0.5.53): debug mode, right-click > Debug > Mimic test > "Run to a point"; mark a square on any floor, its true form goes there as it would to you.
 - **Claude**: its true form has no ladder moves and climbs the wall beside it;
   climbing down is the approved climb played backwards; it doesn't climb where a door is on the edge of the roof or a floor sticks out over the wall.
@@ -282,6 +283,7 @@ has to be asked twice.
 | v0.5.28 | The tall black flames beside it are nice but look out of place | Kept, with a sandbox switch "Black flames beside the Mimic" |
 | v0.5.28 | Dead: flames go out, only the body stays; its shadow seamless, for a minute or two | Body without flames or pool; the shadow is drawn on the ground, 90 s, then fades over 15 s |
 | v0.5.28 | Its steps slide behind a slower player | Steps follow its real speed, and it keeps the player's pace close behind |
+| v0.5.54 | No shadow under it while it climbs, it looks out of place; flames stay | Pool and ground shadow shrink and fade in about 0.5 s as the climb starts, spread out again on landing |
 
 ### Sounds (owner, 2026-12-26)
 Dark, distorted, low; only the true form makes them, plus the laugh with the knocks. CC0 recordings from freesound.org, options on the

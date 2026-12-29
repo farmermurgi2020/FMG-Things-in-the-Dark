@@ -1,7 +1,8 @@
 #version 330
 // FMG Things in the Dark: the Mimic's body (from the game's basicEffect.vert) and the void round it. Written into the mod by
 // tools/make-mimic-probe-body.js. A point with u from 6 belongs to a flame on its body (make-mimic-probe-body.js says how), one with u 4 to 5
-// to the pool on the ground, which stays flat under its hips whatever the body does.
+// to the pool on the ground, which stays flat under its hips whatever the body does. It hangs on two bones, the hips and one of a skirt it never wears:
+// the climbs turn that one, a quarter turn = no pool (owner, 2026-12-29).
 
 layout (location = 0) in vec4 vertex;
 layout (location = 1) in vec4 normal;
@@ -12,7 +13,7 @@ layout (location = 4) in vec2 uv;
 out vec3 vertColour;
 out vec3 vertNormal;
 out vec2 texCoords;
-out vec3 theVoid;                     // is it the void (0 no, 1 a flame, 2 the pool), a flame's own number, a clock
+out vec3 theVoid;                     // is it the void (0 no, 1 a flame, 2 the pool), a flame's own number or how much of the pool there is, a clock
 
 uniform mat4 ModelViewProjection;
 uniform float targetDepth = 0.5;
@@ -54,7 +55,10 @@ void main()
 		float clock = dot(bones, vec3(9.0, 7.0, 8.0));
 		theVoid = vec3(2.0, 0.0, clock);
 		if(uv.x < 5.5)
+		{
+			theVoid.y = clamp(dot(normalize(MatrixPalette[int(boneIndices.x)][0].xyz), normalize(MatrixPalette[int(boneIndices.y)][0].xyz)), 0.0, 1.0);
 			positionScaled = vec4((boneEffect * vec4(0.00000, 0.68202, 0.01605, 1.0)).xyz * vec3(1.0, 0.0, 1.0) + position.xyz, 1.0);
+		}
 		else
 		{
 			// a flame: its foot is a point of the body, its picture always faces the camera

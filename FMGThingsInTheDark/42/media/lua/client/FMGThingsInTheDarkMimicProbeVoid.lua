@@ -8,7 +8,7 @@ require "ISUI/ISUIElement"
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 P.VOID = { REACH = 1.7, DARK = 0.42, RISE = 250, CLOSE = 3500, WISPS = 9, CYCLE = 1800,      -- tiles, darkness of one patch, ms, ms, smoke, ms
-    REST = 90000, GO = 15000 }                 -- its shadow on the ground after its death: stays, then fades, ms (owner, 2026-12-27: a minute or two)
+    REST = 90000, GO = 15000, OFF = 600, ON = 800 }                 -- its shadow on the ground after its death: stays, then fades, ms (owner, 2026-12-27: a minute or two)
 local voids, view, lastMs = {}, nil, 0       -- voids[victim] = { patches, seen, place = where it is }, one for each Mimic
 local rests, wasDying = {}, {}            -- the shadows of its deaths: { x, y, z, at, patches }
 
@@ -70,7 +70,7 @@ function View:wisps(place, seen)
         local turn = (i + 0.5) / V.WISPS * math.pi * 1.5 + math.pi * 0.5          -- from its left over the far side to its right, as seen on the screen
         local r = 0.9 + 0.3 * u
         local wx, wy = place.x + math.cos(turn) * r, place.y + math.sin(turn) * r
-        local x, y = isoToScreenX(0, wx, wy, place.z), isoToScreenY(0, wx, wy, place.z)
+        local x, y = isoToScreenX(0, wx, wy, place.h or place.z), isoToScreenY(0, wx, wy, place.h or place.z)          -- up the wall with it
         local tex = getTexture(P.VOIDS .. "shred_" .. i % 8 .. ".png")
         local size = (0.35 + 0.2 * u) * tile
         local a = 0.55 * seen * math.sin(u * math.pi)
@@ -166,14 +166,17 @@ function P.voidTick(now)
         bodies[b[1]] = b[2]
         local v = voids[b[1]] or { patches = {}, seen = 0 }
         if voids[b[1]] == nil then P.log("the void is with it") end
-        v.place, voids[b[1]] = { x = b[3], y = b[4], z = math.floor(b[5]) }, v
+        v.place, voids[b[1]] = { x = b[3], y = b[4], z = math.floor(b[5] + 0.01), h = b[5] }, v
+        -- on a wall it has no shadow on the ground: it fades as it sets off and spreads out again where it lands (owner, 2026-12-29). The pool of
+        -- its body does the same in its climbs (tools/make-mimic-probe-moves.js, POOL)
+        v.down = b[6] and math.max(0, (v.down or 1) - ms / P.VOID.OFF) or math.min(1, (v.down or 1) + ms / P.VOID.ON)
     end
     for key, v in pairs(voids) do
         -- only as visible as it is itself: behind a wall nothing gives it away
         local zed = bodies[key]
         local want = zed and math.max(0, math.min(1, zed:getAlpha(0) or 1)) or 0
         if v.seen < want then v.seen = math.min(want, v.seen + ms / 400) else v.seen = math.max(want, v.seen - ms / 700) end
-        ground(v.patches, v.place.x, v.place.y, v.place.z, ms, zed and v.seen or 0)
+        ground(v.patches, v.place.x, v.place.y, v.place.z, ms, zed and v.seen * (v.down or 1) or 0, (v.down or 1) < 1 and P.VOID.OFF * 1.5 or nil)
         draws = draws or v.seen > 0
         local left = zed ~= nil or v.seen > 0
         for _ in pairs(v.patches) do left = true end

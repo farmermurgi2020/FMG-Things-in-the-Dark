@@ -58,9 +58,9 @@ if (process.argv.includes("--poses")) {
   const theirs = process.argv.includes("--vanilla"), file = theirs ? GAME + "models_X/Skinned/MaleBody.x" : MEDIA + FILES.body;
   const mesh = readMesh(fs.readFileSync(file, "utf8")), out = { f: mesh.f, uv: mesh.uv, poses: [], rest: mesh.v, normal: mesh.normal, bones: mesh.bones.map(b => ({ ids: b.ids, w: b.w })) };
   for (const [k, n] of Object.entries(process.env.POSES ? JSON.parse(process.env.POSES) : { Idle: 5, Walk: 6, Run: 5, Lunge: 6, Choke: 3, Death: 5 })) {
-    const t = fs.readFileSync(theirs ? GAME + "anims_X/" + CLIPS[k].from + ".x" : MEDIA + FILES["clip" + k], "utf8"), c = clip(t), F = frames(t);
+    const t = fs.readFileSync(theirs ? GAME + "anims_X/" + CLIPS[k].from + ".x" : MEDIA + (FILES["clip" + k] || "anims_X/fmg_titd_mimicprobe_moves/FMGTitDMimicProbe_M_" + k + ".x"), "utf8"), c = clip(t), F = frames(t);
     const end = theirs ? c.end * (CLIPS[k].repeat || 1) : c.end;
-    for (let i = 0; i < n; i++) { const G = pose(c, F, k === "Death" || k === "Lunge" ? end * i / (n - 1) : end * i / n % c.end); out.poses.push({ name: k + " " + i, pal: mesh.bones.map(b => mul(b.inv, G[b.name])), v: skinned(mesh, G).map(p => p.map(x => +x.toFixed(4))) }); }
+    for (let i = 0; i < n; i++) { const G = pose(c, F, k === "Death" || k === "Lunge" || !FILES["clip" + k] ? end * i / (n - 1) : end * i / n % c.end); out.poses.push({ name: k + " " + i, pal: mesh.bones.map(b => mul(b.inv, G[b.name])), v: skinned(mesh, G).map(p => p.map(x => +x.toFixed(4))) }); }
   }
   fs.writeFileSync(process.argv[process.argv.indexOf("--poses") + 1], JSON.stringify(out));
   process.exit(0);
@@ -164,7 +164,7 @@ const VOID = (() => {
   out.flames = put.length;
   // the pool on the ground under it: a flat square round its feet, u = 4 to 5 and v = 0 to 1 across it; the shader draws the torn edge
   const o1 = out.v.length, N = 8, R = 1.3;
-  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { out.v.push([(i / N * 2 - 1) * R, .004, (j / N * 2 - 1) * R]); out.n.push([0, 1, 0]); out.uv.push([4 + i / N, j / N]); out.w.push({ Bip01_Pelvis: 1 }); }
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { out.v.push([(i / N * 2 - 1) * R, .004, (j / N * 2 - 1) * R]); out.n.push([0, 1, 0]); out.uv.push([4 + i / N, j / N]); out.w.push({ Bip01_Pelvis: .5, Bip01_DressFront: .5 }); }          // the second one: how much of the pool shows (make-mimic-probe-moves.js, POOL)
   const pool = [], tri = t => { const up = cross(sub(out.v[t[1]], out.v[t[0]]), sub(out.v[t[2]], out.v[t[0]]))[1] * WINDING; pool.push(up > 0 ? t : t.reverse()); };
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = o1 + i * (N + 1) + j; tri([a, a + 1, a + N + 1]); tri([a + 1, a + N + 2, a + N + 1]); }
   out.f = pool.concat(out.f);

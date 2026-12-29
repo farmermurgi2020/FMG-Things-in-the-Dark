@@ -42,13 +42,15 @@ void main()
 {
 	if(theVoid.x > 1.5)
 	{
-		// the pool: tongues that creep outwards, torn at the edge
-		vec2 p = vec2(texCoords.x - 4.0, texCoords.y) * 2.0 - 1.0;
+		// the pool: tongues that creep outwards, torn at the edge; there is less of it, and smaller, while it climbs
+		if(theVoid.y < 0.02)
+			discard;
+		vec2 p = (vec2(texCoords.x - 4.0, texCoords.y) * 2.0 - 1.0) / mix(0.35, 1.0, theVoid.y);
 		float r = length(p);
 		float t = theVoid.z * 0.12;
 		vec2 way = p / max(r, 0.001);
 		float tongue = cloud(way * 2.6 + vec2(t, -t)) * 0.65 + cloud(way * 5.5 + vec2(r * 2.0 - t * 2.0, t)) * 0.35;
-		float a = 0.93 * (1.0 - smoothstep(0.22 + 0.36 * tongue, 0.52 + 0.46 * tongue, r)) * (1.0 - smoothstep(0.85, 1.0, r));
+		float a = theVoid.y * 0.93 * (1.0 - smoothstep(0.22 + 0.36 * tongue, 0.52 + 0.46 * tongue, r)) * (1.0 - smoothstep(0.85, 1.0, r));
 		if(a < 0.03)
 			discard;
 		gl_FragColor = vec4(0.0, 0.0, 0.0, Alpha * a);
