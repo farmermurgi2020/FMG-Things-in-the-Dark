@@ -115,6 +115,34 @@ const back = ([w, x, y, z]) => [w, -x, -y, -z];
 const base = (k, get, t) => times(times(get(k.Bip01_Spine.R, t), get(k.Bip01_Pelvis.R, t)), get(k.Bip01.R, t));
 const same = (a, b) => Math.abs(Math.abs(a.reduce((n, v, i) => n + v * b[i], 0)) - 1) < 1e-4;
 const mixed = [];
+// What is held hangs on Bip01_Prop1 (right) and Bip01_Prop2 (left), and both hang on the hips, not on the hand (owner, 2026-12-29, test MP21: the flashlight
+// went with the leg). So wherever a clip gets other legs or another arm, the held thing is put back in the hand here, as it lies there in the clip it comes from.
+const turned = (v, q) => times(times(back(q), [0, ...v]), q).slice(1);
+const PROP = { R: "Bip01_Prop1", L: "Bip01_Prop2" };
+function hand(k, side, t) {          // where the hand is, seen from Bip01
+  let R = [1, 0, 0, 0], T = [0, 0, 0];
+  for (const b of ["Pelvis", "Spine", "Spine1", "Neck", ...["Clavicle", "UpperArm", "Forearm", "Hand"].map(n => side + "_" + n)]) {
+    const v = turned(last(k["Bip01_" + b].T, t), R); T = T.map((x, i) => x + v[i]); R = times(last(k["Bip01_" + b].R, t), R);
+  }
+  return { T, R };
+}
+function grip(k, side, t) {          // how the held thing lies in that hand
+  const h = hand(k, side, t), p = k[PROP[side]];
+  return { T: turned(last(p.T, t).map((x, i) => x - h.T[i]), back(h.R)), R: times(last(p.R, t), back(h.R)) };
+}
+function inHand(text, name, side, held) {     // held(t): the grip it should have
+  const k = keys(text), end = length(text), p = k[PROP[side]];
+  if (!p || !p.T || !p.R) throw Error(name + ": no " + PROP[side]);
+  const ts = [...new Set([...Array.from({ length: 49 }, (_, i) => Math.round(end * i / 48)), ...p.R.map(x => x[0]), ...p.T.map(x => x[0])])].sort((a, b) => a - b);
+  const list = ts.map(t => { const h = hand(k, side, t), g = held(t), v = turned(g.T, h.R); return [t, { T: v.map((x, i) => x + h.T[i]), R: times(g.R, h.R) }]; });
+  const out = put(text, name, (bone, part) => bone === PROP[side] && part !== "S" ? list.map(([t, v]) => [t, v[part]]) : null), got = keys(out);
+  for (let i = 0; i <= 150; i++) {   // read it back, between the keys too: 0.02 tiles and 5 degrees at most
+    const t = end * i / 150, a = grip(got, side, t), b = held(t), far = Math.hypot(...a.T.map((x, j) => x - b.T[j])) * 1.5, off = 2 * Math.acos(Math.min(1, Math.abs(a.R.reduce((n, x, j) => n + x * b.R[j], 0)))) * 180 / Math.PI;
+    inHand.far = Math.max(inHand.far || 0, far); inHand.off = Math.max(inHand.off || 0, off);
+    if (far > 0.02 || off > 5) throw Error(`${name}: what the ${side} hand holds is ${far.toFixed(3)} tiles and ${off.toFixed(1)} degrees off at ${Math.round(t)}`);
+  }
+  return out;
+}
 const read = n => fs.readFileSync(CLIPS + "/" + clips.get(n.toLowerCase()) + ".x", "utf8").replace(/\r\n/g, "\n");
 const length = text => Math.max(...[...text.matchAll(/^\s*(\d+);[34];/gm)].map(m => +m[1]));
 function cut(text, end) {            // the first part of a clip only (a heavy swing's copy ends after 0.9 s, its clip after 2.5)
@@ -141,7 +169,7 @@ function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, 
     return still ? [all[0], all[count]] : all;
   };
   const body = [];
-  const text = source.replace(/^AnimationSet \S+ \{/m, "AnimationSet " + name + " {").replace(/^ Animation \{\n[\s\S]*?\n \}/gm, block => {
+  let text = source.replace(/^AnimationSet \S+ \{/m, "AnimationSet " + name + " {").replace(/^ Animation \{\n[\s\S]*?\n \}/gm, block => {
     const bone = (block.match(/\{ (\S+) \}/) || [])[1];
     if (!LEGS.test(bone) && bone !== "Bip01_Spine1") return block;
     return block.replace(/(AnimationKey (\S+) \{\s*\d+;\s*)(\d+)(;\s*\n)[\s\S]*?\n(\s*\})/g, (all, head, part, n, mid, end) => {
@@ -158,8 +186,7 @@ function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, 
       return head + list.length + mid + lines.join("\n") + "\n" + end;
     });
   });
-  fs.mkdirSync(MIX, { recursive: true });
-  fs.writeFileSync(MIX + name + ".x", text);
+  for (const side of ["R", "L"]) text = inHand(text, name, side, t => grip(top, side, t));
   // read it back: the legs are the walk's and really move, the hands the action's, the upper body faces the action's way
   const got = keys(text);
   for (const [t, v] of got.Bip01_L_Thigh.R) if (!same(v, at(legs.Bip01_L_Thigh.R, step(t)))) throw Error(name + ": legs differ at " + t);
@@ -192,11 +219,13 @@ const still = (v, end) => [[0, v], [end, v]];
 function aimStep(name, walk, pose) {
   const legs = keys(read(walk)), top = keys(read(pose)), W = legs.Bip01.R[legs.Bip01.R.length - 1][0], first = (k, p) => () => k[p][0][1];
   const facing = times(times(top.Bip01_Spine1.R[0][1], base(top, first1, 0)), [1, 0, 0, 0]);
-  const got = keys(put(read(walk), name, (bone, part, list, end) => {
+  let text = put(read(walk), name, (bone, part, list, end) => {
     if (LEGS.test(bone) || !top[bone] || !top[bone][part]) return null;
     if (bone !== "Bip01_Spine1") return still(top[bone][part][0][1], end);
     return part === "R" ? Array.from({ length: 25 }, (_, i) => { const t = Math.round(end * i / 24); return [t, times(facing, back(base(legs, at, t)))]; }) : null;
-  }));
+  });
+  for (const side of ["R", "L"]) text = inHand(text, name, side, () => grip(top, side, 0));
+  const got = keys(text);
   if (!legs.Bip01_L_Thigh.R.every(([t, v]) => same(v, at(got.Bip01_L_Thigh.R, t))) || got.Bip01_L_Thigh.R.length < 8) throw Error(name + ": the legs are not the step's");
   for (const b of ["L_UpperArm", "L_Forearm", "R_UpperArm", "R_Forearm"]) for (const [, v] of got["Bip01_" + b].R) if (!same(v, top["Bip01_" + b].R[0][1])) throw Error(name + ": " + b + " still swings");
   for (const [t, v] of got.Bip01_Spine1.R) if (!same(times(v, base(legs, at, t)), facing)) throw Error(name + ": the upper body turns away at " + t);
@@ -209,7 +238,7 @@ const first1 = (list) => list[0][1];
 const ARM = { l: [/^Bip01_(L_(Clavicle|UpperArm|Forearm|Hand|Finger\w*)|Prop2)$/, "Bip01_L_"], r: [/^Bip01_(R_(Clavicle|UpperArm|Forearm|Hand|Finger\w*)|Prop1)$/, "Bip01_R_"] };
 function withArm(name, clip, side, pose) {
   const own = fs.existsSync(MIX + clip + ".x") ? fs.readFileSync(MIX + clip + ".x", "utf8") : read(clip), arm = keys(read(pose)), was = keys(own);
-  const got = keys(put(own, name, (bone, part, list, end) => ARM[side][0].test(bone) && arm[bone] && arm[bone][part] ? still(arm[bone][part][0][1], end) : null)), other = side === "l" ? "Bip01_R_" : "Bip01_L_";
+  const S = side.toUpperCase(), got = keys(inHand(put(own, name, (bone, part, list, end) => ARM[side][0].test(bone) && arm[bone] && arm[bone][part] ? still(arm[bone][part][0][1], end) : null), name, S, () => grip(arm, S, 0))), other = side === "l" ? "Bip01_R_" : "Bip01_L_";
   for (const b of ["UpperArm", "Forearm", "Hand"]) {
     if (!got[ARM[side][1] + b].R.every(k => same(k[1], arm[ARM[side][1] + b].R[0][1]))) throw Error(name + ": the arm with the light is not the game's");
     if (!got[other + b].R.every((k, i) => same(k[1], was[other + b].R[i][1]))) throw Error(name + ": the other arm has changed");

@@ -107,6 +107,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Explosives (owner, 2026-12-28, v0.5.44): it throws back what the victim throws (molotovs, pipe bombs and so on), after its shot delay, real, with
   fire and damage. **Claude**: a bomb with a timer or sensor lies on the ground until it goes off, so it could be picked up.
 - Aiming on the move its arms stay still, and a flashlight stays in its own hand, beside a handgun too (owner, 2026-12-29, v0.5.57). **Claude**: only while aiming.
+- Whatever it holds lies in its hand as in the game's own animation, also while it walks, shoots or eats (owner, 2026-12-29, v0.5.58).
 - In the struggle the victim's own voice is heard, two of the game's pain sounds in turn (owner, 2026-12-29, v0.5.57).
 - It has the victim's voice too (owner, 2026-12-27): swing grunts, shouts and whispers with the hand to the mouth, same voice and pitch, over its own quiet undertone.
   The taken body doesn't: that one makes the Mimic's sounds.

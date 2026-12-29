@@ -485,6 +485,15 @@
       "fail": 2,
       "open": 0,
       "summary": "Hosted by the owner. Passed: gone at once by the car. Failed: HS36, the thin body stayed as black splinters until death; HFL1, the copy came up a ladder though watched instead of copying. Both fixed in v0.5.57, to test in single player."
+    },
+    {
+      "at": "2026-12-29 14:07 EST",
+      "section": "Batch 39: Arms and flashlight while aiming, watched from a roof with a ladder, your voice in the struggle",
+      "version": "0.5.57",
+      "pass": 2,
+      "fail": 2,
+      "open": 0,
+      "summary": "Passed: copies from below a roof with a ladder, your voice in the struggle with nothing black left. Failed: MP21, MP22, the flashlight moves with the leg instead of the hand. Fixed in v0.5.58 for everything the copy holds."
     }
   ]
 }

@@ -930,6 +930,19 @@ Where: single
 | FL4 | On a roof with a ladder or stairs up to it, the copy below in plain view, within 15 tiles. Walk and aim, then step back from the edge | It stays down there and copies you. Out of your sight it comes up |
 | CH12 | Lose a struggle, watch to the end | Your own voice, two pain sounds in turn. Once it is inside you nothing black is left on you, before you die or after |
 
+- Result: batch closed, 2026-12-29, v0.5.57, single player. FL4, CH12 pass; MP21, MP22 fail: the flashlight moves with the leg and isn't in the hand. Cause: what is held hangs on the hips in every animation, and the mixed ones kept the old place (a heavy flashlight lay twice as far from the hand as in the game's own clip). Fixed in v0.5.58 for everything held in a mixed animation: batch 40.
+
+## Batch 40: What the copy holds stays in its hand (v0.5.58, RM-26)
+
+Where: single
+
+**Quit to the desktop once before it** (new animations). God mode **on** for both, off again at the end.
+
+| ID | Steps | Expected |
+|---|---|---|
+| MP23 | Aim, stand and walk in all 8 directions: a flashlight in the right hand, then in the left, then a bat. Then a handgun in the right hand and a flashlight in the left, shooting too. Try a small and a big flashlight | Flashlight, bat and gun lie in its hand as in yours and stay there; nothing goes with the leg |
+| MP24 | Walk while you eat (pizza or a can) and while you reload. God mode off again | Food and gun stay in its hand while it walks, as in yours |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single
