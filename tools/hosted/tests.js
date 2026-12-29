@@ -10,6 +10,7 @@ exports.HMD5 = {
     if (far.length < 6 || near.length < 25 || after.length < 40) return none("too few readings to judge");
     const run = all.filter((s) => ["far", "walk", "near", "after"].includes(s.phase));
     const on = run.find((s) => s.mad > 0);
+    const start = client.find((e) => e.ev === "madstart");      // noted in the frame it starts, the readings are half a second apart
     const gone = after[0].t, off = after.find((s) => s.mad === 0);
     // from 2 s after M.A.D. starts to the moment the Mimic is removed
     const held = on ? run.filter((s) => s.t >= on.t + 2000 && s.t < gone) : [];
@@ -18,7 +19,7 @@ exports.HMD5 = {
     const last = after[after.length - 1], lastS = srv.filter((s) => s.t <= last.t).pop();
     return judge([
       ["no M.A.D. beyond 10 tiles", far.every((s) => s.d > 10 && s.mad === 0), `${range(far, "d")} tiles away, strength ${range(far, "mad")}`],
-      ["M.A.D. starts at 10 tiles", !!on && on.d > 8.5 && on.d <= 10.2, on ? `first seen at ${f(on.d)} tiles` : "never started"],
+      ["M.A.D. starts at 10 tiles", !!on && !!start && start.d > 8.5 && start.d <= 10.2, on && start ? `${f(start.d)} tiles away in the frame it started` : "never started"],
       ["panic full while it lasts", held.length > 0 && [...held, ...heldS].every((s) => s.panic >= 0.95),
         held.length ? `player's game ${range(held, "panic")}, server ${range(heldS, "panic")}, ${held.length} + ${heldS.length} readings` : "no readings"],
       ["M.A.D. ends once it is gone", !!off && off.t - gone <= 6000 && last.mad === 0, off ? `after ${f((off.t - gone) / 1000)} s` : "never ended"],

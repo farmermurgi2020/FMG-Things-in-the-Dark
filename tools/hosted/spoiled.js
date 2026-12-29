@@ -3,6 +3,7 @@ module.exports = ({ expect, each, at, srvFrom, srvIn }) => {
 const blows = (c, s) => s.filter((e) => e.ev === "door" && e.t > at(c, "locked"));
 expect("HMD5", "M.A.D. too far away", "fail", (c) => each(c, "far", (e) => { e.mad = 0.2; }));
 expect("HMD5", "M.A.D. never starts", "fail", (c) => c.forEach((e) => { if ("mad" in e) e.mad = 0; }));
+expect("HMD5", "M.A.D. starts too late", "fail", (c) => c.forEach((e) => { if (e.ev === "madstart") e.d = 7.9; }));
 expect("HMD5", "panic drops on the player's game", "fail", (c) => { let n = 0; each(c, "near", (e) => { if (++n === 20) e.panic = 0.5; }); });
 expect("HMD5", "panic drops on the server", "fail", (c, s) => { const t = c.filter((e) => e.phase === "near")[20].t; s.filter((e) => e.t >= t)[0].panic = 0.5; });
 expect("HMD5", "panic never falls", "fail", (c) => each(c, "after", (e) => { e.panic = 1; }));

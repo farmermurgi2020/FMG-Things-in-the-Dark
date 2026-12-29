@@ -440,6 +440,15 @@
       "fail": 0,
       "open": 0,
       "summary": "All pass: the shadow fades as the climb starts, none on the wall or in leaps and kicks, it spreads out again on landing, unchanged in every other move."
+    },
+    {
+      "at": "2026-12-29 08:05 EST",
+      "section": "Hosted tests by Claude (RM-33)",
+      "version": "0.5.54",
+      "pass": 11,
+      "fail": 0,
+      "open": 0,
+      "summary": "Run by Claude on a local server, not by the owner. All 11 pass again on v0.5.54, no errors from the mod. M.A.D. (HMD5) failed in the first run because the test read the distance too seldom; test made exact, passed in the second run (starts at 9.73 tiles). Not covered: looks, sounds, real shots and key tapping."
     }
   ]
 }

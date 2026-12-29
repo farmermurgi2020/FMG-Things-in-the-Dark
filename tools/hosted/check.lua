@@ -7,6 +7,10 @@ local mx = nil                          -- where the Mimic is
 Perks = { Woodwork = "Woodwork" }
 W.me.getXp = function() return { getMultiplier = function() return buff and 2 or 0 end } end
 
+W.me.isRunning = function() return false end
+W.me.isSprinting = function() return false end
+getGameSpeed = getGameSpeed or function() return 1 end
+
 -- one house: its door is at 200,200, inside is y >= 200
 local door = { hp = 500, open = false, locked = true, gone = false }
 local function tellDoor() W.server("door", door) end

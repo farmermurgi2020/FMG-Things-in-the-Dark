@@ -30,6 +30,20 @@ H.tests.HMD5 = {
     { n = "after", s = 35, start = function() send("remove") end },
 }
 
+-- The readings come twice a second, in which a player can cover 3 tiles (run of 2026-12-29): so the distance at which M.A.D. starts is
+-- noted in the very frame, and every fifth of a second of the walk with it, to see how fast the player really is.
+local madOn, stepAt = false, 0
+Events.OnTick.Add(function()
+    if H.scene ~= "HMD5" or me() == nil then madOn = false return end
+    local on, d, now = mimic().madLevel() > 0, near(), getTimestampMs()
+    if on and not madOn then H.emit("madstart", { d = d or -1 }) end
+    madOn = on
+    if d and d < 14 and d > 7.9 and now - stepAt >= 200 then
+        stepAt = now
+        H.emit("step", { d = d, run = me():isRunning(), sprint = me():isSprinting(), speed = getGameSpeed() })
+    end
+end)
+
 -- A house with a door a visit can come to: the vanilla spawn houses one by one, until the server says it has room.
 local HOUSES = { { 10919, 10137 }, { 10770, 10271 }, { 10637, 10267 }, { 10720, 10195 }, { 10776, 9764 }, { 10911, 10037 }, { 10721, 10630 }, { 10718, 9989 }, { 10810, 10037 },
     { 10656, 10137 }, { 10754, 10214 }, { 10997, 9699 } }

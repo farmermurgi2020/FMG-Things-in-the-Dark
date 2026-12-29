@@ -325,6 +325,7 @@ Hosted game, **debug logging on**. First turn "Angels trap each other" back on. 
 
 ## Batch 11: Dedicated server with two or more players (first Workshop upload)
 
+On the Thunderdome dedicated server (owner, 2026-12-29); everything else that needs a second player goes there too.
 Dedicated server, both players subscribed, **debug logging on**. P1 is the admin with invisible, god and ghost mode **off**, P2 a normal player.
 Replaces the parked tests WA3, WA5, WA10, WA14, WA22, WA23, WR6, ZM8, TP9 and TS12.
 
@@ -926,3 +927,4 @@ Run by the `/pz-hosted-test` skill (this mod's part: `tools/hosted/`) on a separ
 | HHA8 | The owner's HA8 (batch 24), after that: first day 1, chance 100, inside a house; god mode on past 22:00, then off | Nobody comes with god mode on, and the text names it; then the visit comes before 04:00 |
 
 - Result: closed, 2026-12-28, v0.5.43, by Claude on the local server: 11 of 11 pass, no errors from the mod in either log. The rows stay here because `/pz-hosted-test` needs them to run a test again.
+- Result: repeated 2026-12-29, v0.5.54, by Claude on the local server: 11 of 11 pass, no errors from the mod in either log. HMD5 failed in the first run (first seen at 7.89 tiles): the test's fault, it read the distance only twice a second while the player covered about 3 tiles between two readings. It now notes the distance in the frame M.A.D. starts, same limits (8.5 to 10.2): 9.73 tiles in the second run. Open: the test player walked there at about 5 to 6 tiles a second (2 on 2026-12-28), neither running nor sprinting; cause unknown, in HDO1's scene it is as fast as on v0.5.43.
