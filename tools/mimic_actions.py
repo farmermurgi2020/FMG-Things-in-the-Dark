@@ -103,6 +103,13 @@ for c in D["clips"]:
             fc.keyframe_points.add(2)
             for k, (t, v) in zip(fc.keyframe_points, ((0, first), (D["swap"], not first))): k.co = (t, float(v)); k.interpolation = "CONSTANT"
             fc.update()
+    if c["name"] in D["crawl"]["swap"]:     # the other way round: the Mimic goes, the copy gets up in its place
+        first = c["who"] == "mimic"
+        for i in range(3):
+            fc = act.fcurve_ensure_for_datablock(ob, 'pose.bones["Bip01_Pelvis"].scale', index=i, group_name="Bip01_Pelvis")
+            fc.keyframe_points.add(2)
+            for k, (t, v) in zip(fc.keyframe_points, ((0, first), (D["crawl"]["swap"][c["name"]], not first))): k.co = (t, float(v)); k.interpolation = "CONSTANT"
+            fc.update()
     if c.get("until") or c.get("from"):     # the thin body takes over from the normal one
         for b in (D["squeeze"]["joints"] if c.get("from") else ["Bip01_Pelvis"]):
             for i in range(3):
@@ -130,7 +137,7 @@ def show(i, keep=None):
         if o.animation_data.action != bpy.data.actions.get(act): o.animation_data.action = bpy.data.actions.get(act)
         if act: o.animation_data.action_slot = bpy.data.actions[act].slots[0]
     O["Mimic_Rig"].location = (0, HOME, 0)
-    both = "Change" in a          # the copy stands where the Mimic stands
+    both = "Change" in a or "_Far" in a          # the copy stands where the Mimic stands
     O["Player_Rig"].location = (0, HOME if both else 0, 0); O["Player_Rig"].rotation_euler = (0, 0, 3.141592653589793 if both else 0)
     for o in O:
         if o.name in ("Player", "Player_mouth", "Player_Rig"): o.hide_viewport = o.hide_render = not p
@@ -138,6 +145,7 @@ def show(i, keep=None):
         if o.name in ("Mimic_thin", "Squeeze_Rig"): o.hide_viewport = o.hide_render = a != "Mimic_Ending_New"
         if o.name.startswith("Wall_"): o.hide_viewport = o.hide_render = o.name[5:] not in a
         if o.name.startswith("Stage_"): o.hide_viewport = o.hide_render = o.name[6:] not in a
+        if "clips" in o: o.hide_viewport = o.hide_render = not any(n in a for n in o["clips"].split())
         if o.name == "Door": o.hide_viewport = o.hide_render = "Knock" not in a and "StrikeHead" not in a and ("HeadDoor" not in a or "Off" in a)
     act = bpy.data.actions[a]; loop = act.use_cyclic
     sc.frame_start, sc.frame_end = 0, int(act.frame_end) - (1 if loop else 0)
@@ -160,8 +168,8 @@ class FMG_PT_clips(bpy.types.Panel):
     bl_label = "Clips"; bl_idname = "FMG_PT_clips"; bl_space_type = "VIEW_3D"; bl_region_type = "UI"; bl_category = "Mimic"
     def draw(self, c):
         l = self.layout; l.operator("screen.animation_play", text="Play / stop", icon="PLAY"); now = c.scene.get("fmg_clip", -1)
-        new = lambda x: any(n in x[0] for n in ("SideWays", "Leap", "OverGap"))
-        for title, test in (("New, to approve", new), ("Two-handed weapon", lambda x: x[2] == "Bat"), ("One-handed, blunt", lambda x: x[2] == "Hammer"), ("One-handed, blade", lambda x: x[2] == "Knife"), ("Empty hands", lambda x: x[1] and not x[2] and "Change" not in x[0] and "Ending" not in x[0]), ("Mimic alone", lambda x: not new(x) and (not x[1] or "Change" in x[0] or "Ending" in x[0]))):
+        new = lambda x: "Crawl" in x[0]
+        for title, test in (("New, to approve", new), ("Two-handed weapon", lambda x: x[2] == "Bat"), ("One-handed, blunt", lambda x: x[2] == "Hammer"), ("One-handed, blade", lambda x: x[2] == "Knife"), ("Empty hands", lambda x: x[1] and not x[2] and "Change" not in x[0] and "Crawl" not in x[0] and "Ending" not in x[0]), ("Mimic alone", lambda x: not new(x) and (not x[1] or "Change" in x[0] or "Ending" in x[0]))):
             b = l.box(); b.label(text=title)
             mine = [(i, x[0]) for i, x in enumerate(PAIRS) if test(x)]
             if title in ("Mimic alone", "New, to approve"):
@@ -238,6 +246,26 @@ if W:                                               # an upstairs window as the 
         fc = ga.fcurve_ensure_for_datablock(gp, "scale", index=i); fc.keyframe_points.add(2)
         for k, (t, s) in zip(fc.keyframe_points, ((0, 1), (g["glass"], 0))): k.co = (t, s); k.interpolation = "CONSTANT"
         fc.update()
+# the crawl (mimic_crawl.js): a wall with a window, what stands behind it, one tile each. The room is on the far side
+K = D["crawl"]; W = D["window"]; y0 = D["offset"] * SC; w, half, lo, hi, top = T / 2, W["HALF"] * SC, W["SILL"] * SC, W["TOP"] * SC, K["top"] * SC
+def prop(name, clips, boxes, colour):
+    v, fa = [], []
+    for x0, x1, a, b, z0, z1 in boxes:
+        k = len(v); v += [(x, y, z) for x in (x0, x1) for y in (a, b) for z in (z0, z1)]; fa += [tuple(k + i for i in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3), (0, 2, 6, 4))]
+    me = bpy.data.meshes.new(name); me.from_pydata(v, [], fa); m = bpy.data.materials.new(name); m.diffuse_color = (*colour, 1); me.materials.append(m)
+    o = bpy.data.objects.new(name, me); col["Stage"].objects.link(o); o.hide_select = True; o["clips"] = clips; bm = __import__("bmesh").new(); bm.from_mesh(me); __import__("bmesh").ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); return o
+INSIDE = "Crawl_In Crawl_Down Crawl_OneCrate Crawl_ThreeCrates"
+prop("Crawl_wall", INSIDE, [(-1.5 * T, -half, y0, y0 + .06, 0, hi), (half, 1.5 * T, y0, y0 + .06, 0, hi), (-half, half, y0, y0 + .06, 0, lo), (-1.5 * T, 1.5 * T, y0, y0 + .06, hi, hi + .35)], (.46, .44, .4))
+prop("Crawl_frame", INSIDE, [(-half - .05, half + .05, y0 - .03, y0, hi, hi + .06), (-half - .05, half + .05, y0 - .03, y0, lo - .06, lo), (-half - .05, -half, y0 - .03, y0, lo, hi), (half, half + .05, y0 - .03, y0, lo, hi)], (.75, .73, .68))
+crates = lambda n: [(-w + .04, w - .04, y0 + .09 + T * i, y0 + T * (i + 1) - .04, 0, top - .005) for i in range(n)]
+laths = lambda n: [(-w + .015, w - .015, y0 + .065 + T * i, y0 + T * (i + 1) - .015, top * h - .09, top * h) for i in range(n) for h in (.12, 1)]
+for n, clips in ((1, "Crawl_In Crawl_Down Crawl_OneCrate"), (3, "Crawl_ThreeCrates")): prop("Crawl_crates_%d" % n, clips, crates(n), (.36, .25, .14)); prop("Crawl_laths_%d" % n, clips, laths(n), (.27, .18, .1))
+prop("Crawl_top", "Crawl_Over", [(-w, w, y0 - 2 * T, y0 + 2 * T, top - .06, top)], (.36, .25, .14))
+glass = prop("Crawl_glass", "Crawl_In Crawl_OneCrate Crawl_ThreeCrates", [(-half, half, y0 + .02, y0 + .03, lo, hi)], (.45, .62, .68)); ga = bpy.data.actions.new("Glass_crawl"); ga.use_fake_user = True; glass.animation_data_create().action = ga
+for i in range(3):
+    fc = ga.fcurve_ensure_for_datablock(glass, "scale", index=i); fc.keyframe_points.add(2)
+    for k, (t, s) in zip(fc.keyframe_points, ((0, 1), (K["hit"], 0))): k.co = (t, s); k.interpolation = "CONSTANT"
+    fc.update()
 dm = bpy.data.materials.new("Door"); dm.diffuse_color = (.3, .2, .12, 1); do.materials.append(dm); dob = bpy.data.objects.new("Door", do); col["Stage"].objects.link(dob); dob.hide_select = True
 cam = bpy.data.objects.new("Game_view", bpy.data.cameras.new("Game_view")); col["Stage"].objects.link(cam); sc.camera = cam; cam.data.type = "ORTHO"; cam.rotation_mode = "QUATERNION"
 def look(view, big, mid):
@@ -246,7 +274,7 @@ def look(view, big, mid):
 sc.render.fps = 30; sc.view_settings.view_transform = "Standard"; sc.render.engine = "BLENDER_WORKBENCH"
 sh = sc.display.shading; sh.light, sh.color_type, sh.show_backface_culling = "FLAT", "TEXTURE", True
 sc.world = bpy.data.worlds.new("World")
-look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_Climb_OverGap"))
+look("back", 3.7, (0, .7, .9)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_Crawl_OneCrate_Near"))
 if OUT != "-":
     for screen in bpy.data.screens:        # flat, as drawn: no light, no shine
         for a in screen.areas:
@@ -260,6 +288,6 @@ if SHEET:
         G["show"](i); last = sc.frame_end
         low = "Hold" in x[1] or "_vs_" in x[1]
         for v in VIEWS.split(","):
-            look(v, *((10.5, (-1.2, .3, 4.1)) if "OverGap" in name else (5.4, (-1.2, .3, 3.1)) if any(n in name for n in ("SideWays", "Leap")) else ()) or (7.4 if "Climb_Window" in name else 9.6 if "TwoFloors" in name else 4.2 if "Climb_Wall" in name else 7 if "Climb_" in name else 5.6 if "Fence" in name else 2.2 if "Ending" in name else 2.5 if low else 3.6, (0, .3, 3.3) if "Climb_Window" in name else (0, .3, 3.6) if "TwoFloors" in name else (0, .3, 2) if "Climb_Wall" in name else (0, .3, 2.7) if "Climb_" in name else (0, .3, 1.7) if "Fence" in name else (0, .3, .75) if "Ending" in name else (0, .45, .5) if low else (0, -.4, 1.1)))
+            look(v, *((5.2, (0, 1.3, .9)) if "Three" in name else (3.7, (0, .7, .9)) if "Crawl" in name else (10.5, (-1.2, .3, 4.1)) if "OverGap" in name else (5.4, (-1.2, .3, 3.1)) if any(n in name for n in ("SideWays", "Leap")) else ()) or (7.4 if "Climb_Window" in name else 9.6 if "TwoFloors" in name else 4.2 if "Climb_Wall" in name else 7 if "Climb_" in name else 5.6 if "Fence" in name else 2.2 if "Ending" in name else 2.5 if low else 3.6, (0, .3, 3.3) if "Climb_Window" in name else (0, .3, 3.6) if "TwoFloors" in name else (0, .3, 2) if "Climb_Wall" in name else (0, .3, 2.7) if "Climb_" in name else (0, .3, 1.7) if "Fence" in name else (0, .3, .75) if "Ending" in name else (0, .45, .5) if low else (0, -.4, 1.1)))
             for k in range(int(MANY)):
                 sc.frame_set(round(last * k / (int(MANY) - (0 if bpy.data.actions[x[0]].use_cyclic else 1)))); sc.render.filepath = os.path.join(SHEET, f"{name}__{v}__{k:02d}.png"); bpy.ops.render.render(write_still=True)

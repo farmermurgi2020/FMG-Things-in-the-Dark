@@ -445,6 +445,15 @@ const unfolding = u => {
 };
 MOVES.Change = [CHANGE, false, unfolding]; PLAYER.Copy_Change = Object.assign([CHANGE, false, u => ({ s: breaking(u) })], { weapon: "" }); PAIRS.push(["Mimic_Change", "Copy_Change", ""]);
 
+// ---- in through a window with something behind it, over that and down on all fours: the pose of the change, so either body can get up from there ------
+const CRAWL = require("./mimic_crawl.js")({ hermite, tween, change, swingKeys: CLIMB.swingKeys, windowTop: CLIMB.window.TOP + CLIMB.window.TRIM, land: MDOWN, unfold: i => unfolding((SWAP + i) / CHANGE) });
+Object.assign(MOVES, CRAWL.moves); WAIT.push(...CRAWL.wait); const COPY_UP = {};
+for (const [n, [from, z]] of Object.entries(CRAWL.info.far)) {        // the copy gets up: its half of the change backwards, only to look at (the game has it)
+  const all = from + SWAP, name = "Copy_" + n; COPY_UP[name] = COPY_UP["Mimic_" + n] = from;
+  PLAYER[name] = Object.assign([all, false, u => { const s = breaking(Math.min(SWAP, all - u * all) / CHANGE), to = v => [v[0], v[1], v[2] + z]; return { s: { ...s, p: to(s.p), arms: Object.fromEntries(["L", "R"].map(q => [q, { ...s.arms[q], w: to(s.arms[q].w) }])), legs: Object.fromEntries(["L", "R"].map(q => [q, { ...s.legs[q], a: to(s.legs[q].a) }])) } }; }], { weapon: "" });
+  PAIRS.push(["Mimic_" + n, name, ""]);
+}
+
 // ---- losing: first out of whichever hold it was, then the one ending ------------------------------------------------------------------
 const END = require("./mimic_ending.js")({ hermite, tween, change, strip, human, mimic, PJ, HUMAN, toM, dirM, pinOf, lieOf, BB, REST, blend });
 const LET = 24, floorBar = { c: [.3, .025, .36], d: [.25, 0, 1], palm: [0, 1, 0] }, floorOne = { w: [-.36, .03, .3], d: [-.4, .03, 1], palm: [0, 1, 0] };
@@ -530,7 +539,7 @@ const weightsOf = m => Object.fromEntries(m.bones.map(b => [b.name, b.ids.map((i
 const dress = new Set(); for (const b of vMesh.bones) if (/Dress/.test(b.name)) b.ids.forEach((id, i) => { if (b.w[i] > .3) dress.add(id); });
 const wm = f => { const t = fs.readFileSync(GAME + "models_X/weapons/" + f + ".x", "utf8").replace(/^(\s*)Mesh \S* ?\{/m, "$1Mesh Body {"), m = readMesh(t), F = frames(t), g = Object.values(F)[0]; return { v: m.v.map(p => num(g && g.global ? at(p, g.global) : p)), f: m.f, uv: m.uv.map(x => num(x, 4)) }; };
 const out = {
-  fps: FPS, wait: WAIT, climb: { over: UP.over, travel: UP.travel, rise: UP.rise, window: UP.window }, fences: FENCE.fences, walls: CLIMB.walls, window: CLIMB.window, offset: OFF, door: DOOR, swap: SWAP, clips, pairs: PAIRS,
+  fps: FPS, wait: WAIT, climb: { over: UP.over, travel: UP.travel, rise: UP.rise, window: UP.window }, fences: FENCE.fences, walls: CLIMB.walls, window: CLIMB.window, crawl: { ...CRAWL.info, swap: COPY_UP }, offset: OFF, door: DOOR, swap: SWAP, clips, pairs: PAIRS,
   mimic: { v: M.v, f: M.f, uv: M.uv, w: weightsOf(M), joints: Object.fromEntries(bonesM.map(n => [n, J[n]])), parents: parentsM, outline: M.v.length },
   squeeze: { v: Q.v.map(p => num(p)), f: M.f, uv: M.uv, w: Q.w, joints: Q.joints, parents: {} },
   player: { v: HEAD.v.map(p => num(p)), f: HEAD.f.filter(f => !f.every(i => dress.has(i))), uv: HEAD.uv, w: HEAD.w, bag: HEAD.bag, joints: Object.fromEntries(bonesP.map(n => [n, PJ[n]])), parents: { ...CARRY, [END.JAW]: "Bip01_Head" } },
