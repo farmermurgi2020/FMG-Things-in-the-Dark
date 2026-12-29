@@ -136,6 +136,7 @@ def show(i, keep=None):
         if o.name in ("Player", "Player_mouth", "Player_Rig"): o.hide_viewport = o.hide_render = not p
         if o.name.startswith("Weapon_"): o.hide_viewport = o.hide_render = o.name != "Weapon_" + w
         if o.name in ("Mimic_thin", "Squeeze_Rig"): o.hide_viewport = o.hide_render = a != "Mimic_Ending_New"
+        if o.name.startswith("Wall_"): o.hide_viewport = o.hide_render = o.name[5:] not in a
         if o.name.startswith("Stage_"): o.hide_viewport = o.hide_render = o.name[6:] not in a
         if o.name == "Door": o.hide_viewport = o.hide_render = "Knock" not in a and "StrikeHead" not in a and ("HeadDoor" not in a or "Off" in a)
     act = bpy.data.actions[a]; loop = act.use_cyclic
@@ -159,7 +160,7 @@ class FMG_PT_clips(bpy.types.Panel):
     bl_label = "Clips"; bl_idname = "FMG_PT_clips"; bl_space_type = "VIEW_3D"; bl_region_type = "UI"; bl_category = "Mimic"
     def draw(self, c):
         l = self.layout; l.operator("screen.animation_play", text="Play / stop", icon="PLAY"); now = c.scene.get("fmg_clip", -1)
-        new = lambda x: "HeadDoor" in x[0]
+        new = lambda x: "Climb_" in x[0]
         for title, test in (("New, to approve", new), ("Two-handed weapon", lambda x: x[2] == "Bat"), ("One-handed, blunt", lambda x: x[2] == "Hammer"), ("One-handed, blade", lambda x: x[2] == "Knife"), ("Empty hands", lambda x: x[1] and not x[2] and "Change" not in x[0] and "Ending" not in x[0]), ("Mimic alone", lambda x: not new(x) and (not x[1] or "Change" in x[0] or "Ending" in x[0]))):
             b = l.box(); b.label(text=title)
             mine = [(i, x[0]) for i, x in enumerate(PAIRS) if test(x)]
@@ -191,6 +192,19 @@ for n, h in D.get("fences", {}).items():       # a rail or a wire fence, only th
     for a, b, lo, hi in bars:
         k = len(v); v += [(x, y0 + y, z) for x in (a, b) for y in (-.012, .012) for z in (lo, hi)]; fa += [tuple(k + i for i in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3), (0, 2, 6, 4))]
     me = bpy.data.meshes.new(n); me.from_pydata(v, [], fa); m = bpy.data.materials.new(n); m.diffuse_color = (.42, .4, .36, 1); me.materials.append(m); fob = bpy.data.objects.new("Stage_" + n, me); col["Stage"].objects.link(fob); fob.hide_select = True
+for n, (h, f) in D.get("walls", {}).items():       # a wall with a roof behind it, a fence on its edge
+    y0 = D["offset"] * SC; h *= SC; f *= SC; v, fa = [], []; far = y0 + 2.4 * T; tint = []
+    def box(x0, x1, a, b, lo, hi, m):
+        k = len(v); v.extend((x, y, z) for x in (x0, x1) for y in (a, b) for z in (lo, hi)); fa.extend(tuple(k + i for i in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3), (0, 2, 6, 4))); tint.extend([m] * 6)
+    rows = 6 if h < 4 else 12
+    for r in range(rows): box(-1.2 * T, 1.2 * T, y0, y0 + .06, h * r / rows, h * (r + 1) / rows, r % 2)
+    box(-1.2 * T, 1.2 * T, y0 + .06, far, h - .06, h, 2)
+    if f:
+        for i in range(9): box(-1.2 * T + i * .3 * T - .012, -1.2 * T + i * .3 * T + .012, y0 - .012, y0 + .012, h, h + f, 3)
+        box(-1.2 * T, 1.2 * T, y0 - .02, y0 + .02, h + f - .04, h + f, 3)
+    me = bpy.data.meshes.new(n); me.from_pydata(v, [], fa)
+    for i, c in enumerate(((.33, .2, .16), (.38, .24, .19), (.2, .22, .24), (.5, .48, .42))): m = bpy.data.materials.new(f"{n}_{i}"); m.diffuse_color = (*c, 1); me.materials.append(m)
+    me.polygons.foreach_set("material_index", tint); wo = bpy.data.objects.new("Wall_" + n, me); col["Stage"].objects.link(wo); wo.hide_select = True
 dm = bpy.data.materials.new("Door"); dm.diffuse_color = (.3, .2, .12, 1); do.materials.append(dm); dob = bpy.data.objects.new("Door", do); col["Stage"].objects.link(dob); dob.hide_select = True
 cam = bpy.data.objects.new("Game_view", bpy.data.cameras.new("Game_view")); col["Stage"].objects.link(cam); sc.camera = cam; cam.data.type = "ORTHO"; cam.rotation_mode = "QUATERNION"
 def look(view, big, mid):
@@ -199,7 +213,7 @@ def look(view, big, mid):
 sc.render.fps = 30; sc.view_settings.view_transform = "Standard"; sc.render.engine = "BLENDER_WORKBENCH"
 sh = sc.display.shading; sh.light, sh.color_type, sh.show_backface_culling = "FLAT", "TEXTURE", True
 sc.world = bpy.data.worlds.new("World")
-look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_HeadDoor_All"))
+look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_Climb_FlatRoof"))
 if OUT != "-":
     for screen in bpy.data.screens:        # flat, as drawn: no light, no shine
         for a in screen.areas:
@@ -213,6 +227,6 @@ if SHEET:
         G["show"](i); last = sc.frame_end
         low = "Hold" in x[1] or "_vs_" in x[1]
         for v in VIEWS.split(","):
-            look(v, 5.6 if "Fence" in name else 2.2 if "Ending" in name else 2.5 if low else 3.6, (0, .3, 1.7) if "Fence" in name else (0, .3, .75) if "Ending" in name else (0, .45, .5) if low else (0, -.4, 1.1))
+            look(v, 9.6 if "TwoFloors" in name else 4.2 if "Climb_Wall" in name else 7 if "Climb_" in name else 5.6 if "Fence" in name else 2.2 if "Ending" in name else 2.5 if low else 3.6, (0, .3, 3.6) if "TwoFloors" in name else (0, .3, 2) if "Climb_Wall" in name else (0, .3, 2.7) if "Climb_" in name else (0, .3, 1.7) if "Fence" in name else (0, .3, .75) if "Ending" in name else (0, .45, .5) if low else (0, -.4, 1.1))
             for k in range(int(MANY)):
                 sc.frame_set(round(last * k / (int(MANY) - (0 if bpy.data.actions[x[0]].use_cyclic else 1)))); sc.render.filepath = os.path.join(SHEET, f"{name}__{v}__{k:02d}.png"); bpy.ops.render.render(write_still=True)

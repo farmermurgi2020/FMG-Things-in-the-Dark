@@ -115,6 +115,13 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Seen over a fence or through a window counts as seen, by the game's own sight (v0.5.34).
 - On another floor it comes by the stairs, step by step, 3.6 tiles a second (owner, 2026-12-27; v0.5.35). **Claude**: while the player is on the
   stairs it waits at the end of them; with no stairs within 25 tiles it waits.
+- Breaking its way through (owner, 2026-12-28, v0.5.47): furniture, walls players built and windows, when that is the shortest way. In its true form right
+  arm, left arm, both arms, and round again; 125 a blow; furniture has 500 like a normal door,
+  built walls their own health, a window goes at one blow and it jumps through. **Claude**: a way round of up to about 20 tiles comes first, as with locked
+  doors; contents fall to the ground; never house walls, trees, generators, gravestones and statues of the Angels; running away it breaks nothing.
+- The copy never breaks anything itself (owner, 2026-12-28, v0.5.47): in front of a locked door, boards, a window, furniture or a built wall it takes its
+  true form, breaks it, goes down on its knees and is the copy again, then goes on after its victim. **Claude**: the victim within reach
+  meanwhile: it leaps; just breaking things doesn't restart the 2 days; in god mode, where it never changes, it breaks them as the copy.
 - Walls and corners (owner's tests BD1, CA5; v0.5.46): a low panel in front of a house wall is a wall, only a low wall or fence on its own is jumped.
   It goes slantwise only with both squares beside it free. If it ends up in furniture all the same, it steps back out to where it stood last, never through a wall.
 - Doors (owner, 2026-12-27; v0.5.37): it opens unlocked ones; a locked one it strikes once a second for 125, so a normal door (500) holds about 4

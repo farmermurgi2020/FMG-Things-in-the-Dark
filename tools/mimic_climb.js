@@ -1,0 +1,128 @@
+// The Mimic up a flat wall (RM-28, owner 2026-12-28). After the owner's video of a climber: it hangs on long arms, plants one foot high with the
+// knee out, then that leg pushes and the arms pull and the body goes up in one surge; the other leg comes off the wall, trails loose and only
+// then steps up, while the free hand shoots up for the next hold. It is so tall that a leap takes its hands to the edge of a roof one floor up:
+// one pull and it is over. Higher walls take one long reach per half metre or so. Used by mimic_moves.js, same axes (see there): the wall's
+// face at z = 0, the Mimic comes from +z. Everything is worked out where it really is, so a hand or foot that holds the wall stays there.
+const STOREY = 2.44949 / 1.5;          // one floor of the game in model units
+const FIRST = .84;                     // its hips when it lands on a wall it has to climb
+const REACH = 11, STEP = .46;          // one reach: frames, and height it gains
+module.exports = function ({ hermite, tween, change, fence }) {
+  const { LOW, TALL, TALLKEYS } = fence, TAU = Math.PI * 2;
+  const copy = s => JSON.parse(JSON.stringify(s)), wave = (c, at) => Math.cos(TAU * (c - at)), twice = (c, at) => Math.cos(2 * TAU * (c - at));
+  const flip = s => { const o = copy(s), n = v => [-v[0], v[1], v[2]], t = v => [v[0], -v[1], -v[2]];
+    o.p = n(s.p); for (const k of ["turn", "spine", "chest", "neck", "head"]) o[k] = t(s[k]);
+    for (const [a, b] of ["LR", "RL"]) { o.arms[a] = copy(s.arms[b]); for (const k of "wfme") o.arms[a][k] = n(o.arms[a][k]); o.legs[a] = copy(s.legs[b]); for (const k of ["a", "k", "toe", "up"]) o.legs[a][k] = n(o.legs[a][k]); }
+    return o; };
+  const mix = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f), clamp = x => Math.max(0, Math.min(1, x));
+
+  // ---- on the wall. c counts rounds (two reaches: right hand, left hand); step: height of a round -------------------------------------------
+  const SURGE = .85, HAND = { high: .95, hold: .8 }, FOOT = { high: -.06, hold: .57 };
+  const height = (c, step) => step * (c - SURGE * Math.sin(2 * TAU * (c - .04)) / (2 * TAU));      // slow while it hangs, quick while it pushes
+  // where a limb is beside the hips: { y, t }: t < 0 it holds, 0..1 on its way to the next hold
+  const KNEE = (s, u) => mix([s * 1, .35, -.12], [s * .75, .15, -.5], u), UP = [0, .85, .5];      // knees go out to the sides and to the wall, never out behind it
+  function limb(c, plant, step, k) {
+    const n = Math.floor(c - plant), since = c - plant - n, rel = (m, when) => height(m + plant, step) + k.high - height(when, step);
+    if (since <= k.hold) return { y: rel(n, c), t: -1 };
+    return { t: (since - k.hold) / (1 - k.hold), from: rel(n, n + plant + k.hold), to: k.high };
+  }
+  function hand(c, plant, s, step, b) {
+    const l = limb(c, plant, step, HAND), f0 = [s * .12, 1, -.12], m0 = [0, .12, -1], hook = [-22, 74, 40];
+    const elbow = y => { const u = clamp((y - .25) / .6); return mix([s * .5, .3, 1], [s * .8, -.4, .6], u); };
+    let y = l.y, x = .3, z = .092, f = f0, m = m0, c0 = hook;
+    if (l.t >= 0) {          // pulled off the wall wrist first, up past the head, fingers open, and down on the next hold
+      const t = l.t, o = Math.sin(Math.PI * t), go = k => hermite(k, t, false);
+      y = go([[0, l.from], [.3, l.from + .17], [.75, l.to - .1], [1, l.to]]); x = go([[0, .3], [.4, .37], [1, .3]]); z = go([[0, .092], [.4, .2], [.75, .17], [1, .092]]);
+      f = mix(f0, [s * .25, .8, -.75], o); m = mix(m0, [s * -.2, -.55, -.8], o); c0 = mix(hook, [2, 34, 6], o);
+    }
+    return { w: [s * x, b + y, z], f, m, e: elbow(y), c: c0, up: 2 + 14 * clamp((y - .3) / .6), th: 30, hold: 0 };
+  }
+  function foot(c, plant, s, step, b, sway) {
+    const l = limb(c, plant, step, FOOT);
+    if (l.t < 0) {           // on the ball of the foot, the heel comes up as the leg stretches
+      const u = clamp((FOOT.high - l.y) / .42);
+      return { a: [s * .21, b + l.y + .02 * u, .125 + .02 * u], k: KNEE(s, u), toe: mix([s * .6, .45, -.8], [s * .35, .35, -.85], u), up: UP, flat: 1 };
+    }
+    // it peels off, hangs and trails behind the body, then the knee leads it up
+    const t = l.t, go = k => hermite(k, t, false), lead = go([[0, 0], [.35, 0], [.75, 1], [1, 1]]);
+    return { a: [go([[0, s * .21], [.3, s * .1 + sway * .4], [.7, s * .22], [1, s * .21]]), b + go([[0, l.from], [.28, l.from - .02], [.66, -.27], [.86, -.035], [1, l.to]]), go([[0, .145], [.32, .33], [.62, .31], [1, .125]])],
+      k: mix(mix([s * .75, .15, -.5], [s * .4, .1, -1], clamp(t * 4)), [s * 1, .35, -.12], lead), toe: go([[0, [s * .35, .35, -.85]], [.3, [s * .2, -.8, -.45]], [.62, [s * .35, -.55, -.8]], [.88, [s * .55, .25, -.9]], [1, [s * .6, .45, -.8]]]),
+      up: go([[0, UP], [.3, [0, .5, -.85]], [.62, [0, .85, -.5]], [.88, [0, .95, .25]], [1, UP]]), flat: go([[0, 1], [.3, .45], [.62, .5], [1, 1]]) };
+  }
+  function climb(c, at0, step) {
+    const b = at0 + height(c, step) - height(0, step), out = twice(c, .1), x = .05 * wave(c, .28), reach = wave(c, .4), late = wave(c, .47);
+    return { p: [x, b, .215 + .035 * out], turn: [-4 - 5 * out, -5 * reach, 9 * wave(c, .16)], spine: [1 - 2 * out, 5 * reach, -5 * reach], chest: [4 - 2 * out, 9 * late, -13 * reach], neck: [14 + 3 * out, -7 * wave(c, .3), 5 * reach], head: [30 + 6 * out, -13 * wave(c, .3), 8 * late], jaw: 5 + 4 * out,
+      arms: { L: hand(c, .94, 1, step, b), R: hand(c, .44, -1, step, b) }, legs: { L: foot(c, .14, 1, step, b, x), R: foot(c, .64, -1, step, b, x) } };
+  }
+
+  // ---- the fence keys (approved 2026-12-27), moved to another height
+  const lift = (s, y) => { const o = copy(s); o.p[1] += y; for (const q of "LR") { o.arms[q].w[1] += y; o.legs[q].a[1] += y; } return o; };
+  const at = (t, y) => { const k = TALLKEYS.find(k => k[0] === t); if (!k) throw Error("no fence key " + t); return lift(k[1], y); };
+  const END = at(1, 0);
+  // ---- pieces of poses
+  const P = (p, turn, spine, chest, neck, head, L, R, l, r, jaw = 6) => ({ p, turn, spine, chest, neck, head, jaw, arms: { L, R }, legs: { L: l, R: r } });
+  const low = (s, y, z) => ({ w: [s * .34, y, z], f: [s * .3, -.7, -.7], m: [0, -.7, .7], e: [s, 0, .4], c: [-8, 40, 10], up: 0, th: 16, hold: 0 });
+  const rise = (s, x, y, z, up = .75) => ({ w: [s * x, y, z], f: [s * .15, up, -1], m: [0, -1, -up], e: [s, -.15, .4], c: [-20, 30, 4], up: 10, th: 28, hold: 0 });
+  const ground = (s, x, z) => ({ a: [s * x, .054, z], k: [s * .7, 0, -1], toe: [s * .25, 0, -1], up: [0, 1, 0], flat: 1 });
+  const holdFoot = (s, x, y, u = 0) => ({ a: [s * x, y + .02 * u, .125 + .02 * u], k: KNEE(s, u), toe: mix([s * .6, .45, -.8], [s * .35, .35, -.85], u), up: UP, flat: 1 });
+  const loose = (s, x, y, z, k = [.4, .1, -1], f = .45) => ({ a: [s * x, y, z], k: [s * k[0], k[1], k[2]], toe: [s * .2, -.8, -.45], up: [0, .5, -.85], flat: f });
+  // a hand on the edge: over a rail the fingers hook down, on a roof they lie flat on it
+  const grab = (s, T, rail, e = [.9, -.45, .55], x = .24) => rail ? { w: [s * x, T + .05, .045], f: [s * -.1, -.3, -1], m: [0, -1, .3], e: [s * e[0], e[1], e[2]], c: [34, 70, 30], up: 12, th: 0, hold: 0 }
+    : { w: [s * x, T + .085, -.02], f: [s * .12, -.2, -1], m: [0, -1, .2], e: [s * e[0], e[1], e[2]], c: [-18, 66, -8], up: 12, th: 40, hold: 0 };
+  const palm = (s, x, z, T) => ({ w: [s * x, T + .088, z], f: [s * .3, -.3, -.9], m: [0, -.95, .3], e: [s * 1, .6, .4], c: [-24, 84, 48], up: 6, th: 36, hold: 0 });
+  const roofFoot = (s, x, z, T, up = 0) => ({ a: [s * x, T + .054 + up, z], k: [s * .9, .5, -.6], toe: [s * .5, up * -3, -1], up: [0, 1, up * -3], flat: 1 });
+
+  // ---- off the ground: out of its run, down, and a leap
+  const start0 = [[0, at(0, 0)],
+    [4.5, P([0, .36, .52], [-32, 0, 0], [-8, 0, 0], [-16, 0, 0], [8, 0, 0], [48, 0, 0], low(1, .44, .38), low(-1, .4, .44), ground(1, .13, .4), ground(-1, .13, .52))],
+    [7.5, P([0, .56, .41], [-14, 0, 0], [-4, 0, 0], [-6, 0, 0], [12, 0, 0], [38, 0, 0], rise(1, .37, 1.14, .2, .8), rise(-1, .38, 1.06, .22, .7), { ...ground(1, .13, .35), a: [.13, .1, .4], toe: [.2, -.5, -.9], up: [0, .9, -.5] }, { ...ground(-1, .13, .46), a: [-.13, .09, .5], toe: [-.2, -.5, -.9], up: [0, .9, -.5] })]];
+  // the arms swing up in front of it, stretched, so the elbows never have to turn over
+  const start = [...start0.slice(0, 2), [6, change(tween(start0, 6), { arms: { L: rise(1, .43, .74, .2, -.1), R: rise(-1, .44, .68, .24, -.15) } })], start0[2]];
+  // it lands on a wall it has to climb: the hands catch, the body drops into them, a foot finds the wall
+  const landing = step => { const c = climb(0, FIRST, step), y = c.p[1];
+    return [...start, [11, change(c, { p: [0, y + .02, .3], turn: [-6, 0, 3], legs: { L: loose(1, .12, y - .5, .4), R: loose(-1, .13, y - .53, .42) } })], [13.5, change(c, { p: [.01, y - .045, .255], legs: { L: loose(1, .15, y - .42, .33) } })], [17, c]]; };
+  const LAND = 17;
+
+  // ---- the last pull: both hands on the edge T, the left foot planted high, up in one go. rail: the edge is the top of a fence
+  const hang = (T, rail) => P([-.01, T - .7, .25], [-8, 0, 8], [-2, 0, -2], [0, 0, -5], [16, 0, 0], [36, 4, 0], grab(1, T, rail), grab(-1, T, rail), holdFoot(1, .2, T - .68), holdFoot(-1, .15, T - 1.17, .8), 8);
+  function finish(T, F, rail) {        // frames counted from hang
+    const L = grab(1, T, rail, [1, -.1, .5]), R = grab(-1, T, rail, [1, -.1, .5]), foot0 = u => holdFoot(1, .2, T - .68, u);
+    const pull = [5, P([.045, T - .4, .24], [-8, 0, 4], [-3, 0, -3], [-4, 0, -4], [12, 0, 0], [36, -6, 0], L, R, foot0(.6), loose(-1, .11, T - .93, .25))];
+    if (rail) {
+      const y = T - TALL, keys = [[0, hang(T, rail)], pull, [8.5, change(at(.35, y), { legs: { L: foot0(1), R: loose(-1, .18, T - .6, .33, [1, .3, -.4], .6) } })], [11.5, change(at(.42, y), {})], [13.5, at(.475, y)], [15.5, at(.53, y)], [18, at(.61, y)], [21, at(.7, y)]];
+      return [...keys, ...(T - F > 1 ? [[24.5, at(.8, F)], [27, at(.87, F)], [32, at(1, F)]] : [[24, at(.87, F)], [29, at(1, F)]])];
+    }
+    const press = (s, z) => ({ ...palm(s, .24, z, T), c: [-24, 84, 4], e: [s, .25, .7] });
+    return [[0, hang(T)], pull,
+      [10, P([.05, T - .15, .215], [-36, 0, -4], [-8, 0, 0], [-12, 0, 2], [10, 0, 0], [44, -4, 0], press(1, -.03), press(-1, -.03), foot0(1), loose(-1, .2, T - .5, .36, [1, .3, -.4], .6))],
+      [13.5, P([.02, T + .06, .15], [-54, 0, -8], [-8, 0, 3], [-12, 2, 5], [8, 0, 0], [50, 0, 4], press(1, -.05), press(-1, -.03), loose(1, .15, T - .45, .28), loose(-1, .35, T - .06, .24, [1, .6, -.3], .8))],
+      [17, P([-.03, T + .15, .04], [-60, 0, -8], [-8, 0, 4], [-12, 4, 6], [8, 0, 0], [52, 0, 2], palm(1, .27, -.3, T), press(-1, -.05), loose(1, .13, T - .32, .3), roofFoot(-1, .3, -.03, T))],
+      [21.5, P([-.04, T + .29, -.09], [-56, 0, -3], [-8, 0, 2], [-12, 0, 2], [8, 0, 0], [50, 0, -2], palm(1, .26, -.52, T), palm(-1, .27, -.36, T), { ...roofFoot(1, .27, .1, T, .12), k: [1, .5, 0] }, roofFoot(-1, .3, -.03, T))],
+      [26.5, P([.01, T + .36, -.24], [-44, 0, 3], [-10, 0, 0], [-14, 0, -2], [8, 0, 0], [46, 0, 0], palm(1, .25, -.56, T), { ...palm(-1, .27, -.62, T), w: [-.27, T + .13, -.62] }, roofFoot(1, .15, -.4, T), { ...roofFoot(-1, .24, -.05, T, .03) })],
+      [34, lift(END, T)]];
+  }
+  // out of the climb: the hand that is up has the edge, the other one comes to it, a foot steps up
+  const toHang = (T, rail, first) => { const h = hang(T, rail), up = first.arms.L.w[1];
+    return [[0, first], [3, change(first, { p: [.0, first.p[1] + .05, .235], arms: { L: grab(1, T, rail) } })],
+      [7, change(tween([[0, first], [1, h]], .5), { arms: { L: grab(1, T, rail), R: { ...rise(-1, .3, T + .13, .22, .5) } }, legs: { L: loose(1, .27, T - 1.04, .24, [1, .35, -.12], .7), R: first.legs.R } })], [HANG, h]]; };
+  const HANG = 12;
+
+  // ---- the whole way, only to look at: floor to roof
+  const after = (keys, t) => keys.map(([a, s]) => [a + t, s]);
+  function whole(floors, rail) {
+    const F = STOREY * floors, T = F + rail;
+    if (T < 1.9) {                     // a leap takes it to the edge
+      const h = hang(T, !!rail), y = h.p[1];
+      const over = s => rise(s, .27, T + .11, .15, .3);
+      const keys = [...start, [9.6, change(tween([start[3], [11, h]], 9.6), { p: [0, y - .13, .35], turn: [-6, 0, 0], arms: { L: over(1), R: over(-1) }, legs: { L: loose(1, .12, .12, .42), R: loose(-1, .13, .09, .48) } })], [11, change(h, { p: [0, y - .1, .3], turn: [-4, 0, 0], spine: [0, 0, 0], chest: [4, 0, 0], legs: { L: loose(1, .12, .2, .42), R: loose(-1, .13, .15, .46) } })],
+        [14, change(h, { p: [0, y - .17, .26], turn: [-6, 0, 2], chest: [2, 0, 0], head: [32, 0, 0], legs: { L: loose(1, .15, .32, .36), R: holdFoot(-1, .15, T - 1.17, .7) } })], ...after(finish(T, F, !!rail), 19)];
+      const all = keys[keys.length - 1][0]; return [all, false, u => tween(keys, u * all)];
+    }
+    const up0 = climb(0, 0, STEP * 2).arms.L.w[1], D = T - .09 - up0 - FIRST, n = Math.max(1, Math.round(D / STEP)), step = 2 * D / n;
+    const on = landing(step), last = climb(n / 2, FIRST, step), odd = n % 2 === 1, first = odd ? flip(last) : last;
+    const over = [...toHang(T, !!rail, first), ...after(finish(T, F, !!rail), HANG).slice(1)], up = n * REACH, all = LAND + up + over[over.length - 1][0];
+    return [all, false, u => { const i = u * all; if (i <= LAND) return tween(on, i); if (i <= LAND + up) return climb((i - LAND) / REACH / 2, FIRST, step); const s = tween(over, i - LAND - up); return odd ? flip(s) : s; }];
+  }
+  const loopAt = u => { const s = climb(u, 1, STEP * 2), d = STEP * 2 * u; s.p[1] -= d; for (const q of "LR") { s.arms[q].w[1] -= d; s.legs[q].a[1] -= d; } return s; };      // on the spot; the mod lifts it
+  const moves = { Climb_Wall: [REACH * 2, true, loopAt], Climb_FlatRoof: whole(1, 0), Climb_LowFence: whole(1, LOW), Climb_TallFence: whole(1, TALL), Climb_TwoFloors: whole(2, 0) };
+  return { moves, wait: Object.keys(moves).map(n => "Mimic_" + n), walls: { Climb_Wall: [2.4, 0], Climb_FlatRoof: [STOREY, 0], Climb_LowFence: [STOREY, LOW], Climb_TallFence: [STOREY, TALL], Climb_TwoFloors: [STOREY * 2, 0] } };
+};

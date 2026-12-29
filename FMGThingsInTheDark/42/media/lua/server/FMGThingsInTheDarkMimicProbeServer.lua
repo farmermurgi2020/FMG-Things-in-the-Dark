@@ -158,13 +158,18 @@ end
 -- Up close (owner, 2026-12-26). The victim's game plays it and reports; what it does to the world happens here.
 local function setMode(mode) M.mode, M.modeAt = mode, T.now() end
 
-local function turn(to)
+local function turn(to, work)
     if to == "true" and M.form == "copy" then
         M.form = "true"
-        setMode("pin")
+        setMode(work and "work" or "pin")          -- work: only to break something, then a copy again
         local victim = T.findPlayer(M.victim)
-        if M.hunt and not (victim and victim:getVehicle() ~= nil) then P.huntStep(M.victim) end       -- at your car it never got its hands on you
-    elseif to == "copy" and M.form == "true" and M.mode == "back" then
+        if not work and M.hunt and not (victim and victim:getVehicle() ~= nil) then P.huntStep(M.victim) end       -- at your car it never got its hands on you
+    elseif to == "pin" and M.form == "true" and M.mode == "work" then          -- its victim came within reach
+        setMode("pin")
+        if M.hunt then P.huntStep(M.victim) end
+        M.foughtAt = T.now()
+        return state(T.now())
+    elseif to == "copy" and M.form == "true" and (M.mode == "back" or M.mode == "work") then
         M.form = "copy"
         setMode("stand")
     else return end
@@ -586,7 +591,7 @@ local function noShow(player, args)
     local tries = (M.tries or 0) + 1
     note("your game never got the Mimic (id " .. tostring(args.id) .. "), try " .. tries, true)
     if tries > 3 then return remove("it never arrived") end
-    local again = { lurk = M.lurk, hunt = M.hunt, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form, fight = M.fight, kicks = M.kicks }
+    local again = { lurk = M.lurk, hunt = M.hunt, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.mode == "work" and "copy" or M.form, fight = M.fight, kicks = M.kicks }
     spawn(player, again)
     if M then M.tries = tries end
 end
@@ -641,11 +646,14 @@ function P.about(player, command, args)
     elseif command == "shot" then shot(player, args)
     elseif command == "threw" then threw(player, args)
     elseif command == "throw" then throw(player, args)
-    elseif command == "turn" and T.playerKey(player) == M.victim then turn(args.to)
+    elseif command == "turn" and T.playerKey(player) == M.victim then turn(args.to, args.work == true)
     elseif command == "pinover" and T.playerKey(player) == M.victim then pinOver(player, args)
     elseif command == "headoff" and T.playerKey(player) == M.victim and M.mode == "lost" then headOff(player)
     elseif command == "cross" and T.playerKey(player) == M.victim and not (M.lurk and not M.lurk.open) then        -- a copy runs after you too
-        if P.breach(M.zed, args, P.DOOR_BLOW) then M.nearAt, M.workAt = T.now(), T.now() end       -- at work on a door it isn't stuck (tests S24, S25)
+        if P.breach(M.zed, args, P.DOOR_BLOW) then
+            M.nearAt, M.workAt = T.now(), T.now()
+            if M.mode == "work" then M.modeAt = T.now() end
+        end       -- at work on a door it isn't stuck (tests S24, S25)
     elseif command == "taken" and T.playerKey(player) == M.victim then taken(player)
     elseif command == "vanish" and T.playerKey(player) == M.victim then vanish(player)
     elseif command == "runoff" and T.playerKey(player) == M.victim then runOff(player)
@@ -674,7 +682,7 @@ local function keepRecord()
     recs[M.victim] = nil
     if M.lurk then return end            -- that visit is over then
     if M.hunt then return P.huntKeep(M.victim, M.zed:getX(), M.zed:getY(), M.hp, M.kicks) end      -- stage 2: it comes after you from there
-    recs[M.victim] = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.form,
+    recs[M.victim] = { victim = M.victim, x = M.zed:getX(), y = M.zed:getY(), z = M.zed:getZ(), hp = M.hp, delay = M.delay, form = M.mode == "work" and "copy" or M.form,
         fight = M.fight, kicks = M.kicks }
 end
 
@@ -769,6 +777,8 @@ tickOne = function(now)
         P.burst(M.zed, victim)
         return remove("its victim stays in the vehicle")
     end
+    -- nothing gives way for half a minute: a copy again
+    if M.mode == "work" and now - M.modeAt > 30000 then setMode("back") state(now) end
     -- the victim's game went quiet in the middle of a scene: end it
     if (M.mode == "back" or M.mode == "lost") and now - M.modeAt > 15000 then
         note("the scene never ended, it stands still", true)

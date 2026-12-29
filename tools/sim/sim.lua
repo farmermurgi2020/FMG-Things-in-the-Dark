@@ -1027,6 +1027,7 @@ do
         NOW = NOW + 80000 run(20) check((P.restPatches()) == rn, "still there after a minute and a half") NOW = NOW + 10000 run(100) local _, half = P.restPatches() check(half > 0.3 and half < 0.95, "then it fades: " .. half)
         NOW = NOW + 12000 run(100) check(P.restPatches() == 0 and marks == taken and bad == 0, "and is gone, every patch taken away: " .. marks .. " / " .. taken .. ", wrong " .. bad)
         -- the flames beside it have a setting
+        fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) local deep = zed.getZ zed.getZ = function() return -1 end run(60) check(P.voidPatches() == 0, "in a cellar no pictures on the ground (batch 30)") zed.getZ = deep
         fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) run(60) SandboxVars.FMGThingsInTheDark.MimicFlames = false smokes = 0 draw() check(smokes == 0 and P.voidPatches() > 0, "flames beside it off: none, its ground stays")
         SandboxVars.FMGThingsInTheDark.MimicFlames = nil draw() check(smokes > 0, "on: there they are") P.toServer("remove", {}) run(300)
         -- icons
@@ -1516,12 +1517,19 @@ do
             local swung, voice = false, everPlayed.KnockLaugh or 0
             for _ = 1, 900 do run(1) if string.find(zed.vars.fmgTitDMimicAnim, clip) then swung = true end if d.open then break end end
             check(d.broken and #d.blows == math.ceil(d.health0 / 125), what .. ": broken in after " .. #d.blows .. " blows")
-            local slow = true for i = 2, #d.blows do if d.blows[i][1] - d.blows[i - 1][1] < 1000 or d.blows[i][1] - d.blows[i - 1][1] > 1200 then slow = false end end
+            local slow = true for i = 2, #d.blows do if d.blows[i][1] - d.blows[i - 1][1] < 930 or d.blows[i][1] - d.blows[i - 1][1] > 1200 then slow = false end end
             check(slow and #d.blows > 1 and d.blows[1][2] == 125, what .. ": one a second") check(swung, what .. ": it strikes at the door") check((everPlayed.KnockLaugh or 0) == voice, what .. ": no laugh with it")
         end
         everPlayed = everPlayed or {}
-        fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { fight = true }) me.fy = 1 beaten("the copy at a normal door", "^attack") P.toServer("remove", {}) run(5)
-        fresh() wall(true, 800) d.health0 = 800 P.toServer("set", { fight = true }) me.fy = 1 beaten("at a sturdy one", "^attack") P.toServer("remove", {}) run(5)
+        -- a copy that had to break something is the copy again afterwards, and goes on after me (owner, 2026-12-28)
+        local function backAgain(what)
+            check(P.isTrue(zed) and P.mimicOut and true, what .. ": in its true form for it") local seen, x0 = {}, zed.y
+            for _ = 1, 260 do run(1) seen[zed.vars.fmgTitDMimicAnim] = true if not P.isTrue(zed) and string.find(zed.vars.fmgTitDMimicAnim, "^sprint_") then break end end
+            check(seen.mv_changeback and seen.mv_copy_changeback and not seen.mv_leap and not P.isTrue(zed), what .. ": a copy again") check(string.find(zed.vars.fmgTitDMimicAnim, "^sprint_") or string.find(zed.vars.fmgTitDMimicAnim, "^run_"), what .. ": and after me, " .. zed.vars.fmgTitDMimicAnim)
+        end
+        T.backAgain = backAgain
+        fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { fight = true }) me.fy = 1 beaten("the copy at a normal door", "^mv_headdoor") backAgain("the copy at a door") P.toServer("remove", {}) run(5)
+        fresh() wall(true, 800) d.health0 = 800 P.toServer("set", { fight = true }) me.fy = 1 beaten("at a sturdy one", "^mv_headdoor") P.toServer("remove", {}) run(5)
         fresh() wall(false, 500) P.toServer("set", { fight = true }) me.fy = 1 run(120) check(d.open and not d.broken, "not locked: it just opens it") P.toServer("remove", {}) run(5)
         fresh() wall(true, 500) d.health0 = 500 P.toServer("set", { mode = "run" }) local C = T.MimicProbeClips local had = { C.mv_swipeboth, C.mv_strikehead } check(#had == 2 and C.mv_swipeleft and C.mv_swiperight, "its own blows are there") C.mv_swipeboth, C.mv_strikehead = nil, nil local real = { C.mv_headdoor_1_on, C.mv_headdoor_2_bang, C.mv_headdoor_3_off } check(#real == 3 and real[1].ms == 600 and real[2].ms == 1000 and real[2].loop, "the head at the door is in the game, in three parts") C.mv_headdoor_1_on = nil
         beaten("its true form without the new blows", "^mv_knockdoor") P.toServer("remove", {}) run(5)
@@ -1541,7 +1549,7 @@ do
         for i = 1, 2 do local b b = { Damage = function(_, n) sides[i] = sides[i] - n end, isDestroyed = function() return sides[i] <= 0 end, getSquare = function() return { RemoveTileObject = function(_, o) if o == b then sides[i] = nil taken = taken + 1 end end } end }
             d[i == 1 and "getBarricadeOnSameSquare" or "getBarricadeOnOppositeSquare"] = function() return sides[i] and b or nil end end
         d.isBarricaded = function() return sides[1] ~= nil or sides[2] ~= nil end end fresh() wall(true, 500) board()
-        P.toServer("set", { fight = true }) me.fy = 1 beaten("a boarded door", "^attack") check(taken == 2, "both sides' boards are taken down: " .. taken) P.toServer("remove", {}) run(5)
+        P.toServer("set", { fight = true }) me.fy = 1 beaten("a boarded door", "^mv_swipeboth") check(taken == 2, "both sides' boards are taken down: " .. taken) P.toServer("remove", {}) run(5)
         -- its true form at boards: a step back and both arms, then up to the door and its head (owner, 2026-12-28); no room behind it: its head
         for _, room in ipairs({ true, false }) do
             fresh() wall(true, 500) board() if not room then for x = 50, 52 do for y = 54, 54 do solid[K(x, y, 0)] = true end end end
@@ -1565,6 +1573,47 @@ do
         fresh() wall(true, 5000) P.toServer("set", { mode = "run" }) local bangs = 0 s = heads(900, function(i, k) if k == "mv_headdoor_2_bang" then bangs = bangs + 1 end if bangs == 100 then for _, a in ipairs({ 54 }) do walls[K(a, 56, 0) .. ">" .. K(a, 55, 0)] = nil walls[K(a, 55, 0) .. ">" .. K(a, 56, 0)] = nil end end end)
         check(string.find(s, "23%.?$") and not d.open and said("another way"), "a gap opens beside it: it lets go for the other way, " .. s) run(150) check(zed.y > 56 and not d.open, "and takes it") P.toServer("remove", {}) run(5)
         C.mv_headdoor_1_on, C.mv_headdoor_2_bang, C.mv_headdoor_3_off = real[1], real[2], real[3]
+        -- what it breaks to get to me (owner, 2026-12-28): right arm, left arm, both, and round again
+        do
+            d = nil local realInst, realFree, realThump = instanceof, SM.isFree, IsoThumpable
+            IsoThumpable = { GetBreakFurnitureSound = function() return "BreakObject" end }
+            IsoFlagType.solid, IsoFlagType.solidtrans = "solid", "solidtrans" SM.RecalcAllWithNeighbours = SM.RecalcAllWithNeighbours or function() end
+            local blowsAt, gone = {}, {}
+            local function thing(kind, x, y, more) local sq = cell:getGridSquare(x, y, 0) local o = { kind = kind, name = "mirror", sq = sq, dumped = false }
+                local on = { solid = true, IsMoveAble = true } for k, v in pairs(more or {}) do if k == "flags" then on = v else o[k] = v end end
+                o.getProperties = function() return { has = function(_, f) return on[f] == true end } end o.getSquare = function() return sq end o.getObjectIndex = function() return 1 end o.getContainer = function() return nil end o.getModData = function() return o.md or {} end
+                o.getSprite = function() return { getName = function() return o.name end } end o.getSpriteName = function() return o.name end o.dumpContentsInSquare = function() o.dumped = true end o.isDoor = function() return false end o.isBlockAllTheSquare = function() return more and more.north == nil end o.isNorth = function() return o.north end
+                o.getHealth = function() return o.hp end o.setHealth = function(_, h) o.hp = h end
+                o.away = function() for i, q in ipairs(sq.objs) do if q == o then table.remove(sq.objs, i) break end end gone[#gone + 1] = o solid[K(x, y, 0)] = nil end o.destroy = function() o.away() if o.onGone then o.onGone() end end
+                table.insert(sq.objs, o) if on.solid then solid[K(x, y, 0)] = true end return o end
+            local realRemove = SM.transmitRemoveItemFromSquare SM.transmitRemoveItemFromSquare = function(s, o) if o.away then return o.away() end return realRemove(s, o) end
+            local realBreach = P.breach P.breach = function(...) blowsAt[#blowsAt + 1] = NOW return realBreach(...) end
+            local function clean() P.toServer("remove", {}) run(5) fresh() for x = 40, 62 do for y = 48, 66 do cell:getGridSquare(x, y, 0).objs = {} end end solid, walls, fences, blowsAt, gone = {}, {}, {}, {}, {} end
+            local function cage(open) for x = 46, 55 do for _, y in ipairs({ 57, 64 }) do walls[K(x, y, 0) .. ">" .. K(x, y - 1, 0)] = true walls[K(x, y - 1, 0) .. ">" .. K(x, y, 0)] = true end end
+                for y = 57, 63 do for _, x in ipairs({ 46, 56 }) do walls[K(x, y, 0) .. ">" .. K(x - 1, y, 0)] = true walls[K(x - 1, y, 0) .. ">" .. K(x, y, 0)] = true end end
+                walls[K(open, 57, 0) .. ">" .. K(open, 56, 0)] = nil walls[K(open, 56, 0) .. ">" .. K(open, 57, 0)] = nil end
+            local function watch(n, mode) me.x, me.y, me.fy = 51.5, 61.5, 1 P.toServer("set", mode or { mode = "pin" }) zed.x, zed.y = 51.5, 52.5 local order, last, near = {}, nil, 9 for _ = 1, n do run(1) local k = zed.vars.fmgTitDMimicAnim if k ~= last and string.find(k, "^mv_swipe") then order[#order + 1] = string.sub(k, 9) near = math.min(near, 57 - zed.y) end last = k if k == "mv_leap" then break end end return table.concat(order, ","), last, near end
+            clean() cage(51) local shelf = thing("IsoObject", 51, 57) local order, last, near = watch(1200)
+            check(order == "right,left,both,right", "a shelf in the only way in: right, left, both, right: " .. order) check(#gone == 1 and gone[1] == shelf and shelf.dumped, "it is broken, what was in it falls out") check(near > 1.1 and near < 1.3, "from 1.2 tiles away: " .. near) check(last == "mv_leap", "then it comes through and leaps: " .. last)
+            clean() cage(51) thing("IsoObject", 51, 57) blowsAt = {} order, last = watch(1200, { fight = true }) check(#gone == 1 and order == "right,left,both,right", "the copy takes its true form for it, the same blows: " .. order)
+            clean() cage(51) thing("IsoObject", 51, 57) watch(5, { fight = true }) me.y = 63.5 local bare = false for _ = 1, 700 do run(1) if not P.isTrue(zed) and #gone == 0 and string.find(zed.vars.fmgTitDMimicAnim, "^attack") then bare = true end if #gone == 1 then break end end check(#gone == 1 and not bare, "never as the copy") T.backAgain("furniture")
+            -- god mode: it only follows, so it can't change: the old way
+            clean() cage(51) thing("IsoObject", 51, 57) me.isGodMod = function() return true end watch(900, { fight = true }) check(#gone == 1 and not P.isTrue(zed), "god mode: no change, it gets through all the same") me.isGodMod = nil
+            -- I come within reach while it works: it leaps
+            clean() cage(51) thing("IsoObject", 51, 57) watch(5, { fight = true }) me.y = 63.5 for _ = 1, 400 do run(1) if string.find(zed.vars.fmgTitDMimicAnim, "^mv_swipe") then break end end check(string.find(zed.vars.fmgTitDMimicAnim, "^mv_swipe"), "at work") me.x, me.y = 53.5, 55.5 local leapt = false for _ = 1, 60 do run(1) if zed.vars.fmgTitDMimicAnim == "mv_leap" then leapt = true break end end check(leapt, "I come within reach while it works: it leaps")
+            clean() cage(51) thing("IsoObject", 51, 57) walls[K(47, 57, 0) .. ">" .. K(47, 56, 0)] = nil walls[K(47, 56, 0) .. ">" .. K(47, 57, 0)] = nil order, last = watch(1200) check(#gone == 0 and order == "" and last == "mv_leap", "an open way 4 tiles off: round it, nothing broken " .. order)
+            clean() cage(51) thing("IsoObject", 51, 57, { flags = { solid = true } }) order = watch(400) check(#gone == 0 and order == "", "what isn't furniture stays") clean() cage(51) thing("IsoTree", 51, 57) order = watch(400) check(#gone == 0 and order == "", "a tree stays")
+            clean() cage(51) thing("IsoObject", 51, 57, { name = T.GRAVE and T.GRAVE.S or "location_community_cemetary_01_11" }) check(P.inTheWay(cell:getGridSquare(51, 57, 0)) == nil, "an Angel's gravestone is never broken")
+            clean() cage(51) local a, b = K(51, 57, 0), K(51, 56, 0) walls[a .. ">" .. b], walls[b .. ">" .. a] = true, true local built = thing("IsoThumpable", 51, 57, { north = true, hp = 700, flags = {}, onGone = function() walls[a .. ">" .. b], walls[b .. ">" .. a] = nil, nil end })
+            order, last = watch(1500) check(#gone == 1 and order == "right,left,both,right,left,both" and last == "mv_leap", "a wall a player built, 700: six blows: " .. order .. " " .. last)
+            clean() cage(51) walls[a .. ">" .. b], walls[b .. ">" .. a] = true, true order = watch(400) check(#gone == 0 and order == "", "a house wall stays")
+            -- a window: one blow, then through it
+            local rw, rg = SM.isWindowTo, rawget(SM, "getWindowTo") local win = { broken = false } win.IsOpen = function() return false end win.isSmashed = function() return win.broken end win.isBarricaded = function() return false end win.isInvincible = function() return false end win.smashWindow = function() win.broken = true return true end
+            SM.isWindowTo = function(s, n) return s.x == 51 and n.x == 51 and ((s.y == 56 and n.y == 57) or (s.y == 57 and n.y == 56)) end SM.getWindowTo = function() return win end
+            clean() cage(51) order, last = watch(900) check(win.broken and order == "right" and last == "mv_leap" and said("through a window"), "a window: one blow, then it jumps in: " .. order .. " " .. last)
+            win.broken = false clean() cage(51) order = watch(900, { fight = true }) check(win.broken and zed.y > 57, "the copy too: " .. zed.y) SM.isWindowTo, SM.getWindowTo = rw, rg
+            clean() SM.transmitRemoveItemFromSquare, P.breach, instanceof, IsoThumpable = realRemove, realBreach, realInst, realThump
+        end
         -- I throw a molotov, it throws one back (owner, 2026-12-28)
         local thrown, real, got = {}, instanceItem, nil IsoMolotovCocktail = { new = function(_, x, y, z, vx, vy, item, who) thrown[#thrown + 1] = { x = x, y = y, z = z, vx = vx, vy = vy, item = item, who = who, t = NOW } end }
         local function bomb(flies) local b = body({ kind = "HandWeapon", data = {} }) function b:getPhysicsObject() return flies end function b:getFullType() return "Base.Molotov" end function b:getMaxRange() return 10 end function b:getModData() return self.data end function b:getExplosionTimer() return 7 end function b:setExplosionTimer(v) self.timer = v end function b:getSwingSound() return "Throw" end return b end

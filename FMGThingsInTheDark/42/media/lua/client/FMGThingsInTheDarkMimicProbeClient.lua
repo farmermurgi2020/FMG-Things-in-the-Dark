@@ -23,7 +23,8 @@ local pinned = nil               -- the player this game shows lying down
 local dyings = {}                -- zombies the server lets die
 local smoked = nil               -- the animation the smoke was last looked up for
 local busyAt, busyTold = nil, false      -- since when the game itself moves its true form
-local CAN = { door = true, low = true, tall = true }      -- what its true form goes through or over
+local CAN = { door = true, window = true, low = true, tall = true, smash = true }      -- what it goes through or over on its way to you
+local AWAY = { door = true, low = true, tall = true }      -- and when it runs away: it breaks nothing then
 local chase = {}                 -- its way to you, and the fence it is going over
 local lurk = {}                  -- behind the door: see P.lurkNow
 local rush = {}                  -- the copy while you don't see it: { unseen = since when, on, way, climb }
@@ -466,6 +467,13 @@ function P.startChange(why)
     P.log(why or "too close: it changes")
 end
 
+-- The copy never breaks anything itself (owner, 2026-12-28): it takes its true form in front of it, breaks it and is the copy again. args: the
+-- edge, as for "cross". Server mode "work"; working() below does it.
+function P.startWork(args)
+    P.startChange("something shut in its way: its true form for that")
+    scene.work = args
+end
+
 function P.runOff(now, x, y, dx, dy, len)
     P.log(string.format("you get into a vehicle %.0f tiles away: it runs off", len))
     anchor, shots, climb, attackUntil, rush, chase = nil, {}, nil, 0, {}, {}
@@ -614,6 +622,8 @@ end
 -- Its true form's own blows (owner, 2026-12-28): the head for doors, both arms for boards, one arm for a fight later on. When each lands (ms).
 -- Without the clips (the game wasn't closed since) the old knock.
 P.STRIKE_HIT = { mv_strikehead = 500, mv_swipeboth = 567, mv_swipeleft = 400, mv_swiperight = 400 }
+-- What isn't a door: right arm, left arm, both, and round again (owner, 2026-12-28); boards always both.
+P.CYCLE = { "mv_swiperight", "mv_swipeleft", "mv_swipeboth" }
 P.BOARDS = { BACK = 0.7, SPEED = 3 }              -- both arms reach 1.2 tiles: it stands that far from the boards (tiles, tiles a second)
 -- In the middle of a blow: where it stands, which way and the clip. The blow lands on the way.
 local function blowing(w, x, y, now)
@@ -627,7 +637,8 @@ local function blowing(w, x, y, now)
     if now - w.bash >= P.moveMs(w.blow) then w.blow = nil return nil end
     return x, y, w.bx, w.by, w.blow
 end
--- At a boarded door: a step back, both arms until the boards are gone, then up to the door again. nil: finished.
+-- At a boarded door: a step back, both arms until the boards are gone, then up to the door again. The same for anything else it breaks
+-- (s.cycle), one arm after the other. nil: finished.
 local function atBoards(w, x, y, z, now)
     local s = w.stand
     local ms = math.min(100, now - s.at)
@@ -638,6 +649,7 @@ local function atBoards(w, x, y, z, now)
     end
     local kind, door = P.crossing(getCell(), s.args.x, s.args.y, s.args.x2, s.args.y2, z)
     local up = kind == "door" and door ~= nil and door:isBarricaded()
+    if s.cycle then up = (kind == "smash" and not P.isDoor(door)) or (kind == "window" and not P.windowFree(door)) end
     local gx, gy = up and s.x or s.hx, up and s.y or s.hy
     local d, step = T.dist(x, y, gx, gy), P.BOARDS.SPEED * ms / 1000
     if d > 0.02 then
@@ -648,7 +660,12 @@ local function atBoards(w, x, y, z, now)
         w.stand, shutAt = nil, nil                -- the handle first, then its head
         return nil
     end
-    w.blow, w.lands, w.bx, w.by, w.bash, askedAt = "mv_swipeboth", s.args, s.ux, s.uy, now, now
+    local arms = "mv_swipeboth"
+    if s.cycle and not (kind == "window" and door:isBarricaded()) then
+        w.turn = (w.turn or 0) % #P.CYCLE + 1
+        arms = P.CYCLE[w.turn]
+    end
+    w.blow, w.lands, w.bx, w.by, w.bash, askedAt = arms, s.args, s.ux, s.uy, now, now
     blowN = blowN + 1
     return blowing(w, x, y, now)
 end
@@ -685,19 +702,31 @@ local function getThrough(w, x, y, z, node, now, own)          -- own: with the 
         P.jumpFrom(w, kind, x, y, { x = math.floor(x) + 0.5, y = math.floor(y) + 0.5 }, node, now)
         return
     end
-    if kind ~= "door" then return true end           -- changed meanwhile: another way, please
+    if kind == "window" and P.windowFree(thing) then      -- its true form: over the sill as over a low fence
+        P.log("jumps through a window")
+        P.jumpFrom(w, "low", x, y, { x = math.floor(x) + 0.5, y = math.floor(y) + 0.5 }, node, now)
+        return
+    end
+    if kind ~= "door" and kind ~= "smash" and kind ~= "window" then return true end           -- changed meanwhile: another way, please
+    local isDoor = kind == "door" or (kind == "smash" and P.isDoor(thing))
     local door = math.floor(x) .. "," .. math.floor(y) .. "," .. bx .. "," .. by .. "," .. z
-    local new = door ~= shutAt or now - askedAt > 3 * P.BLOW_MS
+    local new = isDoor and (door ~= shutAt or now - askedAt > 3 * P.BLOW_MS)          -- the handle first
     if not new and now - askedAt < P.BLOW_MS then return end
     askedAt, shutAt = now, door
     if not new then
-        if w.bash == nil or now - w.bash > 1.5 * P.BLOW_MS then P.log("beats on a locked door") end
+        if w.bash == nil or now - w.bash > 1.5 * P.BLOW_MS then P.log(isDoor and "beats on a locked door" or kind == "window" and "beats on a window" or "breaks what is in its way") end
         w.bash, turnTo = now, 3 - turnTo
     end
     local args = { x = math.floor(x), y = math.floor(y), x2 = bx, y2 = by, z = z, try = new or nil }
+    if not own and not new and w == rush and S.fight and not P.immune(getSpecificPlayer(0)) then return P.startWork(args) end
     if own and not new then
         local ux, uy, hx, hy = bx - args.x, by - args.y, args.x + 0.5, args.y + 0.5
         local sx, sy = hx - ux * P.BOARDS.BACK, hy - uy * P.BOARDS.BACK
+        if not isDoor and P.moveMs("mv_swipeboth") > 0 then
+            local room = P.canStep(getCell(), hx, hy, sx, sy, z, true)
+            w.stand = { x = room and sx or hx, y = room and sy or hy, hx = hx, hy = hy, ux = ux, uy = uy, args = args, at = now, cycle = true }
+            return
+        end
         if P.moveMs("mv_swipeboth") > 0 and thing and thing:isBarricaded() and P.canStep(getCell(), hx, hy, sx, sy, z, true) then
             P.log("a boarded door: a step back, both arms")
             w.stand = { x = sx, y = sy, hx = hx, hy = hy, ux = ux, uy = uy, args = args, at = now }
@@ -819,8 +848,8 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
         nx, ny, wx, wy = P.meanwhile(cell, x, y, (g.ax - x) / d, (g.ay - y) / d, z, math.min(step, d))
     end
     if node then
-        local kind = P.crossing(cell, math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z)
-        if P.JUMP[kind or ""] then
+        local kind = P.over(P.crossing(cell, math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z))
+        if kind then
             P.climbFrom(r, kind, x, y, node, now, "_" .. class)
             r.way = nil
         elseif getThrough(r, x, y, z, node, now) then r.way = nil end
@@ -886,9 +915,9 @@ runAfter = function(now, ms, me, x, y)
         if rush.way then nx, ny, wx, wy, node = P.follow(cell, rush.way, x, y, z, step)
         else nx, ny, wx, wy = P.meanwhile(cell, x, y, ux, uy, z, step) end
         if node then
-            local kind = P.crossing(cell, math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z)
-            if P.JUMP[kind or ""] then
-                P.log("climbs a " .. kind .. " fence after you")
+            local kind = P.over(P.crossing(cell, math.floor(x), math.floor(y), math.floor(node.x), math.floor(node.y), z))
+            if kind then
+                P.log("climbs " .. (kind == "window" and "through a window" or "a " .. kind .. " fence") .. " after you")
                 P.climbFrom(rush, kind, x, y, node, now, "_" .. class)
                 rush.way = nil
                 return runAfter(now, ms, me, x, y)
@@ -963,8 +992,8 @@ local function flee(now, ms, me, v)
         end
     end
     if scene.jump == nil and (scene.way == nil or (scene.way[1] == nil and now - scene.planned > 300)) then
-        local way = P.runFrom(cell, x, y, z, all, CAN)
-        scene.way = way or P.hideaway(cell, x, y, z, me:getX(), me:getY(), CAN)          -- cornered: at least out of sight
+        local way = P.runFrom(cell, x, y, z, all, AWAY)
+        scene.way = way or P.hideaway(cell, x, y, z, me:getX(), me:getY(), AWAY)          -- cornered: at least out of sight
         scene.planned = now
         P.log("runs away, " .. #scene.way .. " tiles" .. (way and "" or ", cornered"))
     end
@@ -991,12 +1020,16 @@ local function upClose(now, ms)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
     local ux, uy, el = dx / len, dy / len, now - scene.t
     local step = scene.step
+    if scene.work then ux, uy = scene.work.x2 - scene.work.x, scene.work.y2 - scene.work.y end          -- it looks at what it will break
     if step == "break" then
         setPose(x, y, ux, uy, "mv_copy_change", nil, now)
-        if el >= P.moveMs("mv_copy_change") and not scene.asked then scene.asked = true P.toServer("turn", { to = "true" }) end
+        if el >= P.moveMs("mv_copy_change") and not scene.asked then scene.asked = true P.toServer("turn", { to = "true", work = scene.work ~= nil or nil }) end
     elseif step == "unfold" then
         setPose(x, y, ux, uy, "mv_change", nil, now)
-        if el >= P.moveMs("mv_change") then scene = nil end                 -- now it comes for you (trueForm, mode pin)
+        if el >= P.moveMs("mv_change") then                 -- now it comes for you (trueForm, mode pin), or to work
+            chase.job, askedAt = scene.work, now - P.BLOW_MS          -- the copy has tried the handle
+            scene = nil
+        end
     elseif step == "off" then
         local f = P.travel("off", el / P.moveMs(scene.k))
         setPose(scene.x + (scene.bx - scene.x) * f, scene.y + (scene.by - scene.y) * f, scene.dx, scene.dy, scene.k, v, now)
@@ -1080,6 +1113,40 @@ local function byCar(now, me, x, y, ux, uy, len)
     end
 end
 
+-- In its true form only to break what kept the copy from you. Done: down on its knees and a copy again. You within reach meanwhile: it leaps.
+local function working(now, me, x, y, z, len)
+    local j = chase.job
+    if math.floor(me:getZ()) == z and len <= P.LEAP_TILES and not P.immune(me) and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
+        return P.toServer("turn", { to = "pin" })
+    end
+    local nx, ny, ux, uy, k = nil, nil, nil, nil, nil
+    local function busy()
+        if chase.stand then nx, ny, ux, uy, k = atBoards(chase, x, y, z, now)
+        elseif chase.blow then nx, ny, ux, uy, k = blowing(chase, x, y, now)
+        elseif chase.head then nx, ny, ux, uy, k = P.heading(chase, x, y, z, now) end
+        return nx ~= nil
+    end
+    if busy() then return setPose(nx, ny, ux, uy, k, nil, now) end
+    if j then
+        local kind, thing = P.crossing(getCell(), j.x, j.y, j.x2, j.y2, z)
+        ux, uy = j.x2 - j.x, j.y2 - j.y
+        if kind == "door" or kind == "smash" or (kind == "window" and not P.windowFree(thing)) then          -- furniture behind the door counts too
+            local hx, hy = j.x + 0.5, j.y + 0.5
+            local d = T.dist(x, y, hx, hy)
+            if d > 0.05 then
+                local f = math.min(1, 0.05 / d)
+                return setPose(x + (hx - x) * f, y + (hy - y) * f, ux, uy, "true_walk", nil, now)
+            end
+            getThrough(chase, x, y, z, { x = j.x2 + 0.5, y = j.y2 + 0.5 }, now, true)
+            if busy() then return setPose(nx, ny, ux, uy, k, nil, now) end
+            return setPose(x, y, ux, uy, "mv_stand", nil, now)
+        end
+    end
+    P.log("nothing in its way any more: the copy again")
+    scene = { step = "crouch", t = now, bx = x, by = y, dx = ux or (pose and pose.dx) or 0, dy = uy or (pose and pose.dy) or 1 }
+    chase = {}
+end
+
 -- Runs with nothing to do up close: stands, shows a move, comes at you, or leaps.
 local function trueForm(now, ms)
     local me = getSpecificPlayer(0)
@@ -1097,6 +1164,7 @@ local function trueForm(now, ms)
     local len = math.sqrt(dx * dx + dy * dy)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
     local ux, uy, z = dx / len, dy / len, math.floor(zed:getZ())
+    if S.mode == "work" then return working(now, me, x, y, z, len) end
     local sameFloor = math.floor(me:getZ()) == z
     local car = me:getVehicle() ~= nil and S.mode == "pin"
     if chase.blow then                       -- a blow is finished, though the door is gone at half of it

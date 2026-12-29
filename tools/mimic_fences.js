@@ -38,6 +38,6 @@ module.exports = function ({ hermite, tween, change, strip, STAND }) {
   // where the Mimic itself is (the mod moves it there): from before the fence to just past the middle of the next tile
   const WAY = { FenceLow: [[0, .8], [.2, .46], [.42, .1], [.58, -.1], [.76, -.26], [1, -.36]], FenceTall: [[0, .5], [.13, .37], [.28, .3], [.42, .2], [.53, .08], [.61, .02], [.7, -.18], [.8, -.32], [.87, -.35], [1, -.36]] };
   const move = (keys, way) => u => { const s = tween(keys, u), z = [0, 0, -hermite(way, u, false)]; s.p = add(s.p, z); for (const q of "LR") { s.arms[q].w = add(s.arms[q].w, z); s.legs[q].a = add(s.legs[q].a, z); } return s; };
-  return { moves: { FenceLow: [13, false, move(LOWKEYS, WAY.FenceLow)], FenceTall: [35, false, move(TALLKEYS, WAY.FenceTall)] },
+  return { LOW, TALL, TALLKEYS, moves: { FenceLow: [13, false, move(LOWKEYS, WAY.FenceLow)], FenceTall: [35, false, move(TALLKEYS, WAY.FenceTall)] },
     travel: Object.fromEntries(Object.entries(WAY).map(([n, w]) => [n, w.map(([u, z]) => [u, -z])])), fences: { FenceLow: LOW, FenceTall: TALL } };
 };

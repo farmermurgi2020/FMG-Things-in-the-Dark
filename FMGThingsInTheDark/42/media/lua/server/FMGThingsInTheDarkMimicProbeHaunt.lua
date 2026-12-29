@@ -74,7 +74,6 @@ local function outer(o)
     return ha == nil and a or b, ha or hb
 end
 
-function P.isDoor(o) return instanceof(o, "IsoDoor") or (instanceof(o, "IsoThumpable") and o:isDoor()) end
 
 function P.isInside(p)
     local sq = p:getCurrentSquare()

@@ -25,6 +25,9 @@ local function front(sq)
 end
 local function ground(patches, x, y, z, ms, want, close)
     local V = P.VOID
+    -- not in cellars: there the game leaves out walls and furniture wherever such a picture lies, even an unseen one (owner, 2026-12-28,
+    -- batch 30). The pool under its body is part of the body and stays.
+    if z < 0 then want = 0 end
     if want > 0 then
         for sx = math.floor(x - V.REACH), math.floor(x + V.REACH) do
             for sy = math.floor(y - V.REACH), math.floor(y + V.REACH) do

@@ -119,6 +119,29 @@ local function listOf(inv)
     return t
 end
 
+-- Furniture and what players built (owner, 2026-12-28): off its health at each blow, furniture without any has as much as a normal door. What
+-- was in it falls to the ground.
+local worn = {}
+local function smash(thing, power, sound)
+    local built, sq = instanceof(thing, "IsoThumpable"), thing:getSquare()
+    local key = sq:getX() .. "," .. sq:getY() .. "," .. sq:getZ() .. "," .. thing:getObjectIndex()
+    local left = (built and thing:getHealth() or worn[key] or 500) - power
+    if left > 0 then
+        if built then thing:setHealth(left) else worn[key] = left end
+        sound("ZombieThumpWood")
+        return true
+    end
+    worn[key] = nil
+    sound(IsoThumpable.GetBreakFurnitureSound(thing:getSprite()) or "BreakDoor")
+    P.log("breaks " .. tostring(thing:getSprite() and thing:getSprite():getName()))
+    if built then thing:destroy() else
+        thing:dumpContentsInSquare()
+        sq:transmitRemoveItemFromSquare(thing)
+    end
+    sq:RecalcAllWithNeighbours(true)
+    return true
+end
+
 -- A shut door or window in its way (the taken body and the Mimic itself). try = only the handle. Opened when it isn't locked or the
 -- body has the key, else broken: power off the door's health at each blow, barricades first. True when a blow has landed on something.
 function P.breach(who, args, power)
@@ -126,8 +149,9 @@ function P.breach(who, args, power)
     if not P.num(args.z, -32, 32) or math.abs(args.x - args.x2) + math.abs(args.y - args.y2) ~= 1 then return end
     if T.dist(who:getX(), who:getY(), args.x + 0.5, args.y + 0.5) > 4 then return end
     local kind, thing = P.crossing(getCell(), args.x, args.y, args.x2, args.y2, args.z)
-    if thing == nil or (kind ~= "door" and kind ~= "window") then return end
+    if thing == nil or (kind ~= "door" and kind ~= "window" and kind ~= "smash") then return end
     local function sound(name) P.tellAll("bang", { snd = name, x = args.x, y = args.y, z = args.z }) end
+    if kind == "smash" and not P.isDoor(thing) then return not args.try and smash(thing, power, sound) or nil end
     local boards = thing:isBarricaded() and (thing:getBarricadeOnSameSquare() or thing:getBarricadeOnOppositeSquare()) or nil
     if boards then
         if args.try then return end

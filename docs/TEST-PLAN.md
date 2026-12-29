@@ -761,6 +761,25 @@ New animations: **quit to the desktop** once after the update, the main menu isn
 | BD5 | The same, and while it bangs open another door or walk to where it has a free way | It lets go of the door and takes the other way |
 | CA10 | "Set: stage 2", get into a car, let the Mimic leave, look at "How does it stand?", get out for a moment and back in, look again. A few times | A time between 1 and 3 minutes, a new one each time you get back in. After that time out of the car the next one sets out (at night) |
 | CA11 | Sandbox: shortest and longest wait after a vehicle both 0.5, then as CA10 | Always half a minute |
+- Result: batch closed, 2026-12-28, v0.5.46, single player. All 10 pass.
+- Owner, CA11: it says 0.4 minutes my guess is because its 0.4... something minutes remaining when the message shows up. (Right: the clock had been running for a few seconds.)
+- Owner, whole batch: so for some reason only when in basement textures go missing around the mimic in its true form. / an issue i found right now is the mimic doesnt break structures (except doors) or furnitures to reach the player. it should break the closest structure to reach the player by doing the hit animations. / do the hit animations in cycle right swipe left swip and two hand swipe for breaking other structures / furnitures.
+
+## Batch 31: It breaks its way to you, cellars (v0.5.47, RM-26, RM-27)
+
+No new animations, but quit to the desktop once if the game was open while the mod was updated. God mode, invisible and ghost mode **off**. Best in a disposable save: what it breaks stays broken. The menus are in right-click > Mimic test.
+
+| ID | Steps | Expected |
+|---|---|---|
+| BR1 | Block the only way into a room with furniture (fridge, shelf, sofa) and wait inside, the true form after you | It steps back a little and strikes: right arm, left arm, both, and round again. A piece of furniture takes 4 blows, what was in it lies on the ground, then it comes in |
+| BR2 | The same with a wall you built yourself | It breaks it, the more health the wall has the longer it takes |
+| BR3 | A room with a window and no other way in, once plain and once boarded up | Plain: one blow, then it jumps in. Boarded: both arms until the boards are gone, then the glass |
+| BR4 | BR1 and BR3 with the copy ("Set: stage 2"), and a door you locked | It takes its true form in front of it, breaks it, goes down on its knees and is the copy again, then comes after you |
+| BR8 | The same, but walk up close to it while it is breaking something in its true form | It leaps at you instead of changing back |
+| BR5 | Furniture in one door, another way open near by | It takes the open way and breaks nothing |
+| BR6 | Furniture behind a locked door | The door with its head (true form), then the furniture with its arms |
+| BR7 | An Angel's gravestone or statue in its way, a house wall, a tree | It never breaks those |
+| VO4 | The basement from your pictures, true form, let it run around you among the shelves | Walls and furniture stay whole. The black pool under its feet is there, but no trail on the floor in cellars |
 
 ## Hosted tests by Claude (RM-33)
 

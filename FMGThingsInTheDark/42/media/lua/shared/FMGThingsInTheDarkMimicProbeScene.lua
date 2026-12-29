@@ -121,23 +121,63 @@ function P.freeWay(cell, x, y, tx, ty, z)
     return true
 end
 
+-- What it can break to get past (owner, 2026-12-28): furniture and what players built. Never the walls of the map, trees, generators or an
+-- Angel's gravestone and statues.
+function P.inTheWay(sq)
+    local list = sq:getObjects()
+    for i = 0, list:size() - 1 do
+        local o = list:get(i)
+        local is = o.getProperties and o:getProperties() or nil
+        if is and (is:has(IsoFlagType.solid) or is:has(IsoFlagType.solidtrans)) then
+            if T.isGrave(o) or T.isPiece(o) or instanceof(o, "IsoTree") or instanceof(o, "IsoGenerator") then return nil end
+            if instanceof(o, "IsoThumpable") or is:has("IsMoveAble") or o:getContainer() ~= nil then return o end
+        end
+    end
+    return nil
+end
+local function builtWall(s, e)
+    local north = s:getX() == e:getX()
+    local sq = (north and s:getY() > e:getY() or not north and s:getX() > e:getX()) and s or e          -- a wall belongs to the square south or east of it
+    local list = sq:getObjects()
+    for i = 0, list:size() - 1 do
+        local o = list:get(i)
+        if instanceof(o, "IsoThumpable") and not o:isDoor() and not o:isBlockAllTheSquare() and o:isNorth() == north then return o end
+    end
+    return nil
+end
+function P.isDoor(o) return instanceof(o, "IsoDoor") or (instanceof(o, "IsoThumpable") and o:isDoor()) end
+
 -- What stands between two neighbouring squares: nil = nothing, "low" or "tall" (a fence), "door" (shut) or "window" with the thing
--- itself, "wall" = no way.
+-- itself, "smash" = something it can break, with the thing (the shut door in front of it first), "wall" = no way.
 function P.crossing(cell, ax, ay, bx, by, z)
     local s, e = cell:getGridSquare(ax, ay, z), cell:getGridSquare(bx, by, z)
-    if s == nil or e == nil or not e:isFree(false) or e:isVehicleIntersecting() or (e:HasStairs() and not s:HasStairs()) then return "wall" end
+    if s == nil or e == nil or e:isVehicleIntersecting() or (e:HasStairs() and not s:HasStairs()) then return "wall" end
+    if not e:isFree(false) then
+        local thing = P.inTheWay(e)
+        if thing == nil or s:isWallTo(e) or s:isWindowTo(e) or s:getHoppableTo(e) ~= nil then return "wall" end
+        return "smash", s:isDoorBlockedTo(e) and s:getDoorTo(e) or thing
+    end
     local kind = P.fence(cell, ax, ay, bx, by, z)
     if kind then return kind end
     if s:isDoorBlockedTo(e) then return "door", s:getDoorTo(e) end
     if s:isWindowTo(e) then
         local w = s:getWindowTo(e)
-        return w and "window" or "wall", w
+        if w == nil or (w.isInvincible and w:isInvincible()) then return "wall" end
+        return "window", w
     end
-    if s:isWallTo(e) then return "wall" end
+    if s:isWallTo(e) then
+        local built = builtWall(s, e)
+        return built and "smash" or "wall", built
+    end
     return nil
 end
 
 function P.windowFree(w) return (w:IsOpen() or w:isSmashed()) and not w:isBarricaded() end
+-- Something to jump or climb over just now? Its kind, a free window included.
+function P.over(kind, thing)
+    if kind == "low" or kind == "tall" or (kind == "window" and P.windowFree(thing)) then return kind end
+    return nil
+end
 
 local AROUND = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
 local function flood(cell, x, y, z, most, done, can)     -- squares in order of distance; done(node) ends it
@@ -185,7 +225,7 @@ end
 
 -- The quickest way there when it can also go through or over things. can = { door = , window = , low = , tall = }; each costs as many
 -- steps as it takes time. Returns the way (a part marked "cross" needs P.crossing first) and whether it leads all the way.
-P.PASS_COST = { door = 8, low = 6, tall = 16, window = 18, locked = 40 }        -- locked or boarded up: it has to be beaten in, 4 seconds and more. Not higher, or the search runs out before it tries the door
+P.PASS_COST = { door = 8, low = 6, tall = 16, window = 18, locked = 40, smash = 40 }        -- locked or boarded up: it has to be beaten in, 4 seconds and more. Not higher, or the search runs out before it tries the door
 -- In slices, so that no frame has to do all of it (P.seek): step(n) looks at n more squares, all of them without n, and says whether it is done;
 -- then way, whole and looked are there.
 function P.search(cell, x, y, tx, ty, z, can, most)
@@ -219,7 +259,7 @@ function P.search(cell, x, y, tx, ty, z, can, most)
                     local cost, kind, thing = straight and 2 or 3, nil, nil
                     if not P.canStep(cell, n.x + 0.5, n.y + 0.5, nx + 0.5, ny + 0.5, z, true) then
                         if straight then kind, thing = P.crossing(cell, n.x, n.y, nx, ny, z) end
-                        local shut = kind == "door" and thing and thing.isLocked ~= nil and (thing:isLocked() or thing:isLockedByKey() or thing:isBarricaded())
+                        local shut = kind == "door" and thing and thing.isLocked ~= nil and (thing:isLocked() or thing:isLockedByKey() or thing:isBarricaded()) or kind == "window" and thing:isBarricaded()
                         cost = kind and can[kind] and cost + P.PASS_COST[shut and "locked" or kind] or nil
                     end
                     if cost and (m == nil or n.g + cost < m.g) then
