@@ -1,196 +1,76 @@
 # FMG Things in the Dark
 
-Project Zomboid Build 42 mod: pop-culture horror entities (first: Weeping Angels) built on reskinned zombies.
-Design: [docs/DESIGN.md](docs/DESIGN.md). Roadmap: [ROADMAP.md](ROADMAP.md).
+Project Zomboid Build 42 mod: pop-culture horror entities. Weeping Angels are released; The Mimic (Entity 003) is in test.
 Follow the `pz-b42-modding` skill for conventions and workflow.
 
-- Mod ID: `FMGThingsInTheDark` (prefix for globals, ModData keys, network module). Workshop ID: 3863087270 (first upload 0.5.7, 2026-12-25, public). The game adds the Workshop ID / Mod ID lines to the page itself on upload: never put them in workshop.txt.
-- Layout: `FMGThingsInTheDark/` mod folder (mod.info, 42/media/lua/{shared,client,server}, common/media/{sound,scripts}), `docs/` (DESIGN, BUILD-PLAN, TEST-PLAN), `tools/ship.sh` (check JSON, commit + push with a message, mirror to Zomboid\mods), `content/` (owner's raw files, git-ignored).
-- **Workbench** (`tools/workbench.cmd`, http://127.0.0.1:4322; owner, 2026-12-19, laid out like the FMG-RNGesus one). Tabs:
-  **Approvals** with three pages: **UI** (playable drafts of screen elements, `ui.js` / `ui.html`), **Art** (RM-8 sprites and 3D renders beside the vanilla gravestone, per facing, from
-  `content/sprites`; list in `workbench/art.json`) and **Sounds** (every shipped clip with when it plays); keep / redo + note,
-  to `docs/approvals.json`; kept items leave the page for a closed "Approved" list at the bottom (owner, 2026-12-26), each page's button counts what still waits, `"later": true` in art.json puts an item off, a new round of a draft gets a new id; **Tests Pending** (open
-  `| ID |` tables of `docs/TEST-PLAN.md`, marks to `docs/test-results.json`); **Test History** (`docs/test-history.json`).
-  The two marks files are git-ignored. When the owner says the tests are updated: copy the marks into the plan's Result
-  lines, add one batch to the history (time of the last mark, section, version, counts, short summary), clear what was
-  copied. Write new tests only as `| ID |` tables with no Result line until the batch closes; don't repeat test tables
-  in replies. `workbench.js`, `workbench.cmd`, `workbench/shell.html`, `workbench/tests.js` are the shared copy from the
-  pz-b42-modding skill (`scripts/workbench/`): change them there and run its `setup.js` on every mod. This mod's own
-  parts: `workbench/config.json` (title, port), `approvals.js` / `.html` (the three pages), `art.js` / `.html` / `.json`,
-  `sounds.js` / `.html` / `.json`. Sprites and renders: `tools/angel_sprites.py` + `tools/angel_models.py` in the live Blender.
-- Tile sheet (RM-8): `tools/make-tiles.js` writes `common/media/FMGThingsInTheDark.tiles` (+ `.tiles.txt`), `texturepacks/FMGThingsInTheDark.pack` from the approved sprites in `content/sprites` (no spriteModels); tileset `fmg_titd_angel_01`, 8 wide, each look 4 tiles S, E, N, W: calm 0, reach 4, pedestal 8, lunge 12, kneel 16, grab 20, rising 24. **tiledef number 8143** (the game accepts only 100-8189 and drops the mod from the list otherwise; subscribed mods use 400-7858). Edit the script, never the outputs. TileZed (Steam PZ Modding Tools) can open them to cross-check.
-- Checks without the game: `tools/sim/run.sh` compiles every Lua file with the game's own Lua engine and runs the Angel brain on a pretend map (`tools/sim/sim.lua`: sharing tiles, doorways, unloading, who hears what). `ship.sh` runs it and stops on a failure. Add a check there for each brain bug.
-- Two-player tests: batch 11 (DS1-DS14), on the dedicated server after the first Workshop upload (owner, 2026-12-25).
-- Tested build: 42.23.0, hosted, v0.5.8 (2026-12-25). Not tested yet: two players, dedicated server.
-- Repo: private, commits with the GitHub noreply address.
+## Where to look
+| File | What |
+|---|---|
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Every owner decision with date and reason. **Search it before changing how an Angel or the Mimic behaves**; the latest entry wins |
+| [docs/MIMIC.md](docs/MIMIC.md) | How the Mimic works now: stages, fight, look, sounds, multiplayer |
+| [docs/DESIGN.md](docs/DESIGN.md) | How the Angel works. Partly out of date (walker zombie, going home, path finding): DECISIONS.md wins |
+| [ROADMAP.md](ROADMAP.md), [docs/TEST-PLAN.md](docs/TEST-PLAN.md) | Work items (RM-n) and tests |
 
-## Decisions
-- 2026-12-19: Entities are reskinned zombies, Lua only. Why: ships through the Workshop, MP sync comes free, survives game updates. Rejected: a new Java character class via ZombieBuddy (every player and the server install it, sync rebuilt by hand, breaks on updates).
-- 2026-12-19: Mod name "FMG Things in the Dark", a collection of horror entities. Rejected: FMG Bestiary of Dread, FMG Cabinet of Horrors, FMG Nightmare Archive.
-- 2026-12-19: Real name "Weeping Angels". Why: owner's choice; BBC rights risk accepted.
-- 2026-12-19: Angel spawn points are vanilla's female angel statues already on the map. (replaced 2026-12-19)
-- 2026-12-19: The Angels are vanilla's Angelic Gravestone tiles, location_community_cemetary_01_11 to _14 (one per facing). Why: owner checked in-game. Rejected: location_entertainment_gallery_02_52 (Female Statue).
-- 2026-12-19: The Angel belongs to the statue, not the spot; wherever the statue stands is home, it never goes back to an old spot.
-- 2026-12-19: Reference mod is Project A-Life (runs on TD), not Bandits.
-- 2026-12-19: Wake plays SCREAM, then 30 s before it moves; walks at walking pace; LOST SOUL / DUEL every 5 tiles moved; SINISTER CHORD within 5 tiles.
-- 2026-12-19: Grab: screen glitch into static for 5 s with glitch 1-4 + roar 1-4 in a random loop, player lands prone, sounds fade out.
-- 2026-12-19: Angel wakes when any player sees it, always hunts the closest player, moves only while no one sees it, can't be killed.
-- 2026-12-19: Grab teleports to a random dry spot anywhere on the map, sets very hungry + very thirsty; zombies ignore the player while standing still, then for 5 s after they move. Angel returns to its statue spot.
-- 2026-12-19: No wake cooldown. Why: few spawn points.
-- 2026-12-19: Mirror trap needs mirrors on all 4 sides; it stays frozen as long as all 4 stay in place. (replaced 2026-12-20)
-- 2026-12-19: Statue can't be destroyed but can be picked up; placing it elsewhere wakes it at once and moves its home there.
-- 2026-12-19: Sound: ominous loop + faint screams, louder as it nears; prefer vanilla horror music if usable. (replaced 2026-12-19)
-- 2026-12-19: The Angel is the sound source; every nearby player hears its cues, not only the hunted player (replaced 2026-12-25). LOST SOUL / DUEL picked at random; SINISTER CHORD every time it closes within 5 tiles.
-- 2026-12-19: Sound is jumpscare FX (99Sounds pack + a second free pack), no vanilla music. Raw files stay in content/ (git-ignored).
-- 2026-12-19: Repo is private.
-- 2026-12-19: Hammer pick-up for the pedestal and statues. (replaced 2026-12-19)
-- 2026-12-19: First sight starts the 30 s countdown with the gravestone whole; separation happens the next moment nobody sees it after that. Once separated, neither pedestal nor statue can be picked up or destroyed; only the whole gravestone can be picked up (shovel), never destroyed.
-- 2026-12-19: Menacing look is chosen only when it turns back into a statue after moving unseen within 5 tiles; watching it while walking closer never changes it.
-- 2026-12-19: Mirrors trap it at any stage, the whole gravestone included.
-- 2026-12-19: Use the "40 FREE Jumpscare Sound Effects" glitch/roar clips as they are. Why: owner's call on the channel's "free to use" line. Rejected: swapping for CC0 sounds, asking the channel first.
-- 2026-12-19 (first try): Who counts: living players only; never animals; an admin only with invisible, god mode and ghost mode all off. Why: owner, an invisible admin woke one.
-- 2026-12-19 (first try): No player who counts within 200 tiles (sandbox setting): the Angel goes home; on that and after a grab its zombie just disappears and the gravestone stands whole again. While out it hunts the closest player who counts within that range with normal zombie path finding, passing through a wall, door or floor only when stuck; where its area unloads it stays a statue where it was last (replaced 2026-12-20 within 100 tiles, below) (it moves only within 44 tiles of a player, where the game keeps the area loaded, and turns to a statue at every save). Rejected: a straight line through everything, moving "on paper" while unloaded (owner, same day). Why: owner, a player who runs far enough away must be able to escape.
-- 2026-12-19: Looks: empty pedestal at home while awake; Angel statue tile when seen; Menacing Angel statue tile when seen within 5 tiles; zombie only while unseen (zombie part replaced 2026-12-19, below). The three new tiles are picked up with a hammer. Needs models A1-A3 (docs/BUILD-PLAN.md).
-- 2026-12-19: Players only ever see a statue: while it moves, an invisible, silent zombie walks the path (walker replaced 2026-12-20, below); the statue stays where it was last seen and jumps to the walker's spot the moment a player faces either one (it never moves on screen; replaces the 0.1.4 statue that crept one square behind). A player sees it only when facing it (within 90 degrees of where they look), so it can come up behind anyone, Keen Hearing or not. Why: owner, it froze 5 tiles behind them and never grabbed, and a zombie flashed into view on a quick turn.
-- 2026-12-19: Stairs: the Angel never climbs step by step; at a staircase, with its target on another floor, it is at the other end of the flight at once (foot to top landing or back), one flight at a time. Why: owner, it got stuck at stacked stairs.
-- 2026-12-19: Zombies within 2 tiles of where a grabbed player lands are removed. Why: owner, WA15 note.
-- 2026-12-20: One mirror traps the Angel: it must see the mirror (no wall or closed door between) and face it within 5 tiles (35 degrees of where it looks) or be within 1 tile of it. Why: owner, 4 mirrors around it was too hard to set up. (where it traps replaced 2026-12-25)
-- 2026-12-20: A trapped Angel stays trapped, turned to the mirror, until someone takes the mirror away or the sandbox time has passed (TrapDays: 1 to 7 in-game days, default 1, 0 = never); once free it can be trapped again, ignoring only the mirror that held it for 1 in-game hour (owner, 2026-12-20: otherwise there's no escape). Why: owner, it walked on as soon as the player left the room.
-- 2026-12-20: Next session: logging off must not shake an Angel; it goes back to its pedestal only after waiting 1 in-game day (RM-12).
-- 2026-12-20: Within 100 tiles (sandbox) of a player who counts, the Angel keeps heading for them even where its area isn't loaded (no zombie or statue there, straight line, lands when the area loads). Why: owner, it lost players who sprinted away.
-- 2026-12-20: Beyond 30 tiles (sandbox) from its target the Angel sprints, within 30 it walks.
-- 2026-12-20: Menacing statue only on the target's own floor.
-- 2026-12-20: SINISTER CHORD only when the Angel moves into 5 tiles of a player, not when a player walks up to its statue.
-- 2026-12-20: With its target on another floor the Angel walks to a staircase, then jumps the flight. Why: test WA32, it stood under the player.
-- 2026-12-20: With no player who counts within range (log off, restart, or running 200+ tiles away) the Angel stays a statue where it is and goes home only after ReturnDays (sandbox, 1-7 in-game days, default 1); a player back in range resets the wait (RM-12). Replaces the instant trip home of 2026-12-19.
-- 2026-12-20: RM-8 art drops the zombie look (the walker is invisible); A1-A3 are 3D models drawn as tiles through spriteModels.txt, proven first with a no-art tile probe. RM-11 is planned together with RM-8.
-- 2026-12-20: The RM-11 grab screen uses the owner's Weeping Angel GIF, a clip from the show. Why: owner's call, non-commercial, copyright strike unlikely; risk accepted.
-- 2026-12-20: Things In The Dark Zone Manager (world map, admins; single player too): named rectangles with a purpose; first purpose Angel Drop off Zone, where grabbed players land (anywhere on the map while none exist). Built like FMG Vehicle Zoning (admin role only). It has an X button and closes with the map (owner, 2026-12-20).
-- 2026-12-20: No walker zombie: the server finds the route itself (square by square, around furniture) and moves the Angel along it at WalkSpeed / SprintSpeed (sandbox, default 1.5 and 4 tiles a second). Doors, open or closed, let it through; walls, windows, fences, hedges and furniture block it; with no route closer it passes through as before. Why: on a hosted or dedicated server every zombie near a player is run by that player's game, so the server's walker never moved and its jumps snapped back (test PW1/PW2). Rejected: sending the route to the owning player's game (Project A-Life's way; the owner changes every 2 s).
-- 2026-12-20: No inventory items or icons for the statue, menacing statue or pedestal (A5 dropped). Why: owner; separated pieces can never be picked up and the whole gravestone stays vanilla.
-- 2026-12-20: The tile sheet is written by a script (tools/make-tiles.js), not by hand in TileZed. Why: owner has TileZed, but it has no command line; the script checks its own output and TileZed can open it.
-- 2026-12-20: RM-8 probe lives in the mod itself (v0.4.2), not FMGProbe. Why: owner; the files are the real ones kept.
-- 2026-12-20: The tile probe passed (batch 5): a mod tile drawn by a mod model script works. The sheet must be 8 tiles wide (spriteModels xy is read as 8 a row) and size goes in the model script (spriteModels scale is ignored).
-- 2026-12-20: In iso view the Angel tiles are 2D sprites like vanilla's (calm, menacing, pedestal x 4 facings S/E/N/W), designed from the vanilla Angelic Gravestone's 4 sprites (_11 S, _12 E, _13 N, _14 W); the pedestal comes from those sprites. Replaces drawing the tiles with 3D models through spriteModels.txt. Why: owner; the vanilla gravestone is a 2D sprite, and the 3D reasons (zombie look, items) were dropped.
-- 2026-12-20: The 3D models are still made, for Project Viewpoint (first-person mod, Workshop 3809306528): an optional model pack (.obj + texture + manifest binding our sprite names), registered only when Viewpoint is on, as the Voxel Studio pack (3810302175) does for the vanilla gravestone.
-- 2026-12-20: Calm statue: the vanilla design (hood, robe, folded wings) with hands covering the eyes. Menacing statue: the vanilla design made menacing like the show (owner's reference stills): open fanged mouth, glaring eyes, clawed hands reaching out.
-- 2026-12-20: The statue sprites are vanilla's own figure, cut off its block and standing on the ground (one block height, 52 px, lower), edited in 2D: calm = hands moved over the eyes; menacing = edited towards the owner's show stills. Not rendered from our 3D models. Why: owner, the render didn't look like the vanilla statue.
-- 2026-12-20: The Viewpoint 3D models would start from sour_kisel's Viewpoint gravestone model (3810302175, the look the owner wants): pedestal removed, calm hands over the face, menacing scarier face and grabbing hands. Only with sour_kisel's permission (owner asked them, credit on our page); 3D approvals moved to the next batch. Rejected until then: shipping an edit of their model without permission.
-- 2026-12-20: Statue looks by distance (owner): beyond 10 tiles the calm statue (hands over the eyes); within 10 tiles a "reach" statue (calm hooded face, one hand over the eyes, the other reaching out); within 5 tiles a menacing statue, one of several poses at random. Menacing poses show the hood pushed down and a show-style head (curly hair, wide eyes, screaming fanged mouth); poses: lunge (back arched forward), kneeling and reaching, grab, rising. Replaces the single menacing tile. Code + tile rows follow sprite approval.
-- 2026-12-21: Statue looks by distance (owner; replaces the 10 / 5 tile split): within 5 tiles a random menacing pose (lunge, kneel, grab, rising); 5-15 tiles reach 50% of the time, calm otherwise; beyond 15 calm. Sandbox CloseTiles / ReachTiles / ReachChance. Chosen once each time it lands on a new square.
-- 2026-12-21: Back views (N, W) of every statue keep vanilla's outline exactly; only the hood cap the owner marked shows the bare head; no lean in back views. Why: owner, after many rounds of rebuilt wings.
-- 2026-12-25: No two Angels ever share a tile (moving, frozen, trapped, landing); each takes its own path where there is room, they queue in doorways, and one held up for 2 s passes through to a free tile beyond. Why: owner, they stood on top of each other.
-- 2026-12-25: Only one Angel is heard per player: the closest moving one chasing them; a player nobody chases hears the closest moving one. Frozen and trapped ones are silent. Several waking together: one scream, from the closest. Why: owner.
-- 2026-12-25: A mirror traps only an Angel standing in front of its glass, in an area that widens with distance: 1-2 tiles in front 1 tile to each side, 3-4 tiles 2, 5 tiles 3; never from beside or behind, and the mirror must be in front of the Angel. Why: owner's drawing, an Angel 5 tiles straight beside a mirror was trapped although it couldn't see itself.
-- 2026-12-25: Two Angels in menacing or reaching poses (reach added the same day: menacing alone was too hard to set up; calm never) trap each other, as in the show, when one has the other in front of it (up to 1 tile off to either side, same floor, no wall between): 1 tile ahead the other may face any way but the same way; 2 to 5 tiles ahead it must face back. Rejected: only a dead straight line (v0.5.2; too hard to set up). Sandbox: AngelTrap on / off, AngelTrapDays 0-7 in-game days (default 1, 0 = never); then they ignore each other for 1 in-game hour.
-- 2026-12-25: A trapped Angel (mirror or pair) never goes home while trapped, however long nobody is around; ReturnDays counts only once it is free, and the hold time runs on meanwhile. Why: test AP5, pairs set to "never" went home after a day.
-- 2026-12-25: While a hold time is 0 (never) its clock stands still; changing it to N days gives N full days from then. Why: test AP14, pairs came free at once.
-- 2026-12-25: Route searches are spread over server ticks (10 ms a tick for all Angels together). Why: one search froze the server up to 356 ms (RM-15).
-- 2026-12-25: Two-player tests run on the dedicated server, so the mod goes to the Workshop first. Thumbnail: FMG badge, horror title, steel fence at night, the lunging Angel plus dark silhouettes with red question marks (more creatures to come, no text saying so); prompt in workshop/thumbnail-prompt.md, put together by tools/thumbnail.py.
-- 2026-12-25: Workshop page is public from the first upload. Creatures are called "Entities"; the page names each one and its source but never tells how to beat it (no mirrors, no pair trap). Each gets a data sheet JPEG (name, purpose, behaviour, containing method, vague hint; tools/datasheet/build.js; the text says what the Entity does in our mod, not in its show) added to the page pictures. Upcoming ones are not named. Name, grab clip and sounds: owner accepts the rights risk.
-- 2026-12-25: Fear (RM-23): an awake Angel within 5 tiles puts a player in full panic at once and builds up stress while it is near; farther away both fade at the game's own pace.
-- 2026-12-26: Entity 003 is called The Mimic (docs/MIMIC.md); no suicide theme, it works through panic, stress and lost sleep. Show-inspired look and idea: owner accepts the rights risk.
-- 2026-12-26: The Mimic haunts one player in stages 0, 1, 2; each drops back one stage after 2 in-game days without its trigger (door, door, mirror), counted only while the victim is online. Knocks are always 3 slow ones, with the door shaking.
-- 2026-12-26: Stage 2: seen, it copies the victim (shots come after a sandbox delay, 0-3 s, default 0.5); unseen, it sprints at them. Only the victim can hurt it directly, only within 10 tiles; fire from anyone counts within the same range.
-- 2026-12-26: Mimics per player: sandbox 1-10, plus an on / off switch.
-- 2026-12-26: The Mimic's true form replaces the whole body, no costume players can take. The game ignores a swapped body on a living zombie, so it is drawn by a hidden carrier item players can never get. Long bones work with the game's bone names, but every clip must be made on the long skeleton.
-- 2026-12-26: Risk test (RM-24) with stand-ins comes before any Mimic model, animation or art.
-- 2026-12-26: With several Mimics on one player only one fights at a time; the others move around about 30 tiles away.
-- 2026-12-26: The Mimic never heals; the victim heals the vanilla way. Rejected: the Mimic healing when the victim bandages.
-- 2026-12-26: The weapon on a killed copy's body is an exact copy, FMG-RNGesus gems included. Why: owner, knowing rare gems can be farmed this way.
-- 2026-12-26: Any death by the Mimic, a matched headshot included, gives the next character Fear of My Reflection.
-- 2026-12-26: The Mimic risk test (RM-24) lives in this mod's local copy, not FMGProbe, in files named `FMGThingsInTheDarkMimicProbe*.lua`, plus the files written by `tools/make-mimic-probe-anims.js` `tools/make-mimic-probe-body.js`, `tools/make-mimic-probe-moves.js` and `tools/make-mimic-probe-struggle.js` (all take `--remove`). **Remove them before the next Workshop upload**; `ship.sh` warns while any are left.
-- 2026-12-26: The Mimic goes over fences like a player, low ones too. Why: owner, test MP17; replaces keeping the zombie's lunge over low fences.
-- 2026-12-26: Copied actions show the same item in its hand (burger, saw, gun being reloaded). Why: owner, test MP8; replaces "empty hands". Weapon mods with their own reload animations get the closest vanilla one.
-- 2026-12-26: Double XP uses the game's own XP multiplier (the skill books' one), so the skill tab and the number over the head show it; FMG-RNGesus items count double as well. Why: owner, test MP13.
-- 2026-12-26: Choke struggle: a 3D button and a bar of fixed length made of blocks that fill up. Picked: a ring of 24 blocks round the button (draft C); the button a broken gravestone slab, each key with its own shape (shattered mirror not picked); the ring made of matching stone pieces; ring, cracks and glow share one colour: yellow at the start, red as you lose, green as you win (approved in round 3, in the mod from v0.5.14, pictures made from the draft by `tools/make-mimic-probe-struggle.js`). A right click never opens the game's menu meanwhile. Why: owner, test MP9.
-- 2026-12-26: Copied actions go on while walking, on walking legs (common ones: eating, drinking, smoking, pills, arm bandages, reloads). Why: owner, test MP8.
-- 2026-12-26: Bullets in the Mimic's arms or legs count like the body. Why: test MP14, it aims with its arms before its face and the game counts limbs as 1/20.
-- 2026-12-26: The choke gets its own animations: the Mimic strangles, the player holds its hands or kicks; a win is the player kicking it off, and it is thrown back smoothly. Why: owner, test MP9 (it looked like a zombie eating).
-- 2026-12-26: The Mimic's 3D model comes before the choke animations: front, side and back profile pictures (`tools/mimic_profiles.py`, output in `content/sprites`), owner approves, then the model.
-- 2026-12-26: Settings: "Fought off Death" multiplier 1-16 for skills and separately for FMG-RNGesus items; item XP for everything in hand or worn, a share of its level's XP as for Dynamic Challenges: 75% for killing your Mimic, 20% for trapping an Angel. The reward itself is never multiplied. **Claude**: an Angel pays the player it hunted, once per in-game day, or moving the mirror would pay every time.
-- 2026-12-26: Animations that must go on through a change of pose take their time from a variable the mod sets each frame (`m_TrackTimeToVariable`, `P.animate`); attacks on the move exist for 6 places in the stride. Why: tests MP17 / MP8, the game starts every animation at its first frame.
-- 2026-12-26: The Mimic's 3D model is approved at 2.35 m and should look like the drawing in the game too (sketch lines, ink outline). Its jaw and fingers move, on three vanilla bones it has no other use for (docs/MIMIC.md §4). **Claude**: it lifts its head further than vanilla's zombies, or the game's camera never shows its face.
-- 2026-12-26: The Mimic's skin stays at 2048 x 2048; blurring it is the fallback if it costs frames (test TF1).
-- 2026-12-26: In its true form it is faster than a player (long legs): walk 3.0, run 8.0 tiles a second, 1.35 times a player's; as a copy it moves at the player's own speed.
-- 2026-12-26: The grapple depends on the weapon in hand, always moving, the player always kicking. Two-handed: the player holds the weapon across with both hands; Mimic clips left hand on it, right hand on it, both (the free hand on the floor). One-handed: the player holds its wrist and hits with the weapon while it bangs their head down and ducks the blows; Mimic clips left, right, both on the neck. Empty hands: both hands on its wrist, same three Mimic clips. Made by `tools/mimic_moves.js` (numbers) and `tools/mimic_actions.py` (Blender file `content/blender/FMGTitD_Mimic_Moves_v5.blend`), owner approves there before they go in the game.
-- 2026-12-26: The player's grapple clip changes with the Mimic's choking hand (its hand must sit on the arm that chokes); one-handed is split into small blunts (hits) and small blades (stabs its belly); the kick-off differs per weapon class and starts from that class's hold. The Mimic also gets its own door knock and menacing laugh. Why: owner, feedback on v1.
-- 2026-12-26: Every landing and kick-off belongs to one hold (left, right or both hands), so the clips join without a jump; the player goes down from the game's own stance for the weapon in hand, and kicks off propped on elbows and upper arms. The Mimic is shown flat like the drawing: no light, no shine. Why: owner, feedback on v2.
-- 2026-12-26: Losing the struggle: the Mimic opens the player's mouth wider than a jaw goes and squeezes itself into the body through it (owner's three stills). ISO view is fine; a close-up is optional.
-- 2026-12-26: When the Mimic kills a player it takes over their body, but not at once: the body lies still until any player comes within 10 tiles, then it gets up and hunts the nearest player with the weapon it dropped; without a weapon on the floor it shoves the player down and stomps. Anyone can kill it for good; that gives no reward and doesn't take Fear of My Reflection away.
-- 2026-12-26: A kick throws the Mimic up to 3 tiles away; there it goes back down on its knees and changes back into the copy. After the third kick it runs away instead and is gone once the player doesn't see it (replaces fleeing after the first).
-- 2026-12-26: The Mimic's true form has its own voice: idle, run, laugh, choke and losing go round without a gap; leap, kick, change, hurt, death once; a quiet laugh with the knocks. A copy is silent. The losing sound goes on for the player it killed until they leave the death screen. Played by `FMGThingsInTheDarkMimicProbeSound.lua` from the animation each game shows.
-- 2026-12-26: The Mimic's sounds are CC0 recordings from freesound.org, owner picks one per moment on the Workbench (`tools/make-mimic-probe-sounds.js --drafts`, then without a switch to put the picks in the mod and set `P.VOICE_ON`). Picked: Idle B, Run D (Idle B's growl + beast panting), Laugh A, KnockLaugh B, Leap C, Choke C, Kicked C, Lose C, Change A, ChangeBack A, Hurt B, Death B. No music for the Mimic. Rejected: "The smile entity sounds" by mazellmi, not free to use.
-- 2026-12-26: All Mimic moves in `content/blender/FMGTitD_Mimic_Moves_v5.blend` are approved, the change and the losing ending included.
-- 2026-12-27: The Mimic's body drops the weapon copy when it is killed on the run too. Why: owner, test CH6; replaces "no weapon".
-- 2026-12-27: Every change of body is hidden in thick smoke, drawn on screen by each game (`FMGThingsInTheDarkMimicProbeSmoke.lua`), thickest at the moment of the change. Why: owner, tests CH1 / CH4.
-- 2026-12-27: The taken body waits 0.5 s in reach and after each hit, opens or breaks doors, windows and boards, climbs fences, makes no zombie noise, keeps all its items. Why: owner, first fight against it.
-- 2026-12-27: The Mimic jumps low fences and climbs tall ones like a player but faster; own moves, approved in Blender first.
-- 2026-12-27: Ordinary zombies never look like Mimics; where Mimics spawn will be set with zones in the Zone Manager later (RM-31). Hidden items never go in `base:zeddmg` (the game puts random things from there on its zombies; `ship.sh` checks), `base:wound` instead.
-- 2026-12-27: The game ignores size changes in animations (only place and turn count), so for the losing ending a second, thin body takes over after 1.5 s (`tools/mimic_squeeze.js`). It and the Mimic's fence moves are approved (`FMGTitD_Mimic_Moves_v6.blend`), in the game from v0.5.24.
-- 2026-12-27: Voice lines are made with Chatterbox (`C:\AI\Chatterbox`, runs on the owner's PC, MIT licence): `say.py` turns text into speech, `convert.py` turns a recording into another voice. Never a voice we have no right to use, the game's actors included. Samples stay out of git.
-- 2026-12-27: The taken body has three voice lines: "Come out and play" (menacing laugh), "Let's put a smile on that face again" (a different laugh), "Why end it, let's play some more" (gasps and laughs). Why: owner; rejected: the first two samples and Claude's list of 15.
-- 2026-12-27: No generated voice lines: the Chatterbox ones sound generic. The owner records them, `convert.py` turns the recording into another voice (keeps the acting; checked, 30 s a line). Replaces the three lines above. Until then the copy and the taken body use the Mimic's idle, running and hurt (grunt) sounds; replaces "a copy is silent".
-- 2026-12-27: M.A.D. is on the victim's screen as long as their Mimic is after them, 15% from 30 tiles away to 100% at 2 tiles: smaller view, blur, dark, heartbeat edges, shaking picture, worse aim; it ends when it is killed or driven off (`FMGThingsInTheDarkMimicProbeMad.lua`). **Claude**: not for a taken body, that one isn't your Mimic.
-- 2026-12-27: The Mimic's red look is cartoonish the longer you see it. Two new looks to choose from on the Workbench: its own void round it, or a living shadow with shining eyes and teeth (`tools/mimic_look*.py`); icons for M.A.D., Fought off Death and Fear of My Reflection (`tools/mimic_icons.py`), three each.
-- 2026-12-27: The Mimic's look is the void round it, with a dark blood red skin; only eyes and teeth glow (round 2 on the Workbench: big or small eyes). The living shadow is kept for a later, larger version (RM-32; skins and pictures in `content/mimic_versions/living_shadow/`, git-ignored). Picked: M.A.D. screen, icons M.A.D. A (half you, half it), Fought off Death C (beating heart), Fear of My Reflection B (shadow in a mirror).
-- 2026-12-27: In the game from v0.5.26: the approved skin with small eyes. The body has its own shader (`tools/shaders/mimic.vert` / `.frag`, copied into the mod by `make-mimic-probe-body.js`): only eyes and teeth ignore the light; the shreds round it and the pool under it are part of the body and drawn by it. `tools/sim/shade.sh <out.png>` compiles it on this PC and draws the body in three lights, without the game. Trail and smoke: `FMGThingsInTheDarkMimicProbeVoid.lua`; icons: `FMGThingsInTheDarkMimicProbeIcons.lua` (one column left of the moodles, two with FMG-RNGesus).
-- 2026-12-27: After the first test of v0.5.26 (v0.5.27): shreds on the body 20% smaller and fewer, torn edges softer, pool on the ground about a third larger; the change smoke, trail and pool share one black torn look (pictures from `tools/mimic_void.py`; trail drawn with `getIsoMarkers()`, as `getWorldMarkers()` circles leave rings). M.A.D. blurs rather than blackens and leaves about 7 tiles clear at its strongest. The copy's sounds are at 20% and silent from 10 tiles; full volume only in its true form and for a taken body.
-- 2026-12-27: The living shadow (RM-32) becomes the **Elder Mimic**. Every look change the owner asks of the Mimic goes in the table in docs/MIMIC.md section 4, as the starting point for it.
-- 2026-12-27: Flames on its body are soft pictures that face the camera, behind the body (shader); the tall ones beside it have a sandbox switch (MimicFlames, on). Dead: a body without flames; its shadow stays 90 s, then fades over 15 s.
-- 2026-12-27: The copy has the player's own voice (grunts, shout, whisper) over its quiet undertone; the taken body keeps the Mimic's sounds.
-- 2026-12-27: God mode, invisible or ghost: the Mimic only follows, no change and no leap (switched on in the struggle: it lets go). Replaces "god mode: I live" in the menu tests.
-- 2026-12-27: Zombies stay 10 tiles from a fight with a Mimic (also half a minute after a shot at a copy). The Mimic's dead body can't be picked up; a taken body can.
-- 2026-12-27: "Fear of My Reflection" is now **Fear of Reflections** ("Can't Look at a Mirror, Anymore."): full panic facing a mirror up to 5 tiles away, 5 in-game days. Fought off Death says "You Fought Yourself and Won!".
-- 2026-12-27: Zombies keep 10 tiles from the victim whenever the Mimic is within 20 tiles of them, copy included, and wait there turned to them, shuffling, as for somebody they can't reach. Why: owner, test ZO1; replaces "only in a fight".
-- 2026-12-27: The copy puts its hand to its mouth with a shout or whisper and grunts with every blow. The taken body keeps pace beside a moving player in a fighting stance and swings while walking; a runner gets away from the blow. Why: owner, batch 20.
-- 2026-12-27: `T.cfg` asks the game's own option list before `SandboxVars`: in single player the settings panel changes only the list. Icon texts say what the effect does as well. Why: owner, tests FL2 / IC1.
-- 2026-12-27: A taken body flinches from weapon blows like a player (single player for now; in multiplayer it keeps the zombie's own flinch).
-- 2026-12-27: Two sandbox switches: "Mimics" (off: none appear, one that is out disappears; taken bodies stay) and "Zombies keep away from a Mimic and its victim" (on by default). Zombies keep 10 tiles from both the player and the Mimic. Why: owner, test ZO1.
-- 2026-12-27: Guns of Marz: a standing Mimic plays that mod's own reloads (our entries only name its clips, nothing is copied); on the move the nearest vanilla one, as a mixed clip would mean shipping its animation. Why: test MP8; replaces "always the closest vanilla one" for this mod.
-- 2026-12-27: In the Mimic's death clip the bone Dummy01 holds the turns the game itself adds when it measures a corpse, or the corpse is cut off. `tools/sim/corpse.sh` repeats that measuring with the game's own importer in 16 directions (`make-mimic-probe-body.js` runs it). Replaces "no turn on Dummy01" (v0.5.30, half the body missing).
-- 2026-12-27: Everybody sees the Mimic, not only its victim; only the victim can hurt or kill it.
-- 2026-12-27: The copy sprints at its victim whenever they don't see it (back turned, a wall between, too far off) and copies again when they look. Why: owner, nobody should shake it off by walking away.
-- 2026-12-27: Haunting (RM-25, v0.5.32): 22:00-04:00, for players inside a building; sandbox first day (default 3) and chance per night and player (default 10%). Opening the door counts whoever does it; not opening costs nothing. Stage 0 knocks every night; after stage 2 free for 7 days. Whole map until RM-31. Files `FMGThingsInTheDarkMimicProbeHaunt.lua` (server) and `...Lurk.lua` (client); named as test files so `ship.sh` keeps warning until the Mimic moves into the real mod.
-- 2026-12-27: Stage icons picked: 0 A (door ajar with eyes), 1 B (shocked face with !?), 2 C (the mirror smiles). Only the victim hears the knocks, so another player may open the door by accident and set it off.
-- 2026-12-27: Haunting visits: only at outside doors without a window and garage doors, no windows; no whisper, on the first visit a deeper, quieter laugh. First visit opened: a shadow and smoke trail runs up to 8 tiles away, no Mimic. Second visit: noticed by any player, door shut or not, it does its whole laugh and runs; nothing can hurt it. Why: owner, tests HA1-HA4; replaces "nearest door or window" and the whisper.
-- 2026-12-27: M.A.D. only within 10 tiles of the Mimic (15% at 10, 100% at 2); shooting at it is no condition. Replaces 30 tiles and the 1-day curse.
-- 2026-12-27: A Mimic that runs away is gone only 30 tiles from every player and seen by none. The kick throws it 5 tiles (was 3). Fought off Death only for killing it; driving it off gives nothing. Why: owner, batch 23.
-- 2026-12-27: Struggle difficulty: sandbox Easy (default) / Normal / Hard, times the attempt (1st to 3rd), against Strength; numbers in docs/MIMIC.md section 3, reference is Normal, Strength 5, second attempt.
-- 2026-12-27: A test that needs god mode says "off again" at its end, and status texts name god mode as the reason. Why: HA8 / HA9 failed only because it was still on.
-- 2026-12-27: Full panic as long as M.A.D. lasts, it falls only after; first visit: full once, then falling. The copy follows by the stairs. Why: owner, batch 24.
-- 2026-12-27: Everybody within 40 tiles hears the knocks of both visits (replaces "only the victim hears the knocks"); whoever sees the Mimic on the second visit gets stage 1, not only the victim. Why: owner.
-- 2026-12-27: The owner's screen went black at 20:07-20:13 in v0.5.34, no error; not sleep, not M.A.D. (save and log checked), cause not proven. The test menu has "The screen is black: note why" (`P.whyDark`) for the next time.
-- 2026-12-27: Struggle settings and attempts change both the ring's speed and what a key gives. Why: test ST2, speed alone wasn't felt; the owner taps 3.3 to 4 keys a second.
-- 2026-12-27: The owner plays with sleep off: sleep tests are left for somebody who uses it.
-- 2026-12-27: The Mimic strikes a locked door once a second for 125 damage (a normal door has 500, a sturdy one 800). Why: owner, test RU4; replaces 1000 a blow. Hard struggle harder again (1.6): the third needs about 6 keys a second.
-- 2026-12-27: Normal, Strength 0: the third struggle can't be won (owner, asked twice). **Claude**: Strength below 5 weighs more with each struggle, half on Easy (all three can be won), a quarter more on Hard (only the first); 5 and up is unchanged.
-- 2026-12-28: First visit: the puff and the trail are see-through (40% solid as a whole, `P.shareOf`: many pictures lie over each other, so a share per picture alone changes nothing), the shadow runs up to 30 tiles or into a corner and fades there over 5 seconds. Why: owner, test HA2; replaces 8 tiles.
-- 2026-12-28: Stage 2 (RM-26, v0.5.40): `FMGThingsInTheDarkMimicProbeHunt.lua` (server) brings the Mimic from the mirror to its victim and ends the stage; the fight stays in `...Server.lua`, which calls `P.huntKeep / huntEnd / huntAgain / huntStep`. (one Mimic at a time replaced the same day, below)
-- 2026-12-28: Wailing: option B, from 10 tiles, loudest within 1 tile. When the mirror has you: an Angel's movement sound once, the Mimic's laugh once, its idle sound quieter, while the wailing fades within 15 seconds (docs/MIMIC.md, stage 2).
-- 2026-12-28: Mirror sequence: "Lost Soul B" (Lost Soul and a louder laugh together, idle for 60 s, slow end; v0.5.42). Replaces the order impact, laugh, idle and the random Duel.
-- 2026-12-28: Mirrors wail and see only from the night after the second visit on, 22:00 to 04:00, the nearest four, in any house; each player sets off their own stage 2.
-- 2026-12-28: Whoever sees a Mimic (copy or true form, not a taken body) gets stage 1, from none or from stage 0, whenever it is; 1 and 2 stay.
-- 2026-12-28: The 2 days without a step count from the moment a stage begins, at every stage.
-- 2026-12-28: Only "Fought off Death" protects from Mimics (no visits, no mirrors, nothing from seeing one); the 7 days of rest and their setting are gone.
-- 2026-12-28: Every player at stage 2 has a Mimic of their own, all at the same time, each only after its own victim (v0.5.43). In the code each has its own set of values, put in place by `with()` (server) and `inside()` (client) while it is handled: outside those, ask `P.mimicOf(victim)` and `P.isMimic(zed)`.
-- 2026-12-28: Hosted tests done by Claude (RM-33): a small script with the Steam game and a local server, only for tests the owner already passed in single player; built in a session of its own.
-- 2026-12-28: Hosted tests run through the personal skill `/pz-hosted-test`, shared by all mods; `tools/hosted/` holds only this mod's tests and settings (`config.json`, `tests.js`, `lua/`, `check.lua`, `spoiled.js`). Fix the shared part in the skill, never here.
-- 2026-12-28: The victim in a vehicle (v0.5.44): the Mimic shows its true form, laughs for 1 real minute and leaves as smoke; out within that minute, it leaps at once. Nothing hurts it meanwhile. The next one comes 5 real minutes after the victim got out, only from 22:00 to 04:00. Why: owner, test S28; replaces "it waits nearby". **Claude**: wounds and kicks are kept.
-- 2026-12-28: The copy throws explosives back, real, after its shot delay. When stage 2 runs out it leaves in the first visit's smoke. "Set: stage 1" in the test menu keeps the real hours. Why: owner, batch 27.
-- 2026-12-28: The Mimic breaks boarded doors (an emptied barricade has to be removed by the mod, the game leaves it) and has blows of its own in its true form (approved 2026-12-28, `FMGTitD_Mimic_Moves_v8.blend`, after Dota 2's Ursa Warrior, `tools/mimic_strikes.js`; its `wait` list keeps moves out of the game until approved): the head bang for doors, both arms for boards after a step back (0.7 tiles, or its hands go through; no room behind it: the head), and left swipe, right swipe and both arms for fights later on.
-- 2026-12-28: The victim gets into a vehicle (v0.5.45): the Mimic never follows it. Within 10 tiles it changes on the spot, laughs twice, then watches; looked away from, it runs off as smoke and shadow (as at the end of the 2 days) and the laugh it was at is heard to its end, not repeated; out within the minute it comes from 40 tiles behind. Farther than 10 tiles it runs away until 40 tiles off, no laugh, then the 5 minutes. No vehicle can hit it. Why: owner, tests CA1 / CA3; replaces "8 tiles and a minute of laughing".
-- 2026-12-28: Searches for a way go through `P.seek` (40 squares a frame, up to 2,000), never `P.wayThrough` in a frame: the whole search at once was a hitch of 0.1 s. A blow's pose carries a number (`n`), or the same clip twice in a row is only shown once.
-- 2026-12-28: After a vehicle the next Mimic sets out after a random 1 to 3 real minutes, two sandbox boxes (MimicWaitMin / MimicWaitMax). Why: owner, test CA9, a fixed time can be abused; replaces the 5 minutes everywhere.
-- 2026-12-28: Head bang at a door in three parts: its hands stay on the frame from the first blow until the door is gone or it knows another way (`P.heading`, v0.5.46). Approved in Blender the same day (`FMGTitD_Mimic_Moves_v9.blend`). Why: owner, test BD2.
-- 2026-12-28: Walking rules (v0.5.46, tests BD1 / CA5): a fence that shares its edge with a wall is a wall (`P.fence`), slantwise only with both squares free, stairs are never walked onto as floor (the game calls them free) but taken by `byStairs`, copy and true form alike.
-- 2026-12-28: The Mimic breaks furniture, player-built walls and windows to get to its victim, in a cycle of right swipe, left swipe, both arms (`P.crossing` gives "smash", `P.CYCLE`, v0.5.47). Boards stay both arms, doors its head. Why: owner, batch 30.
-- 2026-12-28: The copy takes its true form to break a door, boards, furniture and the like, then turns back and goes on after its victim (server mode "work", `P.startWork`, `working()`, v0.5.47). Replaces the copy beating doors with the victim's weapon. Why: owner.
-- 2026-12-28: Player on a roof with no stairs (v0.5.48): the copy climbs ladders with the game's own `Bob_Ladder_*` clips; the Mimic climbs the flat wall, then over the edge, a low or a tall fence. After the owner's climber video: long arms, one foot up high, push and pull in a surge, the other leg trails loose, knees to the sides, never out behind it; one floor is a leap to the edge and one pull. Clips in `tools/mimic_climb.js` (`FMGTitD_Mimic_Moves_v11.blend`), approved 2026-12-28, in the game with v0.5.48. Rejected: the small spider steps of v10 (stiff legs, too much work for its size). Why: owner.
-- 2026-12-28: Ways to another floor (v0.5.48): `FMGThingsInTheDarkMimicProbeClimb.lua`, `P.wayUp` (25 squares a frame): stairs, then a ladder (copy only), then a wall of up to 4 floors. While it hangs on a wall every game sets `setbClimbing(true)`, or the zombie falls. **Claude**: its true form climbs the wall beside a ladder; down is the climb backwards.
-- 2026-12-28: No ground pictures (`getIsoMarkers`) below floor 0: walls and furniture went missing around the Mimic in cellars (v0.5.47). The cause is likely, not proven, until test VO4.
-- 2026-12-28: The copy with no open way to its victim waits while they see it; they look away and it takes its true form on the spot, and keeps it when they look back, until an open way leads to them (`gate()` in `...MimicProbeClient.lua` says open / shut / none, server mode "work", v0.5.49). Open stairs and ladders it takes though watched. Why: owner, batch 32. A waiting copy sends "waits", or the server takes it for stuck and moves it.
-- 2026-12-29: Walls of any height (v0.5.50): above 4 floors `P.laps` repeats the middle of an approved climb. If only a wall leads to you, the copy runs to its foot when you look away and changes there; something to break: on the spot. Why: owner, test LA6; replaces the limit of 4 floors.
-- 2026-12-29: On stairs the mod sets `setbClimbing(true)` too, or the game counts it as falling at the top; a way up is planned once for all floors (`g.next`), never "towards you on its own floor" from upstairs. In debug mode the game switches saved cheats on at every load (`Zomboid/Lua/CheatPanel.ini`): the Mimic says so on screen, the test menu switches them off.
-- `tools/sim/run.sh` runs the Angel, the Mimic, the doors, the roofs and the stage 2 checks at the same time (PART in sim.lua). Never run a generator (`make-mimic-probe-*.js`) meanwhile.
-- The mixed walking clips (`common/media/anims_X/fmg_titd_mimicprobe_mix/`, 73 MB) are git-ignored; after a fresh checkout run, in this order, `node tools/make-mimic-probe-body.js` (body, skin, clips; needs the model and skin in `content/`), `node tools/make-mimic-probe-moves.js` (its approved moves and the head that opens), `node tools/make-mimic-probe-anims.js`; and `node tools/make-mimic-probe-sounds.js`. All of that is git-ignored. `tools/sim/clips.sh` loads every clip with the game's own importer (2 s) and shows where jaw and fingertips end up. New animation files load only after the game was closed to the desktop.
+New decision: add it to DECISIONS.md and update MIMIC.md or DESIGN.md. It goes in this file only if it applies to nearly
+every session; keep this file under about 100 lines.
+
+## Facts
+- Mod ID: `FMGThingsInTheDark` (prefix for globals, ModData keys, network module). Workshop ID: 3863087270, public. The game
+  adds the Workshop ID / Mod ID lines to the page itself on upload: never put them in workshop.txt.
+- Layout: `FMGThingsInTheDark/` mod folder (mod.info, 42/media/lua/{shared,client,server}, common/media/{sound,scripts}),
+  `docs/`, `tools/`, `content/` (owner's raw files, git-ignored).
+- Repo: private, commits with the GitHub noreply address.
+- Tested build: 42.23.0, hosted, v0.5.8 (2026-12-25). Not tested yet: two players, dedicated server (batch 11, DS1-DS14).
+- The owner plays with sleep off: sleep tests are left for somebody who uses it.
+
+## Tools
+- `tools/ship.sh "message"`: checks, commit, push, mirror to Zomboid\mods. Without a message: checks and mirror only.
+- `tools/sim/run.sh`: compiles every Lua file with the game's own engine and runs the Angel, Mimic, door, roof and stage 2
+  checks at the same time (PART in sim.lua). `ship.sh` runs it and stops on a failure. Add a check for each brain bug.
+  Never run a generator (`make-mimic-probe-*.js`) meanwhile.
+- `tools/sim/clips.sh` loads every clip with the game's own importer; `corpse.sh` checks the death clip;
+  `shade.sh <out.png>` draws the body with its shader, without the game.
+- Tile sheet: `tools/make-tiles.js` writes the `.tiles` and `.pack` files from `content/sprites`. Edit the script, never the
+  outputs. Tileset `fmg_titd_angel_01`, 8 wide, each look 4 tiles S, E, N, W: calm 0, reach 4, pedestal 8, lunge 12,
+  kneel 16, grab 20, rising 24. tiledef number 8143 (the game accepts only 100-8189).
+- Hosted tests: skill `/pz-hosted-test`, only for tests the owner already passed in single player. `tools/hosted/` holds only
+  this mod's tests and settings; fix the shared part in the skill.
+- After a fresh checkout, in this order (their output is git-ignored): `node tools/make-mimic-probe-body.js`,
+  `...-moves.js`, `...-anims.js`, `...-sounds.js`. The body needs the model and skin in `content/`.
+- New animation files load only after the game was closed to the desktop.
+
+## Workbench (`tools/workbench.cmd`, http://127.0.0.1:4322)
+- **Approvals**: pages UI (`ui.js`), Art (`art.json`, sprites from `content/sprites`) and Sounds (`sounds.js`); keep / redo + note
+  go to `docs/approvals.json`. `"later": true` in art.json puts an item off; a new round of a draft gets a new id.
+- **Tests Pending**: open `| ID |` tables of TEST-PLAN.md, marks in `docs/test-results.json`. **Test History**:
+  `docs/test-history.json`. approvals.json and test-results.json are git-ignored.
+- When the owner says the tests are updated: copy the marks into the plan's Result lines, add one batch to the history (time
+  of the last mark, section, version, counts, short summary), clear what was copied.
+- New tests only as `| ID |` tables, no Result line until the batch closes; don't repeat test tables in replies. A test that
+  needs god mode says "off again" at its end.
+- `workbench.js`, `workbench.cmd`, `workbench/shell.html` and `workbench/tests.js` are shared: change them in the
+  pz-b42-modding skill (`scripts/workbench/`) and run its `setup.js` on every mod. The rest is this mod's own.
+
+## Before a Workshop upload
+- Remove all Mimic test files: `FMGThingsInTheDarkMimicProbe*.lua` and what the `make-mimic-probe-*.js` scripts made
+  (`--remove`). `ship.sh` warns and prints the commands while any are left.
+- The page names each Entity and its source but never tells how to beat it, and doesn't name upcoming ones. Each Entity gets a
+  data sheet picture (`tools/datasheet/build.js`).
+
+## Rules that always apply
+- Lua only, no Java. Multiplayer first: a zombie near a player is run by that player's game, not the server, so the server
+  decides and sends orders.
+- Who counts: living players only; never animals; an admin only with invisible, god mode and ghost mode all off.
+- The Angel has no zombie: the server finds its route and players only ever see a statue. It moves only while nobody sees it,
+  can't be killed, and two never share a tile.
+- Every player at stage 2 has a Mimic of their own. Its values are put in place by `with()` (server) and `inside()` (client);
+  outside those, ask `P.mimicOf(victim)` and `P.isMimic(zed)`.
+- Everybody sees a Mimic; only its victim can hurt it. Anyone can kill a taken body.
+- Searches for a way go through `P.seek` (spread over frames), never `P.wayThrough` in a frame. Angel routes: 10 ms a tick.
+- Settings are read with `T.cfg`, not `SandboxVars` directly (single player changes only the game's option list).
+- Hidden items never go in `base:zeddmg` (the game dresses random zombies from it); use `base:wound`.
+- No ground pictures (`getIsoMarkers`) below floor 0. The game ignores size changes in animations.
+- Animations and models are approved by the owner in the live Blender before they go in the game. Every look change asked for
+  the Mimic goes in the table in MIMIC.md section 4 (for the Elder Mimic).
+- Voices: never one we have no right to use, the game's actors included. No generated lines: the owner records them and
+  `C:\AI\Chatterbox` `convert.py` changes the voice. Samples stay out of git.
