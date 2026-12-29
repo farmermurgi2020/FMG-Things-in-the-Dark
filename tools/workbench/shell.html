@@ -83,9 +83,9 @@ async function loadHistory() {
     const list = (h.batches || []).slice().reverse();   // newest first
     $("#nHist").textContent = list.length;
     $("#hlist").innerHTML = '<p class="note">One line per closed test batch, newest first. Claude adds a batch each time it records your results in TEST-PLAN.md.</p>' +
-      (list.length ? list.map((b) => '<div class="batch"><h2>' + esc(b.section) + '</h2><div class="meta"><span>' + esc(when(b.closed)) + (b.approx ? " (approx.)" : "") +
+      (list.length ? list.map((b) => '<div class="batch"><h2>' + esc(b.section) + '</h2><div class="meta"><span>' + esc(when(b.closed || b.at || "")) + (b.approx ? " (approx.)" : "") +
         '</span><span>v' + esc(b.version || "?") + '</span><span><b class="pass">' + (b.pass || 0) + ' passed</b></span><span><b class="fail">' + (b.fail || 0) +
-        ' failed</b></span><span><b class="skip">' + (b.skip || 0) + ' skipped</b></span></div><p>' + esc(b.summary || "") + '</p></div>').join("")
+        ' failed</b></span><span><b class="skip">' + (b.skip || 0) + ' skipped</b></span>' + (b.open ? '<span>' + b.open + ' left open</span>' : '') + '</div><p>' + esc(b.summary || "") + '</p></div>').join("")
         : "No batches yet.");
   } catch (e) { $("#hlist").textContent = "Couldn't read the history: " + e.message; }
 }
@@ -94,11 +94,11 @@ async function poll() {
   try {
     const d = await (await fetch("/api/plan")).json();
     let open = 0, marked = 0;
-    for (const s of d.sections) if (s.open) for (const t of s.tables) if (t.open) for (const r of t.rows) if (!r.done) {
+    for (const s of d.sections) if (s.open) for (const t of s.tables) if (t.open) for (const r of t.rows) if (!r.done && r.who !== "claude") {   // yours and the shared ones
       open++; if ((d.results.tests[r.key] || {}).status) marked++;
     }
     $("#nTests").textContent = open;
-    $("#status").textContent = open ? marked + " of " + open + " open tests marked" : "no open tests";
+    $("#status").textContent = open ? marked + " of your " + open + " open tests marked" : "no open tests for you";
   } catch (e) { $("#status").textContent = "Workbench stopped: run tools/workbench.cmd again"; }
   setTimeout(poll, 3000);
 }

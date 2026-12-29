@@ -44,6 +44,8 @@ every session; keep this file under about 100 lines.
   go to `docs/approvals.json`. `"later": true` in art.json puts an item off; a new round of a draft gets a new id.
 - **Tests Pending**: open `| ID |` tables of TEST-PLAN.md, marks in `docs/test-results.json`. **Test History**:
   `docs/test-history.json`. approvals.json and test-results.json are git-ignored.
+- Three tabs: a section says `Where: single`, `hosted` or `dedicated`; hosted and dedicated tables have a `Who` column (Claude / Together / You),
+  `=CL1` stands for CL1's steps. Rules in the pz-b42-modding skill. Anything with a second player: dedicated (Thunderdome).
 - When the owner says the tests are updated: copy the marks into the plan's Result lines, add one batch to the history (time
   of the last mark, section, version, counts, short summary), clear what was copied.
 - New tests only as `| ID |` tables, no Result line until the batch closes; don't repeat test tables in replies. A test that

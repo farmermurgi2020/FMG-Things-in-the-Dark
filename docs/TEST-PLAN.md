@@ -325,26 +325,28 @@ Hosted game, **debug logging on**. First turn "Angels trap each other" back on. 
 
 ## Batch 11: Dedicated server with two or more players (first Workshop upload)
 
+Where: dedicated
+
 On the Thunderdome dedicated server (owner, 2026-12-29); everything else that needs a second player goes there too.
 Dedicated server, both players subscribed, **debug logging on**. P1 is the admin with invisible, god and ghost mode **off**, P2 a normal player.
 Replaces the parked tests WA3, WA5, WA10, WA14, WA22, WA23, WR6, ZM8, TP9 and TS12.
 
-| ID | Steps | Expected |
-|---|---|---|
-| DS1 | Start the server and join with both players | No errors mentioning FMGThingsInTheDark; I read the server log |
-| DS2 | Both look at an Angelic Gravestone, wait 30 s, then both look away | It leaves its pedestal and starts to hunt |
-| DS3 | P1 watches the Angel, P2 looks away; then swap | It stays still both times |
-| DS4 | Both look at the same statue from different sides | Same pose, same way it faces, same tile for both |
-| DS5 | P2 stands nearer to it than P1, both look away | It goes for P2 |
-| DS6 | Two Angels out, one closer to P1 and one closer to P2, both look away | Each hears the Angel that hunts them, not the other one |
-| DS7 | Let it catch P2 | Only P2 sees the static and hears the grab; P2 lands far away or in the drop-off zone |
-| DS8 | P2 stands still after landing near zombies, then walks | Zombies ignore P2 while still and for 5 s after moving |
-| DS9 | P2 comes back to the Angels after DS7 | They hunt P2 again |
-| DS10 | P2 right-clicks the world map, then P1 | P2 has no Zone Manager option, P1 has it and saved zones show |
-| DS11 | P1 is hunted and logs off near the Angel, P2 stays 200+ tiles away; P1 logs back in | Statue still where it was, hunts again |
-| DS12 | Trap one Angel with a mirror and a pair with each other, restart the server | All still trapped, same places and poses |
-| DS13 | Both run about with several Angels out for 5 minutes | No hitches; I read the server log for the numbers |
-| DS14 | An awake Angel within 5 tiles of P2, P1 more than 5 tiles from every Angel | Only P2 gets full panic and rising stress |
+| ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
+|---|---|---|---|---|---|
+| DS1 | Together | Start the server and join with both players | No errors mentioning FMGThingsInTheDark; I read the server log | Start and join | Both logs: errors, Lua warnings |
+| DS2 | Together | Both look at an Angelic Gravestone, wait 30 s, then both look away | It leaves its pedestal and starts to hunt | Play it | Woken, countdown, left home: times |
+| DS3 | Together | P1 watches the Angel, P2 looks away; then swap | It stays still both times | Play it, say when you swapped | It didn't move while either looked |
+| DS4 | You | Both look at the same statue from different sides | Same pose, same way it faces, same tile for both | Compare both screens |  |
+| DS5 | Together | P2 stands nearer to it than P1, both look away | It goes for P2 | Play it | Whom it hunts, distances |
+| DS6 | Together | Two Angels out, one closer to P1 and one closer to P2, both look away | Each hears the Angel that hunts them, not the other one | Say what each of you heard | Who was sent which sound |
+| DS7 | Together | Let it catch P2 | Only P2 sees the static and hears the grab; P2 lands far away or in the drop-off zone | What each screen showed | Landing place, that only P2 was sent it |
+| DS8 | You | P2 stands still after landing near zombies, then walks | Zombies ignore P2 while still and for 5 s after moving | Watch the zombies |  |
+| DS9 | Together | P2 comes back to the Angels after DS7 | They hunt P2 again | Play it | Protection ended, hunted again |
+| DS10 | You | P2 right-clicks the world map, then P1 | P2 has no Zone Manager option, P1 has it and saved zones show | Look at both menus |  |
+| DS11 | Together | P1 is hunted and logs off near the Angel, P2 stays 200+ tiles away; P1 logs back in | Statue still where it was, hunts again | Log off and in, look at the statue | Its place before and after |
+| DS12 | Together | Trap one Angel with a mirror and a pair with each other, restart the server | All still trapped, same places and poses | Trap them, restart, look | Places, poses and traps before and after |
+| DS13 | Together | Both run about with several Angels out for 5 minutes | No hitches; I read the server log for the numbers | Play, note the time of a hitch | Tick times on the server |
+| DS14 | Together | An awake Angel within 5 tiles of P2, P1 more than 5 tiles from every Angel | Only P2 gets full panic and rising stress | Look at both moodles | Panic and stress of both |
 
 ## Batch 12: Fear (v0.5.8, RM-23)
 
@@ -900,6 +902,8 @@ No new animations. At night, "Set: stage 2" in right-click > Mimic test. **After
 
 ## Open for later: hard to set up (RM-26, RM-28)
 
+Where: single
+
 No hurry: only when it comes up by itself.
 
 | ID | Steps | Expected |
@@ -909,6 +913,8 @@ No hurry: only when it comes up by itself.
 | LA7 | Get into a car while it is breaking or climbing its way to you | It stops being on its way to you and does what it always does at a vehicle |
 
 ## Hosted tests by Claude (RM-33)
+
+Where: hosted
 
 Run by the `/pz-hosted-test` skill (this mod's part: `tools/hosted/`) on a separate local server (dedicated type, no Steam) with the normal game; only tests the owner has already passed in single player. The marks and notes here are Claude's ("Claude, hosted ..."), taken from the logs of the player's game and the server, not the owner's.
 
@@ -928,3 +934,214 @@ Run by the `/pz-hosted-test` skill (this mod's part: `tools/hosted/`) on a separ
 
 - Result: closed, 2026-12-28, v0.5.43, by Claude on the local server: 11 of 11 pass, no errors from the mod in either log. The rows stay here because `/pz-hosted-test` needs them to run a test again.
 - Result: repeated 2026-12-29, v0.5.54, by Claude on the local server: 11 of 11 pass, no errors from the mod in either log. HMD5 failed in the first run (first seen at 7.89 tiles): the test's fault, it read the distance only twice a second while the player covered about 3 tiles between two readings. It now notes the distance in the frame M.A.D. starts, same limits (8.5 to 10.2): 9.73 tiles in the second run. Open: the test player walked there at about 5 to 6 tiles a second (2 on 2026-12-28), neither running nor sprinting; cause unknown, in HDO1's scene it is as fast as on v0.5.43.
+
+## Local hosted 1: Claude's tests (RM-33)
+
+Where: hosted
+
+Everything here can be read from positions, health, stages, panic and times in the two logs. What only eyes and ears can judge is left out on purpose: it is in "Local hosted 2". Each round below is meant as one or two runs of `/pz-hosted-test`; the scenes aren't written yet.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HS21 | Claude | =S21 | |
+| HS23 | Claude | =S23 | |
+| HS25 | Claude | =S25 | |
+| HS26 | Claude | =S26 | |
+| HS29 | Claude | =S29 | |
+| HS30 | Claude | =S30 | |
+| HS31 | Claude | =S31 | |
+| HS32 | Claude | =S32 | |
+| HS33 | Claude | =S33 | |
+| HS34 | Claude | =S34 | |
+| HS35 | Claude | =S35 | |
+
+Round B: vehicles
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HCA1 | Claude | =CA1 | |
+| HCA2 | Claude | =CA2 | |
+| HCA4 | Claude | =CA4 | |
+| HCA6 | Claude | =CA6 | |
+| HCA7 | Claude | =CA7 | |
+| HCA8 | Claude | =CA8 | |
+| HCA9 | Claude | =CA9 | |
+| HCA10 | Claude | =CA10 | |
+| HCA11 | Claude | =CA11 | |
+
+Round C: visits
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HHA1 | Claude | =HA1 | |
+| HHA4 | Claude | =HA4 | |
+| HHA6 | Claude | =HA6 | |
+| HHA10 | Claude | =HA10 | |
+
+Round D: chase, fight and taken body (struggles are won and lost by the test menu's command, not with keys)
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HRU1 | Claude | =RU1 | |
+| HRU2 | Claude | =RU2 | |
+| HRU3 | Claude | =RU3 | |
+| HRU4 | Claude | =RU4 | |
+| HRU5 | Claude | =RU5 | |
+| HCH3 | Claude | =CH3 | |
+| HCH5 | Claude | =CH5 | |
+| HCH6 | Claude | =CH6 | |
+| HED1 | Claude | =ED1 | |
+| HGM1 | Claude | =GM1 | |
+| HGM2 | Claude | =GM2 | |
+| HDO2 | Claude | =DO2 | |
+| HCH9 | Claude | =CH9 | |
+| HCH11 | Claude | =CH11 | |
+| HTB2 | Claude | =TB2 | |
+
+Round E: walls, stairs, breaking in
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HWL1 | Claude | =WL1 | |
+| HWL2 | Claude | =WL2 | |
+| HWL3 | Claude | =WL3 | |
+| HUP1 | Claude | =UP1 | |
+| HUP2 | Claude | =UP2 | |
+| HUP3 | Claude | =UP3 | |
+| HBD5 | Claude | =BD5 | |
+| HBR1 | Claude | =BR1 | |
+| HBR2 | Claude | =BR2 | |
+| HBR4 | Claude | =BR4 | |
+| HBR5 | Claude | =BR5 | |
+| HBR6 | Claude | =BR6 | |
+| HBR7 | Claude | =BR7 | |
+| HBR8 | Claude | =BR8 | |
+
+Round F: climbing and waiting
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HCL1 | Claude | =CL1 | |
+| HCL2 | Claude | =CL2 | |
+| HCL4 | Claude | =CL4 | |
+| HCL5 | Claude | =CL5 | |
+| HCL6 | Claude | =CL6 | |
+| HCL7 | Claude | =CL7 | |
+| HCL8 | Claude | =CL8 | |
+| HCL9 | Claude | =CL9 | |
+| HCL10 | Claude | =CL10 | |
+| HCL11 | Claude | =CL11 | |
+| HCL12 | Claude | =CL12 | |
+| HLA4 | Claude | =LA4 | |
+| HLA5 | Claude | =LA5 | |
+| HHI1 | Claude | =HI1 | |
+| HHI3 | Claude | =HI3 | |
+| HHI4 | Claude | =HI4 | |
+| HHI5 | Claude | =HI5 | |
+| HHI6 | Claude | =HI6 | |
+| HHI7 | Claude | =HI7 | |
+
+Round G: upstairs windows, leaps, marked points
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HWI1 | Claude | =WI1 | |
+| HWI2 | Claude | =WI2 | |
+| HWI3 | Claude | =WI3 | |
+| HWI4 | Claude | =WI4 | |
+| HWI5 | Claude | =WI5 | |
+| HWI6 | Claude | =WI6 | |
+| HWI7 | Claude | =WI7 | |
+| HWI8 | Claude | =WI8 | |
+| HLW1 | Claude | =LW1 | |
+| HLW2 | Claude | =LW2 | |
+| HLW3 | Claude | =LW3 | |
+| HLW4 | Claude | =LW4 | |
+| HLW5 | Claude | =LW5 | |
+| HLW6 | Claude | =LW6 | |
+| HLW7 | Claude | =LW7 | |
+| HPT3 | Claude | =PT3 | |
+| HPT4 | Claude | =PT4 | |
+
+Round H: Angels
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HFE1 | Claude | =FE1 | |
+| HFE2 | Claude | =FE2 | |
+| HFE3 | Claude | =FE3 | |
+| HFE4 | Claude | =FE4 | |
+| HFE5 | Claude | =FE5 | |
+| HFE6 | Claude | =FE6 | |
+| HMR1 | Claude | =MR1 | |
+| HMR2 | Claude | =MR2 | |
+| HMR3 | Claude | =MR3 | |
+| HMR4 | Claude | =MR4 | |
+| HAP1 | Claude | =AP1 | |
+| HAP2 | Claude | =AP2 | |
+| HAP9 | Claude | =AP9 | |
+| HAP13 | Claude | =AP13 | |
+| HAP15 | Claude | =AP15 | |
+| HLR2 | Claude | =LR2 | |
+| HGR1 | Claude | =GR1 | |
+| HGB1 | Claude | =GB1 | |
+| HWR4 | Claude | =WR4 | |
+
+Round I: item XP, with FMG-RNGesus loaded
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HIX1 | Claude | =IX1 | |
+| HIX2 | Claude | =IX2 | |
+| HIX3 | Claude | =IX3 | |
+
+## Local hosted 2: with you, one session (v0.5.54)
+
+Where: hosted
+
+Host the game yourself (Host button, debug mode, debug logging on), at night, god mode, invisible and ghost mode **off** (top line of the Mimic test menu). **You** tests: you already judged these in single player, so the only question is whether it looks and sounds the same hosted. **Together**: play it and mark what you saw; when you say the tests are updated, Claude reads both logs and adds its part. The order suits one session: looks first, then fights, dying last.
+
+| ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
+|---|---|---|---|---|---|
+| HCH1 | You | =CH1 | | The change and its smoke | |
+| HMP17 | You | =MP17 | | Legs and voice, no sliding | |
+| HMP8 | You | =MP8 | | No stop or sliding round a reload | |
+| HVO1 | You | =VO1 | | Hand, sound, delay | |
+| HMD1 | You | =MD1 | | The M.A.D. picture | |
+| HRN1 | You | =RN1 | | Its steps match its speed | |
+| HSN1 | You | =SN1 | | Growl and panting, no gaps | |
+| HSN2 | You | =SN2 | | Sounds of change, leap, struggle, kick | |
+| HBD4 | You | =BD4 | | The head bang at the door | |
+| HLW8 | You | =LW8 | | Climb and leap from the side | |
+| HSH1 | You | =SH1 | | The shadow fading | |
+| HHA2 | You | =HA2 | | Puff, trail and fading | |
+| HCA5 | Together | =CA5 | | Note the time of every hitch | How long each was and how much came from the Mimic |
+| HWA1 | Together | =WA1 | | Does it copy you, does its shot hurt | Shots, hits, damage both ways |
+| HWA2 | Together | =WA2 | | The same through a window | The same, and when it changes |
+| HDF1 | Together | =DF1 | | Shoot at it | Distance and damage of each shot |
+| HDF2 | Together | =DF2 | | Shoot at it | That none counted |
+| HDF3 | Together | =DF3 | | Shoot, stand above or below it | That none came through the floor |
+| HEX1 | Together | =EX1 | | Throw, watch its throw | Delay, place, fire damage |
+| HEX2 | Together | =EX2 | | Throw, watch its throw | Kind, delay, damage |
+| HEX3 | Together | =EX3 | | Set it on fire | Its health while it burns |
+| HCA3 | Together | =CA3 | | Drive into it, is there a corpse pose | Its health and state |
+| HST2 | Together | =ST2 Normal is enough. | | Tap the keys, does it feel right hosted | Keys a second, length, result |
+| HS27 | Together | =S27 | | Lose, make a new character | Death, stage and fear of the new one |
+| HCH8 | Together | =CH8 | | Go back to your old body | At what distance it gets up, weapon, items |
+
+## Dedicated 2: the Mimic with two players (RM-26, RM-33)
+
+Where: dedicated
+
+**Not yet:** the Mimic is still test code that must not go on the Workshop, so this waits for its release version on the Thunderdome server. P1 has the Mimic, P2 is the other player. None of this was ever tested. All modes off for both.
+
+| ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
+|---|---|---|---|---|---|
+| DM1 | You | P1 gets a first visit, P2 stands within 40 tiles; the same with a second visit | Both hear the knocks | What each of you heard | |
+| DM2 | Together | P2 without a stage sees the Mimic of P1's second visit | P2 gets stage 1, panic, stress and M.A.D. | P2's icons and screen | Stages, panic and stress of both |
+| DM3 | Together | P2 without a stage or at stage 0 sees P1's Mimic at stage 2, as a copy and in its true form | P2 gets stage 1 | P2's icon | Both stages |
+| DM4 | Together | P2 sees a taken body; then at stage 1 or 2, and with Fought off Death, sees P1's Mimic | Nothing changes for P2 | P2's icons | P2's stage before and after |
+| DM5 | Together | Both at stage 1 by the same mirror at night, one steps in front of it, then the other | Each gets stage 2 only by stepping in front of it | Say who stepped when | Time and stage of each |
+| DM6 | Together | Both at stage 2, stand together; then kill one Mimic | Two Mimics, each only after its own victim; the other one stays | Does each copy the right player | Victim, distance and health of each |
+| DM7 | Together | P2 shoots P1's Mimic, then a taken body | Only its victim can hurt a Mimic; anyone can kill a taken body | Shoot | Damage by player |
+| DM8 | You | P2 watches P1's Mimic copy, change, climb, leap and struggle with P1 | P2 sees the same as P1: right clothes, right poses, no jumps | P2's screen | |
