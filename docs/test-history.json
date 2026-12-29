@@ -413,6 +413,15 @@
       "fail": 0,
       "open": 0,
       "summary": "All pass: the god mode warning, waiting, running to the wall and changing there, 5 floors and more, the tower, breaking in when you look away. Asked for: while it waits it should go on copying you, shots too (HI2)."
+    },
+    {
+      "at": "2026-12-29 05:26 EST",
+      "section": "Batch 35: In through upstairs windows, it copies you while it waits",
+      "version": "0.5.51",
+      "pass": 11,
+      "fail": 0,
+      "open": 0,
+      "summary": "All pass: it copies you while it waits, climbs and swings in through upstairs windows, kicks boards off, takes the shorter of wall and stairs. Asked for: you and the copy can hurt each other between floors within the damage radius (WA1); sideways and slanting leaps along a wall where a gap in the ground keeps it from the window. The error while barricading comes from the game itself."
     }
   ]
 }

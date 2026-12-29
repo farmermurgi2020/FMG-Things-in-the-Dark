@@ -227,11 +227,12 @@ end
 -- steps as it takes time. Returns the way (a part marked "cross" needs P.crossing first) and whether it leads all the way.
 P.PASS_COST = { door = 8, low = 6, tall = 16, window = 18, locked = 40, smash = 40 }        -- locked or boarded up: it has to be beaten in, 4 seconds and more. Not higher, or the search runs out before it tries the door
 -- In slices, so that no frame has to do all of it (P.seek): step(n) looks at n more squares, all of them without n, and says whether it is done;
--- then way, whole and looked are there.
+-- then way, whole and looked are there. Without tx, ty: everything it can get to, in s.known (g = twice the tiles); s.cut: there is more.
 function P.search(cell, x, y, tx, ty, z, can, most)
     local s = { x = x, y = y, z = z, tx = tx, ty = ty }
-    local gx, gy = math.floor(tx), math.floor(ty)
+    local gx, gy = tx and math.floor(tx), ty and math.floor(ty)
     local function left(ax, ay)
+        if gx == nil then return 0 end
         local dx, dy = math.abs(ax - gx), math.abs(ay - gy)
         return 2 * math.max(dx, dy) + math.min(dx, dy)
     end
@@ -239,6 +240,7 @@ function P.search(cell, x, y, tx, ty, z, can, most)
     first.h = left(first.x, first.y)
     local known, piles, at, top = { [first.x .. "," .. first.y] = first }, { [first.h] = { first } }, first.h, first.h
     local near, looked = first, 0
+    s.known = known
     local function finish(n, whole) s.way, s.whole, s.looked, s.cost = wayTo(n), whole, looked, n.g return true end
     s.step = function(slice)
       local till = slice and looked + slice or 1e9
@@ -275,6 +277,7 @@ function P.search(cell, x, y, tx, ty, z, can, most)
             end
         end
       end
+      s.cut = at <= top
       return finish(near, false)
     end
     return s

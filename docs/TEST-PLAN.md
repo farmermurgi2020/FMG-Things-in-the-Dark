@@ -859,6 +859,26 @@ No new animations. At night, "Set: stage 2" in right-click > Mimic test. **After
 | WI8 | A window with furniture right behind it | It doesn't come in through that one |
 | BR7 | An Angel's gravestone or statue in its way, a house wall, a tree | It never breaks those |
 
+- Result: batch closed, 2026-12-29, v0.5.51, single player. All 11 pass. Asked for: damage both ways between floors (WA1), leaps along a wall over a gap in the ground. The error while barricading is the game's own (plank cursor at a map edge without a square, `buildRecipeCode.lua:53`).
+
+## Batch 36: Leaps along the wall, damage between floors (v0.5.52, RM-26, RM-28)
+
+**New animations: quit to the desktop once before this batch.** At night, "Set: stage 2" in right-click > Mimic test. God mode, invisible and ghost mode **off** (that menu's top line says so). For LW1 to LW6 stay upstairs behind a window and let it come. If it does something odd, note the time: the log says which way it took and how many leaps.
+
+| ID | Steps | Expected |
+|---|---|---|
+| LW1 | A house where the ground under your upstairs window is blocked (hedge, crates, a parked car) for 3 tiles or more, wall beside it free. The stairs far away or blocked | It climbs the free wall beside it, leaps across to under your window and swings in |
+| LW2 | The same with the free wall on the other side of the window | The same, mirrored |
+| LW3 | A window 2 floors up or higher, blocked below in the same way | It leaps slanting up, never climbs slanting, then goes on straight up |
+| LW4 | The Havisham Hotel, you in the tower behind a south window, the Mimic coming from the south | On the terrace it jumps up past the open floor onto the tower's wall, climbs and comes in |
+| LW5 | LW1 with boards on the window | It kicks them off after the leap, then comes in |
+| LW6 | LW1 as the copy, look away from it | It takes its true form at the foot of the wall it climbs, not under the window |
+| LW7 | A window with free ground under it | Straight up as before, no leaps |
+| LW8 | Watch one of these from the side | Hands and feet stay at the wall, no jump in place or height between the climb and the leap. It never falls |
+| DF1 | You on a roof or upstairs at an open window, the copy on the ground within 10 tiles, both in view. Shoot it | You hurt it, and its shot back hurts you |
+| DF2 | The same, more than 10 tiles away | Neither is hurt |
+| DF3 | The copy on the floor right above or below you, a floor between | Its shots don't hurt you through the floor |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 No hurry: only when it comes up by itself.

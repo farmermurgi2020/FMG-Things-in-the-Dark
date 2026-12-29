@@ -681,7 +681,7 @@ do
     runFile("shared/FMGThingsInTheDarkMimicProbe.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbe2.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbeActions.lua")
-    runFile("shared/FMGThingsInTheDarkMimicProbeClimb.lua")
+    runFile("shared/FMGThingsInTheDarkMimicProbeClimb.lua") runFile("shared/FMGThingsInTheDarkMimicProbeLeaps.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbeMoves.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbeScene.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbe3.lua")
@@ -832,6 +832,7 @@ do
     me.y = 64.5 P.toServer("set", { copying = false }) logs = {} hit() check(zed.avoid == true and said("NO damage %(too far%)"), "at 12 tiles: nothing")
     zed.y, me.y = 52.5, 62.4 logs = {} hit() check(said("%-1%.00"), "at 9.9 tiles: damage")
     me.y = 62.6 logs = {} hit() check(said("too far"), "at 10.1 tiles: nothing")
+    local ground = me.getZ me.getZ = function() return 1 end me.y = 62.4 logs = {} hit() check(said("%-1%.00 %(another floor%)"), "me a floor up, 9.9 tiles: damage (owner, test WA1)") me.y = 62.6 logs = {} hit() check(said("too far"), "a floor up, 10.1 tiles: nothing") me.getZ = ground
     me.y = 60.5 for _ = 1, 25 do if listed[zed] then hit() end end
     check(said("KILLED") and listed[zed] and smoke > 0 and clouds[#clouds] == 0, "20 health gone: dying, in smoke")
     run(20) check(zed.vars.fmgTitDMimicAnim == "true_death" and rawget(zed, "hand") == nil, "falls in its true form")
@@ -846,6 +847,8 @@ do
     end
     fresh() run(5) walls[K(50, 56, 0) .. ">" .. K(50, 57, 0)] = true fire("OnWeaponSwingHitPoint", me, gun) run(60)
     check(wounds == 0 and said("stopped by a wall"), "a wall stops its shot")
+    for _, t in ipairs({ { 5, true, true }, { 5, false, false }, { 11, true, false } }) do local hits, why = P.shotHits(getCell(), 50, 50, 0, 1, 0, 50 + t[1], 50, 1, 20, t[2]) check(hits == t[3], "its shot a floor up, " .. t[1] .. " tiles, clear view " .. tostring(t[2]) .. ": " .. why) end
+    check(not P.shotHits(getCell(), 50, 50, 0, 1, 0, 55, 50, 1, 20), "a taken body still can't")
     fresh() run(5) me.fx, me.fy = 1, 0 fire("OnWeaponSwingHitPoint", me, gun) run(60) check(wounds == 0 and said("degrees past"), "I shoot east, its shot goes east too")
 
     fresh() P.toServer("set", { copying = false }) run(5) zed.fire = true logs = {}
@@ -1925,7 +1928,7 @@ do
         begin(45.5, 55.5, 0, 55.5, 55.5, 1) block(52, 50, 72, 60, 1) me.fx, me.fy = -1, 0 P.toServer("set", { fight = true }) s = watch(200, function() return P.isTrue(zed) end)
         check(not s.done and zed.zz == 0 and zed.x < 48 and zed.vars.fmgTitDMimicAnim == "idle_handgun", "me on a roof, watching: it waits down there, " .. zed.x .. " " .. zed.vars.fmgTitDMimicAnim)
         -- meanwhile it copies me from down there, shots too, and doesn't change right under me (owner, 2026-12-29, test HI2)
-        do local x0, shot = zed.x, false run(20, 0, 0.04) check(math.abs(zed.y - 56.3) < 0.1 and math.abs(zed.x - x0) < 0.1, "me on a roof: it copies my steps, " .. zed.x .. "," .. zed.y) fire("OnWeaponSwingHitPoint", me, gun) for _ = 1, 60 do run(1) if string.find(zed.vars.fmgTitDMimicAnim, "^attack") then shot = true end end check(shot and wounds == 0, "and my shot, which can't reach another floor") run(20, 0, -0.04)
+        do local x0, shot = zed.x, false run(20, 0, 0.04) check(math.abs(zed.y - 56.3) < 0.1 and math.abs(zed.x - x0) < 0.1, "me on a roof: it copies my steps, " .. zed.x .. "," .. zed.y) fire("OnWeaponSwingHitPoint", me, gun) for _ = 1, 60 do run(1) if string.find(zed.vars.fmgTitDMimicAnim, "^attack") then shot = true end end check(shot and wounds == 1, "and my shot, which hits me up there: " .. wounds) run(20, 0, -0.04)
         local mx = me.x me.x = 53 zed.x = 51.2 run(5) check(not P.isTrue(zed), "close under me on the ground: it doesn't change for that") me.x = mx zed.x = x0 run(5) end
         local at = zed.x me.x = 70.5 me.fx = 1 s = watch(400, function(k) return k == "mv_copy_change" end) check(s.done and zed.x - at > 4 and zed.x < 52 and zed.zz == 0, "I look away: to the foot of the wall as the copy, it changes there, " .. zed.x) me.fx = -1
         s = watch(3000, function(k) return zed.zz == 1 and not P.isTrue(zed) and string.find(k, "^idle_") end) check(s.done and s.anims.mv_climbup_1_flat, "I look back: up the wall all the same, a copy again up there: " .. table.concat(s.order, " ")) P.toServer("remove", {}) run(5)
@@ -1972,7 +1975,7 @@ do
             local realInst, realBreach, realFlag = instanceof, P.breach, IsoFlagType.WindowW
             instanceof = function(o, c) return type(o) == "table" and (o.kind == c or realInst(o, c)) end
             local win, kicks
-            local function house(n, x2, boards, form)
+            local function house(n, x2, boards, form, pre)
                 block(52, 52, x2, 58, n, "WN", "WW")
                 kicks, win = 0, { kind = "IsoWindow", name = "mirror", boards = boards or 0 }
                 for x = 52, x2 do for y = 52, 62 do houses[K(x, y, 0)] = houses end end
@@ -1981,6 +1984,7 @@ do
                 win.getBarricadeOnSameSquare = function() return { Damage = function() win.boards, kicks = win.boards - 1, kicks + 1 end, isDestroyed = function() return false end } end win.smashWindow = function() win.broken, win.zAt, win.xAt = true, zed.zz, zed.x return true end
                 table.insert(up[K(52, 55, n)].objs, 1, win)
                 for _, o in ipairs(up[K(52, 55, n)].objs) do if o ~= win then local p = o.getProperties() local has = p.has if has(p, "WW") then o.getProperties = function() return { has = function(_, k) return k == "WiW" end } end end end end
+                if pre then pre() end
                 P.toServer("set", form == "copy" and { fight = true } or { mode = "pin" })
             end
             local function inside(k) return zed.zz == me.z and (k == "mv_leap" or T.dist(zed.x, zed.y, me.x, me.y) < 3) end
@@ -1996,6 +2000,47 @@ do
             check(s.done and kicks == 3 and win.broken and s.anims.mv_climbkick and back == 0, "boards: three kicks, then in, the climb goes on where it was: " .. kicks .. " " .. back .. " " .. table.concat(s.order, " ")) check(s.jump < 0.12 and s.hop < 0.6 and s.held and s.inside, "boards: smooth: " .. s.jump .. " " .. s.hop .. tostring(s.held)) P.toServer("remove", {}) run(5)
             begin(45.5, 55.5, 0, 55.5, 55.5, 1) house(1, 60) win.safe = true s = watch(500, inside) check(not s.done and zed.zz == 0 and not win.broken, "a window nothing can break: it stays down") P.toServer("remove", {}) run(5)
             begin(45.5, 55.5, 0, 55.5, 55.5, 1) house(1, 60) up[K(52, 55, 1)].isFree = function() return false end s = watch(500, inside) check(not s.done and zed.zz == 0, "furniture right behind the window: it stays down") P.toServer("remove", {}) run(5)
+            -- nothing to stand on under the window: it leaps along the wall (owner, 2026-12-29, batch 35). y1..y2 = that much of the ground is shut
+            local function gap(name, n, y1, y2, want, never, opt)
+                opt = opt or {}
+                begin(45.5, opt.zy or 55.5, 0, 55.5, 55.5, n)
+                house(n, 60, opt.boards, opt.form, function() for y = y1, y2 do solid[K(51, y, 0)] = true end if opt.pre then opt.pre(n) end end)
+                if opt.form then me.fx, me.fy = 1, 0 end
+                local y0 = nil
+                s = watch(2500, function(k) if zed.zz > 0.1 and y0 == nil then y0 = zed.y end return inside(k) end)
+                local order = table.concat(s.order, " ")
+                check(s.done and zed.zz == n and win.broken, name .. ": in through the window, floor " .. zed.zz .. " at " .. zed.x .. "," .. zed.y .. " " .. order)
+                for _, k in ipairs(want) do check(s.anims[k], name .. ": " .. k .. " in " .. order) end
+                for _, k in ipairs(never or {}) do check(not s.anims[k], name .. ": no " .. k .. " in " .. order) end
+                check(s.jump < 0.12 and s.hop < 0.6 and s.held and s.inside, name .. ": smooth, never falls: " .. s.jump .. " " .. s.hop .. tostring(s.held) .. tostring(s.inside) .. tostring(s.where)) check(not said("error"), name .. ": no error")
+                P.toServer("remove", {}) run(5)
+                return y0
+            end
+            local from = gap("floor 1, a leap to its right", 1, 54, 60, { "mv_climbleap_r", "mv_climbup_1_window_r" }) check(from and from < 54, "from the left: " .. tostring(from))
+            from = gap("floor 1, a leap to its left", 1, 50, 56, { "mv_climbleap", "mv_climbup_1_window" }) check(from and from > 56, "from the right: " .. tostring(from))
+            from = gap("floor 2, across and up", 2, 54, 60, { "mv_climbleapup_r" }, { "mv_climbleap", "mv_climbleapup" }) check(from and from < 54, "from the left: " .. tostring(from))
+            gap("floor 5, across and up", 5, 50, 56, { "mv_climbleapup", "mv_climbround" })
+            gap("boards", 2, 54, 60, { "mv_climbleapup_r", "mv_climbkick" }, nil, { boards = 2 }) check(kicks == 2, "boards after a leap: " .. kicks .. " kicks")
+            gap("the copy", 2, 54, 60, { "mv_copy_change", "mv_climbleapup_r" }, nil, { form = "copy" })
+            from = gap("one tile off", 1, 55, 60, { "mv_climbside_r" }, { "mv_climbleap_r" }) check(from and near(from, 54.5), "one tile, no leap: " .. tostring(from))
+            -- the lowest floor of that side is open: it jumps past it
+            local function open() for y = 52, 58 do flat(cell, 52, y, 0).objs = {} end end
+            for _, n in ipairs({ 2, 3, 6 }) do from = gap("open below, floor " .. n, n, 0, -1, { "mv_climbup_1_window" }, { "mv_climbleap", "mv_climbleapup" }, { pre = open }) check(from and math.abs(from - 55.5) < 0.6, "straight up: " .. tostring(from)) end
+            -- the wall beside it stands 3 tiles farther out: across the corner
+            from = gap("a wall farther out", 2, 48, 56, { "mv_climbleapup" }, nil, { zy = 60.5, pre = function(n) block(49, 57, 51, 64, n, "WN", "WW") end }) check(from and from > 57, "it began on the other wall: " .. tostring(from))
+            -- as the Havisham Hotel: it stands on a terrace, the tower's lowest floor there is set back
+            begin(48.5, 55.5, 2, 55.5, 55.5, 4) house(4, 60, 0, nil, function() block(46, 52, 51, 58, 2) for y = 52, 58 do up[K(52, y, 2)].objs = {} end end)
+            local free = false s = watch(1500, function(k) if zed.zz % 1 > 0 and rawget(zed, "hangs") ~= true then free = true end return inside(k) end) check(s.done and win.broken and s.anims.mv_climbup_1_window and s.jump < 0.12 and s.hop < 0.6 and not free, "from a terrace past an open floor: floor " .. zed.zz .. " " .. s.jump .. " " .. s.hop .. tostring(free) .. " " .. table.concat(s.order, " ")) P.toServer("remove", {}) run(5)
+            -- the work of one frame: a window high up with nowhere to begin
+            do
+                begin(45.5, 55.5, 0, 55.5, 55.5, 20) house(20, 60, 0, nil, function() block(52, 30, 60, 80, 20, "WN", "WW") for y = 30, 80 do solid[K(51, y, 0)] = true end end) P.toServer("remove", {})
+                local get, n = cell.getGridSquare, 0 cell.getGridSquare = function(...) n = n + 1 return get(...) end
+                local ways = P.leapWays(cell, { rx = 52, ry = 55, dx = -1, dy = 0, tz = 20, edge = "window" }, 0) cell.getGridSquare = get
+                check(#ways == 0 and n < 6000, "20 floors up, nowhere to begin: " .. #ways .. " ways, squares read: " .. n) run(5)
+            end
+            -- nothing to begin on at all: it stays down
+            begin(45.5, 55.5, 0, 55.5, 55.5, 2) house(2, 60, 0, nil, function() for y = 40, 70 do solid[K(51, y, 0)] = true end for x = 51, 62 do solid[K(x, 51, 0)] = true solid[K(x, 59, 0)] = true end for y = 51, 59 do solid[K(61, y, 0)] = true end end) s = watch(500, inside) check(not s.done and zed.zz == 0 and not said("error"), "no wall it can get to: it stays down") P.toServer("remove", {}) run(5)
+            begin(45.5, 55.5, 0, 55.5, 55.5, 2) house(2, 60) s = watch(1500, inside) check(s.done and not has(s, "climbleap") and s.anims.mv_climbup_2_window, "ground under the window: straight up, no leaps") P.toServer("remove", {}) run(5)
             -- stairs as well: whatever is shorter. Their foot is at (sx, 60), the way in beside it
             local function stairsAt(sx) for y = 57, 59 do local q = flat(cell, sx, y, 0) q.HasStairs = function() return true end q.HasStairTopNorth = function() return y == 57 end q.getApparentZ = function(_, _, fy) return (59 - y + 1 - fy) / 3 end local u = up[K(sx, y, 1)] u.TreatAsSolidFloor = function() return false end u.isFree = u.TreatAsSolidFloor end end
             local function noStairs(sx) for y = 57, 59 do local q = flat(cell, sx, y, 0) q.HasStairs, q.HasStairTopNorth, q.getApparentZ = nil, nil, nil end end

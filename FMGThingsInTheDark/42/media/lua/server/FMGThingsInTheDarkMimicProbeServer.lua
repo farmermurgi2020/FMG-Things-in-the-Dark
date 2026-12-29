@@ -376,7 +376,7 @@ Events.OnZombieDead.Add(function(zed)
     inv:setExplored(true)
 end)
 
--- Only the victim's own hits count, on the same floor and within 10 tiles. The distance is the one the victim's game
+-- Only the victim's own hits count, within 10 tiles, whatever floor either is on (owner, 2026-12-29, test WA1: was the same floor only). The distance is the one the victim's game
 -- saw at that moment; the server's copy of both lags a little, so it only checks that the claim is believable.
 local function hit(player, args)
     if M.dying then return end
@@ -385,7 +385,6 @@ local function hit(player, args)
     local who = T.playerKey(player)
     local where = string.format("%s, %.1f tiles", args.w == "fire" and "fire" or who, args.d)
     if args.w ~= "fire" and who ~= M.victim then return note(where .. ": NO damage (not its victim)") end
-    if args.floor ~= true then return note(where .. ": NO damage (another floor)") end
     local reach = T.cfg("MimicDamageTiles")
     if args.d > reach then return note(where .. ": NO damage (too far)") end
     local victim = T.findPlayer(M.victim)
@@ -396,7 +395,7 @@ local function hit(player, args)
     local dmg = math.min(args.dmg, 5)
     M.hp = M.hp - dmg
     M.foughtAt = T.now()
-    note(string.format("%s: -%.2f%s, %.1f of %d left", where, dmg, args.limb == true and " (arm or leg)" or "", math.max(0, M.hp), M.max), false, M.form == "true" and M.hp > 0)
+    note(string.format("%s: -%.2f%s%s, %.1f of %d left", where, dmg, args.limb == true and " (arm or leg)" or "", args.floor ~= true and " (another floor)" or "", math.max(0, M.hp), M.max), false, M.form == "true" and M.hp > 0)
     if M.hp <= 0 then
         note("KILLED by its victim")
         startDying()

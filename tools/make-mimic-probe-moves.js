@@ -289,6 +289,11 @@ FMGThingsInTheDark.MimicProbeTravel = {
 ${Object.entries(all.climb.travel).map(([n, a]) => `    ${n} = { ${a.join(", ")} },\n    ${n}up = { ${all.climb.rise[n].join(", ")} },\n`).join("")}}
 -- Through a window: frames from hanging on its frame to standing inside, and after how many the feet hit it; a kick at boards.
 FMGThingsInTheDark.MimicProbeWindow = { SWING = ${all.climb.window.swing}, HIT = ${all.climb.window.hit}, KICK = ${all.climb.window.kick} }
+-- Over a gap: the frame of a climb where the pieces go in, tiles from the wall, floors a round or a leap up makes, floors its place is up by then;
+-- round and leap: how much of that is done in each frame.
+FMGThingsInTheDark.MimicProbeOver = { SPLICE = ${all.climb.over.splice}, WAY = ${all.climb.over.way}, UNIT = ${all.climb.over.unit}, HIPS = ${all.climb.over.hips},
+    round = { ${all.climb.over.round.join(", ")} },
+    leap = { ${all.climb.over.leap.join(", ")} } }
 `);
 const mb = fs.readdirSync(MEDIA + DIR).reduce((s, f) => s + fs.statSync(MEDIA + DIR + f).size, 0) / 1e6;
 console.log(`${report.length} moves written (${mb.toFixed(0)} MB), read back: at most ${(worst.place * 1835).toFixed(2)} mm off (${worst.at}); heads: ${heads.join("; ")}`);

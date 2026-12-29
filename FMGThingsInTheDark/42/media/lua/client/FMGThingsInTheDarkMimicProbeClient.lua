@@ -274,7 +274,8 @@ local function fireShot(s, me, fx, fy, moving, sx, sy)
     local x, y = spot()
     if s.sound then P.shotSound(s.sound, x, y, zed:getZ()) end
     if not s.ranged then return end
-    local hit, why = P.shotHits(getCell(), x, y, zed:getZ(), fx, fy, me:getX(), me:getY(), me:getZ(), s.range)
+    local hit, why = P.shotHits(getCell(), x, y, zed:getZ(), fx, fy, me:getX(), me:getY(), me:getZ(), s.range,
+        P.openView(me, x, y, math.floor(zed:getZ())))
     P.log(string.format("its shot, %d ms after yours: %s, %s", T.now() - s.at, hit and "HIT" or "missed", why))
     if hit then P.toServer("shot", { hit = true, why = why })
     else zed:addLineChatElement("missed: " .. why, 0.7, 0.7, 0.7) end
@@ -929,7 +930,7 @@ local function onFlight(r, now, ms, class, show)
     show(nx, ny, dx, dy, class and "run_" .. class or "true_run", class and speed / P.RUSH.RUN or speed / SPEED.run, nz)
 end
 local function getOn(r, g, x, y)
-    P.log(g.kind and (g.up and "up" or "down") .. string.format(" the %s at %d,%d, %d floors%s", g.kind, g.mx, g.my, g.n, g.edge and ", " .. g.edge or "") or "takes the stairs " .. (g.to > g.z and "up" or "down") .. " after you")
+    P.log(g.kind and (g.up and "up" or "down") .. string.format(" the %s at %d,%d, %d floors%s", g.kind, g.mx, g.my, g.n, g.edge and ", " .. g.edge .. (g.jump and ", a jump past the open floor" or "") .. ((g.leaps or 0) > 0 and ", " .. g.leaps .. " leaps" or "") or "") or "takes the stairs " .. (g.to > g.z and "up" or "down") .. " after you")
     r.steps, r.way, r.look = { g = g, along = 0, at = 0, x0 = x, y0 = y }, nil, nil
 end
 -- You are on another floor, or on the stairs: to the flight, and over it once you have left it. false: nothing to do with stairs.
@@ -961,7 +962,7 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
             local g, seen = nextFlight(z, tz), current.gate
             if g == nil and seen and seen.key == z .. ">" .. tz and seen.flight and seen.flight.z == z and (class ~= nil or seen.flight.kind ~= "ladder") then g = seen.flight end
             if g then
-                r.flight, r.flightAt, r.way, r.look = g, quick and g ~= nextFlight(z, tz) and 0 or now, nil, nil          -- 0: is there a shorter one?
+                r.flight, r.flightAt, r.way, r.look = g, quick and (g.kind == nil or g ~= nextFlight(z, tz)) and 0 or now, nil, nil          -- 0: is there a shorter one?
                 P.log(string.format("you are out of its reach on floor %d: on to the %s at %d,%d", tz, g.kind or "stairs", g.ax, g.ay))
             end
         end

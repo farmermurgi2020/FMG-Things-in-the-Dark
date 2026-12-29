@@ -19,14 +19,18 @@ module.exports = function ({ hermite, tween, change, fence }) {
   const SURGE = .85, HAND = { high: .95, hold: .8 }, FOOT = { high: -.06, hold: .57 };
   const height = (c, step) => step * (c - SURGE * Math.sin(2 * TAU * (c - .04)) / (2 * TAU));      // slow while it hangs, quick while it pushes
   // where a limb is beside the hips: { y, t }: t < 0 it holds, 0..1 on its way to the next hold
+  const UPWARD = { side: 0, high: HAND.high, foot: FOOT.high };           // straight up; side: how far it gets to its left in a round, high and foot: where it takes hold
   const KNEE = (s, u) => mix([s * 1, .35, -.12], [s * .75, .15, -.5], u), UP = [0, .85, .5];      // knees go out to the sides and to the wall, never out behind it
   function limb(c, plant, step, k) {
     const n = Math.floor(c - plant), since = c - plant - n, rel = (m, when) => height(m + plant, step) + k.high - height(when, step);
     if (since <= k.hold) return { y: rel(n, c), t: -1 };
     return { t: (since - k.hold) / (1 - k.hold), from: rel(n, n + plant + k.hold), to: k.high };
   }
-  function hand(c, plant, s, step, b) {
-    const l = limb(c, plant, step, HAND), f0 = [s * .12, 1, -.12], m0 = [0, .12, -1], hook = [-22, 74, 40];
+  // the same sideways: how far a hold is from where it would be on a straight way up
+  const beside = (c, plant, side, k) => { if (!side) return 0; const n = Math.floor(c - plant), since = c - plant - n, X = q => height(q, side), lead = side * .5, rel = when => X(n + plant) + lead - X(when);
+    return since <= k.hold ? rel(c) : hermite([[0, rel(n + plant + k.hold)], [.15, rel(n + plant + k.hold)], [.85, lead], [1, lead]], (since - k.hold) / (1 - k.hold), false); };
+  function hand(c, plant, s, step, b, way = UPWARD) {
+    const l = limb(c, plant, step, { ...HAND, high: way.high }), d = beside(c, plant, way.side, HAND), f0 = [s * .12, 1, -.12], m0 = [0, .12, -1], hook = [-22, 74, 40];
     const elbow = y => { const u = clamp((y - .25) / .6); return mix([s * .5, .3, 1], [s * .8, -.4, .6], u); };
     let y = l.y, x = .3, z = .092, f = f0, m = m0, c0 = hook;
     if (l.t >= 0) {          // pulled off the wall wrist first, up past the head, fingers open, and down on the next hold
@@ -34,17 +38,17 @@ module.exports = function ({ hermite, tween, change, fence }) {
       y = go([[0, l.from], [.3, l.from + .17], [.75, l.to - .1], [1, l.to]]); x = go([[0, .3], [.4, .37], [1, .3]]); z = go([[0, .092], [.4, .2], [.75, .17], [1, .092]]);
       f = mix(f0, [s * .25, .8, -.75], o); m = mix(m0, [s * -.2, -.55, -.8], o); c0 = mix(hook, [2, 34, 6], o);
     }
-    return { w: [s * x, b + y, z], f, m, e: elbow(y), c: c0, up: 2 + 14 * clamp((y - .3) / .6), th: 30, hold: 0 };
+    return { w: [s * x + d, b + y, z], f, m, e: elbow(y), c: c0, up: 2 + 14 * clamp((y - .3) / .6), th: 30, hold: 0 };
   }
-  function foot(c, plant, s, step, b, sway) {
-    const l = limb(c, plant, step, FOOT);
+  function foot(c, plant, s, step, b, sway, way = UPWARD) {
+    const l = limb(c, plant, step, { ...FOOT, high: way.foot }), d = beside(c, plant, way.side, FOOT), low = way.side && !step ? .1 : .21;
     if (l.t < 0) {           // on the ball of the foot, the heel comes up as the leg stretches
       const u = clamp((FOOT.high - l.y) / .42);
-      return { a: [s * .21, b + l.y + .02 * u, .125 + .02 * u], k: KNEE(s, u), toe: mix([s * .6, .45, -.8], [s * .35, .35, -.85], u), up: UP, flat: 1 };
+      return { a: [s * .21 + d, b + l.y + .02 * u, .125 + .02 * u], k: KNEE(s, u), toe: mix([s * .6, .45, -.8], [s * .35, .35, -.85], u), up: UP, flat: 1 };
     }
     // it peels off, hangs and trails behind the body, then the knee leads it up
     const t = l.t, go = k => hermite(k, t, false), lead = go([[0, 0], [.35, 0], [.75, 1], [1, 1]]);
-    return { a: [go([[0, s * .21], [.3, s * .1 + sway * .4], [.7, s * .22], [1, s * .21]]), b + go([[0, l.from], [.28, l.from - .02], [.66, -.27], [.86, -.035], [1, l.to]]), go([[0, .145], [.32, .33], [.62, .31], [1, .125]])],
+    return { a: [d + go([[0, s * .21], [.3, s * .1 + sway * .4], [.7, s * .22], [1, s * .21]]), b + go([[0, l.from], [.28, l.from - .02], [.66, l.to - low], [.86, l.to + .025], [1, l.to]]), go([[0, .145], [.32, .33], [.62, .31], [1, .125]])],
       k: mix(mix([s * .75, .15, -.5], [s * .4, .1, -1], clamp(t * 4)), [s * 1, .35, -.12], lead), toe: go([[0, [s * .35, .35, -.85]], [.3, [s * .2, -.8, -.45]], [.62, [s * .35, -.55, -.8]], [.88, [s * .55, .25, -.9]], [1, [s * .6, .45, -.8]]]),
       up: go([[0, UP], [.3, [0, .5, -.85]], [.62, [0, .85, -.5]], [.88, [0, .95, .25]], [1, UP]]), flat: go([[0, 1], [.3, .45], [.62, .5], [1, 1]]) };
   }
@@ -52,6 +56,38 @@ module.exports = function ({ hermite, tween, change, fence }) {
     const b = at0 + height(c, step) - height(0, step), out = twice(c, .1), x = .05 * wave(c, .28), reach = wave(c, .4), late = wave(c, .47);
     return { p: [x, b, .215 + .035 * out], turn: [-4 - 5 * out, -5 * reach, 9 * wave(c, .16)], spine: [1 - 2 * out, 5 * reach, -5 * reach], chest: [4 - 2 * out, 9 * late, -13 * reach], neck: [14 + 3 * out, -7 * wave(c, .3), 5 * reach], head: [30 + 6 * out, -13 * wave(c, .3), 8 * late], jaw: 5 + 4 * out,
       arms: { L: hand(c, .94, 1, step, b), R: hand(c, .44, -1, step, b) }, legs: { L: foot(c, .14, 1, step, b, x), R: foot(c, .64, -1, step, b, x) } };
+  }
+
+  // ---- sideways (owner, 2026-12-29), after the same video: the arm on that side reaches far out, the body leans after it and is
+  // pulled across in one go, the other leg trails. To its left; flip() gives the other side. (A slanting climb was drawn too: out, the leap does that.)
+  const WIDE = 1 / 1.5;                  // one tile a round
+  const SIDE = { side: WIDE, high: .74, foot: -.36 };
+  function creep(c, at0, step, way) {
+    const s = climb(c, at0, step), b = s.p[1], x = height(c, way.side) - height(0, way.side), pull = wave(c, .3), dip = step ? 0 : .035 * twice(c, .1);
+    const o = change(s, { p: [s.p[0], b + dip, .235 + .03 * twice(c, .1)], turn: [s.turn[0], s.turn[1] - 5, s.turn[2] + LEAN * (9 + 5 * pull)], chest: [s.chest[0], s.chest[1] - 6, s.chest[2] + LEAN * 5], neck: [14, -14, LEAN * 3], head: [step ? 26 : 12, -30 - 8 * pull, 0],
+      arms: { L: hand(c, .94, 1, step, b, way), R: hand(c, .44, -1, step, b, way) }, legs: { L: foot(c, .14, 1, step, b, s.p[0], way), R: foot(c, .64, -1, step, b, s.p[0], way) } });
+    return shift(o, x, 0);
+  }
+  const LEAN = -1;
+  const shift = (s, x, y) => { const o = copy(s); o.p[0] += x; o.p[1] += y; for (const q of "LR") { o.arms[q].w[0] += x; o.arms[q].w[1] += y; o.legs[q].a[0] += x; o.legs[q].a[1] += y; } return o; };
+  // the leap: from the climb it sinks away from the way it wants to go, both feet under it, throws itself across, the first hand catches, the body
+  // swings on past it and comes back, and it is in the climb again. dx to its left, dy up
+  const LEAP = 38;
+  function leap(b, step, dx, dy) {
+    const A = climb(0, b, step), E = shift(A, dx, dy), y0 = A.p[1], up = clamp(dy / dx);
+    const pose = (f, x, y, z, turn, spine, chest, neck, head, L, R, l, r, jaw) => { const p = [dx * f + x, y0 + dy * f + y, z], on = v => v.at ? v.at : v.a ? { ...v, a: [v.a[0] + p[0], v.a[1] + p[1], v.a[2]] } : { ...v, w: [v.w[0] + p[0], v.w[1] + p[1], v.w[2]] }; return P(p, turn, spine, chest, neck, head, on(L), on(R), on(l), on(r), jaw); };
+    const fix = v => ({ at: v }), reach = (x, y, z, f, e) => ({ w: [x, y, z], f, m: [0, -.55, -.8], e, c: [2, 30, 4], up: 10, th: 28, hold: 0 });
+    const leg = (s, x, y, z, k) => ({ ...loose(s, 0, y, z), a: [x, y, z], k });
+    const push = holdFoot(1, .2, y0 - .4, 0), lean = LEAN;
+    return [[0, A],
+      [7, pose(0, -.07, -.13, .28, [-8, -4, lean * -5], [0, -4, 0], [0, -6, lean * -4], [14, -8, 0], [24, -24, 0], reach(.3, .74, .24, [.2, .8, -.6], [.8, -.4, .6]), fix(A.arms.R), fix(push), fix(A.legs.R), 6)],
+      [11, pose(0, -.12, -.2, .31, [-12, -5, lean * -8], [-4, -5, 0], [-4, -8, lean * -4], [14, -10, 0], [26, -30, 0], reach(.3, .3, .3, [.4, .5, -.75], [.7, -.8, .5]), fix(A.arms.R), fix(push), fix(A.legs.R), 4)],
+      [15, pose(.13, 0, .06, .31, [-6, -6, lean * (24 - 8 * up)], [2, -4, lean * 6], [6, -6, lean * 8], [10, -8, 0], [14 + 14 * up, -26, 0], reach(.56 - .1 * up, .7 + .16 * up, .24, [.7, .7, -.3], [.6, -.6, .5]), fix(A.arms.R), leg(1, .02, -.5, .28, [.5, .1, -.9]), fix({ ...A.legs.R, a: [A.legs.R.a[0], A.legs.R.a[1] + .02, .145], k: KNEE(-1, 1), toe: [.35, .35, -.85] }), 16)],
+      [18.5, pose(.5, 0, .1, .4, [2, -6, lean * (34 - 14 * up)], [4, -4, lean * 6], [8, -4, lean * 8], [8, -6, 0], [10 + 14 * up, -20, 0], reach(.74 - .16 * up, .66 + .24 * up, .2, [.85 - .3 * up, .5 + .3 * up, -.35], [.5, -.7, .5]), reach(-.42, .16, .34, [-.6, -.3, -.4], [-.6, -.3, .8]), leg(1, -.12, -.5, .46, [.4, .1, -1]), leg(-1, -.34, -.38, .56, [-.3, -.2, -1]), 24)],
+      [22, pose(.88 + .08 * up, 0, .02 + .1 * up, .3, [0, -4, lean * (22 - 8 * up)], [2, -4, lean * 4], [4, -6, lean * 6], [12, -4, 0], [22, -8, 0], fix(E.arms.L), reach(-.08, .7, .26, [.2, .9, -.4], [-.7, -.5, .5]), leg(1, -.08, -.52, .44, [.5, .1, -1]), leg(-1, -.3, -.42, .54, [-.4, -.1, -1]), 18)],
+      [25, pose(1, .1, -.1, .32, [-2, 2, lean * -12], [0, 0, lean * -4], [2, 0, 0], [16, 0, 0], [32, 4, 0], fix(E.arms.L), fix(E.arms.R), leg(1, .26, -.46, .42, [.8, .1, -.7]), leg(-1, .06, -.52, .42, [-.4, .1, -1]), 8)],
+      [30, pose(1, .03, -.13, .27, [-6, 0, lean * -5], [0, 0, 0], [2, 0, 0], [16, 0, 0], [34, 0, 0], fix(E.arms.L), fix(E.arms.R), leg(1, .2, -.4, .32, [.8, .2, -.6]), fix(E.legs.R), 5)],
+      [LEAP, E]];
   }
 
   // ---- the fence keys (approved 2026-12-27), moved to another height
@@ -157,8 +193,20 @@ module.exports = function ({ hermite, tween, change, fence }) {
     const over = win ? [...reach, ...after(through(T, F), HANG).slice(1)] : [...toHang(T, !!rail, first), ...after(finish(T, F, !!rail), HANG).slice(1)], up = n * REACH, all = LAND + up + over[over.length - 1][0];
     return [all, false, u => { const i = u * all; if (i <= LAND) return tween(on, i); if (i <= LAND + up) return climb((i - LAND) / REACH / 2, FIRST, step); const s = tween(over, i - LAND - up); return odd ? flip(s) : s; }];
   }
+  // up a wall it can stand under, across a gap in one slanting leap, and on up to the window: two floors, only to look at
+  function overGap() {
+    const F = STOREY * 2, T = F + WINDOW.TOP + WINDOW.TRIM, up0 = climb(0, 0, STEP * 2).arms.L.w[1], step = (T - .09 - up0 - FIRST) / 3, dx = WIDE * 2, on = landing(step), jump = leap(FIRST + step, step, dx, step), b2 = FIRST + step * 2;
+    const first = climb(1, b2, step), h0 = swingKeys(T)[0][1], over = [[0, first], [3, change(first, { p: [0, first.p[1] + .04, .24], arms: { L: grab(1, T, true, [.9, -.45, .55], WX) } })],
+      [7, change(tween([[0, first], [1, h0]], .55), { arms: { L: h0.arms.L, R: rise(-1, .24, T + .13, .2, .5) }, legs: { L: loose(1, .24, T - 1.15, .24, [1, .35, -.12], .7), R: first.legs.R } })], [HANG, h0], ...after(through(T, F), HANG).slice(1)];
+    const t = [LAND, REACH * 2, LEAP, REACH * 2, over[over.length - 1][0]], all = t.reduce((a, b) => a + b);
+    GAP.glass = all - SWING + HIT;
+    return [all, false, u => { let i = u * all; if (i <= t[0]) return tween(on, i); i -= t[0]; if (i <= t[1]) return climb(i / REACH / 2, FIRST, step); i -= t[1]; if (i <= t[2]) return tween(jump, i); i -= t[2]; return shift(i <= t[3] ? climb(i / REACH / 2, b2, step) : tween(over, i - t[3]), dx, 0); }];
+  }
+  const HANGS = .577, DEEP = .2913;      // in frame LAND of every climb in the game: how high its hips are in the clip, how far from the wall the mod has it
+  const GAP = { dx: WIDE * 2, floors: 2 }, still = keys => { const all = keys[keys.length - 1][0]; return [all, false, u => tween(keys, u * all)]; };
   const loopAt = u => { const s = climb(u, 1, STEP * 2), d = STEP * 2 * u; s.p[1] -= d; for (const q of "LR") { s.arms[q].w[1] -= d; s.legs[q].a[1] -= d; } return s; };      // on the spot; the mod lifts it
-  const moves = { Climb_Wall: [REACH * 2, true, loopAt], Climb_FlatRoof: whole(1, 0), Climb_LowFence: whole(1, LOW), Climb_TallFence: whole(1, TALL), Climb_TwoFloors: whole(2, 0), Climb_Window: whole(1, 0, true), Climb_WindowBoards: kicks(STOREY + WINDOW.TOP + WINDOW.TRIM) };
+  const moves = { Climb_Wall: [REACH * 2, true, loopAt], Climb_FlatRoof: whole(1, 0), Climb_LowFence: whole(1, LOW), Climb_TallFence: whole(1, TALL), Climb_TwoFloors: whole(2, 0), Climb_Window: whole(1, 0, true), Climb_WindowBoards: kicks(STOREY + WINDOW.TOP + WINDOW.TRIM),
+    Climb_SideWays: [REACH * 4, false, u => creep(u * 2, 1.2, 0, SIDE)], Climb_LeapSide: still(leap(1.2, STEP * 2, WIDE * 2, 0)), Climb_LeapUp: still(leap(1, STEP * 2, WIDE * 2, STEP * 2)), Climb_OverGap: overGap() };
   const glass = moves.Climb_Window[0] - SWING + HIT;          // the frame the glass breaks
   // For the game: the whole way in one clip, 1 to 4 floors and every kind of edge. The mod moves and lifts the Mimic itself (tiles past the wall,
   // floors up), so both are taken out of the clip. It is exactly on the roof's floor when it passes the wall: the game asks the square it is on.
@@ -179,7 +227,22 @@ module.exports = function ({ hermite, tween, change, fence }) {
         out.ClimbKick = [k, false, u => { const s = copy(g(u)); s.p = add(s.p); for (const q of "LR") { s.arms[q].w = add(s.arms[q].w); s.legs[q].a = add(s.legs[q].a); } return s; }];
       }
     }
-    return { moves: out, travel, rise, window: { swing: SWING, hit: HIT, kick: moves.Climb_WindowBoards[0] } };
+    // Its way over a gap (owner, 2026-12-29): one round of the climb, a tile sideways, a leap of two tiles, level or up. Each begins and ends in the
+    // pose the climbs above have in frame SPLICE, so the mod can put them in there, as many as it needs. What the mod moves is taken out again:
+    // tiles to the side and height by the tables. _R: the other way round, with a climb in through a window that fits.
+    const DOWN = FIRST - HANGS, step = STEP * 2, share = (c, n) => (height(c, 1) - height(0, 1)) / n;
+    const PROG = i => hermite([[0, 0], [11, 0], [15, .13], [18.5, .5], [22, .88], [25, 1], [LEAP, 1]], i, false);
+    const piece = (name, frames, pose, prog, dx, dy) => { const f = u => { const k = prog(u), s = shift(pose(u), -dx * k, -DOWN - dy * k); s.p[2] -= DEEP; for (const q of "LR") { s.arms[q].w[2] -= DEEP; s.legs[q].a[2] -= DEEP; } return s; };
+      out[name] = [frames, false, f]; out[name + "_R"] = [frames, false, u => flip(f(u))]; };
+    const lv = leap(FIRST, step, WIDE * 2, 0), hi = leap(FIRST, step, WIDE * 2, step);
+    piece("ClimbRound", REACH * 2, u => climb(u, FIRST, step), u => share(u, 1), 0, step);
+    piece("ClimbSide", REACH * 2, u => creep(u, FIRST, 0, SIDE), u => share(u, 1), WIDE, 0);
+    piece("ClimbLeap", LEAP, u => tween(lv, u * LEAP), u => PROG(u * LEAP), WIDE * 2, 0);
+    piece("ClimbLeapUp", LEAP, u => tween(hi, u * LEAP), u => PROG(u * LEAP), WIDE * 2, step);
+    { const [k, , g] = out.ClimbUp_1_Window; out.ClimbUp_1_Window_R = [k, false, u => flip(g(u))]; }
+    const list = (n, f) => Array.from({ length: n + 1 }, (_, i) => +f(i).toFixed(4));
+    const over = { splice: LAND, way: +(-DEEP * 1.5).toFixed(4), unit: +(step / STOREY).toFixed(4), hips: +(DOWN / STOREY).toFixed(4), round: list(REACH * 2, i => share(i / REACH / 2, 1)), leap: list(LEAP, PROG) };
+    return { over, moves: out, travel, rise, window: { swing: SWING, hit: HIT, kick: moves.Climb_WindowBoards[0] } };
   }
-  return { game, moves, window: { ...WINDOW, floor: STOREY, glass }, wait: Object.keys(moves).map(n => "Mimic_" + n), walls: { Climb_Wall: [2.4, 0], Climb_FlatRoof: [STOREY, 0], Climb_LowFence: [STOREY, LOW], Climb_TallFence: [STOREY, TALL], Climb_TwoFloors: [STOREY * 2, 0] } };
+  return { game, moves, window: { ...WINDOW, floor: STOREY, glass, gap: GAP }, wait: Object.keys(moves).map(n => "Mimic_" + n), walls: { Climb_Wall: [2.4, 0], Climb_FlatRoof: [STOREY, 0], Climb_LowFence: [STOREY, LOW], Climb_TallFence: [STOREY, TALL], Climb_TwoFloors: [STOREY * 2, 0] } };
 };

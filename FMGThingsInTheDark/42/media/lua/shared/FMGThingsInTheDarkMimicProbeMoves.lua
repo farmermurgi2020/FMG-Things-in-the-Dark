@@ -44,3 +44,8 @@ FMGThingsInTheDark.MimicProbeTravel = {
 }
 -- Through a window: frames from hanging on its frame to standing inside, and after how many the feet hit it; a kick at boards.
 FMGThingsInTheDark.MimicProbeWindow = { SWING = 42, HIT = 17, KICK = 28 }
+-- Over a gap: the frame of a climb where the pieces go in, tiles from the wall, floors a round or a leap up makes, floors its place is up by then;
+-- round and leap: how much of that is done in each frame.
+FMGThingsInTheDark.MimicProbeOver = { SPLICE = 17, WAY = -0.437, UNIT = 0.5634, HIPS = 0.1611,
+    round = { 0, 0.0082, 0.0179, 0.0405, 0.0831, 0.1467, 0.2256, 0.3091, 0.3851, 0.444, 0.4814, 0.5, 0.5082, 0.5179, 0.5405, 0.5831, 0.6467, 0.7256, 0.8091, 0.8851, 0.944, 0.9814, 1 },
+    leap = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.011, 0.0401, 0.0817, 0.13, 0.2069, 0.3202, 0.4432, 0.5568, 0.6806, 0.7967, 0.88, 0.9371, 0.9819, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } }

@@ -160,7 +160,7 @@ class FMG_PT_clips(bpy.types.Panel):
     bl_label = "Clips"; bl_idname = "FMG_PT_clips"; bl_space_type = "VIEW_3D"; bl_region_type = "UI"; bl_category = "Mimic"
     def draw(self, c):
         l = self.layout; l.operator("screen.animation_play", text="Play / stop", icon="PLAY"); now = c.scene.get("fmg_clip", -1)
-        new = lambda x: "Climb_Window" in x[0]
+        new = lambda x: any(n in x[0] for n in ("SideWays", "Leap", "OverGap"))
         for title, test in (("New, to approve", new), ("Two-handed weapon", lambda x: x[2] == "Bat"), ("One-handed, blunt", lambda x: x[2] == "Hammer"), ("One-handed, blade", lambda x: x[2] == "Knife"), ("Empty hands", lambda x: x[1] and not x[2] and "Change" not in x[0] and "Ending" not in x[0]), ("Mimic alone", lambda x: not new(x) and (not x[1] or "Change" in x[0] or "Ending" in x[0]))):
             b = l.box(); b.label(text=title)
             mine = [(i, x[0]) for i, x in enumerate(PAIRS) if test(x)]
@@ -213,7 +213,7 @@ if W:                                               # an upstairs window as the 
         for x0, x1, a, b, z0, z1, m in boxes:
             k = len(v); v += [(x, y, z) for x in (x0, x1) for y in (a, b) for z in (z0, z1)]; fa += [tuple(k + i for i in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3), (0, 2, 6, 4))]; tint += [m] * 6
         me = bpy.data.meshes.new(name); me.from_pydata(v, [], fa)
-        for i, c in enumerate(((.33, .2, .16), (.38, .24, .19), (.2, .22, .24), (.5, .48, .42), (.45, .62, .7), (.45, .32, .18))): m = bpy.data.materials.new(f"{name}_{i}"); m.diffuse_color = (*c, 1); me.materials.append(m)
+        for i, c in enumerate(((.33, .2, .16), (.38, .24, .19), (.2, .22, .24), (.5, .48, .42), (.45, .62, .7), (.45, .32, .18), (.03, .03, .04))): m = bpy.data.materials.new(f"{name}_{i}"); m.diffuse_color = (*c, 1); me.materials.append(m)
         me.polygons.foreach_set("material_index", tint); o = bpy.data.objects.new("Wall_" + name, me); col["Stage"].objects.link(o); o.hide_select = True; return o
     w = 1.2 * T; rows = [(-w, w, y0, y0 + .06, F * r / 6, F * (r + 1) / 6, r % 2) for r in range(6)]
     solid("Climb_Window", rows + [(-w, w, y0, y0 + .06, F, F + lo, 0), (-w, -half, y0, y0 + .06, F + lo, F + hi, 1), (half, w, y0, y0 + .06, F + lo, F + hi, 1), (-w, w, y0, y0 + .06, F + hi, top, 0), (-w, w, y0 + .06, far, F - .06, F, 2),
@@ -225,6 +225,19 @@ if W:                                               # an upstairs window as the 
         for k, (t, s) in zip(fc.keyframe_points, ((0, 1), (W["glass"], 0))): k.co = (t, s); k.interpolation = "CONSTANT"
         fc.update()
     solid("Climb_WindowBoards", [(-half - .1, half + .1, y0 - .07, y0 - .04, F + lo + (hi - lo) * (.12 + .26 * i), F + lo + (hi - lo) * (.12 + .26 * i) + .16, 5) for i in range(3)])
+    # sideways: a long wall with a hole in the ground before it. Its left is Blender's -x
+    def long(name, high, x0, x1): return [(x0, x1, y0, y0 + .06, high * r / 8, high * (r + 1) / 8, r % 2) for r in range(8)]
+    for n in ("SideWays", "LeapSide", "LeapUp"): solid("Climb_" + n, long(n, 3.4 * SC, -2.2 * SC, .8 * SC))
+    g = W["gap"]; gx = -g["dx"] * SC; F2 = F * g["floors"]; a, b = -2.4 * SC, .8 * SC
+    solid("Climb_OverGap", long("OverGap", F2, a, b) + [(a, b, y0, y0 + .06, F2, F2 + lo, 0), (a, gx - half, y0, y0 + .06, F2 + lo, F2 + hi, 1), (gx + half, b, y0, y0 + .06, F2 + lo, F2 + hi, 1), (a, b, y0, y0 + .06, F2 + hi, F2 + F, 0), (a, b, y0 + .06, far, F2 - .06, F2, 2),
+        (gx - half - tr, gx + half + tr, y0 - .04, y0, F2 + hi, F2 + hi + tr, 3), (gx - half - tr, gx + half + tr, y0 - .04, y0, F2 + lo - tr, F2 + lo, 3), (gx - half - tr, gx - half, y0 - .04, y0, F2 + lo, F2 + hi, 3), (gx + half, gx + half + tr, y0 - .04, y0, F2 + lo, F2 + hi, 3),
+        (a, -.55 * SC, y0 - 2.4 * T, y0, 0, .01, 3), (a + .06, -.55 * SC - .06, y0 - 2.4 * T + .06, y0, .01, .014, 6)])
+    gp = solid("Climb_OverGap_", [(gx - half, gx + half, y0 + .02, y0 + .03, F2 + lo, F2 + hi, 4)]); gp.name = "Wall_Climb_OverGa"
+    ga = bpy.data.actions.new("Glass_gap"); ga.use_fake_user = True; gp.animation_data_create().action = ga
+    for i in range(3):
+        fc = ga.fcurve_ensure_for_datablock(gp, "scale", index=i); fc.keyframe_points.add(2)
+        for k, (t, s) in zip(fc.keyframe_points, ((0, 1), (g["glass"], 0))): k.co = (t, s); k.interpolation = "CONSTANT"
+        fc.update()
 dm = bpy.data.materials.new("Door"); dm.diffuse_color = (.3, .2, .12, 1); do.materials.append(dm); dob = bpy.data.objects.new("Door", do); col["Stage"].objects.link(dob); dob.hide_select = True
 cam = bpy.data.objects.new("Game_view", bpy.data.cameras.new("Game_view")); col["Stage"].objects.link(cam); sc.camera = cam; cam.data.type = "ORTHO"; cam.rotation_mode = "QUATERNION"
 def look(view, big, mid):
@@ -233,7 +246,7 @@ def look(view, big, mid):
 sc.render.fps = 30; sc.view_settings.view_transform = "Standard"; sc.render.engine = "BLENDER_WORKBENCH"
 sh = sc.display.shading; sh.light, sh.color_type, sh.show_backface_culling = "FLAT", "TEXTURE", True
 sc.world = bpy.data.worlds.new("World")
-look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_Climb_Window"))
+look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_Climb_OverGap"))
 if OUT != "-":
     for screen in bpy.data.screens:        # flat, as drawn: no light, no shine
         for a in screen.areas:
@@ -247,6 +260,6 @@ if SHEET:
         G["show"](i); last = sc.frame_end
         low = "Hold" in x[1] or "_vs_" in x[1]
         for v in VIEWS.split(","):
-            look(v, 7.4 if "Climb_Window" in name else 9.6 if "TwoFloors" in name else 4.2 if "Climb_Wall" in name else 7 if "Climb_" in name else 5.6 if "Fence" in name else 2.2 if "Ending" in name else 2.5 if low else 3.6, (0, .3, 3.3) if "Climb_Window" in name else (0, .3, 3.6) if "TwoFloors" in name else (0, .3, 2) if "Climb_Wall" in name else (0, .3, 2.7) if "Climb_" in name else (0, .3, 1.7) if "Fence" in name else (0, .3, .75) if "Ending" in name else (0, .45, .5) if low else (0, -.4, 1.1))
+            look(v, *((10.5, (-1.2, .3, 4.1)) if "OverGap" in name else (5.4, (-1.2, .3, 3.1)) if any(n in name for n in ("SideWays", "Leap")) else ()) or (7.4 if "Climb_Window" in name else 9.6 if "TwoFloors" in name else 4.2 if "Climb_Wall" in name else 7 if "Climb_" in name else 5.6 if "Fence" in name else 2.2 if "Ending" in name else 2.5 if low else 3.6, (0, .3, 3.3) if "Climb_Window" in name else (0, .3, 3.6) if "TwoFloors" in name else (0, .3, 2) if "Climb_Wall" in name else (0, .3, 2.7) if "Climb_" in name else (0, .3, 1.7) if "Fence" in name else (0, .3, .75) if "Ending" in name else (0, .45, .5) if low else (0, -.4, 1.1)))
             for k in range(int(MANY)):
                 sc.frame_set(round(last * k / (int(MANY) - (0 if bpy.data.actions[x[0]].use_cyclic else 1)))); sc.render.filepath = os.path.join(SHEET, f"{name}__{v}__{k:02d}.png"); bpy.ops.render.render(write_still=True)

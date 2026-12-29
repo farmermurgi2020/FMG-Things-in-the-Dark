@@ -180,9 +180,12 @@ function P.canStep(cell, x, y, x2, y2, z, fences)
     return straight(ax, ay, bx, ay) and straight(bx, ay, bx, by) and straight(ax, ay, ax, by) and straight(ax, by, bx, by)
 end
 
--- The copied shot: fired from (mx, my) along (fx, fy) at the victim. Returns true or false and why.
-function P.shotHits(cell, mx, my, mz, fx, fy, vx, vy, vz, range)
-    if math.floor(mz) ~= math.floor(vz) then return false, "another floor" end
+-- The copied shot: fired from (mx, my) along (fx, fy) at the victim. Returns true or false and why. sees: may it hit on another floor (owner, 2026-12-29,
+-- test WA1)? true or false = is there a clear view between them; it then reaches as far as the victim's own hits on it. nil: never.
+function P.shotHits(cell, mx, my, mz, fx, fy, vx, vy, vz, range, sees)
+    local other = math.floor(mz) ~= math.floor(vz)
+    if other and sees == nil then return false, "another floor" end
+    if other then range = math.min(range, T.cfg("MimicDamageTiles")) end
     local dx, dy = vx - mx, vy - my
     local dist = math.sqrt(dx * dx + dy * dy)
     if dist > range then return false, string.format("out of range (%.1f of %.1f tiles)", dist, range) end
@@ -190,7 +193,9 @@ function P.shotHits(cell, mx, my, mz, fx, fy, vx, vy, vz, range)
         local off = math.deg(math.acos(math.max(-1, math.min(1, (dx * fx + dy * fy) / dist))))
         if off > 12 then return false, string.format("aimed %.0f degrees past", off) end
     end
-    if not T.clearLine(cell, math.floor(mx), math.floor(my), math.floor(mz), math.floor(vx), math.floor(vy)) then
+    if other then
+        if not sees then return false, "another floor, no clear view" end
+    elseif not T.clearLine(cell, math.floor(mx), math.floor(my), math.floor(mz), math.floor(vx), math.floor(vy)) then
         return false, "stopped by a wall or closed door"
     end
     return true, string.format("%.1f tiles", dist)

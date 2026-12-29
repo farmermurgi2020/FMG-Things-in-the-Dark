@@ -27,6 +27,7 @@ local function onEdge(sq, north)
     end
     return found
 end
+P.wallEdge = onEdge
 -- The window on that edge of a square: true when there is one (or an empty frame), and the thing itself, nil for a mere hole.
 local function windowOn(sq, north)
     local list, hole, win = sq:getObjects(), false, nil
@@ -49,9 +50,11 @@ function P.windowAt(cell, x, y, x2, y2, z)
 end
 local function floored(sq) return sq ~= nil and sq:TreatAsSolidFloor() end
 local function footing(sq) return sq:isFree(false) and not sq:HasStairs() and not sq:isVehicleIntersecting() end
+P.footing = footing
 
 -- Can the wall below the edge of the square (rx, ry, tz) towards (dx, dy) be climbed? Returns the floor it begins on, what is on the edge
--- ("flat", "low", "tall", and going up "window": in through that, owner, 2026-12-29) and how bad it is.
+-- ("flat", "low", "tall", and going up "window": in through that, owner, 2026-12-29) and how bad it is. Without a floor: nil, and what is on the edge and
+-- how bad that is, for a way by leaps (P.leapWays).
 function P.ledge(cell, rx, ry, tz, dx, dy, up)
     local r, o = cell:getGridSquare(rx, ry, tz), cell:getGridSquare(rx + dx, ry + dy, tz)
     if r == nil or floored(o) then return nil end
@@ -73,20 +76,21 @@ function P.ledge(cell, rx, ry, tz, dx, dy, up)
     end
     local cost = 0
     if win ~= nil and win:isBarricaded() then cost = 5 end
+    local bad = cost
     for z = tz - 1, math.max(0, tz - P.ROOF.FLOORS), -1 do
         local on = onEdge(at(z), north)
         if on == "door" then cost = cost + 10
         elseif on ~= "wall" then
-            if z < tz - 1 or edge == "window" then return nil end
+            if z < tz - 1 or edge == "window" then return nil, edge, bad end
             cost = cost + 6                                -- a porch: nothing to hold on to for one floor at most
         end
         local below = cell:getGridSquare(rx + dx, ry + dy, z)
         if floored(below) then
-            if not footing(below) then return nil end
+            if not footing(below) then return nil, edge, bad end
             return z, edge, cost
         end
     end
-    return nil
+    return nil, edge, bad
 end
 
 -- There are moves for walls of 1 to 4 floors. A higher one (owner, 2026-12-29) is one of them with its middle, two reaches of the climb, taken
@@ -172,18 +176,56 @@ function P.wayUp(cell, x, y, z, tx, ty, tz, ladders, can)
     local s = {}
     local all, behind, final = {}, 0, nil                        -- whole ways, tiles behind the flight looked at now, the last part of the choice
     local quick = can ~= nil and tz > z
+    local gaps, flood = {}, nil                                  -- windows and edges that may be got to by leaps, what it can walk to
     local function whole(g, tiles, next)
         g.next, g.goal, g.tiles = next, tz, tiles
         all[#all + 1] = { g = g, tiles = tiles, score = tiles + T.dist(g.ax, g.ay, x, y) }
     end
+    -- by leaps, if that can be shorter than the best of the others, or there is none: everywhere it can get to on its own floor first, then one window a frame
+    local function byLeaps()
+        if final.list == nil then
+            final.list = {}
+            for _, m in ipairs(gaps) do
+                m.score = m.tiles + (m.tz - z) * P.SHORT.FLOOR + (ladders and P.SHORT.CHANGE or 0) + T.dist(m.rx + 0.5, m.ry + 0.5, x, y) / 2
+                if final.best == nil or m.score < final.best then final.list[#final.list + 1] = m end
+            end
+            table.sort(final.list, function(a, b) return a.score < b.score end)
+            final.ledge = 0
+        end
+        if #final.list == 0 then return true end
+        if flood == nil then flood = P.search(cell, x, y, nil, nil, z, can, P.SHORT.MOST) end
+        if not flood.over then flood.over = flood.step(P.SHORT.SLICE) return false end
+        final.ledge = final.ledge + 1
+        local m = final.list[final.ledge]
+        if m == nil or final.ledge > P.LEAP.LEDGES or (final.best and m.score >= final.best) then return true end
+        for _, g in ipairs(P.leapWays(cell, m, z)) do
+            local known, there = flood.known[math.floor(g.ax) .. "," .. math.floor(g.ay)], nil
+            local far = T.dist(g.ax, g.ay, x, y)
+            if known then there = known.g / 2 elseif flood.cut and far > P.LEAP.FAR then there = 1.3 * far + 10 end
+            if there then
+                local tiles = m.tiles + g.n * P.SHORT.FLOOR + g.leaps * P.LEAP.TILES + (ladders and P.SHORT.CHANGE or 0) + there
+                if final.best == nil or tiles < final.best then
+                    final.best, final.g = tiles, g
+                    g.next, g.goal, g.tiles = m.next, tz, tiles - there
+                end
+            end
+        end
+        return false
+    end
     local function choose()
         final = final or { at = 1 }
-        if #all == 1 then s.g, s.tiles = all[1].g, all[1].score return true end
+        if final.direct then
+            if not byLeaps() then return false end
+            s.g, s.tiles = final.g or (all[1] and all[1].g) or s.fall, final.best
+            return true
+        end
+        if #all == 0 then final.direct = true return false end
+        if #all == 1 and #gaps == 0 then s.g, s.tiles = all[1].g, all[1].score return true end
         if final.sorted == nil then final.sorted = true table.sort(all, function(a, b) return a.score < b.score end) end
         local a = all[final.at]
         if a == nil or final.at > P.SHORT.TRY or (final.best and a.score >= final.best) then          -- the rest can't be shorter
-            s.g, s.tiles = final.g or (all[1] and all[1].g), final.best
-            return true
+            final.direct = true
+            return false
         end
         final.look = final.look or P.search(cell, x, y, a.g.ax, a.g.ay, z, can, P.SHORT.MOST)
         if not final.look.step(P.SHORT.SLICE) then return false end
@@ -234,6 +276,7 @@ function P.wayUp(cell, x, y, z, tx, ty, tz, ladders, can)
                             local l = ladders and ladderWay(cell, a[1], a[2], level, d[1], d[2], up)
                             if l then offer("ladder", l, 0, a[3]) end
                             local z0, edge, cost = P.ledge(cell, a[1], a[2], level, d[1], d[2], up)
+                            if quick and level > z and edge and (z0 == nil or edge == "window") then gaps[#gaps + 1] = { rx = a[1], ry = a[2], dx = d[1], dy = d[2], tz = level, edge = edge, tiles = behind + a[3] + cost, next = above } end
                             if z0 then offer("wall", wallWay(a[1], a[2], level, d[1], d[2], z0, edge, up), cost, a[3]) end
                         end
                     end
@@ -253,7 +296,7 @@ function P.wayUp(cell, x, y, z, tx, ty, tz, ladders, can)
         end
         s.cut = s.cut or (g == nil and list[at] ~= nil)
         if g and up then g.next, g.goal, above = above, goal, g end
-        if #all > 0 and (g == nil or g.z <= z) then return choose() end
+        if (#all > 0 or #gaps > 0 and (g == nil or g.z == z)) and (g == nil or g.z <= z) then s.fall = g return choose() end
         if g == nil or not up or g.z == z then s.g = g return true end
         -- not down to its own floor yet: on from the foot of that one; below it: it has to get down first
         gx, gy = g.ax, g.ay
@@ -263,7 +306,7 @@ function P.wayUp(cell, x, y, z, tx, ty, tz, ladders, can)
     return s
 end
 
-local function along(t, f)
+function P.along(t, f)
     local at = math.max(0, math.min(1, f)) * (#t - 1)
     local i = math.min(#t - 1, math.floor(at) + 1)
     return t[i] + (t[i + 1] - t[i]) * (at - i + 1)
@@ -272,6 +315,7 @@ end
 -- below the floor up there, or the game would take it for standing on the square under the roof. Also since when the clip shows and which round of
 -- its middle this is: every round the clip has to go back.
 function P.onWall(g, ms)
+    if g.parts then return P.onLeaps(g, ms) end
     local k = "mv_climb" .. (g.up and "up_" or "down_") .. g.base .. "_" .. g.edge
     local one, name = P.moveMs(k), "climb" .. g.base .. g.edge
     local frames = #T.MimicProbeTravel[name] - 1
@@ -298,7 +342,7 @@ function P.onLadder(g, ms)
     if t < on + rungs then return g.mx, g.my, g.low + (t - on) / 1000 * P.ROOF.RUNG, name .. "up", g.up and on or off end
     local way, f = T.MimicProbeLadderOff, (t - on - rungs) / off
     if g.cross == nil then for i = 1, #way do if way[i] >= g.line then g.cross = (i - 1) / (#way - 1) break end end end
-    local past = along(way, f)
+    local past = P.along(way, f)
     local h = past >= g.line and g.high or math.min(g.high - 0.001, g.high - P.ROOF.OFF + P.ROOF.OFF * math.min(1, f / g.cross))
     return g.mx + g.dx * past, g.my + g.dy * past, h, name .. "off", g.up and on + rungs or 0
 end
@@ -342,7 +386,10 @@ function P.onAir(w, now, ms, strike)
     end
     local x, y, h, k, since, lap = (g.kind == "ladder" and P.onLadder or P.onWall)(g, w.at)
     if lap ~= w.lap then w.lap = lap if k == w.k then w.n = (w.n or 0) + 1 w.anew = true end end
-    if k ~= w.k and not (w.k == "mv_climbkick" and k) then w.k, w.anew, w.skip = k, nil, nil elseif w.anew then w.k, w.skip, w.anew = k, math.floor(w.at - since), nil end
+    if k ~= w.k and not (w.k == "mv_climbkick" and k) then
+        w.k, w.anew, w.skip = k, nil, nil
+        if k and g.parts and w.at - since > 50 then w.skip, w.n = math.floor(w.at - since), (w.n or 0) + 1 end          -- after its leaps on in the middle of the climb
+    elseif w.anew then w.k, w.skip, w.anew = k, math.floor(w.at - since), nil end
     local e = k and math.max(0, 1 - w.at / 250) or 0
     return x + (w.x0 - g.ax) * e, y + (w.y0 - g.ay) * e, h, k, w.skip, w.n
 end

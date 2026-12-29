@@ -530,7 +530,7 @@ const weightsOf = m => Object.fromEntries(m.bones.map(b => [b.name, b.ids.map((i
 const dress = new Set(); for (const b of vMesh.bones) if (/Dress/.test(b.name)) b.ids.forEach((id, i) => { if (b.w[i] > .3) dress.add(id); });
 const wm = f => { const t = fs.readFileSync(GAME + "models_X/weapons/" + f + ".x", "utf8").replace(/^(\s*)Mesh \S* ?\{/m, "$1Mesh Body {"), m = readMesh(t), F = frames(t), g = Object.values(F)[0]; return { v: m.v.map(p => num(g && g.global ? at(p, g.global) : p)), f: m.f, uv: m.uv.map(x => num(x, 4)) }; };
 const out = {
-  fps: FPS, wait: WAIT, climb: { travel: UP.travel, rise: UP.rise, window: UP.window }, fences: FENCE.fences, walls: CLIMB.walls, window: CLIMB.window, offset: OFF, door: DOOR, swap: SWAP, clips, pairs: PAIRS,
+  fps: FPS, wait: WAIT, climb: { over: UP.over, travel: UP.travel, rise: UP.rise, window: UP.window }, fences: FENCE.fences, walls: CLIMB.walls, window: CLIMB.window, offset: OFF, door: DOOR, swap: SWAP, clips, pairs: PAIRS,
   mimic: { v: M.v, f: M.f, uv: M.uv, w: weightsOf(M), joints: Object.fromEntries(bonesM.map(n => [n, J[n]])), parents: parentsM, outline: M.v.length },
   squeeze: { v: Q.v.map(p => num(p)), f: M.f, uv: M.uv, w: Q.w, joints: Q.joints, parents: {} },
   player: { v: HEAD.v.map(p => num(p)), f: HEAD.f.filter(f => !f.every(i => dress.has(i))), uv: HEAD.uv, w: HEAD.w, bag: HEAD.bag, joints: Object.fromEntries(bonesP.map(n => [n, PJ[n]])), parents: { ...CARRY, [END.JAW]: "Bip01_Head" } },

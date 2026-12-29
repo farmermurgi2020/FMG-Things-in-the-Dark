@@ -129,6 +129,9 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Up to you by the shortest way (owner, 2026-12-29, test BR3, v0.5.51): when up a wall and in through a window on your floor is shorter than the stairs, it does that. It hangs on the top
   of the frame, swings back and smashes in with both legs; boards it kicks off first, 350 a kick. The true form always, the copy when you don't see it (it changes at the foot of
   the wall). **Claude**: counted in tiles, doors it has to break included; a wall counts 6 tiles more for the copy; not through a window with furniture right behind it.
+- Nothing to climb from right under the window (owner, 2026-12-29, batch 35, v0.5.52): it goes up the wall beside it and leaps across, sideways or slanting
+  up, 2 tiles at a time, then climbs on and goes in as usual. **Claude**: 5 leaps at most, also onto a wall up to 3 tiles nearer or farther back; one tile left
+  over it climbs sideways; if only the lowest floor is open there it jumps up past it. Only when that can be shorter than its other ways; not on the way down.
 - **Claude**: its true form has no ladder moves and climbs the wall beside it;
   climbing down is the approved climb played backwards; it doesn't climb where a door is on the edge of the roof or a floor sticks out over the wall.
 - Nothing open leads to the player (owner, 2026-12-28, v0.5.49; a roof, a room shut off by a locked door, boards, furniture or built walls): the copy
@@ -150,7 +153,8 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   it, a wall between you, or more than 22 tiles away, after 0.3 seconds.
 
 ### Damage
-- Only the victim can hurt it directly, and only within **10 tiles** (sandbox).
+- Only the victim can hurt it directly, and only within **10 tiles** (sandbox), on whatever floor either of them is (owner, 2026-12-29, test WA1).
+- The copy's shot hurts the victim on another floor too, within the same 10 tiles. **Claude**: with a clear view between them, so never through a floor or wall.
 - Fire and other surroundings hurt it no matter who caused them, also only within 10 tiles of the victim.
 - It has much more health than a zombie (sandbox MimicHealth).
 - Melee is no way out: at melee range it leaps on you.
