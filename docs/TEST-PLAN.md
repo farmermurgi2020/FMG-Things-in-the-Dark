@@ -895,6 +895,8 @@ No new animations. At night, "Set: stage 2" in right-click > Mimic test. **After
 | SH3 | A way with a leap along the wall, or a boarded window | No shadow flashes up between climb, leap and kicks |
 | SH4 | It walks, runs, leaps at you and chokes you | The shadow is there as always |
 
+- Result: batch closed, 2026-12-29, v0.5.54, single player. All 4 pass.
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 No hurry: only when it comes up by itself.

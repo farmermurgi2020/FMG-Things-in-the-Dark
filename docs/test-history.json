@@ -431,6 +431,15 @@
       "fail": 0,
       "open": 1,
       "summary": "All tested pass: leaps along the wall sideways and slanting up, the hotel tower, boards after a leap, the copy, damage between floors, run to a point. PT1 (menu without debug mode) kept for later. Asked for: no shadow on the ground while it climbs, it spreads out again on landing. The pause before it climbs stays."
+    },
+    {
+      "at": "2026-12-29 07:32 EST",
+      "section": "Batch 37: No shadow while it climbs",
+      "version": "0.5.54",
+      "pass": 4,
+      "fail": 0,
+      "open": 0,
+      "summary": "All pass: the shadow fades as the climb starts, none on the wall or in leaps and kicks, it spreads out again on landing, unchanged in every other move."
     }
   ]
 }
