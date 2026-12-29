@@ -125,10 +125,14 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - You on a roof or a floor it can't walk to (owner, 2026-12-28, v0.5.48): it looks at everything you can walk to up there and takes, in this order,
   the stairs, a ladder (the copy only, with the game's own ladder animations) or the wall: flat, with a low fence or with a tall one on the edge, of
   any height (1.8 to 6.8 seconds for 1 to 4 floors, then a little over a second a floor; v0.5.50). The copy takes its true form at the foot of a bare wall and is the copy again on the roof. The same way down, and
-  from roof to roof. When it runs away from a roof it takes the wall too. **Claude**: its true form has no ladder moves and climbs the wall beside it;
+  from roof to roof. When it runs away from a roof it takes the wall too.
+- Up to you by the shortest way (owner, 2026-12-29, test BR3, v0.5.51): when up a wall and in through a window on your floor is shorter than the stairs, it does that. It hangs on the top
+  of the frame, swings back and smashes in with both legs; boards it kicks off first, 350 a kick. The true form always, the copy when you don't see it (it changes at the foot of
+  the wall). **Claude**: counted in tiles, doors it has to break included; a wall counts 6 tiles more for the copy; not through a window with furniture right behind it.
+- **Claude**: its true form has no ladder moves and climbs the wall beside it;
   climbing down is the approved climb played backwards; it doesn't climb where a door is on the edge of the roof or a floor sticks out over the wall.
 - Nothing open leads to the player (owner, 2026-12-28, v0.5.49; a roof, a room shut off by a locked door, boards, furniture or built walls): the copy
-  stands still and looks at them as long as they see it. They look away (0.3 seconds, or something hides it): it takes its true form on the spot and
+  waits as long as they see it, and copies all they do from there, shots too (owner, 2026-12-29, v0.5.51; it only stood and looked until then). They look away (0.3 seconds, or something hides it): it takes its true form on the spot and
   breaks its way to them; if only a wall leads to them it runs to the foot of it first, outside, and changes there (owner, 2026-12-29, v0.5.50). It climbs up, and stays in it when they look back. Once an open way leads to them it is the copy again; within reach it
   leaps. Nothing it could break or climb: it stays a copy. **Claude**: open stairs, ladders, unlocked doors and low fences it takes though it is watched, or staring would
   hold it off; a player in the middle of a roof doesn't see the ground, so that counts as looking away.

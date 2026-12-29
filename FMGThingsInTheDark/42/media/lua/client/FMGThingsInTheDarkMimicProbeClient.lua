@@ -457,25 +457,20 @@ local function copyVictim(now, ms)
         local x, y = spot()
         local gone, onIt = unseen(me, x, y, now), rush.climb ~= nil or rush.steps ~= nil
         local way = S.fight and not onIt and not P.immune(me) and gate(now, me, x, y, math.floor(zed:getZ())) or nil
-        -- nothing open leads to you (owner, 2026-12-28): it stands there and looks at you. You look away: something to break, its true form on the
+        -- nothing open leads to you (owner, 2026-12-28): it stays down there and copies all you do, steps and shots too (owner, 2026-12-29, test HI2). You look away: something to break, its true form on the
         -- spot; a wall to climb, it runs to the foot of it first, outside, and changes there (owner, 2026-12-29; byStairs)
         if way == "shut" and gone then return P.startWork({}, "no open way to you and you look away: its true form") end
-        if (way == "shut" or way == "wall" or way == "none") and not gone then
+        local waits = (way == "shut" or way == "wall" or way == "none") and not gone
+        if waits then
             if not rush.waits then
-                P.log("you see it and nothing open leads to you: it waits")
+                P.log("you see it and nothing open leads to you: it waits and copies you from there")
                 anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
                 P.echoReset()
                 rush = { waits = true, unseen = rush.unseen }
             end
             if now - (rush.said or 0) > 2000 then rush.said = now P.toServer("waits", {}) end          -- or the server takes it for stuck: it doesn't know what you see from a roof
-            local dx, dy = me:getX() - x, me:getY() - y
-            local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
-            trueKey = "idle_" .. P.weaponClass(me:getVariableString("Weapon"))
-            pose = { x = x, y = y, z = zed:getZ(), dx = dx / len, dy = dy / len, k = trueKey }
-            return sendPose(now)
-        end
-        if rush.waits then rush = { unseen = rush.unseen } end
-        local away = onIt or other or gone
+        elseif rush.waits then rush = { unseen = rush.unseen } end
+        local away = not waits and (onIt or other or gone)
         if away ~= (rush.on == true) then
             P.log(away and "you don't see it: it runs at you" or "you see it: it copies you again")
             anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
@@ -495,14 +490,14 @@ local function copyVictim(now, ms)
         pose = { x = ox, y = oy, z = zed:getZ(), dx = ox - x, dy = oy - y, k = trueKey }
         return sendPose(now)
     end
-    if S.fight and not P.immune(me) and T.dist(x, y, me:getX(), me:getY()) < P.CHANGE_TILES and T.clearLine(cell, math.floor(x), math.floor(y), math.floor(zed:getZ()), math.floor(me:getX()), math.floor(me:getY())) then
+    if S.fight and not other and not P.immune(me) and T.dist(x, y, me:getX(), me:getY()) < P.CHANGE_TILES and T.clearLine(cell, math.floor(x), math.floor(y), math.floor(zed:getZ()), math.floor(me:getX()), math.floor(me:getY())) then
         return P.startChange()
     end
     local sx, sy = tx - x, ty - y
     local step = math.sqrt(sx * sx + sy * sy)
     local moving = me:isPlayerMoving() or step > 0.003      -- you also move while you climb
     if step > 0.0005 then
-        local tooClose = T.dist(tx, ty, me:getX(), me:getY()) < P.KEEP_OFF and T.dist(tx, ty, me:getX(), me:getY()) < T.dist(x, y, me:getX(), me:getY())
+        local tooClose = not other and T.dist(tx, ty, me:getX(), me:getY()) < P.KEEP_OFF and T.dist(tx, ty, me:getX(), me:getY()) < T.dist(x, y, me:getX(), me:getY())
         local kind, dir = nil, nil
         if step > 0.003 and step <= 0.9 and not tooClose then kind, dir = P.fenceAhead(cell, x, y, sx, sy, math.floor(zed:getZ())) end
         if kind then
@@ -911,7 +906,9 @@ P.TRUE_STAIRS = 4.9                                -- its true form: 1.35 times 
 local function onFlight(r, now, ms, class, show)
     local cell, w, speed = getCell(), r.steps, class and P.STAIRS.SPEED or P.TRUE_STAIRS
     if w.g.kind then                                              -- up or down a wall or a ladder
-        local nx, ny, nz, k, skip, n = P.onAir(w, now, ms)
+        local nx, ny, nz, k, skip, n = P.onAir(w, now, ms, function()          -- both feet at the window: its boards or its glass
+            P.toServer("cross", { x = w.g.rx, y = w.g.ry, x2 = w.g.rx - w.g.dx, y2 = w.g.ry - w.g.dy, z = w.g.high, win = true })
+        end)
         if k == nil then
             r.steps, r.flight, r.flightAt, r.plan, r.way, r.look, r.lost, r.noStairs, r.round, r.level, r.levelAt = nil, nil, nil, nil, nil, nil, nil, nil, nil, nz, now
             current.next, current.level, current.levelAt = w.g.next, nz, now
@@ -946,6 +943,13 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
     -- the same floor of another roof: down and up again once it has found no other way
     if tz == z and not steps and z > 0 and r.lost and r.lost.told and now - (r.roundAt or 0) > 6000 then r.round, r.roundAt = true, now end
     if tz == z and not steps and not r.round then r.flight, r.flightAt, r.plan = nil, nil, nil return false end
+    -- the shortest way of all, up a wall and in through a window too (owner, 2026-12-29, test BR3). The copy only while you don't see it: watched it
+    -- goes on by the stairs
+    local quick = tz > z and (class == nil or (S.fight and rush.unseen ~= nil and not P.immune(me)))
+    if quick ~= (r.quick == true) then
+        r.quick, r.plan = quick or nil, nil
+        if quick then r.flightAt = r.flight and 0 or nil elseif class then r.flight, r.flightAt = nil, nil end
+    end
     local dx, dy = me:getX() - x, me:getY() - y
     local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
     -- above the ground: whatever leads to where you can walk, a wall if need be (owner, 2026-12-28); looked for in slices
@@ -957,14 +961,14 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
             local g, seen = nextFlight(z, tz), current.gate
             if g == nil and seen and seen.key == z .. ">" .. tz and seen.flight and seen.flight.z == z and (class ~= nil or seen.flight.kind ~= "ladder") then g = seen.flight end
             if g then
-                r.flight, r.flightAt, r.way, r.look = g, now, nil, nil
+                r.flight, r.flightAt, r.way, r.look = g, quick and g ~= nextFlight(z, tz) and 0 or now, nil, nil          -- 0: is there a shorter one?
                 P.log(string.format("you are out of its reach on floor %d: on to the %s at %d,%d", tz, g.kind or "stairs", g.ax, g.ay))
             end
         end
-        if r.plan == nil and (r.flightAt == nil or now - r.flightAt > 3000) then r.plan = P.wayUp(cell, x, y, z, me:getX(), me:getY(), tz, class ~= nil) r.plan.z = z end
+        if r.plan == nil and (r.flightAt == nil or now - r.flightAt > 3000) then r.plan = P.wayUp(cell, x, y, z, me:getX(), me:getY(), tz, class ~= nil, quick and CAN or nil) r.plan.z = z end
         if r.plan and r.plan.step() then
             local g, was = r.plan.g, r.flight
-            r.cut = r.plan.cut
+            r.cut, r.tiles = r.plan.cut, r.plan.tiles
             if g == nil and r.plan.cut then          -- too large a floor to look at all of it: the nearest stairs of that building
                 local far = nil
                 g, far = P.stairsTo(cell, x, y, z, tz, me:getX(), me:getY(), here and here:getBuilding())
@@ -974,7 +978,7 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
             if g == nil and r.round then r.round = nil end
             if g and (was == nil or was.ax ~= g.ax or was.ay ~= g.ay) then
                 r.way, r.look = nil, nil
-                P.log(string.format("you are out of its reach on floor %d: to the %s at %d,%d", tz, g.kind or "stairs", g.ax, g.ay))
+                P.log(string.format("you are out of its reach on floor %d: to the %s at %d,%d%s", tz, g.edge == "window" and "window" or g.kind or "stairs", g.ax, g.ay, r.tiles and string.format(", %.0f tiles", r.tiles) or ""))
             elseif g == nil and not r.noStairs then r.noStairs = true P.log("no stairs, ladder or wall to you: it waits") end
             r.flight = g
         end
@@ -1004,7 +1008,7 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
     if T.dist(x, y, g.ax, g.ay) < (g.kind and 0.06 or 0.3) then
         if steps then show(x, y, dx / len, dy / len, idle) return true end
         if class and g.kind == "wall" then                 -- the copy: its true form for that, and the copy again up there (owner, 2026-12-28)
-            if S.fight and not P.immune(me) then return P.startWork({}) or true end
+            if S.fight and not P.immune(me) then return P.startWork({ wall = z, flight = g }) or true end
             show(x, y, g.dx, g.dy, idle) return true
         end
         getOn(r, g, x, y)
@@ -1233,7 +1237,8 @@ local function upClose(now, ms)
     elseif step == "unfold" then
         setPose(x, y, ux, uy, "mv_change", nil, now)
         if el >= P.moveMs("mv_change") then                 -- now it comes for you (trueForm, mode pin), or to work
-            chase.job, askedAt = scene.work, now - P.BLOW_MS          -- the copy has tried the handle, if it got that far
+            chase.job, askedAt = scene.work, now - P.BLOW_MS
+            if scene.work and scene.work.flight then chase.flight, chase.flightAt, chase.quick = scene.work.flight, now, true end          -- the copy has tried the handle, if it got that far
             scene = nil
         end
     elseif step == "off" then
@@ -1331,6 +1336,7 @@ local function working(now, me, x, y, z, len)
     local is, j = immune and "open" or gate(now, me, x, y, z), chase.job
     -- what stopped the copy counts as shut as long as it stands before it, whatever this game thinks of its lock
     if is ~= "shut" and j and j.x2 and T.dist(x, y, j.x + 0.5, j.y + 0.5) < 2 and P.crossing(getCell(), j.x, j.y, j.x2, j.y2, z) ~= nil and not immune then is = "shut" end
+    if j and j.wall == z and math.floor(me:getZ()) > z and not immune then is = "wall" end          -- it changed for that wall, though there are stairs
     if is ~= "none" then chase.noneAt = nil
     else
         chase.noneAt = chase.noneAt or now

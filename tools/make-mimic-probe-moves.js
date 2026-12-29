@@ -287,6 +287,8 @@ FMGThingsInTheDark.MimicProbeTravel = {
     low = { ${tiles(TRAVEL.FenceLow)} },
     tall = { ${tiles(TRAVEL.FenceTall)} },
 ${Object.entries(all.climb.travel).map(([n, a]) => `    ${n} = { ${a.join(", ")} },\n    ${n}up = { ${all.climb.rise[n].join(", ")} },\n`).join("")}}
+-- Through a window: frames from hanging on its frame to standing inside, and after how many the feet hit it; a kick at boards.
+FMGThingsInTheDark.MimicProbeWindow = { SWING = ${all.climb.window.swing}, HIT = ${all.climb.window.hit}, KICK = ${all.climb.window.kick} }
 `);
 const mb = fs.readdirSync(MEDIA + DIR).reduce((s, f) => s + fs.statSync(MEDIA + DIR + f).size, 0) / 1e6;
 console.log(`${report.length} moves written (${mb.toFixed(0)} MB), read back: at most ${(worst.place * 1835).toFixed(2)} mm off (${worst.at}); heads: ${heads.join("; ")}`);

@@ -781,6 +781,9 @@ No new animations, but quit to the desktop once if the game was open while the m
 | BR7 | An Angel's gravestone or statue in its way, a house wall, a tree | It never breaks those |
 | VO4 | The basement from your pictures, true form, let it run around you among the shelves | Walls and furniture stay whole. The black pool under its feet is there, but no trail on the floor in cellars |
 
+- Result: batch closed, 2026-12-29, tested on v0.5.50, single player. BR1, BR2, BR4, BR5, BR6, BR8, VO4 pass; BR3 fails; BR7 not marked, it goes on in batch 35.
+- Owner, BR3: the mimic should always use the shortest path to the player, if that means climbing the wall and going through a window it does that first, before going through all the stairs. Right now if the window is above ground floor or if there is no floor/standing tile outside the window the mimic cant break and enter it. but it does break and enter through the window if there is. we might need a new animation for how the mimic breaks through a window when its climbing the wall and entering the room/buildings. The wall-climb to breaking window animation should be some thing like a holding the top part of the window frame and swing and smash through the window with both of its legs.
+
 ## Batch 32: It climbs up to you (v0.5.48, RM-26, RM-28)
 
 **New animations: quit to the desktop once before this batch.** God mode, invisible and ghost mode **off**, except to get onto a roof. Go up by a sheet rope or as admin; then switch those modes off again. The menus are in right-click > Mimic test. If it stands still, wait 5 seconds and note the time: the log says why.
@@ -834,6 +837,27 @@ No new animations. At night, "Set: stage 2" in right-click > Mimic test. **After
 | HI5 | A roof 5 floors or higher that no stairs lead to | It climbs all the way, a little over a second a floor, without stopping, jumping or falling. Watch its hands and feet in the middle: nothing should look odd |
 | HI6 | The tower from last time, you on floor 5 or higher, stairs inside | It comes up floor by floor without long stops. It doesn't leave through a window and doesn't fall back down at the top of the stairs |
 | HI7 | Shut yourself in a room with a window, the only door locked or blocked with furniture. Watch the copy through the window, then look away | It waits while you watch. You look away: its true form breaks in, also when you look back (LA3 again) |
+
+- Result: batch closed, 2026-12-29, v0.5.50, single player. All 7 pass, HI2 with a change asked for.
+- Owner, HI2: IT Should still be mimicing the player at this point. it just stands still doesn't take shots or anything. (Built in v0.5.51, batch 35.)
+
+## Batch 35: In through upstairs windows, it copies you while it waits (v0.5.51, RM-26, RM-28)
+
+**New animations: quit to the desktop once before this batch.** At night, "Set: stage 2" in right-click > Mimic test. God mode, invisible and ghost mode **off** (the top line of that menu).
+
+| ID | Steps | Expected |
+|---|---|---|
+| WA1 | On a roof without stairs or a ladder, near the edge, the copy on the ground in front of you. Watch it and walk along the edge, crouch, aim, shoot, swing, shout | It copies all of it from down there, as it does when you stand on the same floor. Its shots can't hit you up there. It doesn't change while you watch |
+| WA2 | Shut in a room with a window, the door locked, the copy outside. Watch it through the window and do the same | The same. You look away: its true form breaks in |
+| WI1 | Upstairs in a room with a window and no floor outside it, the only door locked, the true form outside ("True form, 8 tiles ahead", then "True form: run at me") | It climbs the wall, hangs on the top of the window frame, swings and comes in feet first. The glass breaks as its feet hit it. It lands on your floor, never below it, and comes after you |
+| WI2 | WI1 with the window boarded up | It hangs there and kicks until the boards are gone, then comes in through the glass |
+| WI3 | WI1 on floor 3 or higher | The same, no jump in height on the way |
+| WI4 | A big house, doors open, you upstairs near a window, the stairs far from it; the true form outside below the window | It takes the wall and the window, not the stairs |
+| WI5 | The same house, you near the top of the stairs, the true form near the front door | It takes the stairs |
+| WI6 | WI4 with the copy ("Set: stage 2"), your back to it | It runs to the wall, changes there and comes in through the window. It doesn't change back halfway |
+| WI7 | WI6, but keep watching it | It stays the copy and comes by the stairs |
+| WI8 | A window with furniture right behind it | It doesn't come in through that one |
+| BR7 | An Angel's gravestone or statue in its way, a house wall, a tree | It never breaks those |
 
 ## Open for later: hard to set up (RM-26, RM-28)
 

@@ -160,7 +160,7 @@ class FMG_PT_clips(bpy.types.Panel):
     bl_label = "Clips"; bl_idname = "FMG_PT_clips"; bl_space_type = "VIEW_3D"; bl_region_type = "UI"; bl_category = "Mimic"
     def draw(self, c):
         l = self.layout; l.operator("screen.animation_play", text="Play / stop", icon="PLAY"); now = c.scene.get("fmg_clip", -1)
-        new = lambda x: "Climb_" in x[0]
+        new = lambda x: "Climb_Window" in x[0]
         for title, test in (("New, to approve", new), ("Two-handed weapon", lambda x: x[2] == "Bat"), ("One-handed, blunt", lambda x: x[2] == "Hammer"), ("One-handed, blade", lambda x: x[2] == "Knife"), ("Empty hands", lambda x: x[1] and not x[2] and "Change" not in x[0] and "Ending" not in x[0]), ("Mimic alone", lambda x: not new(x) and (not x[1] or "Change" in x[0] or "Ending" in x[0]))):
             b = l.box(); b.label(text=title)
             mine = [(i, x[0]) for i, x in enumerate(PAIRS) if test(x)]
@@ -205,6 +205,26 @@ for n, (h, f) in D.get("walls", {}).items():       # a wall with a roof behind i
     me = bpy.data.meshes.new(n); me.from_pydata(v, [], fa)
     for i, c in enumerate(((.33, .2, .16), (.38, .24, .19), (.2, .22, .24), (.5, .48, .42))): m = bpy.data.materials.new(f"{n}_{i}"); m.diffuse_color = (*c, 1); me.materials.append(m)
     me.polygons.foreach_set("material_index", tint); wo = bpy.data.objects.new("Wall_" + n, me); col["Stage"].objects.link(wo); wo.hide_select = True
+W = D.get("window")
+if W:                                               # an upstairs window as the game draws it: wall with a hole, trim, glass that breaks, boards
+    y0 = D["offset"] * SC; F, lo, hi, half, tr = (W[k] * SC for k in ("floor", "SILL", "TOP", "HALF", "TRIM")); far = y0 + 2.4 * T; top = F * 2
+    def solid(name, boxes):
+        v, fa, tint = [], [], []
+        for x0, x1, a, b, z0, z1, m in boxes:
+            k = len(v); v += [(x, y, z) for x in (x0, x1) for y in (a, b) for z in (z0, z1)]; fa += [tuple(k + i for i in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3), (0, 2, 6, 4))]; tint += [m] * 6
+        me = bpy.data.meshes.new(name); me.from_pydata(v, [], fa)
+        for i, c in enumerate(((.33, .2, .16), (.38, .24, .19), (.2, .22, .24), (.5, .48, .42), (.45, .62, .7), (.45, .32, .18))): m = bpy.data.materials.new(f"{name}_{i}"); m.diffuse_color = (*c, 1); me.materials.append(m)
+        me.polygons.foreach_set("material_index", tint); o = bpy.data.objects.new("Wall_" + name, me); col["Stage"].objects.link(o); o.hide_select = True; return o
+    w = 1.2 * T; rows = [(-w, w, y0, y0 + .06, F * r / 6, F * (r + 1) / 6, r % 2) for r in range(6)]
+    solid("Climb_Window", rows + [(-w, w, y0, y0 + .06, F, F + lo, 0), (-w, -half, y0, y0 + .06, F + lo, F + hi, 1), (half, w, y0, y0 + .06, F + lo, F + hi, 1), (-w, w, y0, y0 + .06, F + hi, top, 0), (-w, w, y0 + .06, far, F - .06, F, 2),
+        (-half - tr, half + tr, y0 - .04, y0, F + hi, F + hi + tr, 3), (-half - tr, half + tr, y0 - .04, y0, F + lo - tr, F + lo, 3), (-half - tr, -half, y0 - .04, y0, F + lo, F + hi, 3), (half, half + tr, y0 - .04, y0, F + lo, F + hi, 3)])
+    pane = solid("Climb_Window_", [(-half, half, y0 + .02, y0 + .03, F + lo, F + hi, 4)]); pane.name = "Wall_Climb_Windo"
+    act = bpy.data.actions.new("Glass"); act.use_fake_user = True; pane.animation_data_create().action = act
+    for i in range(3):
+        fc = act.fcurve_ensure_for_datablock(pane, "scale", index=i); fc.keyframe_points.add(2)
+        for k, (t, s) in zip(fc.keyframe_points, ((0, 1), (W["glass"], 0))): k.co = (t, s); k.interpolation = "CONSTANT"
+        fc.update()
+    solid("Climb_WindowBoards", [(-half - .1, half + .1, y0 - .07, y0 - .04, F + lo + (hi - lo) * (.12 + .26 * i), F + lo + (hi - lo) * (.12 + .26 * i) + .16, 5) for i in range(3)])
 dm = bpy.data.materials.new("Door"); dm.diffuse_color = (.3, .2, .12, 1); do.materials.append(dm); dob = bpy.data.objects.new("Door", do); col["Stage"].objects.link(dob); dob.hide_select = True
 cam = bpy.data.objects.new("Game_view", bpy.data.cameras.new("Game_view")); col["Stage"].objects.link(cam); sc.camera = cam; cam.data.type = "ORTHO"; cam.rotation_mode = "QUATERNION"
 def look(view, big, mid):
@@ -213,7 +233,7 @@ def look(view, big, mid):
 sc.render.fps = 30; sc.view_settings.view_transform = "Standard"; sc.render.engine = "BLENDER_WORKBENCH"
 sh = sc.display.shading; sh.light, sh.color_type, sh.show_backface_culling = "FLAT", "TEXTURE", True
 sc.world = bpy.data.worlds.new("World")
-look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_Climb_FlatRoof"))
+look("game", 3.2, (0, .4, .6)); G["show"](next(i for i, x in enumerate(PAIRS) if x[0] == "Mimic_Climb_Window"))
 if OUT != "-":
     for screen in bpy.data.screens:        # flat, as drawn: no light, no shine
         for a in screen.areas:
@@ -227,6 +247,6 @@ if SHEET:
         G["show"](i); last = sc.frame_end
         low = "Hold" in x[1] or "_vs_" in x[1]
         for v in VIEWS.split(","):
-            look(v, 9.6 if "TwoFloors" in name else 4.2 if "Climb_Wall" in name else 7 if "Climb_" in name else 5.6 if "Fence" in name else 2.2 if "Ending" in name else 2.5 if low else 3.6, (0, .3, 3.6) if "TwoFloors" in name else (0, .3, 2) if "Climb_Wall" in name else (0, .3, 2.7) if "Climb_" in name else (0, .3, 1.7) if "Fence" in name else (0, .3, .75) if "Ending" in name else (0, .45, .5) if low else (0, -.4, 1.1))
+            look(v, 7.4 if "Climb_Window" in name else 9.6 if "TwoFloors" in name else 4.2 if "Climb_Wall" in name else 7 if "Climb_" in name else 5.6 if "Fence" in name else 2.2 if "Ending" in name else 2.5 if low else 3.6, (0, .3, 3.3) if "Climb_Window" in name else (0, .3, 3.6) if "TwoFloors" in name else (0, .3, 2) if "Climb_Wall" in name else (0, .3, 2.7) if "Climb_" in name else (0, .3, 1.7) if "Fence" in name else (0, .3, .75) if "Ending" in name else (0, .45, .5) if low else (0, -.4, 1.1))
             for k in range(int(MANY)):
                 sc.frame_set(round(last * k / (int(MANY) - (0 if bpy.data.actions[x[0]].use_cyclic else 1)))); sc.render.filepath = os.path.join(SHEET, f"{name}__{v}__{k:02d}.png"); bpy.ops.render.render(write_still=True)

@@ -256,7 +256,7 @@ for (const f of fs.readdirSync(MOVES).sort()) {
 own("mv_changeback", OURS + "M_Change", false, 0.25, `, from = ${(AWAY / 34).toFixed(4)}, to = 0, share = ${(AWAY * 1.4 / 34).toFixed(4)}`);
 own("mv_copy_changeback", OURS + "P_Copy_Change", false, 0.05, ", from = 1, to = 0");
 // up a wall and, the same backwards, down it (owner, 2026-12-28)
-for (const f of fs.readdirSync(MOVES)) { const n = (f.match(/_M_(ClimbUp_\d_\w+)\.x$/) || [])[1]; if (n) own("mv_" + n.toLowerCase().replace("up", "down"), OURS + "M_" + n, false, 0.2, ", from = 1, to = 0"); }
+for (const f of fs.readdirSync(MOVES)) { const n = (f.match(/_M_(ClimbUp_\d_(?!Window)\w+)\.x$/) || [])[1]; if (n) own("mv_" + n.toLowerCase().replace("up", "down"), OURS + "M_" + n, false, 0.2, ", from = 1, to = 0"); }
 // The copy on a ladder: vanilla's three clips. Getting off at the top, vanilla moves the player by the clip's own root (AnimSets
 // climbLadderOffTop); here the mod moves it, so that way is taken out of a copy of the clip and given to the mod (P.LADDER_OFF: tiles ahead).
 const LADDER = (() => {

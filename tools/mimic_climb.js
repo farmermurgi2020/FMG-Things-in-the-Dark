@@ -106,10 +106,43 @@ module.exports = function ({ hermite, tween, change, fence }) {
       [7, change(tween([[0, first], [1, h]], .5), { arms: { L: grab(1, T, rail), R: { ...rise(-1, .3, T + .13, .22, .5) } }, legs: { L: loose(1, .27, T - 1.04, .24, [1, .35, -.12], .7), R: first.legs.R } })], [HANG, h]]; };
   const HANG = 12;
 
+  // ---- in through a window (owner, 2026-12-29): both hands on the top of the frame, it pushes off the wall, swings back and goes through the glass
+  // with both legs. The opening as the game draws it: SILL and TOP above that floor, HALF to each side; T = the top of the frame's trim.
+  const WINDOW = { SILL: .595, TOP: 1.22, HALF: .2, TRIM: .05 }, WX = .16;
+  const hold = (T, e) => ({ L: grab(1, T, true, e, WX), R: grab(-1, T, true, e, WX) });
+  const sole = (s, x, y, z, k = [.25, 1, -.2]) => ({ a: [s * x, y, z], k: [s * k[0], k[1], k[2]], toe: [s * .12, 1, -.25], up: [0, .25, 1], flat: 1 });          // the soles go first
+  const swingKeys = T => { const O = [.8, -.5, .5], A = hold(T, O);
+    return [[0, P([0, T - .7, .25], [-8, 0, 0], [-2, 0, 0], [0, 0, 0], [16, 0, 0], [36, 0, 0], A.L, A.R, holdFoot(1, .17, T - 1.0, .3), holdFoot(-1, .17, T - 1.12, .7), 8)],
+      [5, P([0, T - .72, .33], [2, 0, 0], [2, 0, 0], [6, 0, 0], [6, 0, 0], [14, 0, 0], A.L, A.R, holdFoot(1, .15, T - 1.02, .2), holdFoot(-1, .15, T - 1.06, .3), 4)],
+      [10, P([0, T - .68, .56], [-26, 0, 0], [-6, 0, 0], [-4, 0, 0], [14, 0, 0], [30, 0, 0], A.L, A.R, loose(1, .12, T - 1.2, .74), loose(-1, .13, T - 1.17, .8), 14)]]; };
+  const TUCK = T => { const A = hold(T, [.8, -.4, .6]); return P([0, T - .66, .38], [18, 0, 0], [-6, 0, 0], [-8, 0, 0], [-6, 0, 0], [-10, 0, 0], A.L, A.R, sole(1, .09, T - .74, .2), sole(-1, .09, T - .72, .22), 22); };
+  const SWING = 42;        // frames from hanging on the frame to standing inside
+  const HIT = 17;          // the frame its feet meet the glass
+  function through(T, F) {
+    const A = hold(T, [.9, .1, .5]), C = hold(T, [1, .3, .3]), sweep = (s, x, y, z) => ({ w: [s * x, y, z], f: [s * .2, .5, .8], m: [0, -.8, .5], e: [s, -.1, .5], c: [-6, 34, 6], up: 4, th: 20, hold: 0 });
+    return [...swingKeys(T), [14, TUCK(T)],
+      [HIT, P([0, T - .56, .4], [36, 0, 0], [-6, 0, 0], [-10, 0, 0], [-14, 0, 0], [-22, 0, 0], A.L, A.R, sole(1, .08, T - .6, -.04), sole(-1, .08, T - .57, -.02), 32)],
+      [20, P([0, T - .5, .02], [56, 0, 0], [-6, 0, 0], [-10, 0, 0], [-18, 0, 0], [-28, 0, 0], C.L, C.R, sole(1, .1, T - .68, -.5), sole(-1, .1, T - .62, -.48), 34)],
+      [23, P([0, T - .58, -.2], [44, 0, 0], [-8, 0, 0], [-12, 0, 0], [-14, 0, 0], [-20, 0, 0], { ...sweep(1, .13, T - .2, .05), e: [.15, -1, .3] }, { ...sweep(-1, .13, T - .18, .07), e: [-.15, -1, .3] }, sole(1, .12, F + .4, -.72, [.3, 1, -.3]), sole(-1, .12, F + .45, -.68, [.3, 1, -.3]), 28)],
+      [25, P([0, F + .55, -.33], [26, 0, 0], [-9, 0, 0], [-13, 0, 0], [-7, 0, 0], [-3, 0, 0], { ...sweep(1, .22, F + .98, -.12), e: [.5, -1, -.1] }, { ...sweep(-1, .23, F + 1.0, -.1), e: [-.5, -1, -.1] }, sole(1, .14, F + .22, -.72, [.4, .7, -.8]), sole(-1, .14, F + .26, -.66, [.4, .7, -.8]), 22)],
+      [27, P([0, F + .42, -.4], [10, 0, 0], [-10, 0, 0], [-14, 0, 0], [0, 0, 0], [14, 0, 0], { ...sweep(1, .4, F + .86, -.32), f: [.5, .2, -.6], m: [0, -1, 0] }, { ...sweep(-1, .42, F + .92, -.26), f: [-.5, .3, -.6], m: [0, -1, 0] }, { ...ground(1, .15, -.66), a: [.15, F + .1, -.66], toe: [.2, .3, -1], up: [0, 1, .3], k: [.5, .4, -1] }, { ...ground(-1, .15, -.58), a: [-.15, F + .12, -.58], toe: [-.2, .3, -1], up: [0, 1, .3], k: [-.5, .4, -1] }, 16)],
+      [30, P([0, F + .26, -.42], [-34, 0, 4], [-14, 0, 0], [-16, 0, 4], [8, 0, 0], [44, 0, -6], { w: [.24, F + .085, -.84], f: [.2, -.35, -.9], m: [0, -.95, .3], e: [.9, .7, .3], c: [-24, 80, 46], up: 4, th: 34, hold: 0 }, { ...sweep(-1, .46, F + .44, -.34), f: [-.5, -.3, -.7], m: [.2, -.9, 0] }, { ...ground(1, .19, -.58), a: [.19, F + .054, -.58], k: [.9, .3, -.9] }, { ...ground(-1, .19, -.5), a: [-.19, F + .054, -.5], k: [-.9, .3, -.9] }, 10)],
+      [34, P([0, F + .29, -.43], [-36, 0, 3], [-14, 0, 0], [-16, 0, 3], [10, 0, 0], [50, 0, 6], { w: [.24, F + .085, -.84], f: [.2, -.35, -.9], m: [0, -.95, .3], e: [.9, .7, .3], c: [-24, 80, 46], up: 4, th: 34, hold: 0 }, { ...sweep(-1, .42, F + .4, -.4), f: [-.4, -.5, -.7], m: [.2, -.9, 0] }, { ...ground(1, .19, -.58), a: [.19, F + .054, -.58], k: [.9, .3, -.9] }, { ...ground(-1, .19, -.5), a: [-.19, F + .054, -.5], k: [-.9, .3, -.9] }, 14)],
+      [42, lift(END, F)]];
+  }
+  // boards on it: the same swing against them, thrown back, again and again until they are gone
+  function kicks(T) {
+    const A = hold(T, [.9, -.1, .6]), all = 28, first = swingKeys(T);
+    const keys = [...first, [14, TUCK(T)], [HIT, P([0, T - .62, .36], [34, 0, 0], [-6, 0, 0], [-10, 0, 0], [-10, 0, 0], [-16, 0, 0], A.L, A.R, sole(1, .1, T - .62, .1), sole(-1, .1, T - .6, .1), 30)],
+      [19, P([0, T - .63, .39], [30, 0, 0], [-4, 0, 0], [-6, 0, 0], [-10, 0, 0], [-14, 0, 0], A.L, A.R, sole(1, .11, T - .66, .13), sole(-1, .11, T - .63, .13), 26)],
+      [23, P([0, T - .7, .4], [6, 0, 0], [0, 0, 0], [0, 0, 0], [4, 0, 0], [12, 0, 0], A.L, A.R, { ...holdFoot(1, .15, T - .92, .2), a: [.15, T - .92, .24] }, { ...holdFoot(-1, .15, T - .98, .4), a: [-.15, T - .98, .26] }, 14)], [all, first[0][1]]];
+    return [all, true, u => tween(keys, u * all)];
+  }
+
   // ---- the whole way, only to look at: floor to roof
   const after = (keys, t) => keys.map(([a, s]) => [a + t, s]);
-  function whole(floors, rail) {
-    const F = STOREY * floors, T = F + rail;
+  function whole(floors, rail, win) {
+    const F = STOREY * floors, T = win ? F + WINDOW.TOP + WINDOW.TRIM : F + rail;
     if (T < 1.9) {                     // a leap takes it to the edge
       const h = hang(T, !!rail), y = h.p[1];
       const over = s => rise(s, .27, T + .11, .15, .3);
@@ -119,17 +152,20 @@ module.exports = function ({ hermite, tween, change, fence }) {
     }
     const up0 = climb(0, 0, STEP * 2).arms.L.w[1], D = T - .09 - up0 - FIRST, n = Math.max(1, Math.round(D / STEP)), step = 2 * D / n;
     const on = landing(step), last = climb(n / 2, FIRST, step), odd = n % 2 === 1, first = odd ? flip(last) : last;
-    const over = [...toHang(T, !!rail, first), ...after(finish(T, F, !!rail), HANG).slice(1)], up = n * REACH, all = LAND + up + over[over.length - 1][0];
+    const h0 = win && swingKeys(T)[0][1], reach = win && [[0, first], [3, change(first, { p: [0, first.p[1] + .04, .24], arms: { L: grab(1, T, true, [.9, -.45, .55], WX) } })],
+      [7, change(tween([[0, first], [1, h0]], .55), { arms: { L: h0.arms.L, R: rise(-1, .24, T + .13, .2, .5) }, legs: { L: loose(1, .24, T - 1.15, .24, [1, .35, -.12], .7), R: first.legs.R } })], [HANG, h0]];
+    const over = win ? [...reach, ...after(through(T, F), HANG).slice(1)] : [...toHang(T, !!rail, first), ...after(finish(T, F, !!rail), HANG).slice(1)], up = n * REACH, all = LAND + up + over[over.length - 1][0];
     return [all, false, u => { const i = u * all; if (i <= LAND) return tween(on, i); if (i <= LAND + up) return climb((i - LAND) / REACH / 2, FIRST, step); const s = tween(over, i - LAND - up); return odd ? flip(s) : s; }];
   }
   const loopAt = u => { const s = climb(u, 1, STEP * 2), d = STEP * 2 * u; s.p[1] -= d; for (const q of "LR") { s.arms[q].w[1] -= d; s.legs[q].a[1] -= d; } return s; };      // on the spot; the mod lifts it
-  const moves = { Climb_Wall: [REACH * 2, true, loopAt], Climb_FlatRoof: whole(1, 0), Climb_LowFence: whole(1, LOW), Climb_TallFence: whole(1, TALL), Climb_TwoFloors: whole(2, 0) };
+  const moves = { Climb_Wall: [REACH * 2, true, loopAt], Climb_FlatRoof: whole(1, 0), Climb_LowFence: whole(1, LOW), Climb_TallFence: whole(1, TALL), Climb_TwoFloors: whole(2, 0), Climb_Window: whole(1, 0, true), Climb_WindowBoards: kicks(STOREY + WINDOW.TOP + WINDOW.TRIM) };
+  const glass = moves.Climb_Window[0] - SWING + HIT;          // the frame the glass breaks
   // For the game: the whole way in one clip, 1 to 4 floors and every kind of edge. The mod moves and lifts the Mimic itself (tiles past the wall,
   // floors up), so both are taken out of the clip. It is exactly on the roof's floor when it passes the wall: the game asks the square it is on.
   function game() {
     const out = {}, travel = {}, rise = {};
-    for (let n = 1; n <= 4; n++) for (const [name, rail] of [["Flat", 0], ["Low", LOW], ["Tall", TALL]]) {
-      const [all, , f] = whole(n, rail), F = STOREY * n, frames = Math.round(all);
+    for (let n = 1; n <= 4; n++) for (const [name, rail] of [["Flat", 0], ["Low", LOW], ["Tall", TALL], ["Window", 0]]) {
+      const [all, , f] = whole(n, rail, name === "Window"), F = STOREY * n, frames = Math.round(all);
       let c = 0; while (f(c / frames).p[2] > 0) c++;
       const way = i => hermite([[0, .5], [7.5, .4], [11, .3], [c - 7, .24], [c, 0], [frames, -.36]], i, false);
       // up with its hips, and all the way there a little before it passes the wall
@@ -138,8 +174,12 @@ module.exports = function ({ hermite, tween, change, fence }) {
       const key = `ClimbUp_${n}_${name}`;
       out[key] = [frames, false, u => { const s = copy(f(u)), i = u * frames, d = [0, -F * up(i), -way(i)], add = v => v.map((x, k) => x + d[k]); s.p = add(s.p); for (const q of "LR") { s.arms[q].w = add(s.arms[q].w); s.legs[q].a = add(s.legs[q].a); } return s; }];
       travel["climb" + n + name.toLowerCase()] = Array.from({ length: frames + 1 }, (_, i) => +(-way(i) * 1.5).toFixed(4)); rise["climb" + n + name.toLowerCase()] = Array.from({ length: frames + 1 }, (_, i) => +(n * up(i)).toFixed(4));
+      if (name === "Window" && n === 1) {          // its kicks at boards begin and end where it hangs on the frame: the mod holds it there meanwhile
+        const [k, , g] = moves.Climb_WindowBoards, d = [0, -F * up(frames - SWING), -way(frames - SWING)], add = v => v.map((x, j) => x + d[j]);
+        out.ClimbKick = [k, false, u => { const s = copy(g(u)); s.p = add(s.p); for (const q of "LR") { s.arms[q].w = add(s.arms[q].w); s.legs[q].a = add(s.legs[q].a); } return s; }];
+      }
     }
-    return { moves: out, travel, rise };
+    return { moves: out, travel, rise, window: { swing: SWING, hit: HIT, kick: moves.Climb_WindowBoards[0] } };
   }
-  return { game, moves, wait: Object.keys(moves).map(n => "Mimic_" + n), walls: { Climb_Wall: [2.4, 0], Climb_FlatRoof: [STOREY, 0], Climb_LowFence: [STOREY, LOW], Climb_TallFence: [STOREY, TALL], Climb_TwoFloors: [STOREY * 2, 0] } };
+  return { game, moves, window: { ...WINDOW, floor: STOREY, glass }, wait: Object.keys(moves).map(n => "Mimic_" + n), walls: { Climb_Wall: [2.4, 0], Climb_FlatRoof: [STOREY, 0], Climb_LowFence: [STOREY, LOW], Climb_TallFence: [STOREY, TALL], Climb_TwoFloors: [STOREY * 2, 0] } };
 };

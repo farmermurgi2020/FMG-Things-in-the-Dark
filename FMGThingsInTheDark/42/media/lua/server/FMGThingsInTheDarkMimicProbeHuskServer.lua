@@ -149,6 +149,11 @@ function P.breach(who, args, power)
     if not P.num(args.z, -32, 32) or math.abs(args.x - args.x2) + math.abs(args.y - args.y2) ~= 1 then return end
     if T.dist(who:getX(), who:getY(), args.x + 0.5, args.y + 0.5) > 4 then return end
     local kind, thing = P.crossing(getCell(), args.x, args.y, args.x2, args.y2, args.z)
+    local _
+    if args.win == true then                 -- from the wall outside an upstairs window: there may be no square out there (x, y = indoors)
+        kind = "window"
+        _, thing = P.windowAt(getCell(), args.x, args.y, args.x2, args.y2, args.z)
+    end
     if thing == nil or (kind ~= "door" and kind ~= "window" and kind ~= "smash") then return end
     local function sound(name) P.tellAll("bang", { snd = name, x = args.x, y = args.y, z = args.z }) end
     if kind == "smash" and not P.isDoor(thing) then return not args.try and smash(thing, power, sound) or nil end

@@ -27,12 +27,32 @@ local function onEdge(sq, north)
     end
     return found
 end
+-- The window on that edge of a square: true when there is one (or an empty frame), and the thing itself, nil for a mere hole.
+local function windowOn(sq, north)
+    local list, hole, win = sq:getObjects(), false, nil
+    for i = 0, list:size() - 1 do
+        local o = list:get(i)
+        if instanceof(o, "IsoWindow") then
+            if o:isNorth() == north then hole, win = true, o end
+        else
+            local is = o.getProperties and o:getProperties() or nil
+            if is ~= nil and is:has(north and IsoFlagType.WindowN or IsoFlagType.WindowW) then hole = true end
+        end
+    end
+    return hole, win
+end
+-- The same between the square (x, y) indoors and (x2, y2), which may not exist up there.
+function P.windowAt(cell, x, y, x2, y2, z)
+    local sq = cell:getGridSquare(math.max(x, x2), math.max(y, y2), z)          -- a wall belongs to the square south or east of it
+    if sq == nil then return false end
+    return windowOn(sq, x == x2)
+end
 local function floored(sq) return sq ~= nil and sq:TreatAsSolidFloor() end
 local function footing(sq) return sq:isFree(false) and not sq:HasStairs() and not sq:isVehicleIntersecting() end
 
 -- Can the wall below the edge of the square (rx, ry, tz) towards (dx, dy) be climbed? Returns the floor it begins on, what is on the edge
--- ("flat", "low", "tall") and how bad it is.
-function P.ledge(cell, rx, ry, tz, dx, dy)
+-- ("flat", "low", "tall", and going up "window": in through that, owner, 2026-12-29) and how bad it is.
+function P.ledge(cell, rx, ry, tz, dx, dy, up)
     local r, o = cell:getGridSquare(rx, ry, tz), cell:getGridSquare(rx + dx, ry + dy, tz)
     if r == nil or floored(o) then return nil end
     local north, mine = dx == 0, dx < 0 or dy < 0          -- a wall belongs to the square south or east of it
@@ -41,16 +61,23 @@ function P.ledge(cell, rx, ry, tz, dx, dy)
     local edge = onEdge(w, north)
     if edge == nil then edge = "flat"
     elseif edge == "door" then return nil
+    end
+    local hole, win = false, nil
+    if edge == "wall" and up and P.moveMs("mv_climbup_1_window") > 0 then hole, win = windowOn(w, north) end
+    if hole then
+        if not footing(r) or (win ~= nil and win:isInvincible()) then return nil end          -- furniture right behind it: no room to land
+        edge = "window"
     elseif edge == "wall" then          -- the game's rule for a tall fence: a wall outdoors with nothing above it (P.fence)
         if r:getBuilding() ~= nil or (o ~= nil and o:getBuilding() ~= nil) or w:has(IsoFlagType.CantClimb) or onEdge(at(tz + 1), north) ~= nil then return nil end
         edge = "tall"
     end
     local cost = 0
+    if win ~= nil and win:isBarricaded() then cost = 5 end
     for z = tz - 1, math.max(0, tz - P.ROOF.FLOORS), -1 do
         local on = onEdge(at(z), north)
         if on == "door" then cost = cost + 10
         elseif on ~= "wall" then
-            if z < tz - 1 then return nil end
+            if z < tz - 1 or edge == "window" then return nil end
             cost = cost + 6                                -- a porch: nothing to hold on to for one floor at most
         end
         local below = cell:getGridSquare(rx + dx, ry + dy, z)
@@ -84,7 +111,7 @@ local function wallWay(rx, ry, tz, dx, dy, z0, edge, up)
     local base, laps, rise = P.laps(tz - z0, edge)
     local way = T.MimicProbeTravel["climb" .. base .. edge]
     local a, b = way[1] + 0.5, way[#way] + 0.5                      -- the arrays count from the wall, half a tile from the middle
-    local g = { kind = "wall", edge = edge, n = tz - z0, dx = ix, dy = iy, mx = fx, my = fy, low = z0, high = tz, up = up, base = base, laps = laps, rise = rise }
+    local g = { kind = "wall", edge = edge, rx = rx, ry = ry, n = tz - z0, dx = ix, dy = iy, mx = fx, my = fy, low = z0, high = tz, up = up, base = base, laps = laps, rise = rise }
     local ax, ay, bx, by = fx + ix * a, fy + iy * a, fx + ix * b, fy + iy * b
     if up then g.ax, g.ay, g.bx, g.by, g.z, g.to = ax, ay, bx, by, z0, tz else g.ax, g.ay, g.bx, g.by, g.z, g.to = bx, by, ax, ay, tz, z0 end
     return g
@@ -137,23 +164,54 @@ end
 -- flight for it (stairs first, then a ladder, then a wall) or nil. Everything the one higher up can walk to is looked at, from them down to
 -- its own floor. ladders: a copy takes them, its true form climbs the wall. g.next: the flight after that one, or it would have to look all over
 -- again on every floor of a tower; g.goal: the floor they all lead to.
-function P.wayUp(cell, x, y, z, tx, ty, tz, ladders)
+-- can (what it goes through): the shortest way of all (owner, 2026-12-29, test BR3), counted in tiles: stairs, and up a wall straight to your
+-- floor or in through a window there. The three best ones are then really looked for on its own floor, doors and what it has to break included.
+-- CHANGE: a copy has to take its true form for a wall, so a ladder or stairs about as near come first.
+P.SHORT = { FLOOR = 2.5, STAIRS = 4, CHANGE = 6, TRY = 3, SLICE = 40, MOST = 2000 }
+function P.wayUp(cell, x, y, z, tx, ty, tz, ladders, can)
     local s = {}
+    local all, behind, final = {}, 0, nil                        -- whole ways, tiles behind the flight looked at now, the last part of the choice
+    local quick = can ~= nil and tz > z
+    local function whole(g, tiles, next)
+        g.next, g.goal, g.tiles = next, tz, tiles
+        all[#all + 1] = { g = g, tiles = tiles, score = tiles + T.dist(g.ax, g.ay, x, y) }
+    end
+    local function choose()
+        final = final or { at = 1 }
+        if #all == 1 then s.g, s.tiles = all[1].g, all[1].score return true end
+        if final.sorted == nil then final.sorted = true table.sort(all, function(a, b) return a.score < b.score end) end
+        local a = all[final.at]
+        if a == nil or final.at > P.SHORT.TRY or (final.best and a.score >= final.best) then          -- the rest can't be shorter
+            s.g, s.tiles = final.g or (all[1] and all[1].g), final.best
+            return true
+        end
+        final.look = final.look or P.search(cell, x, y, a.g.ax, a.g.ay, z, can, P.SHORT.MOST)
+        if not final.look.step(P.SHORT.SLICE) then return false end
+        if final.look.whole then
+            local tiles = a.tiles + final.look.cost / 2
+            if final.best == nil or tiles < final.best then final.best, final.g = tiles, a.g end
+        end
+        final.at, final.look = final.at + 1, nil
+        return false
+    end
     local up, level, gx, gy, goal, above = tz >= z, math.max(z, tz), tx, ty, tz, nil
     local seen, list, at, best = nil, nil, 1, nil
     local most = P.ROOF.MOST
     local function begin(px, py, l)
         level, at, best, most = l, 1, {}, P.ROOF.MOST
-        local first = { math.floor(px), math.floor(py) }
+        local first = { math.floor(px), math.floor(py), 0 }
         seen, list = { [first[1] .. "," .. first[2]] = true }, { first }
     end
-    local function offer(kind, g, cost)
+    local function offer(kind, g, cost, far)
+        g.far, g.cost = far, cost or 0
+        if quick and kind == "wall" and g.z == z then whole(g, behind + far + g.n * P.SHORT.FLOOR + g.cost + (ladders and P.SHORT.CHANGE or 0), above) end
         local hx, hy, lx, ly = g.bx, g.by, g.ax, g.ay                -- g goes the way it is taken: from a to b
         g.score = T.dist(lx, ly, x, y) + T.dist(hx, hy, gx, gy) + (cost or 0) + 8 * math.abs((up and g.z or g.to) - (up and z or tz))
         if best[kind] == nil or g.score < best[kind].score then best[kind] = g end
     end
     begin(up and tx or x, up and ty or y, level)
     s.step = function()
+        if final then return choose() end
         local till = at + P.ROOF.SLICE
         while list[at] and at <= most and at < till do
             local a = list[at]
@@ -162,32 +220,40 @@ function P.wayUp(cell, x, y, z, tx, ty, tz, ladders)
             local g = stairWay(cell, a[1], a[2], level, up)
             if g then
                 if best.stairs == nil then most = math.min(most, at + P.ROOF.MORE) end          -- the nearest ones come first
-                offer("stairs", g)
+                offer("stairs", g, 0, a[3])
             end
             for i, d in ipairs(ROUND) do
                 local nx, ny = a[1] + d[1], a[2] + d[2]
                 if not seen[nx .. "," .. ny] then
-                    local free = P.canStep(cell, a[1] + 0.5, a[2] + 0.5, nx + 0.5, ny + 0.5, level, true)
+                    local free, more = P.canStep(cell, a[1] + 0.5, a[2] + 0.5, nx + 0.5, ny + 0.5, level, true), i <= 4 and 1 or 1.5
                     if not free and i <= 4 then
-                        free = OVER[P.crossing(cell, a[1], a[2], nx, ny, level) or ""] == true
+                        local kind = P.crossing(cell, a[1], a[2], nx, ny, level)
+                        free = OVER[kind or ""] == true
+                        if free then more = more + P.PASS_COST[kind] / 2 end
                         if not free then
                             local l = ladders and ladderWay(cell, a[1], a[2], level, d[1], d[2], up)
-                            if l then offer("ladder", l) end
-                            local z0, edge, cost = P.ledge(cell, a[1], a[2], level, d[1], d[2])
-                            if z0 then offer("wall", wallWay(a[1], a[2], level, d[1], d[2], z0, edge, up), cost) end
+                            if l then offer("ladder", l, 0, a[3]) end
+                            local z0, edge, cost = P.ledge(cell, a[1], a[2], level, d[1], d[2], up)
+                            if z0 then offer("wall", wallWay(a[1], a[2], level, d[1], d[2], z0, edge, up), cost, a[3]) end
                         end
                     end
                     if free then
                         seen[nx .. "," .. ny] = true
-                        list[#list + 1] = { nx, ny }
+                        list[#list + 1] = { nx, ny, a[3] + more }
                     end
                 end
             end
         end
         if list[at] and at <= most then return false end
         local g = best.stairs or best.ladder or best.wall
+        if quick and g ~= nil and g == best.wall and #all > 0 then return choose() end          -- no stairs from here
+        if quick and g ~= nil then
+            behind = behind + g.far + g.cost + (g.kind and g.n * P.SHORT.FLOOR or P.SHORT.STAIRS)
+            if g.z == z and g ~= best.wall then whole(g, behind, above) end
+        end
         s.cut = s.cut or (g == nil and list[at] ~= nil)
         if g and up then g.next, g.goal, above = above, goal, g end
+        if #all > 0 and (g == nil or g.z <= z) then return choose() end
         if g == nil or not up or g.z == z then s.g = g return true end
         -- not down to its own floor yet: on from the foot of that one; below it: it has to get down first
         gx, gy = g.ax, g.ay
@@ -212,6 +278,7 @@ function P.onWall(g, ms)
     local frame = one / frames
     local all = one + g.laps * LAP.LEN * frame
     if ms >= all then return g.bx, g.by, g.to, nil end
+    if g.edge == "window" and g.swing == nil then g.swing, g.hit = all - T.MimicProbeWindow.SWING * frame, all - (T.MimicProbeWindow.SWING - T.MimicProbeWindow.HIT) * frame end
     local at = (g.up and ms or all - ms) / frame                    -- frames from the foot of the wall
     local lap = math.max(0, math.min(g.laps, math.floor((at - LAP.BEGIN) / LAP.LEN)))
     local own = at - lap * LAP.LEN                                  -- the frame of the clip
@@ -238,13 +305,44 @@ end
 
 -- One frame of it. w = { g, at = ms so far, x0, y0 = where it stood }; it goes from there onto its line within a quarter second. Returns also
 -- how far into its clip it is when that has to begin anew (the game held it for a moment), and the number that says so.
-function P.onAir(w, now, ms)
+-- At a window it hangs on the frame and kicks as long as there are boards, then goes in through the glass. strike(): its feet hit it.
+local function kicking(w, ms, strike)
+    local g = w.g
+    if g.swing == nil then P.onWall(g, 0) end
+    local one = P.moveMs("mv_climbkick")
+    local function boards() local _, win = P.windowAt(getCell(), g.rx, g.ry, g.rx - g.dx, g.ry - g.dy, g.high) return win ~= nil and win:isBarricaded() end
+    if w.kick == nil then
+        if w.done or w.at < g.swing then return false end
+        w.done = true
+        if one == 0 or not boards() then return false end
+        w.kick, w.at, w.n = 0, g.swing, (w.n or 0) + 1
+        P.log("boards on the window: it kicks them in")
+    else w.kick = w.kick + ms end
+    if not w.struck and w.kick >= one * T.MimicProbeWindow.HIT / T.MimicProbeWindow.KICK then w.struck = true strike() end
+    if w.kick >= one then
+        w.struck = nil
+        if boards() then w.kick, w.n = w.kick - one, (w.n or 0) + 1
+        else w.kick, w.at, w.anew, w.n = nil, g.swing, true, (w.n or 0) + 1 return false end
+    end
+    return true
+end
+function P.onAir(w, now, ms, strike)
     local g = w.g
     if w.last and now - w.last > ms + 50 then w.n = (w.n or 0) + 1 w.anew = true end
-    w.last, w.at = now, w.at + ms
+    w.last = now
+    if w.kick == nil then w.at = w.at + ms end
+    if g.edge == "window" and strike then
+        if kicking(w, ms, strike) then
+            local x, y, h = P.onWall(g, g.swing)
+            local held = w.anew
+            w.k, w.anew = "mv_climbkick", nil
+            return x, y, h, w.k, held and math.floor(w.kick) or nil, w.n
+        end
+        if not w.broke and w.at >= g.hit then w.broke = true strike() end
+    end
     local x, y, h, k, since, lap = (g.kind == "ladder" and P.onLadder or P.onWall)(g, w.at)
     if lap ~= w.lap then w.lap = lap if k == w.k then w.n = (w.n or 0) + 1 w.anew = true end end
-    if k ~= w.k then w.k, w.anew, w.skip = k, nil, nil elseif w.anew then w.skip, w.anew = math.floor(w.at - since), nil end
+    if k ~= w.k and not (w.k == "mv_climbkick" and k) then w.k, w.anew, w.skip = k, nil, nil elseif w.anew then w.k, w.skip, w.anew = k, math.floor(w.at - since), nil end
     local e = k and math.max(0, 1 - w.at / 250) or 0
     return x + (w.x0 - g.ax) * e, y + (w.y0 - g.ay) * e, h, k, w.skip, w.n
 end

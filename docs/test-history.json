@@ -395,6 +395,24 @@
       "fail": 3,
       "open": 1,
       "summary": "Passed: waiting (LA1), the door opened by yourself, ladders and stairs. Failed: no change when you look away (LA2, LA3), very likely because god mode and invisible were on again after loading; 5 floors and more (LA6): it should go outside, change there and climb. Found: in a tower it left through a window and fell off the stairs. A car while it breaks or climbs (LA7) kept for later."
+    },
+    {
+      "at": "2026-12-29 03:30 EST",
+      "section": "Batch 31: It breaks its way to you, cellars",
+      "version": "0.5.50",
+      "pass": 7,
+      "fail": 1,
+      "open": 1,
+      "summary": "Passed: furniture, built walls, the copy's change for it, the open way first, furniture behind a locked door, cellars without missing textures. Failed: windows above the ground floor or with no floor outside (BR3): it should take the shortest way, climb the wall and swing in through the window. Not marked: BR7."
+    },
+    {
+      "at": "2026-12-29 03:26 EST",
+      "section": "Batch 34: Any height, outside first, towers",
+      "version": "0.5.50",
+      "pass": 7,
+      "fail": 0,
+      "open": 0,
+      "summary": "All pass: the god mode warning, waiting, running to the wall and changing there, 5 floors and more, the tower, breaking in when you look away. Asked for: while it waits it should go on copying you, shots too (HI2)."
     }
   ]
 }

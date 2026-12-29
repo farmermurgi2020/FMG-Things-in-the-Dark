@@ -239,7 +239,7 @@ function P.search(cell, x, y, tx, ty, z, can, most)
     first.h = left(first.x, first.y)
     local known, piles, at, top = { [first.x .. "," .. first.y] = first }, { [first.h] = { first } }, first.h, first.h
     local near, looked = first, 0
-    local function finish(n, whole) s.way, s.whole, s.looked = wayTo(n), whole, looked return true end
+    local function finish(n, whole) s.way, s.whole, s.looked, s.cost = wayTo(n), whole, looked, n.g return true end
     s.step = function(slice)
       local till = slice and looked + slice or 1e9
       while at <= top and looked < (most or 700) do
