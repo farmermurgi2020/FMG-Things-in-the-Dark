@@ -10,6 +10,9 @@ Mod ID: `FMGThingsInTheDark`. Build 42, Lua only, shipped through the Steam Work
 ## 1. How entities are built
 
 ### Reskinned zombies, not a new Java class
+**The Angel is the exception** (owner, 2026-12-20): it only ever shows as a statue, so it has no zombie at all; the server moves it
+(section 2). A body that walks in view, such as the Mimic, is a zombie as described here.
+
 Explored 2026-12-19. The game's characters are a fixed Java family (`IsoGameCharacter` → `IsoZombie`,
 `IsoPlayer` → `IsoAnimal`). Only players, zombies, animals and vehicles are wired for multiplayer sync.
 The old NPC classes (`IsoSurvivor`, `SurvivorFactory`) are dead code. Even the developers built B42
@@ -21,7 +24,7 @@ zombie with its own look and its own brain.
 ### Asleep and awake
 Each entity has two forms:
 - **Asleep**: a cheap world object or marker (for the Angel: its statue). No code runs for it.
-- **Awake**: a reskinned zombie with a small state machine (its "brain"). Only awake entities are
+- **Awake**: a reskinned zombie (for the Angel: a statue the server moves) with a small state machine (its "brain"). Only awake entities are
   updated, so 50 sleeping entities across the map cost nothing.
 
 Bandits gets slow because it checks every zombie, every update, to keep its NPCs in line. We only look
@@ -32,7 +35,7 @@ lookup, then it returns.
 - **Registry**: each entity type registers its asleep form, awake look, brain and settings.
 - **Spawn-point finder**: as each piece of the map loads, check the squares for the entity's marker
   object and remember where they are (global mod data, server side).
-- **Wake / sleep swap**: replace the marker with the zombie, and the reverse. Remember where each
+- **Wake / sleep swap**: replace the marker with the awake form, and the reverse. Remember where each
   entity came from.
 - **Brain runner**: ticks each awake entity's state machine on the server, at a fixed rate.
 - **Damage rules**: per entity (immune, reduced, normal).
@@ -45,159 +48,138 @@ the effects.
 
 ## 2. Entity #1: Weeping Angel
 
-### Spawn points
-- Vanilla's **Angelic Gravestone** statues on the map are the Angels (confirmed in-game by the owner,
-  2026-12-19). One tile per facing: `location_community_cemetary_01_11` (S), `_12` (E), `_13` (N),
-  `_14` (W). Note the game's spelling "cemet**a**ry". Moveable, picked up with a **shovel**, weight 400.
-- The Angel belongs to the statue, not to the spot: wherever a statue stands is its home.
+The rules as they are now (checked against the code of v0.5.50, 2026-12-29). When and why each was decided:
+[DECISIONS.md](DECISIONS.md). Numbers marked *setting* are sandbox defaults. Lines marked **Claude** are not owner decisions.
+
+### The statue it comes from
+- Vanilla's **Angelic Gravestones** on the map are the Angels. One tile per facing: `location_community_cemetary_01_11` (S),
+  `_12` (E), `_13` (N), `_14` (W). Note the game's spelling "cemet**a**ry". One nobody has looked at is only a gravestone.
+- The Angel belongs to the statue, not to the spot: wherever the gravestone stands is its home.
+- The **whole gravestone** can be picked up (vanilla shovel) but never destroyed or disassembled. Placed elsewhere, that is its
+  new home, and it wakes at once because the player sees it.
+- Once **separated**, neither the pedestal nor the statue can be picked up, rotated, disassembled or destroyed. They have no
+  inventory items or icons.
+
+### Who counts
+Living players only. Never animals. An admin only with invisible, god mode and ghost mode all off. Players who don't count never
+wake it, freeze it, get hunted or keep it from going home.
 
 ### Waking
-- The statue wakes as soon as it is inside any player's vision (the game's own view cone and line of
-  sight, the same check vanilla farming and foraging use).
-- **No cooldown**: there are few spawn points, so it can wake again the moment someone else sees it.
+1. A player who counts sees the gravestone: **SCREAM**, and a countdown of **30 seconds** (*setting*) with the gravestone whole.
+   If nobody who counts is within 200 tiles any more, the countdown is cancelled.
+2. The next moment nobody sees it after that, it **separates**: the empty pedestal stays at home, the statue goes hunting.
+- No cooldown: it can wake again as soon as somebody sees it.
+
+### Seen or not
+- It moves only while no player who counts sees it. Seen means faced: the game shows the square to the player and it lies within 90 degrees
+  of where they look (**Claude**: 100 in the code, so it freezes just before it comes into view). Keen Hearing doesn't count.
+- Players only ever see a statue, never movement. While it moves, the statue stays where it was last seen; the moment a player
+  faces either the statue or the spot it has moved to, the statue stands at that spot.
 
 ### Hunting
-- On waking, the **SCREAM** cue plays, then a **30-second countdown**: the gravestone stays whole.
-- After the countdown, the next moment nobody sees it, the figure **separates** from its pedestal: the
-  home spot shows the **empty pedestal** and the Angel statue starts hunting.
-- It always hunts the **closest player**, chosen again on every brain tick. It **sprints** while more than **30 tiles** from its target and walks within
-  30 (owner, 2026-12-20; sandbox setting).
-- Its look is chosen only when it turns back into a statue after moving unseen (owner, 2026-12-21), measured to its
-  target **on the same floor** (owner, 2026-12-20): within **5 tiles** one of the four **menacing poses** (lunge,
-  kneel, grab, rising) at random; within **15 tiles** the **reach** statue half the time (hood up, one hand over the
-  eyes, the other reaching out), calm otherwise; farther, **calm** (hands over the eyes). Sandbox: CloseTiles,
-  ReachTiles, ReachChance. Walking up to a statue you watch never changes it.
-- **Frozen while seen**: if any player can see its square, it doesn't move (it holds its pose). When
-  no one sees it, it moves toward its target.
-- **Seen only when faced** (owner, 2026-12-19): even with Keen Hearing a player can't see it come up behind them.
-  Claude: a square counts as seen only if the game shows it to the player and it lies within 90 degrees of where
-  the player looks (the game's own view cone is 144 degrees and also marks squares close behind a player).
-- **Only a statue** (owner, 2026-12-19): players never see a zombie. While it moves, an invisible, silent zombie
-  walks the path for it. The statue never moves on screen: it stays where it was last seen, and the moment a player
-  faces the statue or the walker (within 100 degrees of where they look), the walker goes and the statue stands where
-  the walker was. Each glance back shows it closer. (Owner, 2026-12-19: replaces the 0.1.4 statue that crept one
-  square behind the walker, which players could watch move at the edge of the screen.)
-- Every **5 tiles** it moves: the **LOST SOUL** or **DUEL** cue (picked at random).
-- When it gets **within 5 tiles** of its target **by moving** (owner, 2026-12-20: not when a player walks up to the
-  statue): the **SINISTER CHORD** cue, every time it closes in
-  (it plays again after the Angel has been farther than 5 tiles and comes back).
-- **Can't be killed**: all damage is cancelled.
-- **Who counts** (owner, 2026-12-19): only living players. Animals never count (they are a kind of player in the
-  game's code). An admin counts only with invisibility, god mode and ghost mode all off. Players who don't count
-  never wake it, never freeze it by looking, aren't hunted and don't keep it awake. Everyone still hears the cues.
-- **Range and pathing** (owner, 2026-12-19): while it is out, it hunts the closest player who counts within
-  **200 tiles** with normal zombie path finding (doors, stairs). Only when it is **stuck** (blocked by a wall, a
-  closed door, no way up or down) does it pass through what blocks it. Players hear its cues grow as it gets closer.
-  Claude: stuck = less than 0.3 tiles moved in 2 s while still away from its target; it then moves 1 / 1.5 / 2 tiles
-  along the line to its target (or straight to its target's floor when right under or over it), onto a square a
-  zombie can stand on. Claude, 0.2.3: longest step first (2, 1.5, 1 tiles; 4 and 3 first when stuck again right
-  after passing through); with nothing free on that line, the free square within 3 tiles nearest its goal.
-- **Never activated, never there** (owner, 2026-12-19): an Angel nobody has looked at is only its gravestone.
-- **Mirror trap holds** (owner, 2026-12-20): once trapped, it stays frozen and turned to the mirror until someone
-  removes the mirror or the sandbox time has passed (1 to 7 in-game days, default 1, or never). Once free it can be trapped again by any mirror; only the one
-  that held it is ignored for 1 in-game hour so it can get out of its line.
-  statue where it was last and moves on once a player within 200 tiles brings the area back. Claude: the game
-  loads 13 to 19 chunks of 8 tiles around each player by screen size, at least 48 tiles out, and saves an unloaded
-  zombie as a plain one (no mod data). So the Angel turns into its statue whenever no player is within 44 tiles
-  (square distance) and at every game save; it moves only inside that range.
-- **Tracking out of range** (owner, 2026-12-20, replaces the rule above for players within 100 tiles): while a
-  player who counts is within **100 tiles** (sandbox setting), it keeps heading for them even where its area isn't
-  loaded, so sprinting away doesn't shake it. Claude: out there it has no zombie or statue; it moves in a straight
-  line at 4 tiles a second (sandbox setting) and lands on a free square near where it is once its area loads again.
-  Beyond 100 tiles it waits as a statue, as before.
-- **Stairs** (owner, 2026-12-19): it never climbs step by step. When its target is on another floor and it reaches a
-  staircase, it is at the other end of the flight at once (foot to top landing, or top to foot), one flight at a time. With its target on
-  another floor it walks to a staircase (the flight whose walk plus distance from its other end to the target is
-  shortest, within 25 tiles), not to the spot under or over the target (owner, 2026-12-20, test WA32). With the
-  target inside a building, only that building's flights count (any flight if it has none in range); a flight it
-  comes back down from twice is skipped for 60 s (0.2.4, it looped at the house next door).
-- **Giving up** (owner, 2026-12-19): when no player who counts is within **200 tiles** (sandbox setting), the
-  Angel goes home: its zombie or statue disappears and the gravestone stands whole again. The same happens after a
-  grab. A trapped Angel never does this: it stays put until it is free, and its wait starts then (2026-12-25).
+- It hunts the **closest player who counts**, chosen again all the time, leaving out anyone being grabbed or under arrival
+  protection. It can't be killed: there is nothing to hit but a statue.
+- **No zombie**: the server finds the route itself, square by square, and moves it along at **4 tiles a second** beyond **30
+  tiles** from its target and **1.5** within (*settings* SprintSpeed, SprintTiles, WalkSpeed).
+- Doors, open or closed, let it through. Walls, windows, fences, hedges and furniture block it. Only when no route gets it closer
+  does it pass through what is in the way.
+- **Stairs**: with its target on another floor it walks to a staircase and is at the other end of the flight at once, one
+  flight at a time. **Claude**: staircases within 25 tiles; with the target in a building only that building's, if it has
+  one in range; a flight it came back down twice is skipped for a while.
+- **Several Angels** never share a tile. Each takes its own path where there is room, they queue in doorways, and one held up
+  for 2 seconds passes through to a free tile beyond.
+- **Claude**: route searches are spread over server ticks, 10 ms a tick for all Angels together (3 ms a frame in single player).
 
-### Fear (owner, 2026-12-25)
-- An awake Angel within **5 tiles** of a player puts them in **full panic** at once and builds up their **stress** the whole
-  time. Farther away the game calms them down at its usual pace. Sandbox: FearTiles (0 = off), FearStress (percent of
-  the stress bar per real minute, default 50).
-- Claude: counts from waking on (countdown, hunting, frozen, trapped), same floor only, only players who count. A gravestone nobody
-  has looked at frightens nobody. Desensitized characters get stress only (the game keeps their panic at zero).
+### Distance to its target
+| Distance | What it does |
+|---|---|
+| Up to 100 tiles (*setting* TrackTiles) | Keeps coming, also where its area isn't loaded: there in a straight line at 4 tiles a second (*setting* TrackSpeed), with no statue on the map, landing on a free square once the area loads |
+| 100 to 200 tiles | Hunts only where its area is loaded, else waits as a statue. **Claude**: the area counts as loaded within 44 tiles of a player, so in practice it waits |
+| Nobody who counts within 200 tiles (*setting* DeactivateTiles), logged off or a restart included | Stays a statue where it is and goes home after **1 in-game day** alone (*setting* ReturnDays, 1 to 7). A player back in range resets the wait |
+
+Going home, after that wait or after a grab: its statue disappears and the gravestone stands whole again, asleep.
+
+### Its look
+| Distance to its target, same floor | Statue |
+|---|---|
+| Within 5 tiles (*setting* CloseTiles) | A menacing pose: lunge, kneel, grab or rising. **Claude**: dealt like a shuffled pack, each once in four |
+| 5 to 15 tiles (*setting* ReachTiles) | Reach half the time (*setting* ReachChance): hood up, one hand over the eyes, the other reaching out. Calm otherwise |
+| Farther, or on another floor | Calm: hands over the eyes |
+
+- Chosen once each time it lands on a new square after moving unseen. Walking up to a statue you watch never changes it.
+- The tiles are 2D sprites made from vanilla's own gravestone figure (`tools/angel_sprites.py`; sheet by `tools/make-tiles.js`).
+  Back views keep vanilla's outline. 3D models for Project Viewpoint wait for sour_kisel's permission.
+
+### Fear
+- An awake Angel within **5 tiles** (*setting* FearTiles, 0 = off) puts a player who counts in **full panic** at once and builds up **stress** (*setting*
+  FearStress, 50% of the bar per real minute). Farther away both fade at the game's own pace.
+- **Claude**: from waking on, countdown, frozen and trapped included; same floor only. Desensitized characters get stress only.
 
 ### The grab
-Sequence on the caught player's screen:
-1. A screen glitch effect, turning into **full static**.
-2. Static holds for **5 seconds**. Behind it, **electronic glitch 1-4** and **jumpscare roar 1-4**
-   play in a random loop. The teleport happens here, hidden.
-3. The player appears **prone** at the new spot; the sounds fade out slowly. Zombies within **2 tiles** of the landing spot are removed (owner, 2026-12-19).
-
-Rules:
-- Destination: a **random dry spot anywhere on the map** (never water). It can be the middle of
-  nowhere; that's the risk.
-- Hunger and thirst are set to **very hungry** and **very thirsty**.
-- **Arrival protection**: zombies ignore the player while they stand still after landing. Once they
-  move, protection lasts **5 more seconds**, then ends.
-- The Angel then returns to its home as a statue, asleep.
+It reaches its target (**Claude**: 1.2 tiles, same floor) and goes home. On the caught player's screen:
+1. A glitch (0.8 s), then the owner's Weeping Angel GIF as a badly tuned black-and-white TV under static, for at least **5 seconds**.
+   **Electronic glitch 1-4** and **jumpscare roar 1-4** play in a random loop. The teleport is hidden behind it.
+2. The player lands **prone**, very hungry and very thirsty (*settings* HungerLevel, ThirstLevel); the sounds fade out.
+- **Where**: a random spot in an Angel Drop off Zone, or anywhere on the map while there are none. Always dry, with a free floor; a bad spot
+  is swapped for another behind the static. **Claude**: after 10 tries the last spot is taken as it is.
+- Zombies within **2 tiles** of the landing are removed.
+- **Arrival protection**: zombies and Angels ignore the player while they stand still, and for **5 seconds** (*setting*
+  ProtectSeconds) once they move.
 
 ### Mirror trap
-- **One mirror** is enough (owner, 2026-12-20). Any vanilla mirror counts (wall mirrors, medicine cabinets, dressers with
-  a mirror). It traps an Angel that stands where it could see itself (owner's drawing, 2026-12-25): in front of the glass,
-  1 tile to each side at 1-2 tiles, 2 at 3-4 tiles, 3 at 5 tiles. Never from beside or behind.
-- The mirror must be in front of the Angel: it looks toward the player it hunts, or (a sleeping gravestone) the way the
-  gravestone faces.
-- Seeing: no wall or closed door between them (glass windows don't block).
-- It stays frozen **as long as the mirror stays**. Move the mirror (or lead its target off to the side) and it's free.
-- Mirrors work at **any stage**, the whole gravestone included: a gravestone facing a mirror never wakes or
-  separates (players can carry one there).
+- **One mirror** holds it. Any vanilla mirror counts (wall mirrors, medicine cabinets, dressers with a mirror).
+- It must stand in front of the glass: up to 1 tile to each side at 1-2 tiles, 2 at 3-4 tiles, 3 at 5 tiles. Never from beside or
+  behind. The mirror must be in front of the Angel too, which looks toward the player it hunts. No wall or closed door between.
+- It works at any stage: a gravestone facing a mirror never wakes or separates.
+- Trapped, it turns to the mirror and stays, silent, until someone takes the mirror away or **1 in-game day** has passed (*setting* TrapDays,
+  up to 7, 0 = never). Then it ignores that one mirror for 1 in-game hour; any other can trap it.
 
-### Angel against Angel (owner, 2026-12-25)
-- Two statues in menacing or reaching poses (not calm) hold each other when one has the other in front of it (up to 1 tile off to either side, same floor, no wall between): 1 tile ahead the other may face any way but the same way; 2 to 5 tiles ahead it must face back. Angels turn to the player they hunt, so a player does it by standing between two.
-- Sandbox: on / off, and how long it holds (1 to 7 in-game days, default 1; 0 = never free). Once free they ignore each
-  other for 1 in-game hour.
+### Angel against Angel
+- Two Angels in menacing or reach poses (never calm) hold each other when one has the other in front of it, up to 1 tile off to
+  either side, same floor, no wall between. 1 tile ahead, the other may face any way but the same way; 2 to 5 tiles ahead it must face back.
+  Angels turn to the player they hunt, so a player does it by standing between two.
+- *Settings*: AngelTrap on / off, AngelTrapDays (default 1 in-game day, up to 7, 0 = never free). Then they ignore each other
+  for 1 in-game hour.
 
-### Zone Manager (owner, 2026-12-20)
-- Admins (single player: the player) right-click the world map: **Things In The Dark Zone Manager**. They draw
-  rectangles (two corners), name them and pick a **purpose**; they can select a zone (list or click on the map),
-  redraw, rename or delete it. Saved with the world; the server checks every change.
-- Purpose **Angel Drop off Zone**: a grabbed player lands at a random spot inside one of these (bigger zones are
-  picked more often), with the usual dry-ground check and retries. With none, they land anywhere on the map.
-- More purposes come with later entities.
+### Both traps
+- A trapped Angel never goes home; its wait alone starts once it is free. The hold time runs on while nobody is around.
+- While a hold time is 0 its clock stands still; changing it to N days gives N full days from then.
+- **Reward**: with FMG-RNGesus, trapping an Angel gives every item in hand or worn 20% of its level's XP (*setting* AngelTrapXp).
+  **Claude**: paid to the player it hunted, once per Angel per in-game day.
 
-### The statue as an object
-- The **whole gravestone** can't be destroyed (no sledgehammer, no disassemble) but **can be picked up**
-  (vanilla shovel). Placing it anywhere else wakes it at once, since the player who places it is looking
-  at it. That spot becomes its new home; it never returns to the old one.
-- Once **separated**, neither the empty pedestal nor the Angel statue can be picked up, rotated,
-  disassembled or destroyed.
+### Zone Manager
+- Admins (single player: the player) right-click the world map: **Things In The Dark Zone Manager**. They draw rectangles (two
+  corners), name them and pick a **purpose**; zones can be selected, redrawn, renamed and deleted. It has an X button and closes with the map. Saved with
+  the world; the server checks every change.
+- Purpose **Angel Drop off Zone**: where grabbed players land. Bigger zones are picked more often. More purposes come later (Mimics: RM-31).
 
-### Sound (replaces the earlier "ominous loop" idea, 2026-12-19)
-Jumpscare sound effects, no vanilla music. Cues: SCREAM (wake), LOST SOUL / DUEL (every 5 tiles moved),
-SINISTER CHORD (within 5 tiles), electronic glitch 1-4 + jumpscare roar 1-4 (the grab).
+### Sound
+| Cue | When |
+|---|---|
+| SCREAM | It wakes. Several at once: one scream, from the closest |
+| LOST SOUL or DUEL, at random | Every 5 tiles it moves (*setting* StepTiles) |
+| SINISTER CHORD | It moves to within 5 tiles of its target; again only after it has been farther away. Not when a player walks up to its statue |
+| Electronic glitch 1-4, jumpscare roar 1-4 | The grab, only in the caught player's game |
 
-| Cue | Source | Licence |
+- The first three come from the Angel's position, up to 60 tiles away (**Claude**).
+- **Only one moving Angel is heard per player**: the closest one chasing them, or for a player nobody chases the closest moving one.
+  Frozen and trapped ones are silent.
+
+| Files | Source | Licence |
 |---|---|---|
 | SCREAM, LOST SOUL, DUEL, SINISTER CHORD | 99Sounds "Jumpscare Sound Effects" by Alessandro Alcinesio (HAL9K), https://99sounds.org/?p=182 | Royalty-free, game development allowed, credit optional; the files must not be redistributed on their own. Shipping them inside the mod is fine. |
-| Electronic glitch 1-4, jumpscare roar 1-4 | "40 FREE Jumpscare Sound Effects" by Basic Sound Effects (YouTube, 2025-11-27), https://www.youtube.com/watch?v=XQoOOOKsfe4. Glitch 1-4 at 0:13 / 0:16 / 0:19 / 0:22, roar 1-4 at 0:25 / 0:28 / 0:30 / 0:33 | **Informal only**: "You are FREE TO USE this sound effect unless you are a 'sound effect creator' like me...". No written licence, original source unknown. Get written permission or swap for CC0 sounds before shipping. |
+| Electronic glitch 1-4, jumpscare roar 1-4 | "40 FREE Jumpscare Sound Effects" by Basic Sound Effects (YouTube, 2025-11-27), https://www.youtube.com/watch?v=XQoOOOKsfe4. Glitch 1-4 at 0:13 / 0:16 / 0:19 / 0:22, roar 1-4 at 0:25 / 0:28 / 0:30 / 0:33 | **Informal only**: "You are FREE TO USE this sound effect unless you are a 'sound effect creator' like me...". No written licence, original source unknown. Used as they are, owner's call (2026-12-19). |
 | All Mimic sounds (12 moments, options on the Workbench) | freesound.org recordings, ids in `tools/make-mimic-probe-sounds.js` | CC0: free for any use, no credit needed. "The smile entity sounds" by mazellmi was dropped (owner, 2026-12-26: not ours to use). |
 
-**Who hears what**: the Angel is the sound source. Wake, 5-tile and within-5-tiles cues play at the Angel's
-position and **every nearby player** hears them. The grab sounds play only on the caught player's game.
-
-Test clips (local only): `content/cuts/tid_angel_*.ogg`, `tid_grab_*.ogg`, cut from the owner's rips.
-
-Owner's local rips: `content/Sound FX/` (git-ignored, never committed). Prefer the original 24-bit WAVs from
-the 99Sounds download over cutting the YouTube rip. Ship as `.ogg` in `common/media/sound/` with a sound
-script, played through an emitter with live volume (same as FMG-RNGesus `FX.lua`).
+Local only, never committed: the owner's rips in `content/Sound FX/`, cut clips in `content/cuts/`.
 
 ### Name and rights
-Called "Weeping Angels" (owner's choice, 2026-12-19). The name belongs to the BBC (Doctor Who); a rights
+Called "Weeping Angels" (owner's choice). The name belongs to the BBC (Doctor Who), and the grab screen uses a clip from the show; a rights
 claim could get the Workshop item removed. Accepted risk.
-
-### Look
-The awake Angel must match the statue: a stone-textured 3D model (wings, hood, robe) plus a few frozen
-poses (Blender, approved by the owner in the live Blender). The code is built and tested first with a
-placeholder look. Ask the owner before making any art.
 
 ## 3. Exploration findings (RM-1, 2026-12-19)
 Reference mod: **Project A-Life** (Workshop 3803984183, v1.5.6), which runs on the TD server.
+Findings from before the first build, kept for later entities. The Angel no longer uses the zombie rows (section 2).
 
 | Need | How | Proven by |
 |---|---|---|
@@ -210,14 +192,12 @@ Reference mod: **Project A-Life** (Workshop 3803984183, v1.5.6), which runs on t
 | Random dry spot | The server can't check water where nothing is loaded. Plan: pick random coordinates inside the map, move the player during the 5 s static, let the area load, check the square (not water, floor, free); retry under the static; fall back to the game's `teleportToClosestSpawnPoint` | **To test** |
 | Custom sounds with live volume | `.ogg` + sound script in `common/media/`, `emitter:playSoundImpl` + `setVolume` | FMG-RNGesus `FX.lua` |
 
-Still open:
-- Does `setZombiesDontAttack` stop zombies *noticing* the player, or only attacking? If they still crowd
-  round, add invisible-to-zombies for the protection window. Test.
-- Zombie ownership in multiplayer: a zombie's AI usually runs on a nearby player's game. A-Life drives its
-  zombies from the server and it works on TD; confirm the Angel keeps still while frozen on a dedicated server.
-- A-Life NPCs treat every zombie as an enemy, so they will shoot the Angel (no effect, wasted ammo).
-  Check A-Life leaves zombies it didn't spawn alone (it tags its own with mod data `ProjectALifeSpawnedAtMs`).
-- Licence and timestamps of the second sound file.
+What came of the open questions:
+- **Prone on landing** and the **random dry spot** work as planned, except that in multiplayer the player's own game has to do the
+  teleport: one from the server never reached it (hosted test, 2026-12-20).
+- **Zombie ownership**: on a hosted or dedicated server a zombie near a player is run by that player's game, so the server can't walk it
+  (tests PW1 / PW2). That is why the Angel has no zombie, and why A-Life NPCs have nothing to shoot at.
+- **Not settled here**: whether `setZombiesDontAttack` also stops zombies noticing the player.
 
 ## Entity 003: The Mimic
 Its own document: [MIMIC.md](MIMIC.md) (design, risk test, build steps).

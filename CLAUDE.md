@@ -8,7 +8,7 @@ Follow the `pz-b42-modding` skill for conventions and workflow.
 |---|---|
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Every owner decision with date and reason. **Search it before changing how an Angel or the Mimic behaves**; the latest entry wins |
 | [docs/MIMIC.md](docs/MIMIC.md) | How the Mimic works now: stages, fight, look, sounds, multiplayer |
-| [docs/DESIGN.md](docs/DESIGN.md) | How the Angel works. Partly out of date (walker zombie, going home, path finding): DECISIONS.md wins |
+| [docs/DESIGN.md](docs/DESIGN.md) | How the Angel works now, and how entities are built |
 | [ROADMAP.md](ROADMAP.md), [docs/TEST-PLAN.md](docs/TEST-PLAN.md) | Work items (RM-n) and tests |
 
 New decision: add it to DECISIONS.md and update MIMIC.md or DESIGN.md. It goes in this file only if it applies to nearly
