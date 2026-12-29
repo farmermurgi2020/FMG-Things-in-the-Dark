@@ -939,7 +939,7 @@ Run by the `/pz-hosted-test` skill (this mod's part: `tools/hosted/`) on a separ
 
 Where: hosted
 
-Everything here can be read from positions, health, stages, panic and times in the two logs. What only eyes and ears can judge is left out on purpose: it is in "Local hosted 2". Each round below is meant as one or two runs of `/pz-hosted-test`; the scenes aren't written yet.
+Everything here can be read from positions, health, stages, panic and times in the two logs. What only eyes and ears can judge is left out on purpose: it is in "Local hosted 2". Each round below is meant as one or two runs of `/pz-hosted-test`; the scenes aren't written yet: first comes your session ("Local hosted 2"), and what its logs prove is marked here without a run.
 
 | ID | Who | Steps | Expected |
 |---|---|---|---|
@@ -1095,11 +1095,13 @@ Round I: item XP, with FMG-RNGesus loaded
 | HIX2 | Claude | =IX2 | |
 | HIX3 | Claude | =IX3 | |
 
-## Local hosted 2: with you, one session (v0.5.54)
+## Local hosted 2: with you, one session (v0.5.55)
 
 Where: hosted
 
-Host the game yourself (Host button, debug mode, debug logging on), at night, god mode, invisible and ghost mode **off** (top line of the Mimic test menu). **You** tests: you already judged these in single player, so the only question is whether it looks and sounds the same hosted. **Together**: play it and mark what you saw; when you say the tests are updated, Claude reads both logs and adds its part. The order suits one session: looks first, then fights, dying last.
+Host the game yourself (Host button, debug mode, debug logging on), at night, god mode, invisible and ghost mode **off** (top line of the Mimic test menu). **You** tests: you already judged these in single player, so the only question is whether it looks and sounds the same hosted. **Together**: play it and mark what you saw; when you say the tests are updated, Claude reads both logs and adds its part. The order suits one session: looks first, then fights, dying last. **Quit to the desktop once before it** (v0.5.55).
+
+**Extras, only if you feel like it**, each saves tests on Claude's list; nothing to mark, the log shows them: at stage 2 shoot a Mimic dead (S25); after HCA3 stay by the car a minute, once get out while it laughs (CA1, CA6); go upstairs and down again with it behind you, as a copy and in its true form (RU4, UP1, UP2); lock a door or block one with furniture and look away (HI7, BR1, BR4); win all three struggles and let it run (CH5, ED1); stand on a roof without stairs and turn your back to it (HI3, CL1).
 
 | ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
 |---|---|---|---|---|---|

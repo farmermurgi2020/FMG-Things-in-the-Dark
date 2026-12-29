@@ -670,6 +670,7 @@ do
     IsoFlagType = { WallN = "WN", WallW = "WW", WallNTrans = "WNt", WallWTrans = "WWt", WallNW = "WNW", WindowN = "WiN", WindowW = "WiW", DoorWallN = "DN", DoorWallW = "DW", collideN = "cN", collideW = "cW", HoppableN = "hN", HoppableW = "hW", CantClimb = "cc" } IsoObjectType = { wall = "wall" }
     local tall, houses = {}, {}
     function SM:has(what) local t = tall[K(self.x, self.y, 0)] return t ~= nil and (what == "wall" or what == t) end
+    function SM:isOutside() return true end
     function SM:isVehicleIntersecting() return false end
     function SM:TreatAsSolidFloor() return true end function SM:getLadder() return nil end
     IsoPropertyType = { LADDER_N = "lN", LADDER_S = "lS", LADDER_E = "lE", LADDER_W = "lW" } IsoFlagType.TallHoppableN, IsoFlagType.TallHoppableW = "tN", "tW"
@@ -697,6 +698,7 @@ do
     runFile("server/FMGThingsInTheDarkMimicProbeHaunt.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeHunt.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeLurk.lua")
+    runFile("shared/FMGThingsInTheDarkMimicProbeRecorder.lua")
     -- its voice: every sound that plays, by name
     local playing, everPlayed, muted = {}, {}, 0
     playFails = 0
@@ -786,6 +788,17 @@ do
     if PART ~= "stage2" and PART ~= "doors" and PART ~= "roofs" then         -- stage 2 below runs on its own at the same time (tools/sim/run.sh)
     fresh() run(5)
     check(near(zed.fx, 0) and near(zed.fy, 1), "faces me while I face it")
+    -- the readings for the log: both sides, and the same one again only after 5 s
+    do
+        local asIs = T.cfg T.cfg = function(n) if n == "DebugLog" then return true end return asIs(n) end
+        local function count(p) local n = 0 for _, l in ipairs(logs) do if string.find(l, p) then n = n + 1 end end return n end
+        run(60) check(said("read%-you at=50%.5,60%.5,0%.0 face=0%.0,%-1%.0"), "log: where I am") check(said("read%-it of=P1 copy/stand .* at=50%.5,52%.5,0%.0 d=8%.0 hp="), "log: where it is")
+        check(said("read%-server P1 panic=.* its=copy/stand hp="), "log: the server's side") check(said("read%-settings Mimics="), "log: the settings")
+        logs = {} run(200) check(count("read%-you") <= 1 and count("read%-it") <= 1, "log: nothing new, at most once in 4 s: " .. count("read%-you") .. ", " .. count("read%-it"))
+        logs = {} run(100, 0.02, 0) check(count("read%-you") >= 3 and count("read%-it") >= 3, "log: moving, twice a second: " .. count("read%-you") .. ", " .. count("read%-it"))
+        T.cfg = function(n) if n == "DebugLog" then return false end return asIs(n) end logs = {} run(300) check(count("read%-") == 0, "log: nothing without debug logging")
+        T.cfg = asIs fresh() run(5)
+    end
     run(50, 0.04, 0) check(near(zed.x, 52.5) and near(zed.y, 52.5), "I step 2 tiles east, so does it: " .. zed.x .. "," .. zed.y)
     check(zed.vars.fmgTitDMimicAnim == "walk_handgun", "walk with the gun, got " .. tostring(zed.vars.fmgTitDMimicAnim))
     fresh() run(5) run(50, 0, -0.04) check(near(zed.y, 54.5), "I come 2 tiles closer, so does it: " .. zed.y)

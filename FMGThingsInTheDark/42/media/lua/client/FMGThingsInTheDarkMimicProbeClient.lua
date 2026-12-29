@@ -1733,6 +1733,14 @@ local function gather(what)
     end)
     return list
 end
+-- For the log (FMGThingsInTheDarkMimicProbeRecorder.lua).
+local function reading()
+    if S == nil or zed == nil then return nil end
+    local x, y = spot()
+    return { form = S.form, mode = S.mode, move = tostring(pose and pose.k), x = x, y = y, z = pose and (pose.fz or pose.z) or zed:getZ(), hp = S.hp, air = current.air,
+        rush = S.dying and "dying" or S.lurk and "behind-the-door" or rush.waits and "waits" or rush.on and "unseen" or "-" }
+end
+function P.readings() return gather(reading) end
 function P.trueBodies() return gather(trueBody) end
 function P.dyingSpots() return gather(dyingAt) end
 function P.fightSpots() return gather(fightSpot) end

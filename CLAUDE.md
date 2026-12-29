@@ -33,6 +33,8 @@ every session; keep this file under about 100 lines.
 - Tile sheet: `tools/make-tiles.js` writes the `.tiles` and `.pack` files from `content/sprites`. Edit the script, never the
   outputs. Tileset `fmg_titd_angel_01`, 8 wide, each look 4 tiles S, E, N, W: calm 0, reach 4, pedestal 8, lunge 12,
   kneel 16, grab 20, rising 24. tiledef number 8143 (the game accepts only 100-8189).
+- Readings for the log (`FMGThingsInTheDarkMimicProbeRecorder.lua`, debug logging on): `read-you`, `read-it` in the player's console.txt, `read-server` in
+  coop-console.txt, twice a second. After an owner's hosted session, first mark what they prove on Claude's list, then write scenes for the rest.
 - Hosted tests: skill `/pz-hosted-test`, only for tests the owner already passed in single player. `tools/hosted/` holds only
   this mod's tests and settings; fix the shared part in the skill.
 - After a fresh checkout, in this order (their output is git-ignored): `node tools/make-mimic-probe-body.js`,

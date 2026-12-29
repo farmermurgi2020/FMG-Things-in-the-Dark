@@ -80,7 +80,7 @@ function P.madTick(now)
         on = true
         view = ISUIElement.new(Edge, 0, 0, 1, 1)         -- one pixel, so it never takes a click; it draws outside itself
         view:initialise() view:addToUIManager() view:backMost()
-        P.log("M.A.D. on")
+        P.log(string.format("M.A.D. on, it is %.1f tiles away", P.nearMimic() or -1))
         toldAt = 0
     end
     if now - toldAt > 1000 then toldAt = now P.toServer("mad", { on = true }) end       -- full panic as long as it lasts (owner, 2026-12-27)
