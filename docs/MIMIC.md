@@ -123,13 +123,13 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   true form, breaks it, goes down on its knees and is the copy again, then goes on after its victim. **Claude**: the victim within reach
   meanwhile: it leaps; just breaking things doesn't restart the 2 days; in god mode, where it never changes, it breaks them as the copy.
 - You on a roof or a floor it can't walk to (owner, 2026-12-28, v0.5.48): it looks at everything you can walk to up there and takes, in this order,
-  the stairs, a ladder (the copy only, with the game's own ladder animations) or the wall: flat, with a low fence or with a tall one on the edge, up to
-  4 floors (1.8 to 6.8 seconds). The copy takes its true form at the foot of a bare wall and is the copy again on the roof. The same way down, and
+  the stairs, a ladder (the copy only, with the game's own ladder animations) or the wall: flat, with a low fence or with a tall one on the edge, of
+  any height (1.8 to 6.8 seconds for 1 to 4 floors, then a little over a second a floor; v0.5.50). The copy takes its true form at the foot of a bare wall and is the copy again on the roof. The same way down, and
   from roof to roof. When it runs away from a roof it takes the wall too. **Claude**: its true form has no ladder moves and climbs the wall beside it;
   climbing down is the approved climb played backwards; it doesn't climb where a door is on the edge of the roof or a floor sticks out over the wall.
 - Nothing open leads to the player (owner, 2026-12-28, v0.5.49; a roof, a room shut off by a locked door, boards, furniture or built walls): the copy
   stands still and looks at them as long as they see it. They look away (0.3 seconds, or something hides it): it takes its true form on the spot and
-  breaks or climbs its way to them, and stays in it when they look back. Once an open way leads to them it is the copy again; within reach it
+  breaks its way to them; if only a wall leads to them it runs to the foot of it first, outside, and changes there (owner, 2026-12-29, v0.5.50). It climbs up, and stays in it when they look back. Once an open way leads to them it is the copy again; within reach it
   leaps. Nothing it could break or climb: it stays a copy. **Claude**: open stairs, ladders, unlocked doors and low fences it takes though it is watched, or staring would
   hold it off; a player in the middle of a roof doesn't see the ground, so that counts as looking away.
 - Walls and corners (owner's tests BD1, CA5; v0.5.46): a low panel in front of a house wall is a wall, only a low wall or fence on its own is jumped.

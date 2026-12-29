@@ -817,13 +817,32 @@ No new animations. God mode, invisible and ghost mode **off** (they stop it from
 | LA6 | A roof 5 floors or higher (or a place nothing leads to), then look away | It stays the copy, however often you look away |
 | LA7 | Get into a car while it is breaking or climbing its way to you | It stops being on its way to you and does what it always does at a vehicle |
 
-## Open for later: a wall with a tall fence on top (v0.5.48, RM-28)
+- Result: batch closed, 2026-12-29, v0.5.49, single player. LA1, LA4, LA5 pass; LA2, LA3, LA6 fail; LA7 put off by the owner (hard to set up), it stays open under "Open for later".
+- God mode and invisible were very likely on (the game switches saved debug cheats on again at every load, and the log shows only what the Mimic does then), so LA2 and LA3 failed for that reason and LA1 has to be tested again: batch 34.
+- LA6, owner: 5 floors up and more it should go outside, take its true form there and climb the side of the building; the same wherever there is no ladder. In a tower with stairs it left through a window on floor 1 and began again on the ground, four times.
 
-No hurry: only when you come across such a building.
+## Batch 34: Any height, outside first, towers (v0.5.50, RM-26, RM-28)
+
+No new animations. At night, "Set: stage 2" in right-click > Mimic test. **After loading, open that menu first**: if its top line says that god mode, invisible or ghost mode is on, click it. The game switches them on again at every load. To get onto a roof you may use them, then switch them off again.
+
+| ID | Steps | Expected |
+|---|---|---|
+| HI1 | Load the save with god mode or invisible on, a copy after you | Red text over your head says why it only follows you. The top line of the Mimic test menu switches the modes off, the text doesn't come back and the Mimic changes as usual |
+| HI2 | On a roof without stairs or a ladder, near the edge, the copy on the ground in front of you. Watch it for half a minute | It stands still and only turns to you (LA1 again) |
+| HI3 | Then turn your back on it | It runs to the foot of the wall as the copy, changes there outside, climbs up and comes after you |
+| HI4 | HI3, but look back while it is still running to the wall | It stops and waits until you look away again. Once it has changed it keeps coming though you look |
+| HI5 | A roof 5 floors or higher that no stairs lead to | It climbs all the way, a little over a second a floor, without stopping, jumping or falling. Watch its hands and feet in the middle: nothing should look odd |
+| HI6 | The tower from last time, you on floor 5 or higher, stairs inside | It comes up floor by floor without long stops. It doesn't leave through a window and doesn't fall back down at the top of the stairs |
+| HI7 | Shut yourself in a room with a window, the only door locked or blocked with furniture. Watch the copy through the window, then look away | It waits while you watch. You look away: its true form breaks in, also when you look back (LA3 again) |
+
+## Open for later: hard to set up (RM-26, RM-28)
+
+No hurry: only when it comes up by itself.
 
 | ID | Steps | Expected |
 |---|---|---|
 | CL3 | You on a flat roof with a tall fence on its edge and no stairs to it, the true form after you | It climbs up and goes over the tall fence in one move, about 3 seconds |
+| LA7 | Get into a car while it is breaking or climbing its way to you | It stops being on its way to you and does what it always does at a vehicle |
 
 ## Hosted tests by Claude (RM-33)
 

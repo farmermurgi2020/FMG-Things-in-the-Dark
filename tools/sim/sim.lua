@@ -1877,12 +1877,42 @@ do
             local s = watch(1500, leaps)
             check(s.done and zed.zz == n and s.anims["mv_climbup_" .. n .. "_" .. kind], name .. ": up and at me, floor " .. zed.zz .. " " .. zed.vars.fmgTitDMimicAnim .. " at " .. zed.x .. "," .. zed.y)
             check(s.jump < 0.12 and s.hop < 0.6 and s.held and s.inside, name .. ": no jump, held all the way, never under the roof: " .. s.jump .. " " .. s.hop .. " " .. tostring(s.held) .. tostring(s.inside))
-            check(rawget(zed, "hangs") == false, name .. ": the game has it back") check(not said("error"), name .. ": no error")
+            run(40) check(rawget(zed, "hangs") == false, name .. ": the game has it back") check(not said("error"), name .. ": no error")
             P.toServer("remove", {}) run(5)
         end
         trueUp("flat, 1 floor", 1, nil, nil, "flat") trueUp("low fence", 1, "hN", "hW", "low") trueUp("tall fence", 1, "tN", "tW", "tall") trueUp("a wall as fence", 1, "WN", "WW", "tall")
         trueUp("3 floors", 3, nil, nil, "flat") trueUp("4 floors, tall", 4, "tN", "tW", "tall")
-        begin(45.5, 55.5, 0, 54.5, 55.5, 5) block(52, 52, 57, 58, 5) P.toServer("set", { mode = "pin" }) local s = watch(400, leaps) check(not s.done and zed.zz == 0 and said("it waits"), "5 floors: too high, it waits") P.toServer("remove", {}) run(5)
+        begin(45.5, 55.5, 0, 54.5, 55.5, 5) block(52, 52, 57, 58, 5) P.toServer("remove", {}) run(5)
+        -- higher than there are clips: the middle of one again and again (owner, 2026-12-29)
+        local s
+        for _, h in ipairs({ { 5, "flat" }, { 7, "low", "hN", "hW" }, { 12, "tall", "tN", "tW" } }) do
+            local n, base, laps, rise = h[1], P.laps(h[1], h[2])
+            check(laps > 0 and math.abs(base + laps * rise - n) / (laps + 1) / rise < 0.12, n .. " floors: hands and feet slip a little at most: " .. base .. " + " .. laps .. " x " .. rise)
+            begin(45.5, 55.5, 0, 54.5, 55.5, n) block(52, 52, 57, 58, n, h[3], h[4]) P.toServer("set", { mode = "pin" })
+            local clip, back, was, wasZ, slow = "mv_climbup_" .. base .. "_" .. h[2], 0, 0, 0, 0
+            s = watch(2500, function(k) local v = zed.vars["fmgTitDMv_climbup_" .. base .. "_" .. h[2]] or 0 if k == clip then if v < was - 0.02 then back = back + 1 end if v > was and zed.zz < wasZ - 0.001 then slow = slow + 1 end was, wasZ = v, zed.zz end return leaps(k) end)
+            check(s.done and zed.zz == n and s.anims[clip], n .. " floors: up and at me, floor " .. zed.zz .. " " .. zed.vars.fmgTitDMimicAnim)
+            check(back == laps and slow == 0, n .. " floors: its middle " .. back .. " times more, of " .. laps .. ", never down: " .. slow) check(s.jump < 0.12 and s.hop < 0.6 and s.held and s.inside, n .. " floors: smooth: " .. s.jump .. " " .. s.hop .. tostring(s.held) .. tostring(s.inside))
+            P.toServer("remove", {}) run(5)
+        end
+        begin(54.5, 55.5, 7, 40.5, 55.5, 0) block(52, 52, 57, 58, 7) P.toServer("set", { mode = "pin" }) s = watch(2500, leaps)
+        check(s.done and zed.zz == 0 and s.held and s.inside and s.jump < 0.12 and s.hop < 0.6, "down 7 floors after me: " .. zed.zz .. " " .. s.jump .. " " .. s.hop) P.toServer("remove", {}) run(5)
+        -- a tower with stairs, me at the other end of floor 5: one flight after the other. On the way it never sets out for me on a lower floor (test LA6:
+        -- from there it went out of a window and began again on the ground)
+        local function tower(form)
+            begin(48.5, 63.5, 0, 74.5, 55.5, 5) block(52, 52, 76, 62, 5)
+            for z = 0, 4 do for y = 57, 59 do
+                local q = z == 0 and flat(cell, 54, y, 0) or up[K(54, y, z)] q.HasStairs = function() return true end q.HasStairTopNorth = function() return y == 57 end q.getApparentZ = function(_, _, fy) return z + (59 - y + 1 - fy) / 3 end
+            end end
+            for y = 57, 59 do up[K(54, y, 5)].TreatAsSolidFloor = function() return false end up[K(54, y, 5)].isFree = function() return false end end
+            walls[K(52, 60, 0) .. ">" .. K(51, 60, 0)], walls[K(51, 60, 0) .. ">" .. K(52, 60, 0)] = nil, nil          -- the way in
+            local far, steps, last, falls, free = 0, 0, 0, 0, true
+            P.toServer("set", form == "copy" and { fight = true } or { mode = "pin" })
+            s = watch(1500, function() if zed.zz >= 1 and zed.zz < 5 then far = math.max(far, zed.x) end if zed.zz < last - 0.01 then falls = falls + 1 end last = zed.zz if zed.zz % 1 > 0.05 then steps = steps + 1 if rawget(zed, "hangs") ~= true then free = false end end return zed.zz == 5 and T.dist(zed.x, zed.y, me.x, me.y) < 8 end)
+            check(s.done, form .. " in a tower: up to me on floor 5, got to " .. zed.zz .. " at " .. zed.x .. "," .. zed.y) check(far < 58 and falls == 0, form .. " in a tower: never towards me on a lower floor: " .. far .. ", down " .. falls) check(steps > 60 and free, form .. " in a tower: the game doesn't let it fall on the steps, " .. steps)
+            for y = 57, 59 do local q = flat(cell, 54, y, 0) q.HasStairs, q.HasStairTopNorth, q.getApparentZ = nil, nil, nil end P.toServer("remove", {}) run(5)
+        end
+        tower("copy") tower("true form")
         -- from every side
         for _, p in ipairs({ { 54.5, 46.5 }, { 54.5, 66.5 }, { 64.5, 55.5 } }) do begin(p[1], p[2], 0, 54.5, 55.5, 2) block(52, 52, 57, 58, 2, "hN", "hW") P.toServer("set", { mode = "pin" }) s = watch(1500, leaps) check(s.done and s.held and s.inside and s.jump < 0.12 and s.anims.mv_climbup_2_low, "from " .. p[1] .. "," .. p[2] .. ": floor " .. zed.zz .. " " .. s.jump .. tostring(s.held) .. tostring(s.inside)) P.toServer("remove", {}) run(5) end
         -- the copy at a bare wall: its true form for it, and the copy again up there
@@ -1893,9 +1923,15 @@ do
         SM.isCouldSee = function() return true end
         begin(45.5, 55.5, 0, 55.5, 55.5, 1) block(52, 50, 72, 60, 1) me.fx, me.fy = -1, 0 P.toServer("set", { fight = true }) s = watch(200, function() return P.isTrue(zed) end)
         check(not s.done and zed.zz == 0 and zed.x < 48 and zed.vars.fmgTitDMimicAnim == "idle_handgun", "me on a roof, watching: it waits down there, " .. zed.x .. " " .. zed.vars.fmgTitDMimicAnim)
-        local at = zed.x me.x = 70.5 me.fx = 1 s = watch(60, function(k) return k == "mv_copy_change" end) check(s.done and near(zed.x, at), "I look away: it changes on the spot, " .. zed.x - at) me.fx = -1
+        local at = zed.x me.x = 70.5 me.fx = 1 s = watch(400, function(k) return k == "mv_copy_change" end) check(s.done and zed.x - at > 4 and zed.x < 52 and zed.zz == 0, "I look away: to the foot of the wall as the copy, it changes there, " .. zed.x) me.fx = -1
         s = watch(3000, function(k) return zed.zz == 1 and not P.isTrue(zed) and string.find(k, "^idle_") end) check(s.done and s.anims.mv_climbup_1_flat, "I look back: up the wall all the same, a copy again up there: " .. table.concat(s.order, " ")) P.toServer("remove", {}) run(5)
-        begin(45.5, 55.5, 0, 54.5, 55.5, 5) block(52, 52, 57, 58, 5) me.fx, me.fy = 1, 0 P.toServer("set", { fight = true }) s = watch(400, function(k) return k == "mv_copy_change" end) check(not s.done and zed.zz == 0, "a roof too high to climb: never a change") P.toServer("remove", {}) run(5)
+        begin(45.5, 55.5, 0, 54.5, 55.5, 6) block(52, 52, 72, 58, 6) me.x, me.fx, me.fy = 70.5, 1, 0 P.toServer("set", { fight = true }) s = watch(3000, function(k) return zed.zz == 6 and not P.isTrue(zed) and string.find(k, "^idle_") end) check(s.done, "6 floors, the copy: up as its true form, a copy again up there: " .. table.concat(s.order, " ")) P.toServer("remove", {}) run(5)
+        -- halfway to the wall I look back: it stops there; away again: on
+        begin(40.5, 55.5, 0, 70.5, 55.5, 1) block(52, 50, 72, 60, 1) me.fx, me.fy = 1, 0 P.toServer("set", { fight = true }) watch(400, function() return zed.x > 44 end) me.fx = -1 run(20) local stop = zed.x me.x = 55.5 run(60) check(near(zed.x, stop) and zed.x < 50 and not P.isTrue(zed) and string.find(zed.vars.fmgTitDMimicAnim, "^idle_"), "I look back on its way to the wall: it stands still, " .. stop .. " " .. zed.x)
+        me.x, me.fx = 70.5, 1 s = watch(400, function(k) return k == "mv_copy_change" end) check(s.done, "and on when I look away") P.toServer("remove", {}) run(5)
+        -- god mode: it says why it only follows, and one click switches it off
+        begin(45.5, 55.5, 0, 70.5, 55.5, 1) block(52, 50, 72, 60, 1) local god, halo = true, nil local wasGod, wasHalo = me.isGodMod, me.setHaloNote me.isGodMod = function() return god end me.setGodMod = function(_, v) god = v end me.setInvisible = function() end me.setHaloNote = function(_, x) halo = x end me.fx, me.fy = 1, 0
+        P.toServer("set", { fight = true }) s = watch(300, function() return P.isTrue(zed) end) check(not s.done and halo and string.find(halo, "god mode is on") and said("can't change"), "god mode: no change, and it says why: " .. tostring(halo)) P.cheatsOff(me) s = watch(600, function() return P.isTrue(zed) end) check(not god and s.done and P.cheats(me) == nil, "switched off: it changes") me.isGodMod, me.setGodMod, me.setInvisible, me.setHaloNote = wasGod, nil, nil, wasHalo P.toServer("remove", {}) run(5)
         begin(45.5, 55.5, 0, 55.5, 55.5, 1) block(52, 52, 70, 58, 1) me.fx, me.fy = -1, 0 flat(cell, 51, 56, 0).getLadder = function() return { getProperties = function() return { has = function(_, k) return k == "lE" end } end } end P.toServer("set", { fight = true })
         s = watch(900, function() return zed.zz == 1 end) check(s.done and s.anims.ladder_up and not P.isTrue(zed), "a ladder: it comes up though I watch") flat(cell, 51, 56, 0).getLadder = nil SM.isCouldSee = nil P.toServer("remove", {}) run(5)
         -- a ladder: as a player would, no change

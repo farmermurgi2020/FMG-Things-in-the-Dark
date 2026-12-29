@@ -386,6 +386,15 @@
       "fail": 0,
       "open": 1,
       "summary": "Passed: all climbs, ladders, stairs, down again, roof to roof, shot at on the wall, fleeing off a roof. Not tested: a tall fence on a roof's edge (CL3), kept for later. Wish: the copy waits while you see it and can't reach you; look away and it turns into the Mimic and breaks or climbs its way to you."
+    },
+    {
+      "at": "2026-12-29 00:13 EST",
+      "section": "Batch 33: It waits until you look away",
+      "version": "0.5.49",
+      "pass": 3,
+      "fail": 3,
+      "open": 1,
+      "summary": "Passed: waiting (LA1), the door opened by yourself, ladders and stairs. Failed: no change when you look away (LA2, LA3), very likely because god mode and invisible were on again after loading; 5 floors and more (LA6): it should go outside, change there and climb. Found: in a tower it left through a window and fell off the stairs. A car while it breaks or climbs (LA7) kept for later."
     }
   ]
 }

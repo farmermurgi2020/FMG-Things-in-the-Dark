@@ -3,8 +3,9 @@
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 
--- SLICE = squares looked at a frame, MOST = altogether on one floor, FLOORS = the highest wall there are moves for
-P.ROOF = { SLICE = 25, MOST = 900, FLOORS = 4, LADDER_FLOORS = 8, RUNG = 0.336, OFF = 0.6 }        -- floors a second on the rungs; the last bit a ladder clip climbs
+-- SLICE = squares looked at a frame, MOST = altogether on one floor, MORE = how many more once stairs are found,
+-- FLOORS = the highest wall (the game has no more floors)
+P.ROOF = { SLICE = 25, MOST = 1600, MORE = 300, FLOORS = 32, LADDER_FLOORS = 32, RUNG = 0.336, OFF = 0.6 }        -- floors a second on the rungs; the last bit a ladder clip climbs
 local ROUND = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
 local OVER = { door = true, window = true, low = true, tall = true, smash = true }
 local EDGE = { [true] = { "WallN", "WallNTrans", "WallNW", "WindowN" }, [false] = { "WallW", "WallWTrans", "WallNW", "WindowW" } }
@@ -61,12 +62,29 @@ function P.ledge(cell, rx, ry, tz, dx, dy)
     return nil
 end
 
+-- There are moves for walls of 1 to 4 floors. A higher one (owner, 2026-12-29) is one of them with its middle, two reaches of the climb, taken
+-- as often as needed: BEGIN and LEN say which frames. Returns the move's floors, how often more, and how many floors each time adds.
+local LAP = { BEGIN = 22, LEN = 22 }
+function P.laps(n, edge)
+    if n <= 4 then return n, 0, 0 end
+    local base, laps, rise, off = nil, nil, nil, 1e9
+    for b = 2, 4 do
+        local up = T.MimicProbeTravel["climb" .. b .. edge .. "up"]
+        local each = up[LAP.BEGIN + LAP.LEN + 1] - up[LAP.BEGIN + 1]
+        local k = math.floor((n - b) / each + 0.5)
+        local d = math.abs(k * each - (n - b)) / (k + 1)
+        if d < off then base, laps, rise, off = b, k, each, d end          -- the rest is shared out over the whole climb: a few percent
+    end
+    return base, laps, rise
+end
+
 -- The way up that wall, or down it: { kind, ax, ay = where it begins for the one who takes it, bx, by, z, to, dx, dy = towards the wall }.
 local function wallWay(rx, ry, tz, dx, dy, z0, edge, up)
     local fx, fy, ix, iy = rx + dx + 0.5, ry + dy + 0.5, -dx, -dy
-    local way = T.MimicProbeTravel["climb" .. (tz - z0) .. edge]
+    local base, laps, rise = P.laps(tz - z0, edge)
+    local way = T.MimicProbeTravel["climb" .. base .. edge]
     local a, b = way[1] + 0.5, way[#way] + 0.5                      -- the arrays count from the wall, half a tile from the middle
-    local g = { kind = "wall", edge = edge, n = tz - z0, dx = ix, dy = iy, mx = fx, my = fy, low = z0, high = tz, up = up }
+    local g = { kind = "wall", edge = edge, n = tz - z0, dx = ix, dy = iy, mx = fx, my = fy, low = z0, high = tz, up = up, base = base, laps = laps, rise = rise }
     local ax, ay, bx, by = fx + ix * a, fy + iy * a, fx + ix * b, fy + iy * b
     if up then g.ax, g.ay, g.bx, g.by, g.z, g.to = ax, ay, bx, by, z0, tz else g.ax, g.ay, g.bx, g.by, g.z, g.to = bx, by, ax, ay, tz, z0 end
     return g
@@ -117,13 +135,15 @@ end
 
 -- How it gets from (x, y, z) to somebody at (tx, ty, tz) on another floor, a slice a frame: step() until it says true, then g = the next
 -- flight for it (stairs first, then a ladder, then a wall) or nil. Everything the one higher up can walk to is looked at, from them down to
--- its own floor. ladders: a copy takes them, its true form climbs the wall.
+-- its own floor. ladders: a copy takes them, its true form climbs the wall. g.next: the flight after that one, or it would have to look all over
+-- again on every floor of a tower; g.goal: the floor they all lead to.
 function P.wayUp(cell, x, y, z, tx, ty, tz, ladders)
     local s = {}
-    local up, level, gx, gy = tz >= z, math.max(z, tz), tx, ty
+    local up, level, gx, gy, goal, above = tz >= z, math.max(z, tz), tx, ty, tz, nil
     local seen, list, at, best = nil, nil, 1, nil
+    local most = P.ROOF.MOST
     local function begin(px, py, l)
-        level, at, best = l, 1, {}
+        level, at, best, most = l, 1, {}, P.ROOF.MOST
         local first = { math.floor(px), math.floor(py) }
         seen, list = { [first[1] .. "," .. first[2]] = true }, { first }
     end
@@ -135,12 +155,15 @@ function P.wayUp(cell, x, y, z, tx, ty, tz, ladders)
     begin(up and tx or x, up and ty or y, level)
     s.step = function()
         local till = at + P.ROOF.SLICE
-        while list[at] and at <= P.ROOF.MOST and at < till do
+        while list[at] and at <= most and at < till do
             local a = list[at]
             at = at + 1
             if up and z == tz and a[1] == math.floor(x) and a[2] == math.floor(y) then return true end          -- it can walk there
             local g = stairWay(cell, a[1], a[2], level, up)
-            if g then offer("stairs", g) end
+            if g then
+                if best.stairs == nil then most = math.min(most, at + P.ROOF.MORE) end          -- the nearest ones come first
+                offer("stairs", g)
+            end
             for i, d in ipairs(ROUND) do
                 local nx, ny = a[1] + d[1], a[2] + d[2]
                 if not seen[nx .. "," .. ny] then
@@ -161,9 +184,10 @@ function P.wayUp(cell, x, y, z, tx, ty, tz, ladders)
                 end
             end
         end
-        if list[at] and at <= P.ROOF.MOST then return false end
+        if list[at] and at <= most then return false end
         local g = best.stairs or best.ladder or best.wall
-        s.cut = s.cut or list[at] ~= nil
+        s.cut = s.cut or (g == nil and list[at] ~= nil)
+        if g and up then g.next, g.goal, above = above, goal, g end
         if g == nil or not up or g.z == z then s.g = g return true end
         -- not down to its own floor yet: on from the foot of that one; below it: it has to get down first
         gx, gy = g.ax, g.ay
@@ -179,15 +203,24 @@ local function along(t, f)
     return t[i] + (t[i + 1] - t[i]) * (at - i + 1)
 end
 -- So many ms into the climb: where it is, how high, the clip and since when it shows; k = nil: it has arrived. Outside the wall it stays just
--- below the floor up there, or the game would take it for standing on the square under the roof.
+-- below the floor up there, or the game would take it for standing on the square under the roof. Also since when the clip shows and which round of
+-- its middle this is: every round the clip has to go back.
 function P.onWall(g, ms)
-    local k = "mv_climb" .. (g.up and "up_" or "down_") .. g.n .. "_" .. g.edge
-    local all, name = P.moveMs(k), "climb" .. g.n .. g.edge
+    local k = "mv_climb" .. (g.up and "up_" or "down_") .. g.base .. "_" .. g.edge
+    local one, name = P.moveMs(k), "climb" .. g.base .. g.edge
+    local frames = #T.MimicProbeTravel[name] - 1
+    local frame = one / frames
+    local all = one + g.laps * LAP.LEN * frame
     if ms >= all then return g.bx, g.by, g.to, nil end
-    local f = g.up and ms / all or 1 - ms / all
+    local at = (g.up and ms or all - ms) / frame                    -- frames from the foot of the wall
+    local lap = math.max(0, math.min(g.laps, math.floor((at - LAP.BEGIN) / LAP.LEN)))
+    local own = at - lap * LAP.LEN                                  -- the frame of the clip
+    local f = own / frames
     local past = P.travel(name, f)
-    local h = past >= 0 and g.high or math.min(g.high - 0.001, g.low + P.travel(name .. "up", f))
-    return g.mx + g.dx * (past + 0.5), g.my + g.dy * (past + 0.5), h, k, 0
+    local rest = g.n - g.base - g.laps * g.rise
+    local h = P.travel(name .. "up", f) + lap * g.rise + rest * math.max(0, math.min(1, (at - LAP.BEGIN) / (LAP.LEN * (g.laps + 1))))
+    h = past >= 0 and g.high or math.min(g.high - 0.001, g.low + h)
+    return g.mx + g.dx * (past + 0.5), g.my + g.dy * (past + 0.5), h, k, ms - (g.up and own or frames - own) * frame, lap
 end
 function P.onLadder(g, ms)
     local on, off, rungs = P.moveMs("ladder_on"), P.moveMs("ladder_off"), (g.n - P.ROOF.OFF) / P.ROOF.RUNG * 1000
@@ -209,7 +242,8 @@ function P.onAir(w, now, ms)
     local g = w.g
     if w.last and now - w.last > ms + 50 then w.n = (w.n or 0) + 1 w.anew = true end
     w.last, w.at = now, w.at + ms
-    local x, y, h, k, since = (g.kind == "ladder" and P.onLadder or P.onWall)(g, w.at)
+    local x, y, h, k, since, lap = (g.kind == "ladder" and P.onLadder or P.onWall)(g, w.at)
+    if lap ~= w.lap then w.lap = lap if k == w.k then w.n = (w.n or 0) + 1 w.anew = true end end
     if k ~= w.k then w.k, w.anew, w.skip = k, nil, nil elseif w.anew then w.skip, w.anew = math.floor(w.at - since), nil end
     local e = k and math.max(0, 1 - w.at / 250) or 0
     return x + (w.x0 - g.ax) * e, y + (w.y0 - g.ay) * e, h, k, w.skip, w.n

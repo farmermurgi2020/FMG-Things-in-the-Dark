@@ -27,6 +27,21 @@ end
 function P.immune(p)
     return p:isGodMod() == true or p:isInvisible() == true or (p.isGhostMode ~= nil and p:isGhostMode() == true)
 end
+-- Which of them are on. In debug mode the game switches them on again at every load (tests LA2, LA3 failed only because of that).
+function P.cheats(p)
+    local list = {}
+    if p:isGodMod() == true then list[#list + 1] = "god mode" end
+    if p:isInvisible() == true then list[#list + 1] = "invisible" end
+    if p.isGhostMode ~= nil and p:isGhostMode() == true then list[#list + 1] = "ghost mode" end
+    return #list > 0 and table.concat(list, ", ") or nil
+end
+function P.cheatsOff(p)
+    P.log("switched off: " .. tostring(P.cheats(p)))
+    p:setGodMod(false)
+    p:setInvisible(false)
+    if p.setGhostMode then p:setGhostMode(false) end
+    if isClient() and sendPlayerExtraInfo then sendPlayerExtraInfo(p) end
+end
 
 -- Nobody can pick its body up (owner, 2026-12-27). The mark goes from the zombie to its body; what it wears says it as well.
 function P.isMimicBody(body)

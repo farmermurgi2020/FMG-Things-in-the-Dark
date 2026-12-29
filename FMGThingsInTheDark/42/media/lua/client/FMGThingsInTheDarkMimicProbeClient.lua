@@ -327,8 +327,8 @@ local function unseen(me, x, y, now)
     return rush.on or now - rush.unseen >= P.UNSEEN.AFTER
 end
 
--- Can the copy get to you without breaking anything or climbing a bare wall (owner, 2026-12-28)? "open": yes; "shut": only its true form can; "none": nothing
--- leads to you; nil: not known yet, or you are on some stairs. Looked for in slices; until the next answer the last one counts.
+-- Can the copy get to you without breaking anything or climbing a bare wall (owner, 2026-12-28)? "open": yes; "shut": something has to be broken; "wall": it can
+-- walk to the foot of a wall that leads up (or down) to you, its true form climbs it; "none": nothing leads to you; nil: not known yet, or you are on some stairs. Looked for in slices; until the next answer the last one counts.
 local function lockedFor(door)
     if door:isBarricaded() then return true end
     if not (door:isLocked() or door:isLockedByKey() or (door.isLockedByPadlock and door:isLockedByPadlock())) then return false end
@@ -361,9 +361,17 @@ local function leg(w, x, y, tx, ty, z, me, now)
     for _, e in ipairs(w.edges) do if isShut(e[1], e[2], e[3], e[4], z, me) then return "shut" end end
     return "open"
 end
+-- Off one flight, the next one of the same way is known already.
+local function nextFlight(z, tz)
+    local g = current and current.next
+    return g and g.z == z and g.goal == tz and g or nil
+end
 local function byFlight(g, now, me, x, y, z, tz, here)
     local cell, key = getCell(), z .. ">" .. tz
-    if g.key ~= key then g.key, g.plan, g.flight, g.flightAt, g.leg = key, nil, nil, nil, {} end
+    if g.key ~= key then
+        g.key, g.plan, g.flight, g.flightAt, g.leg = key, nil, nil, nil, {}
+        if nextFlight(z, tz) then g.flight, g.flightAt = nextFlight(z, tz), now end
+    end
     local near = T.dist(x, y, me:getX(), me:getY()) <= P.NEAR_STAIRS
     local function found(f, unsure)
         if f and (g.flight == nil or g.flight.ax ~= f.ax or g.flight.ay ~= f.ay) then g.leg = {} end
@@ -390,7 +398,7 @@ local function byFlight(g, now, me, x, y, z, tz, here)
     if g.flightAt == nil then return nil end
     if g.flight == nil then return g.unsure and "open" or "none" end          -- too far off to know: closer first
     local is = leg(g.leg, x, y, g.flight.ax, g.flight.ay, z, me, now)
-    return is == "open" and g.flight.kind == "wall" and "shut" or is
+    return is == "open" and g.flight.kind == "wall" and "wall" or is
 end
 local function gate(now, me, x, y, z)
     local here, tz = me:getCurrentSquare(), math.floor(me:getZ())
@@ -449,9 +457,10 @@ local function copyVictim(now, ms)
         local x, y = spot()
         local gone, onIt = unseen(me, x, y, now), rush.climb ~= nil or rush.steps ~= nil
         local way = S.fight and not onIt and not P.immune(me) and gate(now, me, x, y, math.floor(zed:getZ())) or nil
-        -- nothing open leads to you (owner, 2026-12-28): it stands there and looks at you; you look away: its true form, on the spot
+        -- nothing open leads to you (owner, 2026-12-28): it stands there and looks at you. You look away: something to break, its true form on the
+        -- spot; a wall to climb, it runs to the foot of it first, outside, and changes there (owner, 2026-12-29; byStairs)
         if way == "shut" and gone then return P.startWork({}, "no open way to you and you look away: its true form") end
-        if (way == "shut" or way == "none") and not gone then
+        if (way == "shut" or way == "wall" or way == "none") and not gone then
             if not rush.waits then
                 P.log("you see it and nothing open leads to you: it waits")
                 anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
@@ -905,6 +914,7 @@ local function onFlight(r, now, ms, class, show)
         local nx, ny, nz, k, skip, n = P.onAir(w, now, ms)
         if k == nil then
             r.steps, r.flight, r.flightAt, r.plan, r.way, r.look, r.lost, r.noStairs, r.round, r.level, r.levelAt = nil, nil, nil, nil, nil, nil, nil, nil, nil, nz, now
+            current.next, current.level, current.levelAt = w.g.next, nz, now
             P.log("off the " .. w.g.kind .. " on floor " .. nz)
         end
         return show(nx, ny, w.g.dx, w.g.dy, k or class and "idle_" .. class or "mv_stand", nil, nz, skip, n)
@@ -916,6 +926,7 @@ local function onFlight(r, now, ms, class, show)
     if nx == nil then
         nx, ny, nz = w.g.bx, w.g.by, w.g.to
         r.steps, r.flight, r.flightAt, r.plan, r.way, r.look, r.lost, r.noStairs, r.round, r.level, r.levelAt = nil, nil, nil, nil, nil, nil, nil, nil, nil, nz, now
+        current.next, current.level, current.levelAt = w.g.next, nz, now
         P.log("off the stairs on floor " .. nz)
     end
     show(nx, ny, dx, dy, class and "run_" .. class or "true_run", class and speed / P.RUSH.RUN or speed / SPEED.run, nz)
@@ -942,9 +953,18 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
     if walls then
         if r.flight and r.flight.z ~= z then r.flight, r.flightAt = nil, nil end
         if r.plan and r.plan.z ~= z then r.plan = nil end
+        if r.flight == nil then                      -- known already: the next one of its way, or what gate() has found
+            local g, seen = nextFlight(z, tz), current.gate
+            if g == nil and seen and seen.key == z .. ">" .. tz and seen.flight and seen.flight.z == z and (class ~= nil or seen.flight.kind ~= "ladder") then g = seen.flight end
+            if g then
+                r.flight, r.flightAt, r.way, r.look = g, now, nil, nil
+                P.log(string.format("you are out of its reach on floor %d: on to the %s at %d,%d", tz, g.kind or "stairs", g.ax, g.ay))
+            end
+        end
         if r.plan == nil and (r.flightAt == nil or now - r.flightAt > 3000) then r.plan = P.wayUp(cell, x, y, z, me:getX(), me:getY(), tz, class ~= nil) r.plan.z = z end
         if r.plan and r.plan.step() then
             local g, was = r.plan.g, r.flight
+            r.cut = r.plan.cut
             if g == nil and r.plan.cut then          -- too large a floor to look at all of it: the nearest stairs of that building
                 local far = nil
                 g, far = P.stairsTo(cell, x, y, z, tz, me:getX(), me:getY(), here and here:getBuilding())
@@ -959,6 +979,14 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
             r.flight = g
         end
         if r.flight == nil and tz == z then return false end
+        -- still looking for the first time: straight on as far as nothing is in its way. Never to you on its own floor: from upstairs that led out
+        -- of a window and down to the ground, over and over (test LA6)
+        if r.flightAt == nil then
+            local nx, ny = nil, nil
+            if len > P.NEAR_STAIRS then nx, ny = P.meanwhile(cell, x, y, dx / len, dy / len, z, (class and P.RUSH.SPEED or SPEED.run) * ms / 1000) end
+            show(nx or x, ny or y, dx / len, dy / len, nx and fast or idle, nx and 1 or nil)
+            return true
+        end
     end
     if tz == z then tz = z + 1 end                                    -- you are on the steps up from its floor: it waits at their foot
     if not walls and (r.flightAt == nil or (r.flight and r.flight.z ~= z) or now - r.flightAt > 3000) then      -- 2,600 squares: not every frame
@@ -971,7 +999,7 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
         r.flight, r.flightAt = g, now
     end
     local g = r.flight
-    if g == nil and len > P.NEAR_STAIRS then return false end               -- from far off: to you first, on its own floor
+    if g == nil and len > P.NEAR_STAIRS and (z == 0 or r.cut) then return false end          -- from far off: to you first, on its own floor
     if g == nil then show(x, y, dx / len, dy / len, idle) return true end
     if T.dist(x, y, g.ax, g.ay) < (g.kind and 0.06 or 0.3) then
         if steps then show(x, y, dx / len, dy / len, idle) return true end
@@ -1577,6 +1605,15 @@ local function tick()
         if P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now, "lurknoticed", current.key) then lurk.told2 = true end
         if S == nil or zed == nil then return end
     end
+    if iAmVictim() and S.fight and not S.lurk and now - (current.cheatAt or 0) > 15000 then        -- why it neither changes nor leaps
+        local me = getSpecificPlayer(0)
+        local on = P.cheats(me)
+        if on then
+            current.cheatAt = now
+            me:setHaloNote("The Mimic only follows you: " .. on .. " is on", 230, 90, 80, 400)
+            P.log("it only follows, it can't change or leap: " .. on .. " is on")
+        end
+    end
     local form = S.form
     if iAmVictim() then
         if scene or pin then upClose(now, ms)
@@ -1585,9 +1622,14 @@ local function tick()
         elseif S.copying then copyVictim(now, ms) else anchor, shots, pose, climb = nil, {}, nil, nil end
         if S == nil or S.form ~= form or zed == nil then return end       -- gone or changed just now: its new body comes first
     end
+    -- just off the stairs or a wall, whatever it does now: its height is still held
+    if pose and (pose.fz == nil or pose.kept) then           -- kept: the same pose may be shown for longer than that
+        if current.level and now - current.levelAt < P.STAIRS.SETTLE then pose.z, pose.fz, pose.kept = current.level, current.level, true
+        elseif pose.kept then pose.fz, pose.kept = nil, nil end
+    end
     -- on a wall or a ladder: the game would let it fall (vanilla's own climbing sets the same mark), and high up the air beside the house has
-    -- no squares of its own yet
-    local air = pose ~= nil and P.inAir(pose.k)
+    -- no squares of its own yet. On the steps too: lifted by the mod it fell down again at the top of them (test LA6)
+    local air = pose ~= nil and (P.inAir(pose.k) or pose.fz ~= nil)
     if air then
         zed:setbClimbing(true)
         current.air = true
@@ -1738,6 +1780,8 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
     local option = context:addOption("Mimic test", nil, nil)
     local menu = ISContextMenu:getNew(context)
     context:addSubMenu(option, menu)
+    local on = P.cheats(getSpecificPlayer(0))
+    if on then menu:addOption("It only follows you: " .. on .. " is on. Switch off", getSpecificPlayer(0), P.cheatsOff) end
     menu:addOption("Copy of me, 8 tiles ahead", 8, spawnAhead)
     menu:addOption("Copy of me, 15 tiles ahead", 15, spawnAhead)
     menu:addOption("True form, 8 tiles ahead (MP6)", 8, spawnAhead, "true")
