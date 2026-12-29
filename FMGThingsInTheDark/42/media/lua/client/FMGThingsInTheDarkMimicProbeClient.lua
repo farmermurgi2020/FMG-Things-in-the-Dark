@@ -306,6 +306,7 @@ local function climbing(now)
 end
 
 local function sendPose(now, snd, say, pitch)
+    if pose and pose.ha == nil and S.form == "copy" then pose.k = P.lit(getSpecificPlayer(0), pose.k) end          -- its own things in hand: the arm with the light
     if not isClient() then return end
     local sig = tostring(pose.fz) .. string.format("%.2f %.2f %.2f %.2f %s %s", pose.x, pose.y, pose.dx, pose.dy, pose.k, tostring(pose.v) .. tostring(pose.ha) .. tostring(pose.hb) .. (pose.r and string.format("%.1f", pose.r) or "") .. (pose.n and "#" .. pose.n or ""))
     if snd or say or (sig ~= lastPoseSig and now - lastPoseMs >= 100) then
@@ -543,14 +544,13 @@ local function copyVictim(now, ms)
     if now < attackUntil and moving ~= attackMoves and now - attackFrom > 150 then attackUntil = 0 end
     local class = P.weaponClass(me:getVariableString("Weapon"))
     current.strafe = moving and P.strafe8(sx, sy, fx, fy, current.strafe) or nil
-    local torch = me:isAiming() and P.torchArm(me, class) or ""
-    local plain = moveName(me, moving, current.strafe) .. "_" .. class .. torch
+    local plain = moveName(me, moving, current.strafe) .. "_" .. class .. P.torchArm(me, class)
     local key = now < attackUntil and attackKey or plain
     -- aiming on the move you only shout, without a hand to your mouth (owner, 2026-12-29, test HMP17)
     local act = now >= attackUntil and (now < callUntil and not (moving and me:isAiming()) and { k = call } or P.actionOf(me, moving)) or nil
     local actKey = act and act.k
     if act and moving then       -- on walking legs, where there is such an animation (test MP8)
-        actKey = act.k .. "_" .. P.wayOf(me:isAiming(), me:isRunning() or me:isSprinting(), P.strafe(sx, sy, fx, fy))
+        actKey = act.k .. "_" .. P.wayOf(me:isAiming(), me:isRunning() or me:isSprinting(), P.fourOf(current.strafe))
         if not P.walks(actKey) then actKey = act.k .. "_fwd" end
         if not P.walks(actKey) then actKey = nil end
     end
@@ -1695,7 +1695,7 @@ local function tick()
         P.log("in its hands: " .. (want == "" and "your own items" or want))
     end
     if pose == nil then
-        local k = S.form == "true" and "mv_stand" or "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon"))
+        local k = S.form == "true" and "mv_stand" or P.lit(victim, "idle_" .. P.weaponClass(victim and victim:getVariableString("Weapon")))
         playAnim(zed, k, now)
         if S.lurk then zed:setTargetAndCurrentDirection(S.lurk.dx, S.lurk.dy) return end
         return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim(), nil, current.key)

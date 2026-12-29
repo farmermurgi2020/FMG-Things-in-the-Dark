@@ -110,10 +110,13 @@ function P.strafe8(mx, my, fx, fy, was)
     return EIGHT[math.floor((deg + 382.5) / 45) % 8 + 1]
 end
 
+-- The nearest of the four, steady too: what you do with your hands on the move exists for four ways only.
+function P.fourOf(way) return way and (string.match(way, "^fwd") or string.match(way, "^back")) or way end
+
 local CLASS = { ["2handed"] = "two", heavy = "heavy", spear = "spear", handgun = "handgun", firearm = "firearm", chainsaw = "chainsaw" }
 function P.weaponClass(weaponVar) return CLASS[weaponVar or ""] or "one" end
 
--- The arm that holds a flashlight while you aim (owner, 2026-12-29, batch 38): the game lays it over whatever you do, by the kind of light; for the copy it is part
+-- The arm that holds a flashlight (owner, 2026-12-29, batches 38 and 40): the game lays it over whatever you do, by the kind of light; for the copy it is part
 -- of the animation (tools/make-mimic-probe-anims.js). "" = no light, or a weapon that needs both hands.
 local TORCH = { holdingtorchleft = "_ltorch", holdingheavytorchleft = "_lheavy", holdingangletorchleft = "_langle",
     holdingtorchright = "_rtorch", holdingheavytorchright = "_rtorch", holdingangletorchright = "_rangle" }
@@ -121,8 +124,16 @@ function P.torchArm(me, class)
     if class ~= "one" and class ~= "handgun" then return "" end
     local right, left = me:getVariableString("RightHandMask"), me:getVariableString("LeftHandMask")
     local arm = class == "one" and TORCH[string.lower(right or "")] or TORCH[string.lower(left or "")] or ""
-    if class == "one" and arm == "_lheavy" then return "_ltorch" end          -- the same picture without a gun
+    if arm == "_lheavy" and (class == "one" or not me:isAiming()) then return "_ltorch" end          -- the same picture without a gun that aims
     return arm
+end
+-- The same for standing and going without aiming (test MP23: a flashlight in the left hand lay across it at rest): "idle_one" becomes "idle_one_ltorch".
+local LOOSE = { idle = true, walk = true, run = true, sprint = true, sneak = true, sneakwalk = true }
+function P.lit(me, key)
+    local how, class = string.match(key or "", "^(%a+)_(%a+)$")
+    if me == nil or not LOOSE[how or ""] then return key end
+    local arm = P.torchArm(me, class)
+    return key .. (arm == "_lheavy" and "_ltorch" or arm)
 end
 
 -- States in which the game itself moves the zombie (climbing, falling, getting up): hands off until it is done.

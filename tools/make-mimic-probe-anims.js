@@ -249,6 +249,10 @@ function withArm(name, clip, side, pose) {
 const LIGHTS = { handgun: { ltorch: "Bob_IdleAimHgun_Torch", lheavy: "Bob_IdleAimHgun_HandTorch", langle: "Bob_IdleAimHgun_AngleTorch" },
   one: { ltorch: "Bob_IdleFlashLight", langle: "Bob_IdleAngleTorch", rtorch: "Bob_IdleFlashLight", rangle: "Bob_IdleAngleTorch" } };
 
+// Not aiming the game lays the arm with the light over everything too, standing or running (AnimSets/player/maskingleft and maskingright; owner, 2026-12-29, test MP23)
+const LOOSE = { handgun: ["ltorch", "langle"], one: ["ltorch", "langle", "rtorch", "rangle"] };
+const CARRY = { up: { torch: "Bob_IdleFlashLight", angle: "Bob_IdleAngleTorch" }, low: { torch: "Bob_IdleSneakFlashlight", angle: "Bob_IdleSneakAngleFlashlight" } };
+
 function moving(key, clip, speed) {
   if (/^(idle|sneak|aim)_/.test(key)) return write(key, clip, speed, true);
   write(key, clip, speed, true, OUT, undefined, LEGTIME);
@@ -256,7 +260,11 @@ function moving(key, clip, speed) {
 }
 function made1(clip) { return clip.startsWith("FMGTitDMimicProbe_") ? fs.readFileSync(MIX + clip + ".x", "utf8") : read(clip); }
 for (const [cls, c] of Object.entries(C)) {
-  for (const p of ["idle", "walk", "run", "sprint", "sneak", "sneakwalk"]) moving(`${p}_${cls}`, names(c[p] + ".xml")[0], SPEED[p]);
+  for (const p of ["idle", "walk", "run", "sprint", "sneak", "sneakwalk"]) {
+    const clip = names(c[p] + ".xml")[0];
+    moving(`${p}_${cls}`, clip, SPEED[p]);
+    for (const k of LOOSE[cls] || []) moving(`${p}_${cls}_${k}`, withArm(`FMGTitDMimicProbe_${p}_${cls}_${k}`, clip, k[0], (p.startsWith("sneak") ? CARRY.low : CARRY.up)[k.slice(1)]), SPEED[p]);
+  }
   const s = names(c.strafe + ".xml");
   ["aim", null, "aimfwd", "aimback", "aimright", "aimleft", "aimbackleft", "aimbackright", "aimfwdright", "aimfwdleft"].forEach((p, i) => {
     if (i > 5 && !new RegExp(`Walk${i < 8 ? "Bwd" : "Aim"}.*Diag${/left$/.test(p) ? "L" : "R"}$`).test(s[i])) throw Error(cls + ": the diagonal steps have changed: " + s[i]);
@@ -403,9 +411,9 @@ for (const file of [...files.values()].sort()) {
     const ms = Math.round(length(read(e.m_AnimName)) / TICKS / speed * 1000);
     write(seen.get(sig), e.m_AnimName, speed, looped, OUT, undefined, HANDTIME);
     info[seen.get(sig)] = `{ ms = ${ms}, kind = "act", of = "${seen.get(sig)}", loop = ${looped} }`;
-    // what a player can do while walking (MP8): the same on walking legs; reloading backwards too
+    // what a player can do while walking (MP8): the same on walking legs, and on the legs of every way you step while you aim (test MP24: eating sideways it slid)
     const act = seen.get(sig);
-    if (WALKING.test(act)) for (const [d, legs] of Object.entries({ fwd: "Bob_Walk", ...(/^act_(load|rack|insert)/.test(act) ? AIMLEGS : {}) })) {
+    if (WALKING.test(act)) for (const [d, legs] of Object.entries({ fwd: "Bob_Walk", ...AIMLEGS })) {
       write(act + "_" + d, mix(`FMGTitDMimicProbe_${act.slice(4)}_${d}`, legs, e.m_AnimName, speed, looped, 0.6), speed, looped, OUT, undefined, HANDTIME);
       info[act + "_" + d] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = ${looped}, steps = ${mix.steps.toFixed(4)} }`;
       walks[act + "_" + d] = true;

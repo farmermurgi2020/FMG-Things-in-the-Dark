@@ -974,6 +974,22 @@ do
             for _, d in ipairs({ "fwd", "back", "left", "right" }) do check(T.MimicProbeClips["attack" .. d .. "1_handgun_langle"], "a shot with a light, " .. d) end
         end
         me.aim = nil
+        do          -- test MP23: not aiming either, and running at you; test MP24: eating sideways
+            local function arms(l, r) me.str.LeftHandMask, me.str.RightHandMask = l, r end
+            local was, loading = me.str.PerformingAction, me.bool.isLoading me.str.PerformingAction, me.bool.isLoading = nil, nil
+            arms("holdingheavytorchleft") run(40) check(zed.vars.fmgTitDMimicAnim == "idle_handgun_ltorch", "at rest with a gun and a light, got " .. zed.vars.fmgTitDMimicAnim)
+            run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "walk_handgun_ltorch", "and walking, got " .. zed.vars.fmgTitDMimicAnim)
+            check(P.lit(me, "sprint_one") == "sprint_one_ltorch" and P.lit(me, "sprint_two") == "sprint_two" and P.lit(me, "act_smoke") == "act_smoke" and P.lit(me, "aim_one") == "aim_one" and P.lit(me, "true_run") == "true_run", "the light's arm only where there is one")
+            arms(nil, "holdingangletorchright") check(P.lit(me, "sneakwalk_one") == "sneakwalk_one_rangle", "in the right hand") arms(nil, nil) run(40)
+            for _, d in ipairs({ "idle", "walk", "run", "sprint", "sneak", "sneakwalk" }) do for _, c in ipairs({ "handgun_ltorch", "handgun_langle", "one_ltorch", "one_langle", "one_rtorch", "one_rangle" }) do
+                local k = d .. "_" .. c check(T.MimicProbeClips[k] or d == "idle" or d == "sneak", "a clip for " .. k) end end
+            me.aim, me.str.PerformingAction, me.str.FoodType = true, "Eat", "" local ways = {}
+            for _, d in ipairs({ { 0, -0.02 }, { 0, 0.02 }, { 0.02, 0 }, { -0.02, 0 } }) do run(5, d[1], d[2]) ways[#ways + 1] = string.gsub(zed.vars.fmgTitDMimicAnim, "act_eat1hand_", "") end
+            local w = table.concat(ways, " ") check(w == "aimfwd back right left" or w == "aimfwd back left right", "eats with legs for each way, got " .. w)
+            check(P.fourOf("fwdright") == "fwd" and P.fourOf("backleft") == "back" and P.fourOf("left") == "left" and P.fourOf(nil) == nil, "the nearest of four ways")
+            for _, k in ipairs({ "eatpizza", "eatfromcan", "drinkbottle", "smoke", "takepills" }) do for _, d in ipairs({ "fwd", "aimfwd", "back", "left", "right" }) do check(P.walks("act_" .. k .. "_" .. d), k .. " " .. d) end end
+            me.aim, me.str.PerformingAction, me.bool.isLoading = nil, was, loading run(3)
+        end
         me.bool.isLoading, me.str.PerformingAction = nil, "Eat" for food, k in pairs({ ["2handforced"] = "act_eat2hands", ["2hand"] = "act_eat2hands", plate = "act_eatfromplate", bowl = "act_drinkbowl", [""] = "act_eat1hand" }) do
             me.str.FoodType = food run(3) check(zed.vars.fmgTitDMimicAnim == k, "eats " .. food .. " as I do, got " .. zed.vars.fmgTitDMimicAnim)
             run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == k .. "_fwd", "and on the move, got " .. zed.vars.fmgTitDMimicAnim) run(3) end

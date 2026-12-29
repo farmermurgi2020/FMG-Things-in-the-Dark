@@ -943,6 +943,19 @@ Where: single
 | MP23 | Aim, stand and walk in all 8 directions: a flashlight in the right hand, then in the left, then a bat. Then a handgun in the right hand and a flashlight in the left, shooting too. Try a small and a big flashlight | Flashlight, bat and gun lie in its hand as in yours and stay there; nothing goes with the leg |
 | MP24 | Walk while you eat (pizza or a can) and while you reload. God mode off again | Food and gun stay in its hand while it walks, as in yours |
 
+- Result: batch closed, 2026-12-29, v0.5.58, single player. 2 fail, the rest of both as intended. MP23: aiming, everything lies in its hand; not aiming, a flashlight in the left hand lies across it. MP24: on the move a Guns of Marz gun shows vanilla's reload (as decided 2026-12-27: that mod's animation can't be put on walking legs without shipping it; asked again); eating while aiming sideways it walks straight on and slides. Both fixed but the reload in v0.5.59: batch 41.
+
+## Batch 41: Flashlight at rest, eating sideways (v0.5.59, RM-26)
+
+Where: single
+
+**Quit to the desktop once before it** (new animations). God mode **on** for both, off again at the end.
+
+| ID | Steps | Expected |
+|---|---|---|
+| MP25 | Not aiming: a flashlight in the left hand, right hand empty, then a handgun in it. Stand, walk, run, sprint, crouch, crouch and walk. Then the flashlight in the right hand | The arm with the light stays as yours does, the light lies in its hand as in yours |
+| MP26 | Eat (pizza or a can), hold right click and go forward, back, left, right and slantwise. God mode off again | Its legs step the way it goes, no sliding. Slantwise it steps forward or back |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single

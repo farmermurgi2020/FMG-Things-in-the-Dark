@@ -494,6 +494,15 @@
       "fail": 2,
       "open": 0,
       "summary": "Passed: copies from below a roof with a ladder, your voice in the struggle with nothing black left. Failed: MP21, MP22, the flashlight moves with the leg instead of the hand. Fixed in v0.5.58 for everything the copy holds."
+    },
+    {
+      "at": "2026-12-29 15:46 EST",
+      "section": "Batch 40: What the copy holds stays in its hand",
+      "version": "0.5.58",
+      "pass": 0,
+      "fail": 2,
+      "open": 0,
+      "summary": "While aiming everything lies in its hand now. Failed: MP23, not aiming a flashlight in the left hand lies across it; MP24, eating sideways it walks straight on and slides, and a Guns of Marz gun shows the vanilla reload on the move (as decided before). The first two fixed in v0.5.59."
     }
   ]
 }
