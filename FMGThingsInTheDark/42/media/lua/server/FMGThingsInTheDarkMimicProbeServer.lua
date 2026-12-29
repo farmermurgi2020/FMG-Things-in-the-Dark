@@ -654,6 +654,7 @@ function P.about(player, command, args)
             M.nearAt, M.workAt = T.now(), T.now()
             if M.mode == "work" then M.modeAt = T.now() end
         end       -- at work on a door it isn't stuck (tests S24, S25)
+    elseif command == "waits" and T.playerKey(player) == M.victim then M.nearAt = T.now()          -- its victim sees it standing there
     elseif command == "taken" and T.playerKey(player) == M.victim then taken(player)
     elseif command == "vanish" and T.playerKey(player) == M.victim then vanish(player)
     elseif command == "runoff" and T.playerKey(player) == M.victim then runOff(player)
@@ -777,8 +778,8 @@ tickOne = function(now)
         P.burst(M.zed, victim)
         return remove("its victim stays in the vehicle")
     end
-    -- nothing gives way for half a minute: a copy again
-    if M.mode == "work" and now - M.modeAt > 30000 then setMode("back") state(now) end
+    -- nothing gives way for a minute: a copy again
+    if M.mode == "work" and now - M.modeAt > 60000 then setMode("back") state(now) end
     -- the victim's game went quiet in the middle of a scene: end it
     if (M.mode == "back" or M.mode == "lost") and now - M.modeAt > 15000 then
         note("the scene never ended, it stands still", true)

@@ -14,8 +14,12 @@ trap 'rm -rf "$OUT"' EXIT
 bad=0
 part mimic > "$OUT/mimic" 2>&1 & MIMIC=$!
 part stage2 > "$OUT/stage2" 2>&1 & STAGE2=$!
+part doors > "$OUT/doors" 2>&1 & DOORS=$!
+part roofs > "$OUT/roofs" 2>&1 & ROOFS=$!
 part angels || bad=1
 wait "$MIMIC" || bad=1
 wait "$STAGE2" || bad=1
-cat "$OUT/mimic" "$OUT/stage2"
+wait "$DOORS" || bad=1
+wait "$ROOFS" || bad=1
+cat "$OUT/mimic" "$OUT/doors" "$OUT/roofs" "$OUT/stage2"
 exit $bad

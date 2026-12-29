@@ -774,8 +774,8 @@ No new animations, but quit to the desktop once if the game was open while the m
 | BR1 | Block the only way into a room with furniture (fridge, shelf, sofa) and wait inside, the true form after you | It steps back a little and strikes: right arm, left arm, both, and round again. A piece of furniture takes 4 blows, what was in it lies on the ground, then it comes in |
 | BR2 | The same with a wall you built yourself | It breaks it, the more health the wall has the longer it takes |
 | BR3 | A room with a window and no other way in, once plain and once boarded up | Plain: one blow, then it jumps in. Boarded: both arms until the boards are gone, then the glass |
-| BR4 | BR1 and BR3 with the copy ("Set: stage 2"), and a door you locked | It takes its true form in front of it, breaks it, goes down on its knees and is the copy again, then comes after you |
-| BR8 | The same, but walk up close to it while it is breaking something in its true form | It leaps at you instead of changing back |
+| BR4 | BR1 and BR3 with the copy ("Set: stage 2"), and a door you locked | It takes its true form as soon as you look away (v0.5.49), breaks it, goes down on its knees and is the copy again, then comes after you |
+| BR8 | The same, but get out another way and walk up close to it while it is breaking something in its true form | It leaps at you instead of changing back |
 | BR5 | Furniture in one door, another way open near by | It takes the open way and breaks nothing |
 | BR6 | Furniture behind a locked door | The door with its head (true form), then the furniture with its arms |
 | BR7 | An Angel's gravestone or statue in its way, a house wall, a tree | It never breaks those |
@@ -799,6 +799,31 @@ No new animations, but quit to the desktop once if the game was open while the m
 | CL10 | You on one roof, the Mimic on another of the same height | After some seconds it climbs down, comes over and climbs up to you |
 | CL11 | Shoot it while it hangs on the wall | It doesn't fall and goes on climbing from there |
 | CL12 | Kick it off three times on a roof | It runs away over the edge and down the wall, not stuck in a corner |
+
+- Result: batch closed, 2026-12-28, v0.5.48, single player. 11 pass, 0 fail, CL3 not tested (no building with a tall fence on the roof's edge found); it stays open under "Open for later".
+- Owner, whole batch: in copy form, when you are somewhere above ground with no way up, the copy stands, does nothing and waits. If the player looks away at any moment then, the copy turns into the Mimic and tries in that form, so it can break through barricaded places or climb walls to the player. (Planned for v0.5.49.)
+
+## Batch 33: It waits until you look away (v0.5.49, RM-26, RM-28)
+
+No new animations. God mode, invisible and ghost mode **off** (they stop it from changing), at night, "Set: stage 2" in right-click > Mimic test. "See it" means: it is in front of you and nothing hides it. In the middle of a flat roof you don't see the ground, so stand near the edge.
+
+| ID | Steps | Expected |
+|---|---|---|
+| LA1 | On a roof without stairs or a ladder, near the edge, the copy on the ground in front of you. Watch it for half a minute, walk a few steps along the edge | It stands still and only turns to you. It doesn't copy your steps, doesn't change and doesn't vanish |
+| LA2 | Then turn your back on it for a second and look again | Smoke, its true form where it stood. It keeps coming though you look, climbs up and leaps, or kneels and is the copy again if you are far off on the roof |
+| LA3 | Shut yourself in a room with a window, the only door locked or blocked with furniture. Watch the copy through the window, then look away | It waits outside while you watch. You look away: its true form breaks in, also when you look back |
+| LA4 | As LA3, but open the door yourself while it waits | No change of form. Within about a second it copies you or comes in, as always |
+| LA5 | A roof with a ladder, and upstairs in a house with stairs; watch it | It comes up as the copy though you watch |
+| LA6 | A roof 5 floors or higher (or a place nothing leads to), then look away | It stays the copy, however often you look away |
+| LA7 | Get into a car while it is breaking or climbing its way to you | It stops being on its way to you and does what it always does at a vehicle |
+
+## Open for later: a wall with a tall fence on top (v0.5.48, RM-28)
+
+No hurry: only when you come across such a building.
+
+| ID | Steps | Expected |
+|---|---|---|
+| CL3 | You on a flat roof with a tall fence on its edge and no stairs to it, the true form after you | It climbs up and goes over the tall fence in one move, about 3 seconds |
 
 ## Hosted tests by Claude (RM-33)
 

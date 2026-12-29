@@ -103,6 +103,7 @@ local function forget()
     climb, lastBusy, dressedMs, redress = nil, nil, 0, 0
     holds, trueKey, scene, chase, lurk, rush = "", nil, nil, {}, {}, {}
     call, callUntil = nil, 0
+    if current then current.gate = nil end
     if P.echoReset and current and current.key == myKey() then P.echoReset() end
     P.endPin()
 end
@@ -326,6 +327,89 @@ local function unseen(me, x, y, now)
     return rush.on or now - rush.unseen >= P.UNSEEN.AFTER
 end
 
+-- Can the copy get to you without breaking anything or climbing a bare wall (owner, 2026-12-28)? "open": yes; "shut": only its true form can; "none": nothing
+-- leads to you; nil: not known yet, or you are on some stairs. Looked for in slices; until the next answer the last one counts.
+local function lockedFor(door)
+    if door:isBarricaded() then return true end
+    if not (door:isLocked() or door:isLockedByKey() or (door.isLockedByPadlock and door:isLockedByPadlock())) then return false end
+    local id, bag = door:getKeyId(), zed.getInventory and zed:getInventory()          -- the same rule as the server's (P.breach)
+    return id == -1 or bag == nil or bag:haveThisKeyId(id) == nil
+end
+local function isShut(ax, ay, bx, by, z, me)
+    local kind, thing = P.crossing(getCell(), ax, ay, bx, by, z)
+    if kind == "door" then return lockedFor(thing) end
+    if kind == "window" then return not P.windowFree(thing) end
+    if kind ~= "smash" then return false end
+    -- the sofa you sit on isn't in its way
+    local yours = bx == math.floor(me:getX()) and by == math.floor(me:getY()) and z == math.floor(me:getZ())
+    return not yours or (P.isDoor(thing) and lockedFor(thing))
+end
+local function leg(w, x, y, tx, ty, z, me, now)
+    P.seek(w, getCell(), x, y, tx, ty, z, CAN, now)
+    if w.way == nil then return nil end
+    if w.read ~= w.at then
+        w.read, w.edges = w.at, {}
+        local px, py = math.floor(x), math.floor(y)
+        for _, n in ipairs(w.way) do
+            local nx, ny = math.floor(n.x), math.floor(n.y)
+            if n.cross and math.abs(nx - px) + math.abs(ny - py) == 1 then w.edges[#w.edges + 1] = { px, py, nx, ny } end
+            px, py = nx, ny
+        end
+        w.far = not w.whole and T.dist(px + 0.5, py + 0.5, tx, ty) > 1.5
+    end
+    if w.far then return "none" end
+    for _, e in ipairs(w.edges) do if isShut(e[1], e[2], e[3], e[4], z, me) then return "shut" end end
+    return "open"
+end
+local function byFlight(g, now, me, x, y, z, tz, here)
+    local cell, key = getCell(), z .. ">" .. tz
+    if g.key ~= key then g.key, g.plan, g.flight, g.flightAt, g.leg = key, nil, nil, nil, {} end
+    local near = T.dist(x, y, me:getX(), me:getY()) <= P.NEAR_STAIRS
+    local function found(f, unsure)
+        if f and (g.flight == nil or g.flight.ax ~= f.ax or g.flight.ay ~= f.ay) then g.leg = {} end
+        g.flight, g.flightAt, g.unsure = f, now, unsure
+    end
+    local due = g.flightAt == nil or now - g.flightAt > 3000
+    if math.max(tz, z) > 0 then
+        if g.plan == nil and due then g.plan = P.wayUp(cell, x, y, z, me:getX(), me:getY(), tz, true) end
+        if g.plan and g.plan.step() then
+            local f, cut = g.plan.g, g.plan.cut
+            if f == nil and cut and tz ~= z then
+                local far = nil
+                f, far = P.stairsTo(cell, x, y, z, tz, me:getX(), me:getY(), here and here:getBuilding())
+                if f and far >= 1000 then f = nil end
+            end
+            g.plan = nil
+            found(f, cut and not near)
+        end
+    elseif due then
+        local f, score = P.stairsTo(cell, x, y, z, tz, me:getX(), me:getY(), here and here:getBuilding())
+        if f and score >= 1000 and not near then f = nil end
+        found(f, not near)
+    end
+    if g.flightAt == nil then return nil end
+    if g.flight == nil then return g.unsure and "open" or "none" end          -- too far off to know: closer first
+    local is = leg(g.leg, x, y, g.flight.ax, g.flight.ay, z, me, now)
+    return is == "open" and g.flight.kind == "wall" and "shut" or is
+end
+local function gate(now, me, x, y, z)
+    local here, tz = me:getCurrentSquare(), math.floor(me:getZ())
+    if here ~= nil and here:HasStairs() then return nil end
+    local g = current.gate or { walk = {} }
+    current.gate = g
+    local is = nil
+    if tz ~= z then
+        g.walk = {}
+        is = byFlight(g, now, me, x, y, z, tz, here)
+    elseif P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then g.walk, is = {}, "open"
+    else
+        is = leg(g.walk, x, y, me:getX(), me:getY(), z, me, now)
+        if is == "none" and z > 0 then is = byFlight(g, now, me, x, y, z, tz, here) end          -- another roof
+    end
+    g.is = is or g.is
+    return g.is
+end
+
 local function copyVictim(now, ms)
     local me = getSpecificPlayer(0)
     if me == nil or me:isDead() then return end
@@ -363,7 +447,26 @@ local function copyVictim(now, ms)
     if P.busy(zed) then anchor, pose = nil, nil return end
     if S.fight or rush.climb or rush.steps then
         local x, y = spot()
-        local away = rush.climb ~= nil or rush.steps ~= nil or other or unseen(me, x, y, now)
+        local gone, onIt = unseen(me, x, y, now), rush.climb ~= nil or rush.steps ~= nil
+        local way = S.fight and not onIt and not P.immune(me) and gate(now, me, x, y, math.floor(zed:getZ())) or nil
+        -- nothing open leads to you (owner, 2026-12-28): it stands there and looks at you; you look away: its true form, on the spot
+        if way == "shut" and gone then return P.startWork({}, "no open way to you and you look away: its true form") end
+        if (way == "shut" or way == "none") and not gone then
+            if not rush.waits then
+                P.log("you see it and nothing open leads to you: it waits")
+                anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
+                P.echoReset()
+                rush = { waits = true, unseen = rush.unseen }
+            end
+            if now - (rush.said or 0) > 2000 then rush.said = now P.toServer("waits", {}) end          -- or the server takes it for stuck: it doesn't know what you see from a roof
+            local dx, dy = me:getX() - x, me:getY() - y
+            local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+            trueKey = "idle_" .. P.weaponClass(me:getVariableString("Weapon"))
+            pose = { x = x, y = y, z = zed:getZ(), dx = dx / len, dy = dy / len, k = trueKey }
+            return sendPose(now)
+        end
+        if rush.waits then rush = { unseen = rush.unseen } end
+        local away = onIt or other or gone
         if away ~= (rush.on == true) then
             P.log(away and "you don't see it: it runs at you" or "you see it: it copies you again")
             anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
@@ -468,10 +571,10 @@ function P.startChange(why)
     P.log(why or "too close: it changes")
 end
 
--- The copy never breaks anything itself (owner, 2026-12-28): it takes its true form in front of it, breaks it and is the copy again. args: the
--- edge, as for "cross". Server mode "work"; working() below does it.
-function P.startWork(args)
-    P.startChange("something shut in its way: its true form for that")
+-- The copy never breaks anything itself (owner, 2026-12-28): its true form does, and is the copy again once an open way leads to you. args: the
+-- edge that stopped it, as for "cross", or {}. Server mode "work"; working() below.
+function P.startWork(args, why)
+    P.startChange(why or "something shut in its way: its true form for that")
     scene.work = args
 end
 
@@ -873,7 +976,7 @@ local function byStairs(r, now, ms, me, x, y, z, class, show)
     if T.dist(x, y, g.ax, g.ay) < (g.kind and 0.06 or 0.3) then
         if steps then show(x, y, dx / len, dy / len, idle) return true end
         if class and g.kind == "wall" then                 -- the copy: its true form for that, and the copy again up there (owner, 2026-12-28)
-            if S.fight and not P.immune(me) then return P.startWork({ x = x, y = y, x2 = x + g.dx, y2 = y + g.dy, climb = g }) or true end
+            if S.fight and not P.immune(me) then return P.startWork({}) or true end
             show(x, y, g.dx, g.dy, idle) return true
         end
         getOn(r, g, x, y)
@@ -1095,14 +1198,14 @@ local function upClose(now, ms)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
     local ux, uy, el = dx / len, dy / len, now - scene.t
     local step = scene.step
-    if scene.work then ux, uy = scene.work.x2 - scene.work.x, scene.work.y2 - scene.work.y end          -- it looks at what it will break
+    if scene.work and scene.work.x2 then ux, uy = scene.work.x2 - scene.work.x, scene.work.y2 - scene.work.y end          -- it looks at what it will break
     if step == "break" then
         setPose(x, y, ux, uy, "mv_copy_change", nil, now)
         if el >= P.moveMs("mv_copy_change") and not scene.asked then scene.asked = true P.toServer("turn", { to = "true", work = scene.work ~= nil or nil }) end
     elseif step == "unfold" then
         setPose(x, y, ux, uy, "mv_change", nil, now)
         if el >= P.moveMs("mv_change") then                 -- now it comes for you (trueForm, mode pin), or to work
-            chase.job, askedAt = scene.work, now - P.BLOW_MS          -- the copy has tried the handle
+            chase.job, askedAt = scene.work, now - P.BLOW_MS          -- the copy has tried the handle, if it got that far
             scene = nil
         end
     elseif step == "off" then
@@ -1188,46 +1291,28 @@ local function byCar(now, me, x, y, ux, uy, len)
     end
 end
 
--- In its true form only to break what kept the copy from you. Done: down on its knees and a copy again. You within reach meanwhile: it leaps.
+-- In its true form only until an open way leads to you again: it breaks and climbs its way to you (trueForm goes on with that, as in "pin"), watched or
+-- not. Then down on its knees and a copy again. You within reach, or in a vehicle: no copy any more. True: it is settled for this frame.
 local function working(now, me, x, y, z, len)
-    local j = chase.job
-    if j and j.climb then                    -- up the wall (trueForm goes on with it), then the copy again
-        chase.job = nil
-        if T.dist(x, y, j.climb.ax, j.climb.ay) < 0.5 then
-            getOn(chase, j.climb, x, y)
-            return setPose(x, y, j.climb.dx, j.climb.dy, "mv_stand", nil, now)
-        end
-        j = nil
+    local immune = P.immune(me)
+    if not immune and (me:getVehicle() ~= nil or (math.floor(me:getZ()) == z and len <= P.LEAP_TILES and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z))) then
+        P.toServer("turn", { to = "pin" })
+        return true
     end
-    if math.floor(me:getZ()) == z and len <= P.LEAP_TILES and not P.immune(me) and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
-        return P.toServer("turn", { to = "pin" })
+    if chase.jump or chase.blow or chase.head or chase.stand then return false end          -- that first
+    local is, j = immune and "open" or gate(now, me, x, y, z), chase.job
+    -- what stopped the copy counts as shut as long as it stands before it, whatever this game thinks of its lock
+    if is ~= "shut" and j and j.x2 and T.dist(x, y, j.x + 0.5, j.y + 0.5) < 2 and P.crossing(getCell(), j.x, j.y, j.x2, j.y2, z) ~= nil and not immune then is = "shut" end
+    if is ~= "none" then chase.noneAt = nil
+    else
+        chase.noneAt = chase.noneAt or now
+        if now - chase.noneAt > 3000 then is = "open" end          -- nothing leads to you any more: a copy that waits
     end
-    local nx, ny, ux, uy, k = nil, nil, nil, nil, nil
-    local function busy()
-        if chase.stand then nx, ny, ux, uy, k = atBoards(chase, x, y, z, now)
-        elseif chase.blow then nx, ny, ux, uy, k = blowing(chase, x, y, now)
-        elseif chase.head then nx, ny, ux, uy, k = P.heading(chase, x, y, z, now) end
-        return nx ~= nil
-    end
-    if busy() then return setPose(nx, ny, ux, uy, k, nil, now) end
-    if j then
-        local kind, thing = P.crossing(getCell(), j.x, j.y, j.x2, j.y2, z)
-        ux, uy = j.x2 - j.x, j.y2 - j.y
-        if kind == "door" or kind == "smash" or (kind == "window" and not P.windowFree(thing)) then          -- furniture behind the door counts too
-            local hx, hy = j.x + 0.5, j.y + 0.5
-            local d = T.dist(x, y, hx, hy)
-            if d > 0.05 then
-                local f = math.min(1, 0.05 / d)
-                return setPose(x + (hx - x) * f, y + (hy - y) * f, ux, uy, "true_walk", nil, now)
-            end
-            getThrough(chase, x, y, z, { x = j.x2 + 0.5, y = j.y2 + 0.5 }, now, true)
-            if busy() then return setPose(nx, ny, ux, uy, k, nil, now) end
-            return setPose(x, y, ux, uy, "mv_stand", nil, now)
-        end
-    end
+    if is ~= "open" then return false end
     P.log("nothing in its way any more: the copy again")
-    scene = { step = "crouch", t = now, bx = x, by = y, dx = ux or (pose and pose.dx) or 0, dy = uy or (pose and pose.dy) or 1 }
+    scene = { step = "crouch", t = now, bx = x, by = y, dx = pose and pose.dx or 0, dy = pose and pose.dy or 1 }
     chase = { level = chase.level, levelAt = chase.levelAt }
+    return true
 end
 
 -- Runs with nothing to do up close: stands, shows a move, comes at you, or leaps.
@@ -1246,20 +1331,21 @@ local function trueForm(now, ms)
     local len = math.sqrt(dx * dx + dy * dy)
     if len < 0.01 then dx, dy, len = 1, 0, 1 end
     local ux, uy, z = dx / len, dy / len, math.floor(zed:getZ())
-    if S.mode == "work" then return working(now, me, x, y, z, len) end
+    if S.mode == "work" and working(now, me, x, y, z, len) then return end
+    local mode = S.mode == "work" and "pin" or S.mode
     local sameFloor = math.floor(me:getZ()) == z
-    local car = me:getVehicle() ~= nil and S.mode == "pin"
+    local car = me:getVehicle() ~= nil and mode == "pin"
     if chase.blow then                       -- a blow is finished, though the door is gone at half of it
         local nx, ny, wx, wy, k = blowing(chase, x, y, now)
         if nx then return setPose(nx, ny, wx, wy, k, nil, now) end
     end
     if chase.head then                       -- at a door: it goes on until the door is gone or there is another way
         if sameFloor and not car then P.seek(chase, getCell(), x, y, me:getX(), me:getY(), z, CAN, now) end
-        local nx, ny, wx, wy, k = P.heading(chase, x, y, z, now, car or not SPEED[S.mode == "pin" and "run" or S.mode] or (sameFloor and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z)))
+        local nx, ny, wx, wy, k = P.heading(chase, x, y, z, now, car or not SPEED[mode == "pin" and "run" or mode] or (sameFloor and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z)))
         if nx then return setPose(nx, ny, wx, wy, k, nil, now) end
     end
     if not car then lurk.car = nil end
-    if chase.stand and (car or not SPEED[S.mode == "pin" and "run" or S.mode] or (sameFloor and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z))) then chase.stand = nil end
+    if chase.stand and (car or not SPEED[mode == "pin" and "run" or mode] or (sameFloor and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z))) then chase.stand = nil end
     if chase.jump or chase.stand then        -- over the fence, or at the boards, first, whatever comes next
         local nx, ny, wx, wy, k, skip = goOn(chase, x, y, z, 0, now)
         if nx then return setPose(nx, ny, wx, wy, k or "true_run", nil, now, skip) end
@@ -1267,15 +1353,15 @@ local function trueForm(now, ms)
     if car then return byCar(now, me, x, y, ux, uy, len) end
     local ox, oy = P.stepOut(x, y, z, ms)
     if ox then return setPose(ox, oy, ox - x, oy - y, "true_walk", nil, now) end
-    if S.mode == "pin" and not P.immune(me) and sameFloor and len <= P.LEAP_TILES and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
+    if mode == "pin" and not P.immune(me) and sameFloor and len <= P.LEAP_TILES and me:getVehicle() == nil and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z) then
         return leap(me, now, x, y, ux, uy)
     end
-    local speed = SPEED[S.mode == "pin" and "run" or S.mode]
-    if speed and (S.mode == "pin" or S.mode == "run") then
+    local speed = SPEED[mode == "pin" and "run" or mode]
+    if speed and (mode == "pin" or mode == "run") then
         if byStairs(chase, now, ms, me, x, y, z, nil, show) then return end
         sameFloor = true                      -- you are far off on another floor: towards you first, on its own
     end
-    local k, skip, rate = S.mode == "show" and S.show or "mv_stand", nil, nil
+    local k, skip, rate = mode == "show" and S.show or "mv_stand", nil, nil
     local top, lost = speed, false
     speed = speed and sameFloor and P.pace(chase, me:getX(), me:getY(), ux, uy, len, speed, ms) or 0
     local free = top ~= nil and sameFloor and P.freeWay(getCell(), x, y, me:getX(), me:getY(), z)

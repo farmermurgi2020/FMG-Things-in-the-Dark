@@ -127,6 +127,11 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   4 floors (1.8 to 6.8 seconds). The copy takes its true form at the foot of a bare wall and is the copy again on the roof. The same way down, and
   from roof to roof. When it runs away from a roof it takes the wall too. **Claude**: its true form has no ladder moves and climbs the wall beside it;
   climbing down is the approved climb played backwards; it doesn't climb where a door is on the edge of the roof or a floor sticks out over the wall.
+- Nothing open leads to the player (owner, 2026-12-28, v0.5.49; a roof, a room shut off by a locked door, boards, furniture or built walls): the copy
+  stands still and looks at them as long as they see it. They look away (0.3 seconds, or something hides it): it takes its true form on the spot and
+  breaks or climbs its way to them, and stays in it when they look back. Once an open way leads to them it is the copy again; within reach it
+  leaps. Nothing it could break or climb: it stays a copy. **Claude**: open stairs, ladders, unlocked doors and low fences it takes though it is watched, or staring would
+  hold it off; a player in the middle of a roof doesn't see the ground, so that counts as looking away.
 - Walls and corners (owner's tests BD1, CA5; v0.5.46): a low panel in front of a house wall is a wall, only a low wall or fence on its own is jumped.
   It goes slantwise only with both squares beside it free. If it ends up in furniture all the same, it steps back out to where it stood last, never through a wall.
 - Doors (owner, 2026-12-27; v0.5.37): it opens unlocked ones; a locked one it strikes once a second for 125, so a normal door (500) holds about 4

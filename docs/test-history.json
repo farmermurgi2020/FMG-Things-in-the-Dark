@@ -377,6 +377,15 @@
       "fail": 0,
       "open": 0,
       "summary": "All pass: panelled walls, corners, stairs and basements, the head bang that stays on the door, the random wait and its sandbox boxes. Noted: textures go missing around the true form in basements; it should break furniture and other structures in its way, not only doors."
+    },
+    {
+      "at": "2026-12-28 23:29 EST",
+      "section": "Batch 32: It climbs up to you",
+      "version": "0.5.48",
+      "pass": 11,
+      "fail": 0,
+      "open": 1,
+      "summary": "Passed: all climbs, ladders, stairs, down again, roof to roof, shot at on the wall, fleeing off a roof. Not tested: a tall fence on a roof's edge (CL3), kept for later. Wish: the copy waits while you see it and can't reach you; look away and it turns into the Mimic and breaks or climbs its way to you."
     }
   ]
 }
