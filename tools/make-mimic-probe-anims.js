@@ -173,24 +173,80 @@ function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, 
   return name;
 }
 
+// Aiming on the move (owner, 2026-12-29, test MP20: walking straight on or back its left arm swung 40 degrees). The player's legs step and a second layer holds the
+// arms still in the aiming pose; so here too: legs from the step, everything above from the first frame of the aiming pose.
+function put(text, name, change) {   // every bone's keys anew: change(bone, part, list, end) gives a list, or nil to leave them
+  const end = length(text);
+  const out = text.replace(/^AnimationSet \S+ \{/m, "AnimationSet " + name + " {").replace(/^ Animation \{\n[\s\S]*?\n \}/gm, block => {
+    const bone = (block.match(/\{ (\S+) \}/) || [])[1];
+    return block.replace(/(AnimationKey (\S+) \{\s*\d+;\s*)(\d+)(;\s*\n)([\s\S]*?)\n(\s*\})/g, (all, head, part, n, mid, lines, tail) => {
+      const list = change(bone, part, lines.split("\n").map(l => l.match(KEY)).map(m => [+m[2], m[4].split(",").map(Number)]), end);
+      return list ? head + list.length + mid + list.map(([t, v], i) => `   ${t};${v.length};${v.map(x => x.toFixed(6)).join(",")};;${i === list.length - 1 ? ";" : ","}`).join("\n") + "\n" + tail : all;
+    });
+  });
+  fs.mkdirSync(MIX, { recursive: true });
+  fs.writeFileSync(MIX + name + ".x", out);
+  return out;
+}
+const still = (v, end) => [[0, v], [end, v]];
+function aimStep(name, walk, pose) {
+  const legs = keys(read(walk)), top = keys(read(pose)), W = legs.Bip01.R[legs.Bip01.R.length - 1][0], first = (k, p) => () => k[p][0][1];
+  const facing = times(times(top.Bip01_Spine1.R[0][1], base(top, first1, 0)), [1, 0, 0, 0]);
+  const got = keys(put(read(walk), name, (bone, part, list, end) => {
+    if (LEGS.test(bone) || !top[bone] || !top[bone][part]) return null;
+    if (bone !== "Bip01_Spine1") return still(top[bone][part][0][1], end);
+    return part === "R" ? Array.from({ length: 25 }, (_, i) => { const t = Math.round(end * i / 24); return [t, times(facing, back(base(legs, at, t)))]; }) : null;
+  }));
+  if (!legs.Bip01_L_Thigh.R.every(([t, v]) => same(v, at(got.Bip01_L_Thigh.R, t))) || got.Bip01_L_Thigh.R.length < 8) throw Error(name + ": the legs are not the step's");
+  for (const b of ["L_UpperArm", "L_Forearm", "R_UpperArm", "R_Forearm"]) for (const [, v] of got["Bip01_" + b].R) if (!same(v, top["Bip01_" + b].R[0][1])) throw Error(name + ": " + b + " still swings");
+  for (const [t, v] of got.Bip01_Spine1.R) if (!same(times(v, base(legs, at, t)), facing)) throw Error(name + ": the upper body turns away at " + t);
+  if (length(read(walk)) !== W) throw Error(name + ": not one stride");
+  mixed.push(name);
+  return name;
+}
+const first1 = (list) => list[0][1];
+// The arm with a flashlight (owner, 2026-12-29, batch 38): the game lays that whole arm over anything else. pose: vanilla's clip for it, its first frame counts.
+const ARM = { l: [/^Bip01_(L_(Clavicle|UpperArm|Forearm|Hand|Finger\w*)|Prop2)$/, "Bip01_L_"], r: [/^Bip01_(R_(Clavicle|UpperArm|Forearm|Hand|Finger\w*)|Prop1)$/, "Bip01_R_"] };
+function withArm(name, clip, side, pose) {
+  const own = fs.existsSync(MIX + clip + ".x") ? fs.readFileSync(MIX + clip + ".x", "utf8") : read(clip), arm = keys(read(pose)), was = keys(own);
+  const got = keys(put(own, name, (bone, part, list, end) => ARM[side][0].test(bone) && arm[bone] && arm[bone][part] ? still(arm[bone][part][0][1], end) : null)), other = side === "l" ? "Bip01_R_" : "Bip01_L_";
+  for (const b of ["UpperArm", "Forearm", "Hand"]) {
+    if (!got[ARM[side][1] + b].R.every(k => same(k[1], arm[ARM[side][1] + b].R[0][1]))) throw Error(name + ": the arm with the light is not the game's");
+    if (!got[other + b].R.every((k, i) => same(k[1], was[other + b].R[i][1]))) throw Error(name + ": the other arm has changed");
+  }
+  mixed.push(name);
+  return name;
+}
+const LIGHTS = { handgun: { ltorch: "Bob_IdleAimHgun_Torch", lheavy: "Bob_IdleAimHgun_HandTorch", langle: "Bob_IdleAimHgun_AngleTorch" },
+  one: { ltorch: "Bob_IdleFlashLight", langle: "Bob_IdleAngleTorch", rtorch: "Bob_IdleFlashLight", rangle: "Bob_IdleAngleTorch" } };
+
 function moving(key, clip, speed) {
   if (/^(idle|sneak|aim)_/.test(key)) return write(key, clip, speed, true);
   write(key, clip, speed, true, OUT, undefined, LEGTIME);
-  info[key] = `{ ms = ${Math.round(length(read(clip)) / TICKS / speed * 1000)}, kind = "walk" }`;
+  info[key] = `{ ms = ${Math.round(length(made1(clip)) / TICKS / speed * 1000)}, kind = "walk" }`;
 }
+function made1(clip) { return clip.startsWith("FMGTitDMimicProbe_") ? fs.readFileSync(MIX + clip + ".x", "utf8") : read(clip); }
 for (const [cls, c] of Object.entries(C)) {
   for (const p of ["idle", "walk", "run", "sprint", "sneak", "sneakwalk"]) moving(`${p}_${cls}`, names(c[p] + ".xml")[0], SPEED[p]);
   const s = names(c.strafe + ".xml");
   ["aim", null, "aimfwd", "aimback", "aimright", "aimleft", "aimbackleft", "aimbackright", "aimfwdright", "aimfwdleft"].forEach((p, i) => {
     if (i > 5 && !new RegExp(`Walk${i < 8 ? "Bwd" : "Aim"}.*Diag${/left$/.test(p) ? "L" : "R"}$`).test(s[i])) throw Error(cls + ": the diagonal steps have changed: " + s[i]);
-    if (p) moving(`${p}_${cls}`, s[i], p === "aim" ? SPEED.aim : 1); });
+    if (!p) return;
+    const clip = p !== "aim" && /^(one|two|heavy|spear)$/.test(cls) ? aimStep(`FMGTitDMimicProbe_step_${cls}_${p}`, s[i], s[0]) : s[i];
+    moving(`${p}_${cls}`, clip, p === "aim" ? SPEED.aim : 1);
+    for (const [k, pose] of Object.entries(LIGHTS[cls] || {})) moving(`${p}_${cls}_${k}`, withArm(`FMGTitDMimicProbe_${p}_${cls}_${k}`, clip, k[0], pose), p === "aim" ? SPEED.aim : 1);
+  });
+  // shooting with a light in the other hand: that arm stays where it is
+  for (const [k, pose] of Object.entries(cls === "handgun" ? LIGHTS.handgun : {})) { const clip = withArm(`FMGTitDMimicProbe_shot_${k}`, c.hit, "l", pose); for (const n of [1, 2]) write(`attack${n}_handgun_${k}`, clip, 1, false); }
   // two copies of every attack, used in turn, so a quick second shot starts its clip again
   for (const n of [1, 2]) write(`attack${n}_${cls}`, c.hit, 1, false);
   ["fwd", "back", "right", "left"].forEach((d, i) => {
     for (let slot = 0; slot < SLOTS; slot++) {
       const clip = mix(`FMGTitDMimicProbe_${cls}_${d}_${slot}`, s[i + 2], c.hit, 1, false, 1, slot / SLOTS, 1.15 * TICKS);
       for (const n of [1, 2]) write(`attack${d}${n}_${cls}_${slot}`, clip, 1, false);
+      for (const [k, pose] of Object.entries(cls === "handgun" ? LIGHTS.handgun : {})) { const lit = withArm(clip + "_" + k, clip, "l", pose); for (const n of [1, 2]) write(`attack${d}${n}_${cls}_${k}_${slot}`, lit, 1, false); }
     }
+    for (const k of Object.keys(cls === "handgun" ? LIGHTS.handgun : {})) for (const n of [1, 2]) info[`attack${d}${n}_${cls}_${k}`] = `{ ms = ${Math.round(length(read(s[i + 2])) / TICKS * 1000)}, kind = "attack" }`;
     for (const n of [1, 2]) info[`attack${d}${n}_${cls}`] = `{ ms = ${Math.round(length(read(s[i + 2])) / TICKS * 1000)}, kind = "attack" }`;
   });
 }

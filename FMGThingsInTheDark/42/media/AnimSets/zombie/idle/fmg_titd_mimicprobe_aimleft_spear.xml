@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <animNode>
 	<m_Name>FMGTitDMimicProbeaimleftspear</m_Name>
-	<m_AnimName>Bob_StrafeAimSpear_Left</m_AnimName>
+	<m_AnimName>FMGTitDMimicProbe_step_spear_aimleft</m_AnimName>
 	<m_ConditionPriority>300</m_ConditionPriority>
 	<m_Looped>true</m_Looped>
 	<m_BlendTime>0.20</m_BlendTime>

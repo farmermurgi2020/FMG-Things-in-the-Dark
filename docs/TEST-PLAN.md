@@ -915,6 +915,21 @@ Where: single
 | MP20 | Aim and walk in all 8 directions, bare hands and a gun; shout meanwhile | Its legs go your way, no swinging to and fro, no long-weapon stance with bare hands. It shouts without raising a hand |
 | VO4 | Mimic test > "My voice while it chokes me": try A to G, take the best into a struggle | One fits: keep it on the Workbench (Sounds) |
 
+- Result: batch closed, 2026-12-29, v0.5.56, single player. CR1, CR2, FL1, FL3, VO4 pass; MP20 fails: with empty hands or a flashlight its arm still swings going straight on or back (vanilla's step moves the left arm 40 degrees, the player's second layer hides that). Found: a handgun with a flashlight in the other hand was held with both hands. Voices picked: F and G in turn. In the log: CR2 (over 3 in a row) and FL1 (shots both ways at 9.8 tiles, killed); CR1 and FL3 by the owner's eyes. Fixed in v0.5.57: batch 39.
+
+## Batch 39: Arms and flashlight while aiming, watched from a roof with a ladder, your voice in the struggle (v0.5.57, RM-26, RM-28)
+
+Where: single
+
+**Quit to the desktop once before it** (new animations). God mode, invisible and ghost mode **off**, except where a test says otherwise.
+
+| ID | Steps | Expected |
+|---|---|---|
+| MP21 | God mode **on**. Aim and walk in all 8 directions: empty hands, then a flashlight in the right hand, then a bat. God mode off again | Its arms stay up and still in every direction, the flashlight as you hold it; only the legs step |
+| MP22 | God mode **on**. A handgun in the right hand, a flashlight in the left: aim standing, aim and walk, shoot standing and walking. God mode off again | The gun in one hand, the light held low in the other, as on you; the light hand stays there while it shoots |
+| FL4 | On a roof with a ladder or stairs up to it, the copy below in plain view, within 15 tiles. Walk and aim, then step back from the edge | It stays down there and copies you. Out of your sight it comes up |
+| CH12 | Lose a struggle, watch to the end | Your own voice, two pain sounds in turn. Once it is inside you nothing black is left on you, before you die or after |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single
@@ -1168,6 +1183,8 @@ After batch 38. **Quit to the desktop once before it** (new animations). God mod
 | HCA12 | Together | "Set: stage 2", let it come within 10 tiles, get into a car, look away while it laughs, look back | Gone at once with smoke and shadow, nothing stands frozen. The laugh is heard once to its end, not cut off | Freeze, laugh | When it was gone in both games |
 | HS36 | Together | "Set: stage 2", lose the struggle, look at your body from the death screen or with the new character | No thin black body left in or beside your corpse | Your corpse | When it was gone in both games |
 | HFL1 | Together | =FL1 Then let it shoot you, within 10 tiles | It copies you and both can be hurt; not with a floor between you | Shoot | Distance and damage of each shot |
+
+- Result: closed, 2026-12-29, v0.5.56, hosted by the owner. HCA12 passes (gone in both games at once, the laugh to its end). HS36 fails: the limp body is gone, but the thin one stayed as black splinters from the end of its animation until death, 2.2 seconds. HFL1 fails: a ladder led up to the roof, and the copy used open ladders though watched. Both show in single player too and are fixed in v0.5.57: FL4, CH12 in batch 39.
 
 ## Dedicated 2: the Mimic with two players (RM-26, RM-33)
 

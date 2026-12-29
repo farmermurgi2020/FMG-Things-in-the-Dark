@@ -960,7 +960,20 @@ do
         me.str.PerformingAction = nil me.says.VoiceMaleShoutHey = true run(40, 0.02, 0) check(string.find(zed.vars.fmgTitDMimicAnim, "^aimright") or string.find(zed.vars.fmgTitDMimicAnim, "^aimleft"), "I shout while aiming and going sideways: no hand to the mouth (test HMP17), got " .. zed.vars.fmgTitDMimicAnim)
         do local eight = {} for i = 0, 7 do local a = i * math.pi / 4 eight[#eight + 1] = tostring(P.strafe8(math.cos(a), math.sin(a), 1, 0, nil)) end local n = {} for _, w in ipairs(eight) do n[w] = true end local c = 0 for _ in pairs(n) do c = c + 1 end check(c == 8, "eight ways to step while aiming: " .. table.concat(eight, " "))
             local one, changes, was = nil, 0, nil for i = 1, 60 do local a = math.rad(22.5 + (i % 2 == 0 and 4 or -4)) was = P.strafe8(math.cos(a), math.sin(a), 1, 0, was) if one and was ~= one then changes = changes + 1 end one = was end check(changes == 0, "between two of them it keeps the one it has, changes: " .. changes) end
-        me.says = {} run(130) me.aim = nil
+        me.says = {} run(130)
+        -- test MP20 and batch 38: a flashlight in one hand while I aim, on the move, standing and shooting
+        do
+            local function arms(l, r) me.str.LeftHandMask, me.str.RightHandMask = l, r end
+            check(P.torchArm(me, "handgun") == "" and P.torchArm(me, "two") == "", "no light: no other arm")
+            arms("holdingtorchleft") run(5, 0, -0.02) local k = zed.vars.fmgTitDMimicAnim check(string.find(k, "^aim%a+_handgun_ltorch$") and T.MimicProbeClips[k], "gun and flashlight on the move, got " .. k)
+            run(40) check(zed.vars.fmgTitDMimicAnim == "aim_handgun_ltorch", "standing, got " .. zed.vars.fmgTitDMimicAnim)
+            check(P.torchArm(me, "two") == "" and P.torchArm(me, "one") == "_ltorch", "a two-handed weapon has no hand for it") arms("holdingheavytorchleft") check(P.torchArm(me, "handgun") == "_lheavy" and P.torchArm(me, "one") == "_ltorch", "the heavy one")
+            arms(nil, "HoldingTorchRight") check(P.torchArm(me, "one") == "_rtorch" and P.torchArm(me, "handgun") == "", "in the right hand") arms(nil, nil)
+            for _, d in ipairs({ "fwd", "back", "left", "right", "fwdleft", "fwdright", "backleft", "backright" }) do for _, c in ipairs({ "one", "two", "heavy", "spear", "handgun_ltorch", "handgun_lheavy", "handgun_langle", "one_ltorch", "one_langle", "one_rtorch", "one_rangle" }) do
+                check(T.MimicProbeClips["aim" .. d .. "_" .. c], "a clip for aim" .. d .. "_" .. c) end end
+            for _, d in ipairs({ "fwd", "back", "left", "right" }) do check(T.MimicProbeClips["attack" .. d .. "1_handgun_langle"], "a shot with a light, " .. d) end
+        end
+        me.aim = nil
         me.bool.isLoading, me.str.PerformingAction = nil, "Eat" for food, k in pairs({ ["2handforced"] = "act_eat2hands", ["2hand"] = "act_eat2hands", plate = "act_eatfromplate", bowl = "act_drinkbowl", [""] = "act_eat1hand" }) do
             me.str.FoodType = food run(3) check(zed.vars.fmgTitDMimicAnim == k, "eats " .. food .. " as I do, got " .. zed.vars.fmgTitDMimicAnim)
             run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == k .. "_fwd", "and on the move, got " .. zed.vars.fmgTitDMimicAnim) run(3) end
@@ -1325,7 +1338,8 @@ do
         check(untilAnim("^mv_ending_in$", 90) ~= nil and me.vars.fmgTitDPinAnim == "pv_ending", "its second part, mine goes on") run(1) check(P.isTrue(zed, P.THIN) and rawget(zed, "hand") == nil, "on its thin body") logs = {} run(5) check(not said("lost its body") and not said("true form"), "which stays on")
         check(rawget(me, "hand") == nil and #me.inv.items == 1 and me.inv.items[1].t == P.HEAD and headWorn == 2, "my weapon is gone from my hands, the head is on, skin " .. tostring(headWorn))
         local n = 0 for _ in pairs(floor) do n = n + 1 end check(n == 1, "the weapon lies on the floor, once")
-        run(70) check(died == 0 and me.blocked, "not dead yet halfway") run(140) check(headWorn ~= false and died == 0, "the ending is over, the head still on")
+        local hid = { n = 0, early = 0 } zed.setAlphaAndTarget = function(_, _, a) hid.n, hid.last = hid.n + 1, a end run(70) hid.early = hid.n
+        check(died == 0 and me.blocked, "not dead yet halfway") run(140) check(headWorn ~= false and died == 0, "the ending is over, the head still on") check(hid.last == 0 and hid.n > 40 and hid.early == 0, "what is left of its thin body is hidden till I die (test HS36), " .. hid.n)
         run(6) check(headWorn == false and died == 0 and me.vars.fmgTitDPinAnim == "pv_ending", "my own head is back before I die, still in the same pose") run(40)
         check(headWorn == false and #me.inv.items == 0, "the head is off again") check(not me.blocked and me.vars.fmgTitDPinned == nil, "the scene is over")
         local left = 0 for _ in pairs(listed) do left = left + 1 end check(left == 0, "the Mimic is gone")
@@ -1399,9 +1413,9 @@ do
     do
         local was, ammoWas = gun.isRanged, gun.ammo local flips, last, strikes, lo, hi, runs, hitsWas = 0, nil, 0, 9, 0, 0, hits
         me.floored = false run(100)
-        local calm = 0 for i = 1, 500 do local bx, t0 = zed.x, NOW run(1, 0.044, 0) calm = NOW - t0 > 20 and 0 or calm + 1      -- a sound costs 70 ms here: not its fault
+        local calm = 0 for i = 1, 500 do local bx, t0 = zed.x, NOW run(1, 0.044, 0) calm = NOW - t0 > 20 and 0 or calm + 1      -- a sound costs 70 ms here: not its fault, and with a shove (35 frames) in between it is back at its distance only after that
             me.floored = false local k = string.match(anim(), "^%a+") if last and k ~= last then flips = flips + 1 if k == "strike" then strikes = strikes + 1 end end last = k
-            if i > 150 then if calm > 15 then lo, hi = math.min(lo, zed.x - bx), math.max(hi, zed.x - bx) end if k == "run" or k == "idle" then runs = runs + 1 end end end
+            if i > 150 then if calm > 60 then lo, hi = math.min(lo, zed.x - bx), math.max(hi, zed.x - bx) end if k == "run" or k == "idle" then runs = runs + 1 end end end
         check(flips <= 14 and runs == 0, "I walk away: no stop and go, " .. flips .. " changes, " .. runs .. " frames of running or standing") check(strikes >= 3, "swings as it goes: " .. strikes)
         check(lo > 0.03 and hi < 0.07, "at my pace all the time: " .. lo .. " to " .. hi) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.7, "at my side: " .. T.dist(me.x, me.y, zed.x, zed.y))
         for i = 1, 200 do run(1, 0.098, 0) end check(string.find(anim(), "^run_") or string.find(anim(), "^strike"), "I run: it runs, got " .. anim()) me.moving = false run(100)
@@ -1970,11 +1984,14 @@ do
         begin(45.5, 55.5, 0, 70.5, 55.5, 1) block(52, 50, 72, 60, 1) local god, halo = true, nil local wasGod, wasHalo = me.isGodMod, me.setHaloNote me.isGodMod = function() return god end me.setGodMod = function(_, v) god = v end me.setInvisible = function() end me.setHaloNote = function(_, x) halo = x end me.fx, me.fy = 1, 0
         P.toServer("set", { fight = true }) s = watch(300, function() return P.isTrue(zed) end) check(not s.done and halo and string.find(halo, "god mode is on") and said("can't change"), "god mode: no change, and it says why: " .. tostring(halo)) P.cheatsOff(me) s = watch(600, function() return P.isTrue(zed) end) check(not god and s.done and P.cheats(me) == nil, "switched off: it changes") me.isGodMod, me.setGodMod, me.setInvisible, me.setHaloNote = wasGod, nil, nil, wasHalo P.toServer("remove", {}) run(5)
         begin(45.5, 55.5, 0, 55.5, 55.5, 1) block(52, 52, 70, 58, 1) me.fx, me.fy = -1, 0 flat(cell, 51, 56, 0).getLadder = function() return { getProperties = function() return { has = function(_, k) return k == "lE" end } end } end P.toServer("set", { fight = true })
-        s = watch(900, function() return zed.zz == 1 end) check(s.done and s.anims.ladder_up and not P.isTrue(zed), "a ladder: it comes up though I watch") flat(cell, 51, 56, 0).getLadder = nil SM.isCouldSee = nil P.toServer("remove", {}) run(5)
+        s = watch(400, function() return zed.zz > 0 end) check(not s.done and not P.isTrue(zed) and zed.vars.fmgTitDMimicAnim == "idle_handgun" and said("from another floor"), "a ladder, I watch from the roof: it stays down there (test HFL1), " .. zed.x .. " " .. zed.vars.fmgTitDMimicAnim)
+        do local y0 = zed.y run(20, 0, 0.04) check(math.abs(zed.y - y0) > 0.5 and zed.zz == 0, "and copies my steps, " .. y0 .. " " .. zed.y) run(20, 0, -0.04) end
+        me.fx = 1 s = watch(900, function() return zed.zz == 1 end) check(s.done and s.anims.ladder_up and not P.isTrue(zed), "I look away: up the ladder as the copy") flat(cell, 51, 56, 0).getLadder = nil SM.isCouldSee = nil P.toServer("remove", {}) run(5)
         -- a ladder: as a player would, no change
         local function ladder(n, from, to, mx, name)
             begin(from == 0 and 45.5 or 53.5, 55.5, from, mx, 55.5, to) block(52, 52, 70, 58, n)
             for z = 0, n - 1 do local q = z == 0 and flat(cell, 51, 56, 0) or cell:createNewGridSquare(51, 56, z) q.getLadder = function() return { getProperties = function() return { has = function(_, k) return k == "lE" end } end } end end
+            if to < from then me.fx, me.fy = -1, 0 end          -- watched from below it would stay up there and copy me (test HFL1)
             P.toServer("set", { fight = true }) s = watch(2500, function(k) return zed.zz == to and string.find(k, to > from and "^sprint_" or "^sprint_") and not said("nothing") and said("off the ladder") end)
             flat(cell, 51, 56, 0).getLadder = nil
             local all = table.concat(s.order, " ") local a, b, c = string.find(all, to > from and "ladder_on" or "ladder_down_off"), string.find(all, to > from and "ladder_up" or "ladder_down_up"), string.find(all, to > from and "ladder_off" or "ladder_down_on")
@@ -2152,7 +2169,7 @@ do
             order = both("true", 60, 68.5, 62) check(s.done and not win.broken and not has(s, "window"), "the stairs near, the window round the house: the stairs, " .. order)
             order = both("copy", 75, 45.5, 80) check(s.done and win.broken and s.anims.mv_copy_change and not has(s, "mv_changeback"), "the copy, unseen: its true form at the wall and in through the window, though there are stairs, " .. order)
             order = both("copy", 60, 45.5, 64) check(s.done and win.broken, "a smaller house, unseen: the window, " .. order)
-            order = both("copy", 60, 45.5, 64, true) check(s.done and not win.broken and not s.anims.mv_copy_change, "the copy while I watch: by the stairs, " .. order)
+            order = both("copy", 60, 45.5, 64, true) check(not s.done and not win.broken and not s.anims.mv_copy_change and not has(s, "^sprint_"), "the copy while I watch from upstairs: it stays where it is, stairs or not (test HFL1), " .. order)
             instanceof = realInst for x = 52, 80 do for y = 52, 62 do houses[K(x, y, 0)] = nil end end
         end
         cell.getGridSquare, cell.createNewGridSquare = flat, nil for _, q in ipairs(touched) do q.objs = {} end solid, walls, fences = {}, {}, {} me.getZ, me.getCurrentSquare = function() return 0 end, nil fresh() P.toServer("remove", {}) run(5)

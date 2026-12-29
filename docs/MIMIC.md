@@ -106,6 +106,8 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 
 - Explosives (owner, 2026-12-28, v0.5.44): it throws back what the victim throws (molotovs, pipe bombs and so on), after its shot delay, real, with
   fire and damage. **Claude**: a bomb with a timer or sensor lies on the ground until it goes off, so it could be picked up.
+- Aiming on the move its arms stay still, and a flashlight stays in its own hand, beside a handgun too (owner, 2026-12-29, v0.5.57). **Claude**: only while aiming.
+- In the struggle the victim's own voice is heard, two of the game's pain sounds in turn (owner, 2026-12-29, v0.5.57).
 - It has the victim's voice too (owner, 2026-12-27): swing grunts, shouts and whispers with the hand to the mouth, same voice and pitch, over its own quiet undertone.
   The taken body doesn't: that one makes the Mimic's sounds.
 - God mode, invisible or ghost mode: it follows and copies but never changes or leaps (owner, 2026-12-27).
@@ -141,8 +143,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Nothing open leads to the player (owner, 2026-12-28, v0.5.49; a roof, a room shut off by a locked door, boards, furniture or built walls): the copy
   waits as long as they see it, and copies all they do from there, shots too (owner, 2026-12-29, v0.5.51; it only stood and looked until then). They look away (0.3 seconds, or something hides it): it runs up to the door, window or furniture as the copy, takes its true form there (v0.5.56; until then on the spot) and
   breaks its way to them; looked at again on the way there it stops and copies; if only a wall leads to them it runs to the foot of it first, outside, and changes there (owner, 2026-12-29, v0.5.50). It climbs up, and stays in it when they look back. Once an open way leads to them it is the copy again; within reach it
-  leaps. Nothing it could break or climb: it stays a copy. **Claude**: open stairs, ladders, unlocked doors and low fences it takes though it is watched, or staring would
-  hold it off; a player in the middle of a roof doesn't see the ground, so that counts as looking away; at its edge or at an upstairs window they do (`P.viewAcross`, v0.5.56).
+  leaps. Nothing it could break or climb: it stays a copy. Watched from another floor it copies too, open stairs or a ladder or not (owner, 2026-12-29, test HFL1, v0.5.57). **Claude**: on the victim's own floor unlocked doors and low fences count as open; a player in the middle of a roof doesn't see the ground, so that counts as looking away; at its edge or at an upstairs window they do (`P.viewAcross`, v0.5.56).
 - Walls and corners (owner's tests BD1, CA5; v0.5.46): a low panel in front of a house wall is a wall, only a low wall or fence on its own is jumped.
   It goes slantwise only with both squares beside it free. If it ends up in furniture all the same, it steps back out to where it stood last, never through a wall.
 - Doors (owner, 2026-12-27; v0.5.37): it opens unlocked ones; a locked one it strikes once a second for 125, so a normal door (500) holds about 4

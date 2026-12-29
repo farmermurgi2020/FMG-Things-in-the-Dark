@@ -269,7 +269,7 @@ local function fireShot(s, me, fx, fy, moving, sx, sy)
     end
     attackTurn = 3 - attackTurn
     attackMoves = moving and s.class ~= "barehand" and s.class ~= "knife"
-    attackKey = "attack" .. (attackMoves and P.strafe(sx, sy, fx, fy) or "") .. attackTurn .. "_" .. s.class
+    attackKey = "attack" .. (attackMoves and P.strafe(sx, sy, fx, fy) or "") .. attackTurn .. "_" .. s.class .. (s.class == "handgun" and P.torchArm(me, s.class) or "")
     attackFrom = T.now()
     attackUntil = T.now() + (s.ranged and 450 or 900)
     if s.far then
@@ -466,10 +466,13 @@ local function copyVictim(now, ms)
         local way = S.fight and not onIt and not P.immune(me) and gate(now, me, x, y, math.floor(zed:getZ())) or nil
         -- nothing open leads to you (owner, 2026-12-28): it stays down there and copies all you do, steps and shots too (owner, 2026-12-29, test HI2). You look away: it runs
         -- up to what is in its way, a window, a door, the foot of a wall, and only there takes its true form (owner, 2026-12-29, test HWA2; getThrough, byStairs)
-        local waits = (way == "shut" or way == "wall" or way == "none") and not gone
+        -- on another floor it copies you as long as you see it, stairs or a ladder to you or not (owner, 2026-12-29, test HFL1: it came up the ladder though watched)
+        local here = me:getCurrentSquare()
+        local across = other and not onIt and not (here ~= nil and here:HasStairs())
+        local waits = (across or way == "shut" or way == "wall" or way == "none") and not gone
         if waits then
             if not rush.waits then
-                P.log("you see it and nothing open leads to you: it waits and copies you from there")
+                P.log(across and "you see it from another floor: it stays there and copies you" or "you see it and nothing open leads to you: it waits and copies you from there")
                 anchor, shots, attackUntil, callUntil = nil, {}, 0, 0
                 P.echoReset()
                 rush = { waits = true, unseen = rush.unseen }
@@ -540,7 +543,8 @@ local function copyVictim(now, ms)
     if now < attackUntil and moving ~= attackMoves and now - attackFrom > 150 then attackUntil = 0 end
     local class = P.weaponClass(me:getVariableString("Weapon"))
     current.strafe = moving and P.strafe8(sx, sy, fx, fy, current.strafe) or nil
-    local plain = moveName(me, moving, current.strafe) .. "_" .. class
+    local torch = me:isAiming() and P.torchArm(me, class) or ""
+    local plain = moveName(me, moving, current.strafe) .. "_" .. class .. torch
     local key = now < attackUntil and attackKey or plain
     -- aiming on the move you only shout, without a hand to your mouth (owner, 2026-12-29, test HMP17)
     local act = now >= attackUntil and (now < callUntil and not (moving and me:isAiming()) and { k = call } or P.actionOf(me, moving)) or nil
@@ -1697,6 +1701,15 @@ local function tick()
         return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim(), nil, current.key)
     end
     playAnim(zed, pose.k, now, pose.s, pose.r, pose.u, pose.n)
+    -- inside you, 2 seconds before you die: what is left of its thin body is flat and lay there as black splinters (owner, 2026-12-29, test HS36)
+    if pose.k ~= P.THIN_POSE then current.thinAt = nil
+    else
+        current.thinAt = current.thinAt or now
+        if now - current.thinAt >= P.moveMs(P.THIN_POSE) then
+            if current.thinAt > 0 then current.thinAt = 0 P.log("all of it is in: its body is hidden") end
+            zed:setAlphaAndTarget(0, 0)
+        end
+    end
     if pose.k ~= smoked then
         smoked = pose.k
         -- thickest at the moment the body changes: at the end of these two

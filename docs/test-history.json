@@ -467,6 +467,24 @@
       "fail": 4,
       "open": 0,
       "summary": "Hosted by the owner. Failed: the copy doesn't copy when watched from another floor (HWA1, HWA2, HDF1; HDF3 not testable). Also found: it changed on the spot instead of at the window, froze by the car, its thin body stayed in the player's corpse, a cut-off laugh, a raised hand while strafing. All fixed in v0.5.56. Wanted: the player's own voice in the struggle."
+    },
+    {
+      "at": "2026-12-29 12:31 EST",
+      "section": "Batch 38: In over crates, copying across floors, its change at the door",
+      "version": "0.5.56",
+      "pass": 5,
+      "fail": 1,
+      "open": 0,
+      "summary": "Passed: in over crates, copying across floors, changing at the door or window, voices (F and G in turn picked). Failed: MP20, the arm still swings with empty hands or a flashlight going straight on or back. Found: a handgun with a flashlight was held with both hands. Fixed in v0.5.57."
+    },
+    {
+      "at": "2026-12-29 12:57 EST",
+      "section": "Local hosted 3: what only shows hosted",
+      "version": "0.5.56",
+      "pass": 1,
+      "fail": 2,
+      "open": 0,
+      "summary": "Hosted by the owner. Passed: gone at once by the car. Failed: HS36, the thin body stayed as black splinters until death; HFL1, the copy came up a ladder though watched instead of copying. Both fixed in v0.5.57, to test in single player."
     }
   ]
 }

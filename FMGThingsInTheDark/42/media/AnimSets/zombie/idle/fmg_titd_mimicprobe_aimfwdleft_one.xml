@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <animNode>
 	<m_Name>FMGTitDMimicProbeaimfwdleftone</m_Name>
-	<m_AnimName>Bob_WalkAim1Hand_DiagL</m_AnimName>
+	<m_AnimName>FMGTitDMimicProbe_step_one_aimfwdleft</m_AnimName>
 	<m_ConditionPriority>300</m_ConditionPriority>
 	<m_Looped>true</m_Looped>
 	<m_BlendTime>0.20</m_BlendTime>

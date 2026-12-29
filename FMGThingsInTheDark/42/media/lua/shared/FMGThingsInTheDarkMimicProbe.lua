@@ -113,6 +113,18 @@ end
 local CLASS = { ["2handed"] = "two", heavy = "heavy", spear = "spear", handgun = "handgun", firearm = "firearm", chainsaw = "chainsaw" }
 function P.weaponClass(weaponVar) return CLASS[weaponVar or ""] or "one" end
 
+-- The arm that holds a flashlight while you aim (owner, 2026-12-29, batch 38): the game lays it over whatever you do, by the kind of light; for the copy it is part
+-- of the animation (tools/make-mimic-probe-anims.js). "" = no light, or a weapon that needs both hands.
+local TORCH = { holdingtorchleft = "_ltorch", holdingheavytorchleft = "_lheavy", holdingangletorchleft = "_langle",
+    holdingtorchright = "_rtorch", holdingheavytorchright = "_rtorch", holdingangletorchright = "_rangle" }
+function P.torchArm(me, class)
+    if class ~= "one" and class ~= "handgun" then return "" end
+    local right, left = me:getVariableString("RightHandMask"), me:getVariableString("LeftHandMask")
+    local arm = class == "one" and TORCH[string.lower(right or "")] or TORCH[string.lower(left or "")] or ""
+    if class == "one" and arm == "_lheavy" then return "_ltorch" end          -- the same picture without a gun
+    return arm
+end
+
 -- States in which the game itself moves the zombie (climbing, falling, getting up): hands off until it is done.
 local BUSY = { "climb", "fall", "onground", "getup", "hitreaction", "stagger", "knocked", "bumped", "vehicle" }
 function P.busy(zed)
