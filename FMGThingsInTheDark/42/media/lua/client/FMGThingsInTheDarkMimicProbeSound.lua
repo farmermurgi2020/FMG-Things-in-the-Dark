@@ -22,7 +22,7 @@ local SOUNDS = {
     mv_leap = { nil, "Leap" }, mv_knockdoor = { nil, "KnockLaugh" }, mv_dodgeleft = { nil, "Hurt" }, mv_dodgeright = { nil, "Hurt" },
     true_hitleft = { nil, "Hurt" }, true_hitright = { nil, "Hurt" }, true_fall = { nil, "Hurt" }, true_getup = { nil, "Change" }, true_death = { nil, "Death" },
 }
-local STARTS = { { "mv_choke_", { "Choke" } }, { "mv_weapon2h_", { "Choke" } }, { "mv_lose_", { "Lose" } }, { "mv_thrownoff_", { nil, "Kicked" } }, { "mv_land_", {} } }
+local STARTS = { { "mv_choke_", { "Choke" } }, { "mv_weapon2h_", { "Choke" } }, { "mv_lose_", { "Lose" } }, { "mv_thrownoff_", { nil, "Kicked" } }, { "mv_land_", {} }, { "mv_climb", { "Run" } } }
 function P.soundsOf(key)
     if SOUNDS[key] then return SOUNDS[key] end
     for _, s in ipairs(STARTS) do if string.sub(key, 1, #s[1]) == s[1] then return s[2] end end

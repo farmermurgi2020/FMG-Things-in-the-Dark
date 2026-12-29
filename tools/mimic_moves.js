@@ -411,7 +411,8 @@ for (const [kind, [tag, thing]] of Object.entries(KINDS)) {
 
 // ---- over fences (approved 2026-12-27; WAIT = names of moves the owner hasn't approved yet, they stay out of the game) -----------------------------------------------------------------------
 const FENCE = require("./mimic_fences.js")({ hermite, tween, change, strip, STAND }), STRIKES = require("./mimic_strikes.js")({ hermite, tween, change, strip, STAND, door: DOOR, mimic, J, at, turnOnly }), CLIMB = require("./mimic_climb.js")({ hermite, tween, change, fence: FENCE }), WAIT = [...STRIKES.wait, ...CLIMB.wait];
-Object.assign(MOVES, FENCE.moves, STRIKES.moves, CLIMB.moves); Object.assign(TRAVEL, FENCE.travel);
+const UP = process.argv.includes("--game") ? CLIMB.game() : { moves: {} };          // only make-mimic-probe-moves.js needs those
+Object.assign(MOVES, FENCE.moves, STRIKES.moves, CLIMB.moves, UP.moves); Object.assign(TRAVEL, FENCE.travel);
 
 // ---- the change: the copy breaks down onto its hands, the Mimic unfolds out of the same pose --------------------------------------------
 // Two clips on two skeletons. Frame SWAP is the one where the bodies are exchanged: hips, hands and feet are in the same places.
@@ -529,7 +530,7 @@ const weightsOf = m => Object.fromEntries(m.bones.map(b => [b.name, b.ids.map((i
 const dress = new Set(); for (const b of vMesh.bones) if (/Dress/.test(b.name)) b.ids.forEach((id, i) => { if (b.w[i] > .3) dress.add(id); });
 const wm = f => { const t = fs.readFileSync(GAME + "models_X/weapons/" + f + ".x", "utf8").replace(/^(\s*)Mesh \S* ?\{/m, "$1Mesh Body {"), m = readMesh(t), F = frames(t), g = Object.values(F)[0]; return { v: m.v.map(p => num(g && g.global ? at(p, g.global) : p)), f: m.f, uv: m.uv.map(x => num(x, 4)) }; };
 const out = {
-  fps: FPS, wait: WAIT, fences: FENCE.fences, walls: CLIMB.walls, offset: OFF, door: DOOR, swap: SWAP, clips, pairs: PAIRS,
+  fps: FPS, wait: WAIT, climb: { travel: UP.travel, rise: UP.rise }, fences: FENCE.fences, walls: CLIMB.walls, offset: OFF, door: DOOR, swap: SWAP, clips, pairs: PAIRS,
   mimic: { v: M.v, f: M.f, uv: M.uv, w: weightsOf(M), joints: Object.fromEntries(bonesM.map(n => [n, J[n]])), parents: parentsM, outline: M.v.length },
   squeeze: { v: Q.v.map(p => num(p)), f: M.f, uv: M.uv, w: Q.w, joints: Q.joints, parents: {} },
   player: { v: HEAD.v.map(p => num(p)), f: HEAD.f.filter(f => !f.every(i => dress.has(i))), uv: HEAD.uv, w: HEAD.w, bag: HEAD.bag, joints: Object.fromEntries(bonesP.map(n => [n, PJ[n]])), parents: { ...CARRY, [END.JAW]: "Bip01_Head" } },

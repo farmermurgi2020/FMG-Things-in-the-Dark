@@ -124,5 +124,22 @@ module.exports = function ({ hermite, tween, change, fence }) {
   }
   const loopAt = u => { const s = climb(u, 1, STEP * 2), d = STEP * 2 * u; s.p[1] -= d; for (const q of "LR") { s.arms[q].w[1] -= d; s.legs[q].a[1] -= d; } return s; };      // on the spot; the mod lifts it
   const moves = { Climb_Wall: [REACH * 2, true, loopAt], Climb_FlatRoof: whole(1, 0), Climb_LowFence: whole(1, LOW), Climb_TallFence: whole(1, TALL), Climb_TwoFloors: whole(2, 0) };
-  return { moves, wait: Object.keys(moves).map(n => "Mimic_" + n), walls: { Climb_Wall: [2.4, 0], Climb_FlatRoof: [STOREY, 0], Climb_LowFence: [STOREY, LOW], Climb_TallFence: [STOREY, TALL], Climb_TwoFloors: [STOREY * 2, 0] } };
+  // For the game: the whole way in one clip, 1 to 4 floors and every kind of edge. The mod moves and lifts the Mimic itself (tiles past the wall,
+  // floors up), so both are taken out of the clip. It is exactly on the roof's floor when it passes the wall: the game asks the square it is on.
+  function game() {
+    const out = {}, travel = {}, rise = {};
+    for (let n = 1; n <= 4; n++) for (const [name, rail] of [["Flat", 0], ["Low", LOW], ["Tall", TALL]]) {
+      const [all, , f] = whole(n, rail), F = STOREY * n, frames = Math.round(all);
+      let c = 0; while (f(c / frames).p[2] > 0) c++;
+      const way = i => hermite([[0, .5], [7.5, .4], [11, .3], [c - 7, .24], [c, 0], [frames, -.36]], i, false);
+      // up with its hips, and all the way there a little before it passes the wall
+      const raw = []; for (let i = 0; i <= frames; i++) raw.push(i >= c - 4 ? 1 : Math.max(raw[i - 1] || 0, i < 8 ? 0 : clamp((f(i / frames).p[1] - .6) / F), 1 - (c - 4 - i) * .06 / n));
+      const even = i => { let s = 0; for (let k = -3; k <= 3; k++) s += raw[Math.max(0, Math.min(frames, i + k))]; return s / 7; }, up = i => { const a = Math.floor(i), b = Math.min(frames, a + 1); return even(a) + (even(b) - even(a)) * (i - a); };
+      const key = `ClimbUp_${n}_${name}`;
+      out[key] = [frames, false, u => { const s = copy(f(u)), i = u * frames, d = [0, -F * up(i), -way(i)], add = v => v.map((x, k) => x + d[k]); s.p = add(s.p); for (const q of "LR") { s.arms[q].w = add(s.arms[q].w); s.legs[q].a = add(s.legs[q].a); } return s; }];
+      travel["climb" + n + name.toLowerCase()] = Array.from({ length: frames + 1 }, (_, i) => +(-way(i) * 1.5).toFixed(4)); rise["climb" + n + name.toLowerCase()] = Array.from({ length: frames + 1 }, (_, i) => +(n * up(i)).toFixed(4));
+    }
+    return { moves: out, travel, rise };
+  }
+  return { game, moves, wait: Object.keys(moves).map(n => "Mimic_" + n), walls: { Climb_Wall: [2.4, 0], Climb_FlatRoof: [STOREY, 0], Climb_LowFence: [STOREY, LOW], Climb_TallFence: [STOREY, TALL], Climb_TwoFloors: [STOREY * 2, 0] } };
 };

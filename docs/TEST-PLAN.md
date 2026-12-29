@@ -781,6 +781,25 @@ No new animations, but quit to the desktop once if the game was open while the m
 | BR7 | An Angel's gravestone or statue in its way, a house wall, a tree | It never breaks those |
 | VO4 | The basement from your pictures, true form, let it run around you among the shelves | Walls and furniture stay whole. The black pool under its feet is there, but no trail on the floor in cellars |
 
+## Batch 32: It climbs up to you (v0.5.48, RM-26, RM-28)
+
+**New animations: quit to the desktop once before this batch.** God mode, invisible and ghost mode **off**, except to get onto a roof. Go up by a sheet rope or as admin; then switch those modes off again. The menus are in right-click > Mimic test. If it stands still, wait 5 seconds and note the time: the log says why.
+
+| ID | Steps | Expected |
+|---|---|---|
+| CL1 | You on a flat roof of 1 floor without stairs to it, the true form after you | It runs to the wall, jumps to the edge and pulls itself up in about 2 seconds, then leaps at you. It never falls, sinks into the roof or shows up inside the house |
+| CL2 | The same with a low railing on the edge of the roof (build one if need be) | It climbs up and goes over the railing in one move |
+| CL3 | The same with a tall fence on the edge | The same over the tall fence, about 3 seconds |
+| CL4 | A roof 2 to 4 floors up | It climbs the whole wall, the higher the longer (up to 7 seconds). No jump in height on the way |
+| CL5 | CL1 with the copy ("Set: stage 2") | At the wall it takes its true form, climbs, goes down on its knees on the roof and is the copy again. Near you up there: it leaps instead |
+| CL6 | A building with a ladder on the outside, the copy after you | It climbs the ladder like a player and stays the copy |
+| CL7 | The same ladder with its true form | It climbs the wall beside the ladder |
+| CL8 | Leave the roof again (rope, or as admin) while it is up there | It climbs down the wall after you (the copy: down the ladder if there is one) |
+| CL9 | A house with stairs, you upstairs | It takes the stairs, not the wall |
+| CL10 | You on one roof, the Mimic on another of the same height | After some seconds it climbs down, comes over and climbs up to you |
+| CL11 | Shoot it while it hangs on the wall | It doesn't fall and goes on climbing from there |
+| CL12 | Kick it off three times on a roof | It runs away over the edge and down the wall, not stuck in a corner |
+
 ## Hosted tests by Claude (RM-33)
 
 Run by the `/pz-hosted-test` skill (this mod's part: `tools/hosted/`) on a separate local server (dedicated type, no Steam) with the normal game; only tests the owner has already passed in single player. The marks and notes here are Claude's ("Claude, hosted ..."), taken from the logs of the player's game and the server, not the owner's.

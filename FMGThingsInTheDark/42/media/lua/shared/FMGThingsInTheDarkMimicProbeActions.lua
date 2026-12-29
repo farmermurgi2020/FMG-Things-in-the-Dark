@@ -509,6 +509,8 @@ FMGThingsInTheDark.MimicProbeGunActions = {
 }
 -- the ones that also exist on walking legs
 FMGThingsInTheDark.MimicProbeWalks = { act_bandageleftarm_fwd = true, act_bandagerightarm_fwd = true, act_drinkbleach_fwd = true, act_drinkbottle_fwd = true, act_drinkbowl_fwd = true, act_drinkfrombourbon_fwd = true, act_drinkfrombowlspoon_fwd = true, act_drinkfrombucket_fwd = true, act_drinkfromcan_fwd = true, act_drinkpopcan_fwd = true, act_drinkpot_fwd = true, act_drinksaucepan_fwd = true, act_drinktapwater_fwd = true, act_drinkteacup_fwd = true, act_dropwhilemoving_fwd = true, act_eat1hand_fwd = true, act_eat1handsmallfood_fwd = true, act_eat2hands_fwd = true, act_eatfromcan_fwd = true, act_eatfrompacket_fwd = true, act_eatfromplate_fwd = true, act_eatfromplatehand_fwd = true, act_eatoffstick_fwd = true, act_eatpizza_fwd = true, act_insertbullets_fwd = true, act_insertbullets_aimfwd = true, act_insertbullets_back = true, act_insertbullets_right = true, act_insertbullets_left = true, act_loadchamberhandgun_fwd = true, act_loadchamberhandgun_aimfwd = true, act_loadchamberhandgun_back = true, act_loadchamberhandgun_right = true, act_loadchamberhandgun_left = true, act_loadchamberleveraction_fwd = true, act_loadchamberleveraction_aimfwd = true, act_loadchamberleveraction_back = true, act_loadchamberleveraction_right = true, act_loadchamberleveraction_left = true, act_loadchamberm16_fwd = true, act_loadchamberm16_aimfwd = true, act_loadchamberm16_back = true, act_loadchamberm16_right = true, act_loadchamberm16_left = true, act_loadchamberrifle_fwd = true, act_loadchamberrifle_aimfwd = true, act_loadchamberrifle_back = true, act_loadchamberrifle_right = true, act_loadchamberrifle_left = true, act_loaddblbarrel_fwd = true, act_loaddblbarrel_aimfwd = true, act_loaddblbarrel_back = true, act_loaddblbarrel_right = true, act_loaddblbarrel_left = true, act_loadhandgun_fwd = true, act_loadhandgun_aimfwd = true, act_loadhandgun_back = true, act_loadhandgun_right = true, act_loadhandgun_left = true, act_loadleveraction_fwd = true, act_loadleveraction_aimfwd = true, act_loadleveraction_back = true, act_loadleveraction_right = true, act_loadleveraction_left = true, act_loadrevolver_fwd = true, act_loadrevolver_aimfwd = true, act_loadrevolver_back = true, act_loadrevolver_right = true, act_loadrevolver_left = true, act_loadrifle_fwd = true, act_loadrifle_aimfwd = true, act_loadrifle_back = true, act_loadrifle_right = true, act_loadrifle_left = true, act_loadriflenomag_fwd = true, act_loadriflenomag_aimfwd = true, act_loadriflenomag_back = true, act_loadriflenomag_right = true, act_loadriflenomag_left = true, act_loadshotgun_fwd = true, act_loadshotgun_aimfwd = true, act_loadshotgun_back = true, act_loadshotgun_right = true, act_loadshotgun_left = true, act_rackdblbarrel_fwd = true, act_rackdblbarrel_aimfwd = true, act_rackdblbarrel_back = true, act_rackdblbarrel_right = true, act_rackdblbarrel_left = true, act_rackhandgun_fwd = true, act_rackhandgun_aimfwd = true, act_rackhandgun_back = true, act_rackhandgun_right = true, act_rackhandgun_left = true, act_rackleveraction_fwd = true, act_rackleveraction_aimfwd = true, act_rackleveraction_back = true, act_rackleveraction_right = true, act_rackleveraction_left = true, act_rackrevolver_fwd = true, act_rackrevolver_aimfwd = true, act_rackrevolver_back = true, act_rackrevolver_right = true, act_rackrevolver_left = true, act_rackrifle_fwd = true, act_rackrifle_aimfwd = true, act_rackrifle_back = true, act_rackrifle_right = true, act_rackrifle_left = true, act_rackshotgun_fwd = true, act_rackshotgun_aimfwd = true, act_rackshotgun_back = true, act_rackshotgun_right = true, act_rackshotgun_left = true, act_smoke_fwd = true, act_smokepipe_fwd = true, act_takepills_fwd = true, act_call1_fwd = true, act_call1_aimfwd = true, act_call1_back = true, act_call1_right = true, act_call1_left = true, act_call1_run = true, act_call2_fwd = true, act_call2_aimfwd = true, act_call2_back = true, act_call2_right = true, act_call2_left = true, act_call2_run = true, act_callsneak1_fwd = true, act_callsneak1_aimfwd = true, act_callsneak1_back = true, act_callsneak1_right = true, act_callsneak1_left = true, act_callsneak2_fwd = true, act_callsneak2_aimfwd = true, act_callsneak2_back = true, act_callsneak2_right = true, act_callsneak2_left = true }
+-- the copy gets off a ladder at the top: tiles ahead, in equal steps of its clip
+FMGThingsInTheDark.MimicProbeLadderOff = { 0, 0.0241, 0.0465, 0.057, 0.0537, 0.049, 0.0552, 0.0736, 0.0904, 0.0896, 0.0814, 0.0989, 0.1388, 0.1745, 0.2138, 0.266, 0.3356, 0.4137, 0.4876, 0.5504, 0.6165, 0.682, 0.7387, 0.7787, 0.7942 }
 -- how long each animation is that takes its time from us (P.animate)
 FMGThingsInTheDark.MimicProbeSlots = 6
 FMGThingsInTheDark.MimicProbeClips = {
@@ -640,6 +642,18 @@ FMGThingsInTheDark.MimicProbeClips = {
     mv_choke_bothhands = { ms = 2000, kind = "move", loop = true, var = "fmgTitDMv_choke_bothhands" },
     mv_choke_lefthand = { ms = 2000, kind = "move", loop = true, var = "fmgTitDMv_choke_lefthand" },
     mv_choke_righthand = { ms = 2000, kind = "move", loop = true, var = "fmgTitDMv_choke_righthand" },
+    mv_climbup_1_flat = { ms = 1767, kind = "move", loop = false, var = "fmgTitDMv_climbup_1_flat" },
+    mv_climbup_1_low = { ms = 2300, kind = "move", loop = false, var = "fmgTitDMv_climbup_1_low" },
+    mv_climbup_1_tall = { ms = 2767, kind = "move", loop = false, var = "fmgTitDMv_climbup_1_tall" },
+    mv_climbup_2_flat = { ms = 3200, kind = "move", loop = false, var = "fmgTitDMv_climbup_2_flat" },
+    mv_climbup_2_low = { ms = 3400, kind = "move", loop = false, var = "fmgTitDMv_climbup_2_low" },
+    mv_climbup_2_tall = { ms = 4233, kind = "move", loop = false, var = "fmgTitDMv_climbup_2_tall" },
+    mv_climbup_3_flat = { ms = 4667, kind = "move", loop = false, var = "fmgTitDMv_climbup_3_flat" },
+    mv_climbup_3_low = { ms = 4867, kind = "move", loop = false, var = "fmgTitDMv_climbup_3_low" },
+    mv_climbup_3_tall = { ms = 5700, kind = "move", loop = false, var = "fmgTitDMv_climbup_3_tall" },
+    mv_climbup_4_flat = { ms = 5767, kind = "move", loop = false, var = "fmgTitDMv_climbup_4_flat" },
+    mv_climbup_4_low = { ms = 5967, kind = "move", loop = false, var = "fmgTitDMv_climbup_4_low" },
+    mv_climbup_4_tall = { ms = 6800, kind = "move", loop = false, var = "fmgTitDMv_climbup_4_tall" },
     mv_dodgeleft = { ms = 600, kind = "move", loop = false, var = "fmgTitDMv_dodgeleft" },
     mv_dodgeright = { ms = 600, kind = "move", loop = false, var = "fmgTitDMv_dodgeright" },
     mv_ending = { ms = 1467, kind = "move", loop = false, var = "fmgTitDMv_ending" },
@@ -723,6 +737,24 @@ FMGThingsInTheDark.MimicProbeClips = {
     pv_lose_bare_vs_righthand = { ms = 800, kind = "move", loop = false, var = "fmgTitDPv_lose_bare_vs_righthand" },
     mv_changeback = { ms = 1133, kind = "move", loop = false, var = "fmgTitDMv_changeback", from = 0.2941, to = 0, share = 0.4118 },
     mv_copy_changeback = { ms = 733, kind = "move", loop = false, var = "fmgTitDMv_copy_changeback", from = 1, to = 0 },
+    mv_climbdown_1_flat = { ms = 1767, kind = "move", loop = false, var = "fmgTitDMv_climbdown_1_flat", from = 1, to = 0 },
+    mv_climbdown_1_low = { ms = 2300, kind = "move", loop = false, var = "fmgTitDMv_climbdown_1_low", from = 1, to = 0 },
+    mv_climbdown_1_tall = { ms = 2767, kind = "move", loop = false, var = "fmgTitDMv_climbdown_1_tall", from = 1, to = 0 },
+    mv_climbdown_2_flat = { ms = 3200, kind = "move", loop = false, var = "fmgTitDMv_climbdown_2_flat", from = 1, to = 0 },
+    mv_climbdown_2_low = { ms = 3400, kind = "move", loop = false, var = "fmgTitDMv_climbdown_2_low", from = 1, to = 0 },
+    mv_climbdown_2_tall = { ms = 4233, kind = "move", loop = false, var = "fmgTitDMv_climbdown_2_tall", from = 1, to = 0 },
+    mv_climbdown_3_flat = { ms = 4667, kind = "move", loop = false, var = "fmgTitDMv_climbdown_3_flat", from = 1, to = 0 },
+    mv_climbdown_3_low = { ms = 4867, kind = "move", loop = false, var = "fmgTitDMv_climbdown_3_low", from = 1, to = 0 },
+    mv_climbdown_3_tall = { ms = 5700, kind = "move", loop = false, var = "fmgTitDMv_climbdown_3_tall", from = 1, to = 0 },
+    mv_climbdown_4_flat = { ms = 5767, kind = "move", loop = false, var = "fmgTitDMv_climbdown_4_flat", from = 1, to = 0 },
+    mv_climbdown_4_low = { ms = 5967, kind = "move", loop = false, var = "fmgTitDMv_climbdown_4_low", from = 1, to = 0 },
+    mv_climbdown_4_tall = { ms = 6800, kind = "move", loop = false, var = "fmgTitDMv_climbdown_4_tall", from = 1, to = 0 },
+    ladder_on = { ms = 600, kind = "move", loop = false, var = "fmgTitDMv_ladder_on" },
+    ladder_down_on = { ms = 600, kind = "move", loop = false, var = "fmgTitDMv_ladder_down_on", from = 1, to = 0 },
+    ladder_up = { ms = 1000, kind = "move", loop = true, var = "fmgTitDMv_ladder_up" },
+    ladder_down_up = { ms = 1000, kind = "move", loop = true, var = "fmgTitDMv_ladder_down_up", from = 1, to = 0 },
+    ladder_off = { ms = 2167, kind = "move", loop = false, var = "fmgTitDMv_ladder_off" },
+    ladder_down_off = { ms = 2167, kind = "move", loop = false, var = "fmgTitDMv_ladder_down_off", from = 1, to = 0 },
     pin_up = { ms = 2100, kind = "still" },
     hurt1_one = { ms = 1533, kind = "still" },
     hurt2_one = { ms = 1533, kind = "still" },

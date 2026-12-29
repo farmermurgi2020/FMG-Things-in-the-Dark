@@ -255,6 +255,24 @@ for (const f of fs.readdirSync(MOVES).sort()) {
 // the change the other way: from its crouch down on hands and knees, then the copy gets up from there
 own("mv_changeback", OURS + "M_Change", false, 0.25, `, from = ${(AWAY / 34).toFixed(4)}, to = 0, share = ${(AWAY * 1.4 / 34).toFixed(4)}`);
 own("mv_copy_changeback", OURS + "P_Copy_Change", false, 0.05, ", from = 1, to = 0");
+// up a wall and, the same backwards, down it (owner, 2026-12-28)
+for (const f of fs.readdirSync(MOVES)) { const n = (f.match(/_M_(ClimbUp_\d_\w+)\.x$/) || [])[1]; if (n) own("mv_" + n.toLowerCase().replace("up", "down"), OURS + "M_" + n, false, 0.2, ", from = 1, to = 0"); }
+// The copy on a ladder: vanilla's three clips. Getting off at the top, vanilla moves the player by the clip's own root (AnimSets
+// climbLadderOffTop); here the mod moves it, so that way is taken out of a copy of the clip and given to the mod (P.LADDER_OFF: tiles ahead).
+const LADDER = (() => {
+  const name = "FMGTitDMimicProbe_ladder_off", way = [];
+  const text = read("Bob_Ladder_GetOffTop").replace(/^AnimationSet \S+ \{/m, "AnimationSet " + name + " {").replace(/^ Animation \{\n[\s\S]*?\n \}/gm, block => (block.match(/\{ (\S+) \}/) || [])[1] !== "Bip01" ? block
+    : block.replace(/(AnimationKey T \{\s*\d+;\s*\d+;\s*\n)([\s\S]*?)(\n\s*\})/, (all, head, lines, end) => { let y0 = null; return head + lines.split("\n").map(l => { const m = l.match(KEY), v = m[4].split(",").map(Number); if (y0 === null) y0 = v[1]; way.push([+m[2], v[1] - y0]); v[1] = y0; return `   ${m[2]};3;${v.map(x => x.toFixed(6)).join(",")};;${m[5]}`; }).join("\n") + end; }));
+  fs.mkdirSync(MIX, { recursive: true }); fs.writeFileSync(MIX + name + ".x", text); mixed.push(name);
+  const end = way[way.length - 1][0], N = 24;
+  if (way.length < 20 || way[way.length - 1][1] < .4) throw Error("the ladder clip has changed");
+  for (const [key, clip, loop, ms] of [["ladder_on", "Bob_Ladder_GetOnBottom", false], ["ladder_up", "Bob_Ladder_ClimbUp", true], ["ladder_off", name, false, end / TICKS * 1000]])
+    for (const [k, extra] of [[key, ""], [key.replace("_", "_down_"), ", from = 1, to = 0"]]) {
+      const time = "fmgTitDMv_" + k; write(k, clip, 1, loop, OUT, undefined, time, 0.2);
+      info[k] = `{ ms = ${Math.round(ms || length(read(clip)) / TICKS * 1000)}, kind = "move", loop = ${loop}, var = "${time}"${extra} }`;
+    }
+  return Array.from({ length: N + 1 }, (_, i) => { const t = end * i / N, k = Math.max(1, way.findIndex(w => w[0] >= t)), [a, b] = [way[k - 1], way[k]]; return +((a[1] + (b[1] - a[1]) * (b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 1)) * 1.5).toFixed(4); });
+})();
 for (const d of PINSTATES) write("pin_up", "Bob_GetUp_Back", 1, false, PLAYER + d, PIN, null, 0.25);
 info.pin_up = `{ ms = ${Math.round(length(read("Bob_GetUp_Back")) / TICKS * 1000)}, kind = "still" }`;
 // the victim's body on its feet again, with nothing in hand
@@ -375,6 +393,8 @@ ${gunRows.join("\n")}
 }
 -- the ones that also exist on walking legs
 FMGThingsInTheDark.MimicProbeWalks = { ${Object.keys(walks).map(k => k + " = true").join(", ")} }
+-- the copy gets off a ladder at the top: tiles ahead, in equal steps of its clip
+FMGThingsInTheDark.MimicProbeLadderOff = { ${LADDER.join(", ")} }
 -- how long each animation is that takes its time from us (P.animate)
 FMGThingsInTheDark.MimicProbeSlots = ${SLOTS}
 FMGThingsInTheDark.MimicProbeClips = {

@@ -36,7 +36,7 @@ const write = (file, data) => { fs.mkdirSync(path.dirname(MEDIA + file), { recur
 
 // ---- the moves -----------------------------------------------------------------------------------------------------------------
 const tmp = path.join(os.tmpdir(), "fmg_mimic_moves_" + process.pid + ".json");
-execFileSync(process.execPath, [path.join(__dirname, "mimic_moves.js"), tmp]);
+execFileSync(process.execPath, [path.join(__dirname, "mimic_moves.js"), tmp, "--game"]);
 const all = JSON.parse(fs.readFileSync(tmp, "utf8")); fs.unlinkSync(tmp);
 const TICK = 4800 / all.fps, SWAP = all.swap, len = v => Math.hypot(...v), scaled = k => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1];
 // these are in the game already, made from vanilla's by make-mimic-probe-body.js
@@ -277,7 +277,8 @@ guidTable(true);
 const [start] = TRAVEL.Leap, tiles = a => a.map(x => (x * 1.5).toFixed(3)).join(", "), share = a => a.map(x => (1 - x / start).toFixed(4)).join(", ");
 fs.writeFileSync(LUA, `-- FMG Things in the Dark: MIMIC RISK TEST (RM-28). TEST CODE, written by tools/make-mimic-probe-moves.js, don't edit.
 -- Where the Mimic is in each frame of its leap (share of the way to the player) and when it is thrown off (share of the whole throw).
--- Over a fence: tiles past the fence, minus = still before it.
+-- Over a fence: tiles past the fence, minus = still before it. Up a wall (climb, floors, what is on the edge): the same past the wall, and
+-- up = how many floors up it is by then.
 FMGThingsInTheDark = FMGThingsInTheDark or {}
 FMGThingsInTheDark.MimicProbeTravel = {
     leap = { ${share(TRAVEL.Leap)} },
@@ -285,7 +286,7 @@ FMGThingsInTheDark.MimicProbeTravel = {
     off = { ${TRAVEL.ThrownOff.map(x => (x / TRAVEL.ThrownOff[TRAVEL.ThrownOff.length - 1]).toFixed(4)).join(", ")} },
     low = { ${tiles(TRAVEL.FenceLow)} },
     tall = { ${tiles(TRAVEL.FenceTall)} },
-}
+${Object.entries(all.climb.travel).map(([n, a]) => `    ${n} = { ${a.join(", ")} },\n    ${n}up = { ${all.climb.rise[n].join(", ")} },\n`).join("")}}
 `);
 const mb = fs.readdirSync(MEDIA + DIR).reduce((s, f) => s + fs.statSync(MEDIA + DIR + f).size, 0) / 1e6;
 console.log(`${report.length} moves written (${mb.toFixed(0)} MB), read back: at most ${(worst.place * 1835).toFixed(2)} mm off (${worst.at}); heads: ${heads.join("; ")}`);

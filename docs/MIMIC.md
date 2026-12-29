@@ -122,6 +122,11 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - The copy never breaks anything itself (owner, 2026-12-28, v0.5.47): in front of a locked door, boards, a window, furniture or a built wall it takes its
   true form, breaks it, goes down on its knees and is the copy again, then goes on after its victim. **Claude**: the victim within reach
   meanwhile: it leaps; just breaking things doesn't restart the 2 days; in god mode, where it never changes, it breaks them as the copy.
+- You on a roof or a floor it can't walk to (owner, 2026-12-28, v0.5.48): it looks at everything you can walk to up there and takes, in this order,
+  the stairs, a ladder (the copy only, with the game's own ladder animations) or the wall: flat, with a low fence or with a tall one on the edge, up to
+  4 floors (1.8 to 6.8 seconds). The copy takes its true form at the foot of a bare wall and is the copy again on the roof. The same way down, and
+  from roof to roof. When it runs away from a roof it takes the wall too. **Claude**: its true form has no ladder moves and climbs the wall beside it;
+  climbing down is the approved climb played backwards; it doesn't climb where a door is on the edge of the roof or a floor sticks out over the wall.
 - Walls and corners (owner's tests BD1, CA5; v0.5.46): a low panel in front of a house wall is a wall, only a low wall or fence on its own is jumped.
   It goes slantwise only with both squares beside it free. If it ends up in furniture all the same, it steps back out to where it stood last, never through a wall.
 - Doors (owner, 2026-12-27; v0.5.37): it opens unlocked ones; a locked one it strikes once a second for 125, so a normal door (500) holds about 4

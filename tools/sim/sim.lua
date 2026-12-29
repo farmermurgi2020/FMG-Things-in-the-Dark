@@ -670,6 +670,8 @@ do
     local tall, houses = {}, {}
     function SM:has(what) local t = tall[K(self.x, self.y, 0)] return t ~= nil and (what == "wall" or what == t) end
     function SM:isVehicleIntersecting() return false end
+    function SM:TreatAsSolidFloor() return true end function SM:getLadder() return nil end
+    IsoPropertyType = { LADDER_N = "lN", LADDER_S = "lS", LADDER_E = "lE", LADDER_W = "lW" } IsoFlagType.TallHoppableN, IsoFlagType.TallHoppableW = "tN", "tW"
     function SM:getBuilding() return houses[K(self.x, self.y, 0)] end
     local fished = 0
     getActivatedMods = function() return { contains = function(_, id) return id == "GunsOfMarz" end } end
@@ -678,6 +680,7 @@ do
     runFile("shared/FMGThingsInTheDarkMimicProbe.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbe2.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbeActions.lua")
+    runFile("shared/FMGThingsInTheDarkMimicProbeClimb.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbeMoves.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbeScene.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbe3.lua")
@@ -1682,6 +1685,108 @@ do
         P.toServer("remove", {}) run(5) cell.getGridSquare = flat
     end
     stairs()
+    -- me on a roof without stairs (owner, 2026-12-28, v0.5.48)
+    local function roofs()
+        local flat, realRoom = cell.getGridSquare, SM.isFree
+        local up, made, upWalls = {}, 0, {}
+        cell.getGridSquare = function(c, x, y, z) if z == 0 then return flat(c, x, y, z) end return up[K(x, y, z)] end
+        cell.createNewGridSquare = function(_, x, y, z) made = made + 1 local s = setmetatable({ x = x, y = y, z = z, objs = {} }, SM) s.TreatAsSolidFloor = function() return false end s.isFree = s.TreatAsSolidFloor up[K(x, y, z)] = s return s end
+        local function thing(sq, ...)
+            local has = {} for _, f in ipairs({ ... }) do has[f] = true end
+            table.insert(sq.objs, setmetatable({ name = "mirror", getSprite = function() return nil end, getProperties = function() return { has = function(_, k) return has[k] == true end } end }, OM))
+        end
+        -- a block x1..x2, y1..y2 of n floors, its flat roof on floor n; edge = the flags of what stands on the roof's edge
+        local touched = {}
+        local function block(x1, y1, x2, y2, n, edgeN, edgeW)
+            local function wallAt(x, y, z, north, f1)
+                local s = z == 0 and flat(cell, x, y, 0) or up[K(x, y, z)]
+                if s == nil then s = cell:createNewGridSquare(x, y, z) end
+                touched[#touched + 1] = s thing(s, f1)
+            end
+            for x = x1, x2 do for y = y1, y2 do for z = 1, n do up[K(x, y, z)] = setmetatable({ x = x, y = y, z = z, objs = {} }, SM) end end end
+            for z = 0, n do
+                local N, W = z < n and "WN" or edgeN, z < n and "WW" or edgeW
+                if N then for x = x1, x2 do wallAt(x, y1, z, true, N) wallAt(x, y2 + 1, z, true, N) end end
+                if W then for y = y1, y2 do wallAt(x1, y, z, false, W) wallAt(x2 + 1, y, z, false, W) end end
+            end
+            for x = x1, x2 do for _, y in ipairs({ y1, y2 + 1 }) do walls[K(x, y, 0) .. ">" .. K(x, y - 1, 0)] = true walls[K(x, y - 1, 0) .. ">" .. K(x, y, 0)] = true end end
+            for y = y1, y2 do for _, x in ipairs({ x1, x2 + 1 }) do walls[K(x, y, 0) .. ">" .. K(x - 1, y, 0)] = true walls[K(x - 1, y, 0) .. ">" .. K(x, y, 0)] = true end end
+        end
+        local function begin(zx, zy, zz, mx, my, mz)
+            fresh() for _, s in ipairs(touched) do s.objs = {} end touched = {} solid, walls, fences, up, made = {}, {}, {}, {}, 0
+            me.getZ = function(s) return s.z end me.getCurrentSquare = function(s) return cell:getGridSquare(math.floor(s.x), math.floor(s.y), math.floor(s.z)) end
+            zed.zz = zz zed.getZ = function(s) return s.zz end zed.setZ = function(s, v) s.zz = v end zed.setbClimbing = function(s, v) s.hangs = v end
+            zed.x, zed.y, me.x, me.y, me.z = zx, zy, mx, my, mz
+        end
+        -- until done() or so many frames; what was seen on the way
+        local function watch(frames, done)
+            local s = { jump = 0, hop = 0, held = true, anims = {}, inside = true, order = {} }
+            run(1) local lz, lx, ly = zed.zz, zed.x, zed.y         -- the first frame covers 0.2 s
+            for _ = 1, frames do
+                run(1)
+                local k = zed.vars.fmgTitDMimicAnim or ""
+                if s.order[#s.order] ~= k then s.order[#s.order + 1] = k end
+                s.anims[k] = (s.anims[k] or 0) + 1
+                if T.dist(zed.x, zed.y, lx, ly) > s.hop then s.where = string.format(" %s %.2f,%.2f,%.2f from %.2f,%.2f,%.2f", k, zed.x, zed.y, zed.zz, lx, ly, lz) end s.jump, s.hop = math.max(s.jump, math.abs(zed.zz - lz)), math.max(s.hop, T.dist(zed.x, zed.y, lx, ly))
+                local sq = cell:getGridSquare(math.floor(zed.x), math.floor(zed.y), math.floor(zed.zz))
+                if sq == nil then s.inside = false end
+                if zed.zz % 1 > 0 and (rawget(zed, "hangs") ~= true or (sq and math.floor(zed.zz) > 0 and sq:TreatAsSolidFloor())) then s.held = false end
+                lz, lx, ly = zed.zz, zed.x, zed.y
+                if done(k) then s.done = true break end
+            end
+            return s
+        end
+        local function leaps(k) return k == "mv_leap" end
+        local function has(s, what) for k in pairs(s.anims) do if string.find(k, what) then return true end end return false end
+        local function trueUp(name, n, edgeN, edgeW, kind)
+            begin(45.5, 55.5, 0, 54.5, 55.5, n) block(52, 52, 57, 58, n, edgeN, edgeW) P.toServer("set", { mode = "pin" })
+            local s = watch(1500, leaps)
+            check(s.done and zed.zz == n and s.anims["mv_climbup_" .. n .. "_" .. kind], name .. ": up and at me, floor " .. zed.zz .. " " .. zed.vars.fmgTitDMimicAnim .. " at " .. zed.x .. "," .. zed.y)
+            check(s.jump < 0.12 and s.hop < 0.6 and s.held and s.inside, name .. ": no jump, held all the way, never under the roof: " .. s.jump .. " " .. s.hop .. " " .. tostring(s.held) .. tostring(s.inside))
+            check(rawget(zed, "hangs") == false, name .. ": the game has it back") check(not said("error"), name .. ": no error")
+            P.toServer("remove", {}) run(5)
+        end
+        trueUp("flat, 1 floor", 1, nil, nil, "flat") trueUp("low fence", 1, "hN", "hW", "low") trueUp("tall fence", 1, "tN", "tW", "tall") trueUp("a wall as fence", 1, "WN", "WW", "tall")
+        trueUp("3 floors", 3, nil, nil, "flat") trueUp("4 floors, tall", 4, "tN", "tW", "tall")
+        begin(45.5, 55.5, 0, 54.5, 55.5, 5) block(52, 52, 57, 58, 5) P.toServer("set", { mode = "pin" }) local s = watch(400, leaps) check(not s.done and zed.zz == 0 and said("it waits"), "5 floors: too high, it waits") P.toServer("remove", {}) run(5)
+        -- from every side
+        for _, p in ipairs({ { 54.5, 46.5 }, { 54.5, 66.5 }, { 64.5, 55.5 } }) do begin(p[1], p[2], 0, 54.5, 55.5, 2) block(52, 52, 57, 58, 2, "hN", "hW") P.toServer("set", { mode = "pin" }) s = watch(1500, leaps) check(s.done and s.held and s.inside and s.jump < 0.12 and s.anims.mv_climbup_2_low, "from " .. p[1] .. "," .. p[2] .. ": floor " .. zed.zz .. " " .. s.jump .. tostring(s.held) .. tostring(s.inside)) P.toServer("remove", {}) run(5) end
+        -- the copy at a bare wall: its true form for it, and the copy again up there
+        begin(45.5, 55.5, 0, 70.5, 55.5, 1) block(52, 50, 72, 60, 1) P.toServer("set", { fight = true })
+        s = watch(3000, function(k) return zed.zz == 1 and not P.isTrue(zed) and k == "idle_handgun" end)
+        check(s.done and has(s, "^mv_copy_change$") and s.anims.mv_climbup_1_flat and has(s, "^mv_changeback") and s.held and s.inside, "the copy: true form, up, a copy again: " .. table.concat(s.order, " ")) P.toServer("remove", {}) run(5)
+        -- a ladder: as a player would, no change
+        local function ladder(n, from, to, mx, name)
+            begin(from == 0 and 45.5 or 53.5, 55.5, from, mx, 55.5, to) block(52, 52, 70, 58, n)
+            for z = 0, n - 1 do local q = z == 0 and flat(cell, 51, 56, 0) or cell:createNewGridSquare(51, 56, z) q.getLadder = function() return { getProperties = function() return { has = function(_, k) return k == "lE" end } end } end end
+            P.toServer("set", { fight = true }) s = watch(2500, function(k) return zed.zz == to and string.find(k, to > from and "^sprint_" or "^sprint_") and not said("nothing") and said("off the ladder") end)
+            flat(cell, 51, 56, 0).getLadder = nil
+            local all = table.concat(s.order, " ") local a, b, c = string.find(all, to > from and "ladder_on" or "ladder_down_off"), string.find(all, to > from and "ladder_up" or "ladder_down_up"), string.find(all, to > from and "ladder_off" or "ladder_down_on")
+            check(s.done and a and b and c and a < b and b < c and not has(s, "^mv_"), name .. ": on, up, off, still the copy: floor " .. zed.zz .. " " .. all) check(s.jump < 0.12 and s.hop < 0.6 and s.held and s.inside, name .. ": smooth " .. s.where .. s.jump .. " " .. s.hop .. tostring(s.held) .. tostring(s.inside)) P.toServer("remove", {}) run(5)
+        end
+        ladder(1, 0, 1, 66.5, "a ladder") ladder(3, 0, 3, 66.5, "a tall ladder") ladder(2, 2, 0, 35.5, "down a ladder")
+        -- I am down again: so is it
+        begin(54.5, 55.5, 2, 40.5, 55.5, 0) block(52, 52, 57, 58, 2, "hN", "hW") P.toServer("set", { mode = "pin" }) s = watch(1500, leaps)
+        check(s.done and zed.zz == 0 and s.anims.mv_climbdown_2_low and s.held and s.inside and s.jump < 0.12, "down the wall after me: " .. zed.zz .. " " .. s.jump .. tostring(s.held) .. tostring(s.inside)) P.toServer("remove", {}) run(5)
+        -- on the roof next door, the same floor
+        begin(54.5, 55.5, 1, 68.5, 55.5, 1) block(52, 52, 57, 58, 1) block(65, 52, 70, 58, 1) P.toServer("set", { mode = "pin" }) s = watch(3000, leaps)
+        check(s.done and s.anims.mv_climbdown_1_flat and s.anims.mv_climbup_1_flat and zed.zz == 1 and zed.x > 65, "from roof to roof: down and up: " .. zed.x .. " " .. zed.zz) P.toServer("remove", {}) run(5)
+        -- off a roof 2 floors up when I stand on one of 1 floor
+        begin(54.5, 55.5, 2, 68.5, 55.5, 1) block(52, 52, 57, 58, 2) block(65, 52, 70, 58, 1) P.toServer("set", { mode = "pin" }) s = watch(3000, leaps)
+        check(s.done and s.anims.mv_climbdown_2_flat and s.anims.mv_climbup_1_flat and zed.zz == 1, "from a high roof to a low one: " .. zed.zz) P.toServer("remove", {}) run(5)
+        -- the game holds it halfway (a hit): no fall, no jump, the clip goes on where it was
+        begin(45.5, 55.5, 0, 54.5, 55.5, 2) block(52, 52, 57, 58, 2) P.toServer("set", { mode = "pin" }) watch(1500, function() return zed.zz > 0.8 end) local h, kk = zed.zz, "fmgTitDMv_climbup_2_flat" local f0 = zed.vars[kk]
+        zed.state = "hitreaction" run(20) check(zed.zz == h and rawget(zed, "hangs") == true, "held by the game: it hangs there") zed.state = nil run(2) check(zed.zz - h < 0.1 and zed.vars[kk] - f0 < 0.05, "and goes on from there: " .. zed.zz - h .. " " .. zed.vars[kk] - f0)
+        s = watch(1500, leaps) check(s.done and zed.zz == 2, "up in the end") P.toServer("remove", {}) run(5)
+        -- it runs away from up there (I get into a vehicle): down the wall, not stuck in a corner of the roof
+        for _, n in ipairs({ 1, 3 }) do
+            begin(54.5, 55.5, n, 72.5, 55.5, 0) block(52, 52, 57, 58, n) me.getVehicle = function() return {} end P.toServer("set", { mode = "pin" })
+            s = watch(900, function(k) return zed.zz == 0 and T.dist(zed.x, zed.y, me.x, me.y) > 30 end) me.getVehicle = nil
+            check(s.done and s.anims["mv_climbdown_" .. n .. "_flat"] and s.held and s.inside and s.jump < 0.12 and s.hop < 0.6, "runs away from a roof of " .. n .. ": floor " .. zed.zz .. " at " .. zed.x .. "," .. zed.y .. " " .. s.jump .. tostring(s.held) .. tostring(s.inside) .. s.hop .. tostring(s.where)) P.toServer("remove", {}) run(5)
+        end
+        cell.getGridSquare, cell.createNewGridSquare = flat, nil for _, q in ipairs(touched) do q.objs = {} end solid, walls, fences = {}, {}, {} me.getZ, me.getCurrentSquare = function() return 0 end, nil fresh() P.toServer("remove", {}) run(5)
+    end
+    roofs()
     -- the haunting, stages 0 and 1 (RM-25)
     local function haunting()
         local V, H = SandboxVars.FMGThingsInTheDark, P.HAUNT
