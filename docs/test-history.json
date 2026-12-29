@@ -449,6 +449,15 @@
       "fail": 0,
       "open": 0,
       "summary": "Run by Claude on a local server, not by the owner. All 11 pass again on v0.5.54, no errors from the mod. M.A.D. (HMD5) failed in the first run because the test read the distance too seldom; test made exact, passed in the second run (starts at 9.73 tiles). Not covered: looks, sounds, real shots and key tapping."
+    },
+    {
+      "at": "2026-12-29 09:34 EST",
+      "section": "Open for later: hard to set up",
+      "version": "0.5.55",
+      "pass": 2,
+      "fail": 0,
+      "open": 1,
+      "summary": "Passed: over a tall fence on a roof's edge (CL3), into a car while it climbs (LA7). PT1 stays open. Found: with a crate or the like behind a window the Mimic gets stuck; either it breaks it as it lands, or it crawls over it with a new animation."
     }
   ]
 }

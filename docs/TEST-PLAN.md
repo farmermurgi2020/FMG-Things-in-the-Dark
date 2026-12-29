@@ -912,6 +912,9 @@ No hurry: only when it comes up by itself.
 | CL3 | You on a flat roof with a tall fence on its edge and no stairs to it, the true form after you | It climbs up and goes over the tall fence in one move, about 3 seconds |
 | LA7 | Get into a car while it is breaking or climbing its way to you | It stops being on its way to you and does what it always does at a vehicle |
 
+- Progress 2026-12-29, v0.5.55, single player: CL3, LA7 pass. The log has both: up and down a wall of 2 floors over a tall fence; up to a boarded window, then the laugh and gone as its victim looked away.
+- Found by the owner: with a crate or something else it can't pass behind a window, the Mimic gets stuck. Two ways: it jumps in as always and breaks what stands there as it lands, or a new animation to crawl over it, like players and zombies over a counter. Not decided yet. In the log it came in through the window on floor 1 and then waited: "no stairs, ladder or wall to you".
+
 ## Hosted tests by Claude (RM-33)
 
 Where: hosted
