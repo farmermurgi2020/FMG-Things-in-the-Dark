@@ -15,8 +15,10 @@ P.SETTLE_MS = 3000               -- a body lies at least this long first
 local function waiting() local d = P.savedProbe() d.husks = d.husks or {} return d.husks end
 
 -- Just before the player dies: the mark goes with the body, and later with what gets up from it.
-function P.addHusk(who, weapon)
+-- whose: the player it was (ThingsintheDark-Addon plays that player's voice from it).
+function P.addHusk(who, weapon, whose)
     who:getModData().fmgTitDHusk = weapon and weapon.id or -1
+    who:getModData().fmgTitDHuskOf = whose
     local list = waiting()
     list[#list + 1] = { x = who:getX(), y = who:getY(), z = who:getZ(), at = T.now() }
     P.log(string.format("a body at %.0f,%.0f waits, %d in all", who:getX(), who:getY(), #list))
@@ -100,7 +102,7 @@ local function tell(now)
     lastTell = now
     for key, h in pairs(up) do
         P.huskZeds[key] = h.zed           -- single player: the same object
-        P.tellAll("husk", { key = key, id = h.zed:getOnlineID(), type = h.item and h.item:getFullType(), cls = class(h.item), ammo = ammo(h.item),
+        P.tellAll("husk", { key = key, of = h.of, id = h.zed:getOnlineID(), type = h.item and h.item:getFullType(), cls = class(h.item), ammo = ammo(h.item),
             gun = h.item ~= nil and h.item:isRanged(), range = h.item and h.item:getMaxRange() or 1,
             both = h.item ~= nil and h.item:isTwoHandWeapon(), wx = h.floor and h.floor.x, wy = h.floor and h.floor.y })
     end
@@ -110,7 +112,7 @@ P.huskZeds = P.huskZeds or {}
 local function forget(key, why)
     P.log("body " .. key .. ": " .. why)
     up[key], P.huskZeds[key] = nil, nil
-    P.tellAll("huskgone", { key = key })
+    P.tellAll("huskgone", { key = key, why = why })
 end
 
 local function listOf(inv)
@@ -217,7 +219,7 @@ local function adopt()
             -- the mark that keeps the game from emptying its bag at death, and a list to check that with (owner, 2026-12-27)
             z:setReanimatedPlayer(true)
             z:setDoDeathSound(false)
-            up[count] = { zed = z, items = listOf(z:getInventory()), item = has, floor = not has and weaponNear(z:getX(), z:getY(), z:getZ(), id) or nil }
+            up[count] = { zed = z, items = listOf(z:getInventory()), of = z:getModData().fmgTitDHuskOf, item = has, floor = not has and weaponNear(z:getX(), z:getY(), z:getZ(), id) or nil }
             P.log("body " .. count .. " is up, weapon: " .. (has and "its own" or up[count].floor and "on the floor" or "none") .. ", " .. #up[count].items .. " items with it")
             tell(T.now())
         end
@@ -296,7 +298,7 @@ function P.huskCommand(player, command, args)
             local lies = sq:AddWorldInventoryItem(copy, 0.2, 0.7, 0, false)
             if lies and lies:getWorldItem() then lies:getWorldItem():transmitCompleteItemToClients() end
         end
-        P.addHusk(z, copy and { id = copy:getID() })
+        P.addHusk(z, copy and { id = copy:getID() }, T.playerKey(player))
         testBody = z
         z:die()
         testBody = nil

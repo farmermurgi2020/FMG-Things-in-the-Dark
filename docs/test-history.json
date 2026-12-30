@@ -575,6 +575,15 @@
       "fail": 1,
       "open": 0,
       "summary": "Passed: MP27, the heavy flashlight. Failed: MP28, its back stays straight while you lean forward. Found: running crouched, the copy ran upright. Both fixed in v0.5.66: batch 45."
+    },
+    {
+      "at": "2026-12-30 16:20 EST",
+      "section": "Batch 45: Leaning while it crouches, running crouched",
+      "version": "0.5.66",
+      "pass": 0,
+      "fail": 0,
+      "open": 2,
+      "summary": "Doesn't count: the game had loaded only 18 of 856 animations (mod list changed in the menu while they were loading). MP29 and MP30 to be played again."
     }
   ]
 }

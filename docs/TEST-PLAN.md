@@ -1006,6 +1006,10 @@ Where: single
 ## Batch 45: Leaning while it crouches, running crouched (v0.5.66, RM-26)
 Where: hosted
 
+Played once on 2026-12-30 (v0.5.66), **doesn't count**: the game had loaded only 18 of the mod's 856 animations, all of them walking backward with a weapon. The server's mod list was opened in the menu and left again while they were loading; the game never tries a failed one again until it is restarted (838 lines "Failed to load asset" at 16:00:41). To be played again.
+
+**Turn FMG Things in the Dark on in the main menu's mod list too**, quit to the desktop, then start and host. After changing a server's mods: quit to the desktop once more before playing.
+
 Played on the owner's own hosted game, in one session with the voice tests of ThingsintheDark-Addon (owner, 2026-12-30). **Quit to the desktop once before it** (new animations). God mode **on** for both, off again at the end.
 
 | ID | Who | Steps | Expected |

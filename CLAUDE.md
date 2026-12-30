@@ -39,7 +39,8 @@ every session; keep this file under about 100 lines.
   this mod's tests and settings; fix the shared part in the skill.
 - After a fresh checkout, in this order (their output is git-ignored): `node tools/make-mimic-probe-body.js`,
   `...-moves.js`, `...-anims.js`, `...-sounds.js`. The body needs the model and skin in `content/`.
-- New animation files load only after the game was closed to the desktop.
+- New animation files load only after the game was closed to the desktop. The copy slides, or lies there as a crumpled body: first count
+  "Failed to load asset" in the log. It happens when the mod list changes in the menu while animations load (host settings), and lasts until a restart.
 
 ## Workbench (`tools/workbench.cmd`, http://127.0.0.1:4322)
 - **Approvals**: pages UI (`ui.js`), Art (`art.json`, sprites from `content/sprites`) and Sounds (`sounds.js`); keep / redo + note

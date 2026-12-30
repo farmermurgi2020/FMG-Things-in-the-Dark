@@ -27,9 +27,12 @@ local CAN = { door = true, window = true, low = true, tall = true }        -- it
 function P.onHusk(command, args)
     if command == "husk" then
         local b = bodies[args.key] or { play = P.animator(), next = 0, turn = 1 }
-        for _, k in ipairs({ "id", "type", "cls", "ammo", "gun", "range", "both", "wx", "wy" }) do b[k] = args[k] end
+        for _, k in ipairs({ "id", "of", "type", "cls", "ammo", "gun", "range", "both", "wx", "wy" }) do b[k] = args[k] end
         bodies[args.key] = b
-    elseif command == "huskgone" then bodies[args.key] = nil
+    elseif command == "huskgone" then
+        local b = bodies[args.key]
+        if b and b.of and args.why == "killed" then P.huskKilled[b.of] = T.now() end
+        bodies[args.key] = nil
     elseif command == "huskpose" then
         local b = bodies[args.key]
         if b then b.pose = args if args.snd then P.shotSound(args.snd, args.x, args.y, args.z) end end
@@ -52,6 +55,18 @@ local function find(key, b)
         if list:get(i):getOnlineID() == b.id then b.zed = list:get(i) return b.zed end
     end
     return nil
+end
+
+-- For ThingsintheDark-Addon: the taken bodies on their feet, whose they were, and where (no x: not near you). P.huskKilled: when each was killed.
+P.huskKilled = P.huskKilled or {}
+function P.takenBodies()
+    local list = {}
+    for key, b in pairs(bodies) do
+        local z = find(key, b)
+        local at = z and b.pose
+        list[#list + 1] = { of = b.of, x = at and at.x or z and z:getX(), y = at and at.y or z and z:getY(), z = z and z:getZ() }
+    end
+    return list
 end
 
 local function nearest(z)

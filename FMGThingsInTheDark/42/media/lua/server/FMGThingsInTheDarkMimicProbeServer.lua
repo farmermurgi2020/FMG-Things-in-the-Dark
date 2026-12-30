@@ -255,7 +255,7 @@ local function taken(player)
         return
     end
     P.setFear(player, true)              -- for the next character
-    P.addHusk(player, M.weapon)
+    P.addHusk(player, M.weapon, T.playerKey(player))
     player:setRagdollFall(true)          -- single player: the body keeps the pose it has
     player:die()
     local hunt = M.hunt

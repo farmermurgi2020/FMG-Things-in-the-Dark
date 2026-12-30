@@ -1496,6 +1496,7 @@ do
     zed.data.fmgTitDHusk = zed.data.fmgTitDHusk or 77 P.savedProbe() do local z = zed listed[z] = nil run(60) z.inv:AddItem(soup) listed[z] = true run(60) for i = #z.inv.items, 1, -1 do z.inv.items[i] = nil end zed = z end
     logs = {} P.xpOn = false zed.dead = true fire("OnZombieDead", zed) check(zed.inv:contains(soup) and zed.inv:contains(gun), "dead: all it carried is on the body again")
     SM.isDoorBlockedTo, SM.isWindowTo = realDoor, realWindow check(said("dead for good, no reward") and zed.data.fmgTitDHusk == nil and P.xpOn ~= true, "anyone can kill it, no reward, it stays dead") listed[zed] = nil
+    check(P.huskKilled[FMGThingsInTheDark.playerKey(me)] ~= nil and #P.takenBodies() == 0, "the add-on hears that my body was killed") P.huskKilled = {}
     run(100) woken = nil run(200) check(woken == nil, "and doesn't get up again")
     -- with a loaded gun
     local lay = addZombiesInOutfit
@@ -1505,6 +1506,7 @@ do
     gun.ammo = 3 gunId = 78 me.x, me.y, me.hand, me.floored, hits = 50.5, 60.5, gun, false, 0
     P.toServer("husktest", { armed = true, x = me.x, y = me.y - 14 }) check(said("a body at"), "the menu's test body lies there")
     addZombiesInOutfit = lay me.y = me.y - 5 run(260) check(woken ~= nil and said("it takes the Pistol"), "and gets up when I come") zed = woken
+    check(#P.takenBodies() == 1 and P.takenBodies()[1].of == FMGThingsInTheDark.playerKey(me) and P.takenBodies()[1].x ~= nil, "the add-on hears whose body it is and where")
     logs = {} local realRand = ZombRand ZombRand = function() return 0 end run(900)
     check(said("it hits P1 %(shot%)") and said("its gun is empty") and gun.ammo == 0, "shoots until its gun is empty") check(hits > 3 and me.floored, "then shoves and stomps")
     listed, bodies, floor = {}, {}, {} ZombRand = realRand run(60)
