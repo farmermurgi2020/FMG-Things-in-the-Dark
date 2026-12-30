@@ -19,7 +19,7 @@ every session; keep this file under about 100 lines.
   adds the Workshop ID / Mod ID lines to the page itself on upload: never put them in workshop.txt.
 - Layout: `FMGThingsInTheDark/` mod folder (mod.info, 42/media/lua/{shared,client,server}, common/media/{sound,scripts}),
   `docs/`, `tools/`, `content/` (owner's raw files, git-ignored).
-- Repo: private, commits with the GitHub noreply address.
+- Repo: public since 2026-12-30 (never commit anything private), commits with the GitHub noreply address.
 - Tested build: 42.23.0, hosted, v0.5.8 (2026-12-25). Not tested yet: two players, dedicated server (batch 11, DS1-DS14).
 - The owner plays with sleep off: sleep tests are left for somebody who uses it.
 

@@ -1001,6 +1001,18 @@ Where: single
 | MP27 | A handgun in the right hand, the big flashlight in the left. Aim: stand, walk in all directions, shoot | Its arm hangs at its side with the lamp in the hand, as yours does |
 | MP28 | Crouch, then eat, drink and reload: standing still, walking, and with right click held. God mode off again | It crouches whenever you do and stands up when you do (you stand up when you walk with right click held) |
 
+- Result: batch closed, 2026-12-30, v0.5.65, single player. MP27 passes. MP28 fails: it crouches, but its back stays straight while yours leans forward (the upper back was taken wholly from the eating animation, the game takes half). Found: running crouched, the copy ran upright, it had no such animation. Both fixed in v0.5.66: batch 45.
+
+## Batch 45: Leaning while it crouches, running crouched (v0.5.66, RM-26)
+Where: hosted
+
+Played on the owner's own hosted game, in one session with the voice tests of ThingsintheDark-Addon (owner, 2026-12-30). **Quit to the desktop once before it** (new animations). God mode **on** for both, off again at the end.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| MP29 | You | Crouch and eat (pizza or a can), drink, reload: standing still and walking | Its back leans forward as far as yours. Its feet may be at another point of the step |
+| MP30 | You | Crouch and run: with empty hands, with a gun and the big flashlight, with a bat. Stand up while running | It runs crouched as you do, and upright as soon as you are |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single

@@ -256,7 +256,7 @@ local function moveName(me, moving, way)
     if me:isAiming() then return moving and "aim" .. way or "aim" end
     if not moving then return me:isSneaking() and "sneak" or "idle" end
     if me:isSprinting() then return "sprint" end
-    if me:isRunning() then return "run" end
+    if me:isRunning() then return me:isSneaking() and "sneakrun" or "run" end
     return me:isSneaking() and "sneakwalk" or "walk"
 end
 

@@ -124,10 +124,10 @@ function P.wayOf(aiming, running, strafe)
     return strafe == "back" and "back" or running and "run" or "fwd"
 end
 
--- The same while you crouch, standing or going (owner, 2026-12-30, test MP26). nil = upright: not crouching, running, or stepping while you aim (the game
--- stands you up for that).
+-- The same while you crouch, standing or going (owner, 2026-12-30, test MP26). nil = upright: not crouching, or stepping while you aim (the game stands you
+-- up for that).
 function P.crouchOf(k, me, moving)
-    if not me:isSneaking() or moving and (me:isAiming() or me:isRunning() or me:isSprinting()) then return nil end
+    if not me:isSneaking() or moving and (me:isAiming() or me:isSprinting()) then return nil end
     local key = k .. (moving and "_sneakwalk" or "_sneak")
     return P.walks(key) and key or nil
 end

@@ -566,6 +566,15 @@
       "fail": 2,
       "open": 0,
       "summary": "Mostly right. Failed: MP25, the heavy flashlight hung in front of its leg beside an aimed handgun; MP26, it didn't crouch while eating. Both fixed in v0.5.65: batch 44."
+    },
+    {
+      "at": "2026-12-30 15:26 EST",
+      "section": "Batch 44: The heavy flashlight at its side, eating crouched",
+      "version": "0.5.65",
+      "pass": 1,
+      "fail": 1,
+      "open": 0,
+      "summary": "Passed: MP27, the heavy flashlight. Failed: MP28, its back stays straight while you lean forward. Found: running crouched, the copy ran upright. Both fixed in v0.5.66: batch 45."
     }
   ]
 }

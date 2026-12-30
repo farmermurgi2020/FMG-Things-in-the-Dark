@@ -1015,6 +1015,11 @@ do
             me.aim = true run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_aimfwd", "aiming on the move: upright as I am, got " .. zed.vars.fmgTitDMimicAnim)
             run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneak", "aiming, standing still: crouched, got " .. zed.vars.fmgTitDMimicAnim) me.aim = nil
             me.isSneaking = sneaking run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza", "I get up: so does it, got " .. zed.vars.fmgTitDMimicAnim)
+            do local eats, handL = me.str.PerformingAction, me.str.LeftHandMask me.str.PerformingAction, me.runs, me.isSneaking = nil, true, function() return true end run(40, 0, -0.05)      -- batch 44: running crouched
+                check(zed.vars.fmgTitDMimicAnim == "sneakrun_handgun", "I run crouched: so does it, got " .. zed.vars.fmgTitDMimicAnim) me.str.LeftHandMask = "holdingheavytorchleft" run(5, 0, -0.05)
+                check(zed.vars.fmgTitDMimicAnim == "sneakrun_handgun_ltorch", "with a light too, got " .. zed.vars.fmgTitDMimicAnim) me.str.LeftHandMask = handL
+                me.isSneaking = sneaking run(5, 0, -0.05) check(zed.vars.fmgTitDMimicAnim == "run_handgun", "upright again: it runs upright, got " .. zed.vars.fmgTitDMimicAnim) me.runs, me.str.PerformingAction = nil, eats run(5) end
+            for _, c in ipairs({ "one", "two", "heavy", "spear", "handgun", "firearm", "chainsaw", "one_rtorch", "handgun_langle" }) do check(T.MimicProbeClips["sneakrun_" .. c], "a crouched run for " .. c) end
             for _, k in ipairs({ "eat1hand", "eatfromcan", "drinkbottle", "smoke", "takepills", "takepillssneaking", "loadhandgun", "rackshotgun", "bandageleftarm" }) do for _, d in ipairs({ "sneak", "sneakwalk" }) do
                 local c = "act_" .. k .. "_" .. d check(P.walks(c) and T.MimicProbeClips[c] and (d == "sneak") == (T.MimicProbeClips[c].steps == nil), "a crouched " .. c) end end
         end

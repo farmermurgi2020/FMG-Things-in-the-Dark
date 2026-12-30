@@ -128,7 +128,7 @@ function P.torchArm(me, class)
     return arm
 end
 -- The same for standing and going without aiming (test MP23: a flashlight in the left hand lay across it at rest): "idle_one" becomes "idle_one_ltorch".
-local LOOSE = { idle = true, walk = true, run = true, sprint = true, sneak = true, sneakwalk = true }
+local LOOSE = { idle = true, walk = true, run = true, sprint = true, sneak = true, sneakwalk = true, sneakrun = true }
 function P.lit(me, key)
     local how, class = string.match(key or "", "^(%a+)_(%a+)$")
     if me == nil or not LOOSE[how or ""] then return key end

@@ -49,7 +49,9 @@ const C = {
   firearm:  { idle: "idle/IdleRifle", walk: "movement/walkrifle", run: "run/runRifle", sprint: "sprint/sprintFirearm", sneak: "idle/sneakidleRifle", sneakwalk: "movement/sneakWalkRifle", strafe: "strafe/strafeRifle", hit: "Bob_AttackRifle" },
   chainsaw: { idle: "idle/IdleChainsaw", walk: "movement/walkChainsaw", run: "run/runChainsaw", sprint: "sprint/defaultSprint", sneak: "idle/sneakidle2handed", sneakwalk: "movement/sneakWalk2handed", strafe: "strafe/strafeChainsaw", hit: "Bob_AttackChainsaw01_CritHit" },
 };
-const SPEED = { idle: 0.48, walk: 1.0, run: 1.0, sprint: 0.96, sneak: 0.48, sneakwalk: 1.0, aim: 0.48 };
+const SPEED = { idle: 0.48, walk: 1.0, run: 1.0, sprint: 0.96, sneak: 0.48, sneakwalk: 1.0, sneakrun: 0.9, aim: 0.48 };
+// running while you crouch (owner, 2026-12-30, batch 44)
+const SNEAKRUN = { one: "run/sneakRun", two: "run/sneakRun2hands", heavy: "run/sneakRunHeavy", spear: "run/sneakRunSpear", handgun: "run/sneakRunHandgun", firearm: "run/sneakRunRifle", chainsaw: "run/sneakRun2hands" };
 
 // Tests MP17 / MP8: the game starts every animation at its first frame, so each change of pose started the steps, or the burger,
 // all over. These entries take their time from a number the mod sets every frame instead: LEGS for everything that walks, HANDS for
@@ -153,10 +155,8 @@ function cut(text, end) {            // the first part of a clip only (a heavy s
     return head + kept.length + mid + kept.map(([t, v], i) => `   ${t};${v.length};${v.map(x => x.toFixed(6)).join(",")};;${i === kept.length - 1 ? ";" : ","}`).join("\n") + "\n" + tail;
   });
 }
-// hold "low": crouched legs (test MP26), the back halfway between the crouch and the action, as the game's own second layer has it.
 // from: where in the stride the steps begin (0 to 1). end: cut the action off after so many ticks. quick: steps this much faster.
 function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, quick = 1) {
-  const low = hold === "low";
   let source = read(action);
   if (length(source) > end) source = cut(source, end);
   const legs = keys(read(walk)), top = keys(source), W = legs.Bip01.R[legs.Bip01.R.length - 1][0];
@@ -173,12 +173,11 @@ function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, 
   const body = [];
   let text = source.replace(/^AnimationSet \S+ \{/m, "AnimationSet " + name + " {").replace(/^ Animation \{\n[\s\S]*?\n \}/gm, block => {
     const bone = (block.match(/\{ (\S+) \}/) || [])[1];
-    if (!LEGS.test(bone) && (low || bone !== "Bip01_Spine1")) return block;
+    if (!LEGS.test(bone) && bone !== "Bip01_Spine1") return block;
     return block.replace(/(AnimationKey (\S+) \{\s*\d+;\s*)(\d+)(;\s*\n)[\s\S]*?\n(\s*\})/g, (all, head, part, n, mid, end) => {
       if (!legs[bone] || !legs[bone][part]) throw Error(walk + " has no " + bone + " " + part);
       let list;
-      if (low && bone === "Bip01_Spine" && part === "R") list = made(null, t => blend(at(legs[bone][part], step(t)), last(top[bone][part], t), 0.5));
-      else if (LEGS.test(bone)) list = made(null, t => at(legs[bone][part], step(t)));
+      if (LEGS.test(bone)) list = made(null, t => at(legs[bone][part], step(t)));
       else if (part === "R") list = made(null, t => {
         const facing = times(times(last(top[bone].R, t), base(top, last, t)), back(base(legs, at, step(t))));
         return blend(last(top[bone].R, t), facing, hold);
@@ -193,13 +192,42 @@ function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, 
   // read it back: the legs are the walk's and really move, the hands the action's, the upper body faces the action's way
   const got = keys(text);
   for (const [t, v] of got.Bip01_L_Thigh.R) if (!same(v, at(legs.Bip01_L_Thigh.R, step(t)))) throw Error(name + ": legs differ at " + t);
-  if (!(low && /^Bob_Idle/.test(walk)) && got.Bip01_L_Thigh.R.length < 8) throw Error(name + ": the legs stand still");
+  if (got.Bip01_L_Thigh.R.length < 8) throw Error(name + ": the legs stand still");
   got.Bip01_R_Hand.R.forEach(([t, v], i) => { if (!same(v, top.Bip01_R_Hand.R[i][1])) throw Error(name + ": hands differ at " + t); });
   if (hold === 1) for (const [t, v] of got.Bip01_Spine1.R) if (!same(times(v, base(got, last, t)), times(last(top.Bip01_Spine1.R, t), base(top, last, t)))) throw Error(name + ": the upper body turns away at " + t);
-  if (new Set(body).size < (low ? 12 : 13)) throw Error(name + ": only " + new Set(body).size + " bones changed");
+  if (new Set(body).size < 13) throw Error(name + ": only " + new Set(body).size + " bones changed");
   for (const m of text.matchAll(/AnimationKey \S+ \{\s*\d+;\s*(\d+);\s*\n([\s\S]*?)\n\s*\}/g)) if (+m[1] !== m[2].split("\n").length) throw Error(name + ": key count is wrong");
   mixed.push(name);
   mix.steps = L * rate / W;
+  return name;
+}
+
+// An action over a crouch (tests MP26, MP28), put together as the game does it for the player: every bone lies between the crouch and the action by the action's
+// own weights (m_SubStateBoneWeights; none given: DEFAULT, AnimNode.java). First made with the upper back wholly the action's, and it sat up straight.
+const DEFAULT = [["Bip01_Spine1", 0.5, true], ["Bip01_Neck", 1, true], ["Bip01_BackPack", 1, true], ["Bip01_Prop1", 1, true], ["Bip01_Prop2", 1, true]];
+const PARENT = (text => { const up = {}, open = []; for (const m of text.slice(0, text.search(/^AnimationSet \S+ \{/m)).matchAll(/Frame (\S+) \{|\{|\}/g)) { if (m[1]) { up[m[1]] = open.filter(Boolean).pop(); open.push(m[1]); } else if (m[0] === "{") open.push(null); else open.pop(); } return up; })(read("Bob_IdleSneak"));
+function weights(mask) {
+  const w = {};
+  for (const bone of Object.keys(PARENT)) for (const [name, share, below] of mask) for (let b = bone; b; b = below ? PARENT[b] : null) if (b === name) w[bone] = Math.max(w[bone] || 0, share);
+  return b => w[b] || 0;
+}
+function crouched(name, crouch, action, speed, looped, mask) {
+  const source = read(action), legs = keys(read(crouch)), top = keys(source), w = weights(mask), L = length(source), W = length(read(crouch));
+  const rate = looped ? Math.max(1, Math.round(L / speed / W)) * W / L : 1 / speed, count = Math.max(24, Math.round(L * rate / W * 20)), changed = new Set();
+  let text = put(source, name, (bone, part) => {
+    if (part === "S" || w(bone) === 1 || !legs[bone] || !legs[bone][part] || bone === "Translation_Data") return null;
+    changed.add(bone);
+    return Array.from({ length: count + 1 }, (_, i) => { const t = Math.round(L * i / count); return [t, blend(at(legs[bone][part], t * rate), last(top[bone][part], t), w(bone))]; });
+  });
+  for (const side of ["R", "L"]) text = inHand(text, name, side, w("Bip01_" + side + "_Hand") > 0 ? t => grip(top, side, t) : t => { const s = t * rate % W; return grip(legs, side, s); });
+  const got = keys(text);
+  for (const [t, v] of got.Bip01_L_Thigh.R) if (!same(v, at(legs.Bip01_L_Thigh.R, t * rate))) throw Error(name + ": legs differ at " + t);
+  if (changed.size < 14) throw Error(name + ": only " + changed.size + " bones crouch");
+  // how far it leans, chest over hips: never straighter than halfway to the action, as the player
+  const lean = (k, t) => { let R = [1, 0, 0, 0], T = [0, 0, 0]; for (const b of ["Pelvis", "Spine", "Spine1", "Neck"]) { const v = turned(last(k["Bip01_" + b].T, t), R); T = T.map((x, i) => x + v[i]); R = times(last(k["Bip01_" + b].R, t), R); } return T; };
+  crouched.lean = crouched.lean || {}; crouched.lean[name] = [lean(legs, 0), lean(got, 0), lean(top, 0)];
+  mixed.push(name);
+  crouched.steps = L * rate / W;
   return name;
 }
 
@@ -285,8 +313,8 @@ function moving(key, clip, speed) {
 }
 function made1(clip) { return clip.startsWith("FMGTitDMimicProbe_") ? fs.readFileSync(MIX + clip + ".x", "utf8") : read(clip); }
 for (const [cls, c] of Object.entries(C)) {
-  for (const p of ["idle", "walk", "run", "sprint", "sneak", "sneakwalk"]) {
-    const clip = names(c[p] + ".xml")[0];
+  for (const p of ["idle", "walk", "run", "sprint", "sneak", "sneakwalk", "sneakrun"]) {
+    const clip = names((p === "sneakrun" ? SNEAKRUN[cls] : c[p]) + ".xml")[0];
     moving(`${p}_${cls}`, clip, SPEED[p]);
     for (const k of LOOSE[cls] || []) moving(`${p}_${cls}_${k}`, withArm(`FMGTitDMimicProbe_${p}_${cls}_${k}`, clip, k[0], (p.startsWith("sneak") ? CARRY.low : CARRY.up)[k.slice(1)]), SPEED[p]);
   }
@@ -413,6 +441,11 @@ function entry(file, depth = 0) {
   const e = from && depth < 6 && files.has(from.toLowerCase()) ? entry(from, depth + 1) : { conds: new Map() };
   const own = t.replace(/<m_Conditions[\s\S]*?<\/m_Conditions>/g, "").replace(/<m_(2DBlends|Events|SubStateBoneWeights)[\s\S]*?<\/m_\1>/g, "");
   for (const k of ["m_AnimName", "m_SpeedScale", "m_Looped"]) { const m = own.match(new RegExp("<" + k + ">([^<]*)<")); if (m) e[k] = m[1]; }
+  e.mask = (e.mask || []).map(x => [...x]);       // the weights go by their place, an empty one leaves its place as it was
+  [...t.matchAll(/<m_SubStateBoneWeights\s*\/>|<m_SubStateBoneWeights[^>]*>([\s\S]*?)<\/m_SubStateBoneWeights>/g)].forEach((m, i) => {
+    const v = k => ((m[1] || "").match(new RegExp("<" + k + ">([^<]*)<")) || [])[1], was = e.mask[i] || ["", 1, true];
+    e.mask[i] = [v("boneName") || was[0], v("weight") === undefined ? was[1] : +v("weight"), v("includeDescendants") === undefined ? was[2] : v("includeDescendants") === "true"];
+  });
   if (!e.m_AnimName) { const m = t.match(/<m_AnimName>([^<]+)/); if (m) e.m_AnimName = m[1]; }
   for (const m of t.matchAll(/<m_Conditions([^>]*)>([\s\S]*?)<\/m_Conditions>/g)) {
     const id = (m[1].match(/x_name="([^"]+)"/) || [, "own" + e.conds.size])[1], c = { ...(e.conds.get(id) || {}) };
@@ -425,7 +458,7 @@ function entry(file, depth = 0) {
 const AIMLEGS = (s => ({ aimfwd: s[2], back: s[3], right: s[4], left: s[5] }))(names(C.handgun.strafe + ".xml"));
 // Crouched, standing still and on the move (owner, 2026-12-30, test MP26). Aiming the game stands you up, so there the four above stay.
 const CROUCH = { sneak: names(C.one.sneak + ".xml")[0], sneakwalk: names(C.one.sneakwalk + ".xml")[0] };
-const seen = new Map(), rows = [], skipped = [], walks = {};
+const upright = [], seen = new Map(), rows = [], skipped = [], walks = {};
 // the common ones only: every clip is about 0.3 MB
 const WALKING = /^act_(eat(?!.*sitting)\w*|drink\w*|smoke\w*|takepills|load\w+|rack(?!.*aim$)\w+|insertbullets|bandage(left|right)arm|dropwhilemoving)$/;
 for (const file of [...files.values()].sort()) {
@@ -445,9 +478,11 @@ for (const file of [...files.values()].sort()) {
       info[act + "_" + d] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = ${looped}, steps = ${mix.steps.toFixed(4)} }`;
       walks[act + "_" + d] = true;
     }
-    if (WALKING.test(act) || /^act_(takepills|insertbullets)sneaking$/.test(act)) for (const [d, legs] of Object.entries(CROUCH)) {
-      write(act + "_" + d, mix(`FMGTitDMimicProbe_${act.slice(4)}_${d}`, legs, e.m_AnimName, speed, looped, "low"), speed, looped, OUT, undefined, HANDTIME);
-      info[act + "_" + d] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = ${looped}${d === "sneakwalk" ? `, steps = ${mix.steps.toFixed(4)}` : ""} }`;
+    const own = weights(e.mask.length ? e.mask : DEFAULT)("Bip01_L_Thigh") > 0;      // the whole body's (drinking from a tap): the player doesn't crouch there either
+    if (own && WALKING.test(act)) upright.push(act);
+    if (!own && (WALKING.test(act) || /^act_(takepills|insertbullets)sneaking$/.test(act))) for (const [d, legs] of Object.entries(CROUCH)) {
+      write(act + "_" + d, crouched(`FMGTitDMimicProbe_${act.slice(4)}_${d}`, legs, e.m_AnimName, speed, looped, e.mask.length ? e.mask : DEFAULT), speed, looped, OUT, undefined, HANDTIME);
+      info[act + "_" + d] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = ${looped}${d === "sneakwalk" ? `, steps = ${crouched.steps.toFixed(4)}` : ""} }`;
       walks[act + "_" + d] = true;
     }
   }
@@ -528,4 +563,5 @@ FMGThingsInTheDark.MimicProbeClips = {
 ${Object.entries(info).map(([k, v]) => "    " + k + " = " + v + ",").join("\n")}
 }
 `);
-console.log(`${made} entries written, ${mixed.length} mixed clips, ${rows.length} + ${gunRows.length} action rules, without an animation of their own: ${skipped.join(", ")}; the heavy lamp at most ${withArm.far.toFixed(3)} tiles off`);
+console.log(`${made} entries written, ${mixed.length} mixed clips, ${rows.length} + ${gunRows.length} action rules, without an animation of their own: ${skipped.join(", ")}; the heavy lamp at most ${withArm.far.toFixed(3)} tiles off; never crouched: ${upright.join(", ") || "none"}`);
+if (process.argv.includes("--lean")) for (const [n, l] of Object.entries(crouched.lean)) console.log(n.slice(18), "shoulders ahead: crouch", ...l.map(v => v.map(x => x.toFixed(2)).join(",")));
