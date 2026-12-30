@@ -279,6 +279,9 @@ local function strike(h, args, now)
     P.note("it hits " .. args.who .. " (" .. tostring(args.what) .. ")" .. more)
 end
 
+-- For ThingsintheDark-Addon: the bodies on their feet, by key: { zed, of }.
+function P.takenUp() return up end
+
 local testBody = nil             -- the menu's test body, while it dies: it gets two things to carry
 function P.huskCommand(player, command, args)
     if command == "husktest" then

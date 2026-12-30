@@ -64,7 +64,7 @@ function P.takenBodies()
     for key, b in pairs(bodies) do
         local z = find(key, b)
         local at = z and b.pose
-        list[#list + 1] = { of = b.of, x = at and at.x or z and z:getX(), y = at and at.y or z and z:getY(), z = z and z:getZ() }
+        list[#list + 1] = { key = key, of = b.of, x = at and at.x or z and z:getX(), y = at and at.y or z and z:getY(), z = z and z:getZ() }
     end
     return list
 end

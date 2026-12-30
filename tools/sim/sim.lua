@@ -1506,7 +1506,7 @@ do
     gun.ammo = 3 gunId = 78 me.x, me.y, me.hand, me.floored, hits = 50.5, 60.5, gun, false, 0
     P.toServer("husktest", { armed = true, x = me.x, y = me.y - 14 }) check(said("a body at"), "the menu's test body lies there")
     addZombiesInOutfit = lay me.y = me.y - 5 run(260) check(woken ~= nil and said("it takes the Pistol"), "and gets up when I come") zed = woken
-    check(#P.takenBodies() == 1 and P.takenBodies()[1].of == FMGThingsInTheDark.playerKey(me) and P.takenBodies()[1].x ~= nil, "the add-on hears whose body it is and where")
+    check(#P.takenBodies() == 1 and P.takenBodies()[1].of == FMGThingsInTheDark.playerKey(me) and P.takenBodies()[1].x ~= nil and P.takenUp()[P.takenBodies()[1].key].zed == zed, "the add-on hears whose body it is and where")
     logs = {} local realRand = ZombRand ZombRand = function() return 0 end run(900)
     check(said("it hits P1 %(shot%)") and said("its gun is empty") and gun.ammo == 0, "shoots until its gun is empty") check(hits > 3 and me.floored, "then shoves and stomps")
     listed, bodies, floor = {}, {}, {} ZombRand = realRand run(60)
