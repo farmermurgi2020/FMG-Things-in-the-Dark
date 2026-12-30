@@ -153,8 +153,10 @@ function cut(text, end) {            // the first part of a clip only (a heavy s
     return head + kept.length + mid + kept.map(([t, v], i) => `   ${t};${v.length};${v.map(x => x.toFixed(6)).join(",")};;${i === kept.length - 1 ? ";" : ","}`).join("\n") + "\n" + tail;
   });
 }
+// hold "low": crouched legs (test MP26), the back halfway between the crouch and the action, as the game's own second layer has it.
 // from: where in the stride the steps begin (0 to 1). end: cut the action off after so many ticks. quick: steps this much faster.
 function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, quick = 1) {
+  const low = hold === "low";
   let source = read(action);
   if (length(source) > end) source = cut(source, end);
   const legs = keys(read(walk)), top = keys(source), W = legs.Bip01.R[legs.Bip01.R.length - 1][0];
@@ -171,11 +173,12 @@ function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, 
   const body = [];
   let text = source.replace(/^AnimationSet \S+ \{/m, "AnimationSet " + name + " {").replace(/^ Animation \{\n[\s\S]*?\n \}/gm, block => {
     const bone = (block.match(/\{ (\S+) \}/) || [])[1];
-    if (!LEGS.test(bone) && bone !== "Bip01_Spine1") return block;
+    if (!LEGS.test(bone) && (low || bone !== "Bip01_Spine1")) return block;
     return block.replace(/(AnimationKey (\S+) \{\s*\d+;\s*)(\d+)(;\s*\n)[\s\S]*?\n(\s*\})/g, (all, head, part, n, mid, end) => {
       if (!legs[bone] || !legs[bone][part]) throw Error(walk + " has no " + bone + " " + part);
       let list;
-      if (LEGS.test(bone)) list = made(null, t => at(legs[bone][part], step(t)));
+      if (low && bone === "Bip01_Spine" && part === "R") list = made(null, t => blend(at(legs[bone][part], step(t)), last(top[bone][part], t), 0.5));
+      else if (LEGS.test(bone)) list = made(null, t => at(legs[bone][part], step(t)));
       else if (part === "R") list = made(null, t => {
         const facing = times(times(last(top[bone].R, t), base(top, last, t)), back(base(legs, at, step(t))));
         return blend(last(top[bone].R, t), facing, hold);
@@ -190,10 +193,10 @@ function mix(name, walk, action, speed, looped, hold, from = 0, end = Infinity, 
   // read it back: the legs are the walk's and really move, the hands the action's, the upper body faces the action's way
   const got = keys(text);
   for (const [t, v] of got.Bip01_L_Thigh.R) if (!same(v, at(legs.Bip01_L_Thigh.R, step(t)))) throw Error(name + ": legs differ at " + t);
-  if (got.Bip01_L_Thigh.R.length < 8) throw Error(name + ": the legs stand still");
+  if (!(low && /^Bob_Idle/.test(walk)) && got.Bip01_L_Thigh.R.length < 8) throw Error(name + ": the legs stand still");
   got.Bip01_R_Hand.R.forEach(([t, v], i) => { if (!same(v, top.Bip01_R_Hand.R[i][1])) throw Error(name + ": hands differ at " + t); });
   if (hold === 1) for (const [t, v] of got.Bip01_Spine1.R) if (!same(times(v, base(got, last, t)), times(last(top.Bip01_Spine1.R, t), base(top, last, t)))) throw Error(name + ": the upper body turns away at " + t);
-  if (new Set(body).size < 13) throw Error(name + ": only " + new Set(body).size + " bones changed");
+  if (new Set(body).size < (low ? 12 : 13)) throw Error(name + ": only " + new Set(body).size + " bones changed");
   for (const m of text.matchAll(/AnimationKey \S+ \{\s*\d+;\s*(\d+);\s*\n([\s\S]*?)\n\s*\}/g)) if (+m[1] !== m[2].split("\n").length) throw Error(name + ": key count is wrong");
   mixed.push(name);
   mix.steps = L * rate / W;
@@ -236,11 +239,33 @@ function aimStep(name, walk, pose) {
 const first1 = (list) => list[0][1];
 // The arm with a flashlight (owner, 2026-12-29, batch 38): the game lays that whole arm over anything else. pose: vanilla's clip for it, its first frame counts.
 const ARM = { l: [/^Bip01_(L_(Clavicle|UpperArm|Forearm|Hand|Finger\w*)|Prop2)$/, "Bip01_L_"], r: [/^Bip01_(R_(Clavicle|UpperArm|Forearm|Hand|Finger\w*)|Prop1)$/, "Bip01_R_"] };
-function withArm(name, clip, side, pose) {
+// hang: the arm hangs from the hips' point of view as in its own clip. The heavy flashlight's clip has another torso than aiming, so on ours the arm swung in and the
+// lamp lay 0.11 to 0.16 tiles off yours, in front of the leg (owner, 2026-12-30, test MP25).
+function withArm(name, clip, side, pose, hang = false) {
   const own = fs.existsSync(MIX + clip + ".x") ? fs.readFileSync(MIX + clip + ".x", "utf8") : read(clip), arm = keys(read(pose)), was = keys(own);
-  const S = side.toUpperCase(), got = keys(inHand(put(own, name, (bone, part, list, end) => ARM[side][0].test(bone) && arm[bone] && arm[bone][part] ? still(arm[bone][part][0][1], end) : null), name, S, () => grip(arm, S, 0))), other = side === "l" ? "Bip01_R_" : "Bip01_L_";
+  const S = side.toUpperCase(), upper = ARM[side][1] + "UpperArm";
+  const over = (k, t) => ["Pelvis", "Spine", "Spine1", "Neck"].reduce((R, b) => times(last(k["Bip01_" + b].R, t), R), [1, 0, 0, 0]), clav = arm[ARM[side][1] + "Clavicle"].R[0][1];
+  const hung = times(times(arm[upper].R[0][1], clav), over(arm, 0)), lamp = arm[PROP[S]].T[0][1];
+  const shoulder = (k, t) => {        // where the upper arm begins, seen from Bip01
+    let R = [1, 0, 0, 0], T = [0, 0, 0];
+    for (const [b, from, at0] of [...["Pelvis", "Spine", "Spine1", "Neck"].map(n => ["Bip01_" + n, k, t]), [ARM[side][1] + "Clavicle", arm, 0], [upper, arm, 0]]) { const v = turned(last(from[b].T, at0), R); T = T.map((x, i) => x + v[i]); R = times(last(from[b].R, at0), R); }
+    return T;
+  };
+  const unit = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, s0 = shoulder(arm, 0);
+  const turn = t => {                 // the arm as in its own clip, then turned at the shoulder until the lamp is where the game has it
+    const s1 = shoulder(was, t), a = unit(lamp.map((x, i) => x - s0[i])), b = unit(lamp.map((x, i) => x - s1[i]));
+    const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = a.reduce((n, x, i) => n + x * b[i], 0), q = (l => [1 + dot, ...c].map(x => x / l))(Math.hypot(1 + dot, ...c));
+    const Q = Math.hypot(...turned(a, q).map((x, i) => x - b[i])) < 1e-6 ? q : back(q);
+    return times(times(hung, Q), back(times(clav, over(was, t))));
+  };
+  const got = keys(inHand(put(own, name, (bone, part, list, end) => hang && bone === upper && part === "R" ? Array.from({ length: 25 }, (_, i) => { const t = Math.round(end * i / 24); return [t, turn(t)]; }) : ARM[side][0].test(bone) && arm[bone] && arm[bone][part] ? still(arm[bone][part][0][1], end) : null), name, S, () => grip(arm, S, 0))), other = side === "l" ? "Bip01_R_" : "Bip01_L_";
+  if (hang) for (let i = 0; i <= 50; i++) {      // read it back: the lamp hangs where the game has it, 0.06 tiles at most
+    const t = got.Bip01_Pelvis.R[got.Bip01_Pelvis.R.length - 1][0] * i / 50, far = Math.hypot(...last(got[PROP[S]].T, t).map((x, j) => x - arm[PROP[S]].T[0][1][j])) * 1.5;
+    withArm.far = Math.max(withArm.far || 0, far);
+    if (far > 0.06) throw Error(`${name}: the lamp hangs ${far.toFixed(3)} tiles from where the game has it`);
+  }
   for (const b of ["UpperArm", "Forearm", "Hand"]) {
-    if (!got[ARM[side][1] + b].R.every(k => same(k[1], arm[ARM[side][1] + b].R[0][1]))) throw Error(name + ": the arm with the light is not the game's");
+    if (!(hang && b === "UpperArm") && !got[ARM[side][1] + b].R.every(k => same(k[1], arm[ARM[side][1] + b].R[0][1]))) throw Error(name + ": the arm with the light is not the game's");
     if (!got[other + b].R.every((k, i) => same(k[1], was[other + b].R[i][1]))) throw Error(name + ": the other arm has changed");
   }
   mixed.push(name);
@@ -271,17 +296,17 @@ for (const [cls, c] of Object.entries(C)) {
     if (!p) return;
     const clip = p !== "aim" && /^(one|two|heavy|spear)$/.test(cls) ? aimStep(`FMGTitDMimicProbe_step_${cls}_${p}`, s[i], s[0]) : s[i];
     moving(`${p}_${cls}`, clip, p === "aim" ? SPEED.aim : 1);
-    for (const [k, pose] of Object.entries(LIGHTS[cls] || {})) moving(`${p}_${cls}_${k}`, withArm(`FMGTitDMimicProbe_${p}_${cls}_${k}`, clip, k[0], pose), p === "aim" ? SPEED.aim : 1);
+    for (const [k, pose] of Object.entries(LIGHTS[cls] || {})) moving(`${p}_${cls}_${k}`, withArm(`FMGTitDMimicProbe_${p}_${cls}_${k}`, clip, k[0], pose, k === "lheavy"), p === "aim" ? SPEED.aim : 1);
   });
   // shooting with a light in the other hand: that arm stays where it is
-  for (const [k, pose] of Object.entries(cls === "handgun" ? LIGHTS.handgun : {})) { const clip = withArm(`FMGTitDMimicProbe_shot_${k}`, c.hit, "l", pose); for (const n of [1, 2]) write(`attack${n}_handgun_${k}`, clip, 1, false); }
+  for (const [k, pose] of Object.entries(cls === "handgun" ? LIGHTS.handgun : {})) { const clip = withArm(`FMGTitDMimicProbe_shot_${k}`, c.hit, "l", pose, k === "lheavy"); for (const n of [1, 2]) write(`attack${n}_handgun_${k}`, clip, 1, false); }
   // two copies of every attack, used in turn, so a quick second shot starts its clip again
   for (const n of [1, 2]) write(`attack${n}_${cls}`, c.hit, 1, false);
   ["fwd", "back", "right", "left"].forEach((d, i) => {
     for (let slot = 0; slot < SLOTS; slot++) {
       const clip = mix(`FMGTitDMimicProbe_${cls}_${d}_${slot}`, s[i + 2], c.hit, 1, false, 1, slot / SLOTS, 1.15 * TICKS);
       for (const n of [1, 2]) write(`attack${d}${n}_${cls}_${slot}`, clip, 1, false);
-      for (const [k, pose] of Object.entries(cls === "handgun" ? LIGHTS.handgun : {})) { const lit = withArm(clip + "_" + k, clip, "l", pose); for (const n of [1, 2]) write(`attack${d}${n}_${cls}_${k}_${slot}`, lit, 1, false); }
+      for (const [k, pose] of Object.entries(cls === "handgun" ? LIGHTS.handgun : {})) { const lit = withArm(clip + "_" + k, clip, "l", pose, k === "lheavy"); for (const n of [1, 2]) write(`attack${d}${n}_${cls}_${k}_${slot}`, lit, 1, false); }
     }
     for (const k of Object.keys(cls === "handgun" ? LIGHTS.handgun : {})) for (const n of [1, 2]) info[`attack${d}${n}_${cls}_${k}`] = `{ ms = ${Math.round(length(read(s[i + 2])) / TICKS * 1000)}, kind = "attack" }`;
     for (const n of [1, 2]) info[`attack${d}${n}_${cls}`] = `{ ms = ${Math.round(length(read(s[i + 2])) / TICKS * 1000)}, kind = "attack" }`;
@@ -398,6 +423,8 @@ function entry(file, depth = 0) {
 }
 // Which legs go under them, as the mod picks them (P.wayOf): walking, and while aiming at the pace of an aimed walk in all four directions.
 const AIMLEGS = (s => ({ aimfwd: s[2], back: s[3], right: s[4], left: s[5] }))(names(C.handgun.strafe + ".xml"));
+// Crouched, standing still and on the move (owner, 2026-12-30, test MP26). Aiming the game stands you up, so there the four above stay.
+const CROUCH = { sneak: names(C.one.sneak + ".xml")[0], sneakwalk: names(C.one.sneakwalk + ".xml")[0] };
 const seen = new Map(), rows = [], skipped = [], walks = {};
 // the common ones only: every clip is about 0.3 MB
 const WALKING = /^act_(eat(?!.*sitting)\w*|drink\w*|smoke\w*|takepills|load\w+|rack(?!.*aim$)\w+|insertbullets|bandage(left|right)arm|dropwhilemoving)$/;
@@ -416,6 +443,11 @@ for (const file of [...files.values()].sort()) {
     if (WALKING.test(act)) for (const [d, legs] of Object.entries({ fwd: "Bob_Walk", ...AIMLEGS })) {
       write(act + "_" + d, mix(`FMGTitDMimicProbe_${act.slice(4)}_${d}`, legs, e.m_AnimName, speed, looped, 0.6), speed, looped, OUT, undefined, HANDTIME);
       info[act + "_" + d] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = ${looped}, steps = ${mix.steps.toFixed(4)} }`;
+      walks[act + "_" + d] = true;
+    }
+    if (WALKING.test(act) || /^act_(takepills|insertbullets)sneaking$/.test(act)) for (const [d, legs] of Object.entries(CROUCH)) {
+      write(act + "_" + d, mix(`FMGTitDMimicProbe_${act.slice(4)}_${d}`, legs, e.m_AnimName, speed, looped, "low"), speed, looped, OUT, undefined, HANDTIME);
+      info[act + "_" + d] = `{ ms = ${ms}, kind = "act", of = "${act}", loop = ${looped}${d === "sneakwalk" ? `, steps = ${mix.steps.toFixed(4)}` : ""} }`;
       walks[act + "_" + d] = true;
     }
   }
@@ -496,4 +528,4 @@ FMGThingsInTheDark.MimicProbeClips = {
 ${Object.entries(info).map(([k, v]) => "    " + k + " = " + v + ",").join("\n")}
 }
 `);
-console.log(`${made} entries written, ${mixed.length} mixed clips, ${rows.length} + ${gunRows.length} action rules, without an animation of their own: ${skipped.join(", ")}`);
+console.log(`${made} entries written, ${mixed.length} mixed clips, ${rows.length} + ${gunRows.length} action rules, without an animation of their own: ${skipped.join(", ")}; the heavy lamp at most ${withArm.far.toFixed(3)} tiles off`);

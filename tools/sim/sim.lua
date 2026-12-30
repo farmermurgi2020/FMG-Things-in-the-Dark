@@ -1007,6 +1007,17 @@ do
         me.bool.isLoading, me.str.PerformingAction = nil, "Eat" for food, k in pairs({ ["2handforced"] = "act_eat2hands", ["2hand"] = "act_eat2hands", plate = "act_eatfromplate", bowl = "act_drinkbowl", [""] = "act_eat1hand" }) do
             me.str.FoodType = food run(3) check(zed.vars.fmgTitDMimicAnim == k, "eats " .. food .. " as I do, got " .. zed.vars.fmgTitDMimicAnim)
             run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == k .. "_fwd", "and on the move, got " .. zed.vars.fmgTitDMimicAnim) run(3) end
+        me.str.FoodType = "pizza"
+        do          -- test MP26: crouched it eats crouched, standing still and on the move; aiming on the move the game stands you up
+            local sneaking = me.isSneaking me.isSneaking = function() return true end
+            run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneak", "I crouch and eat: so does it, got " .. zed.vars.fmgTitDMimicAnim)
+            run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneakwalk", "and on the move, got " .. zed.vars.fmgTitDMimicAnim)
+            me.aim = true run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_aimfwd", "aiming on the move: upright as I am, got " .. zed.vars.fmgTitDMimicAnim)
+            run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneak", "aiming, standing still: crouched, got " .. zed.vars.fmgTitDMimicAnim) me.aim = nil
+            me.isSneaking = sneaking run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza", "I get up: so does it, got " .. zed.vars.fmgTitDMimicAnim)
+            for _, k in ipairs({ "eat1hand", "eatfromcan", "drinkbottle", "smoke", "takepills", "takepillssneaking", "loadhandgun", "rackshotgun", "bandageleftarm" }) do for _, d in ipairs({ "sneak", "sneakwalk" }) do
+                local c = "act_" .. k .. "_" .. d check(P.walks(c) and T.MimicProbeClips[c] and (d == "sneak") == (T.MimicProbeClips[c].steps == nil), "a crouched " .. c) end end
+        end
         me.str.FoodType = ""
     end
     me.bool.isRacking = nil queue = {}

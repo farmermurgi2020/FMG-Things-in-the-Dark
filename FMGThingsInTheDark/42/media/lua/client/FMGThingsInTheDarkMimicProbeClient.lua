@@ -548,8 +548,9 @@ local function copyVictim(now, ms)
     local key = now < attackUntil and attackKey or plain
     -- aiming on the move you only shout, without a hand to your mouth (owner, 2026-12-29, test HMP17)
     local act = now >= attackUntil and (now < callUntil and not (moving and me:isAiming()) and { k = call } or P.actionOf(me, moving)) or nil
-    local actKey = act and act.k
-    if act and moving then       -- on walking legs, where there is such an animation (test MP8)
+    local low = act and P.crouchOf(act.k, me, moving)
+    local actKey = low or act and act.k
+    if act and moving and not low then       -- on walking legs, where there is such an animation (test MP8)
         actKey = act.k .. "_" .. P.wayOf(me:isAiming(), me:isRunning() or me:isSprinting(), P.fourOf(current.strafe))
         if not P.walks(actKey) then actKey = act.k .. "_fwd" end
         if not P.walks(actKey) then actKey = nil end

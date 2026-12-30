@@ -523,6 +523,15 @@
       "summary": "Claude's first four runs of the test script: doors, furniture, fences, ladders, stairs, upstairs windows, mirrors, trapped Angels, item XP. Open: 16 for faults of the test or what followed from them. Three to look into, maybe the mod's: the Mimic drops through floors after a climb or stairs (HCL10, HHI6), an Angel's grab found no place to send the player to (HGR1)."
     },
     {
+      "at": "2026-12-30 07:53 EST",
+      "section": "Batch 42: 3D Angels in Project Viewpoint",
+      "version": "0.5.61",
+      "pass": 9,
+      "fail": 0,
+      "open": 0,
+      "summary": "All six poses, the pedestal and the sleeping gravestone are 3D in Viewpoint's first and third person view; the iso view keeps the sprites. Three Angels hunting at once were three gravestones, two of them at a church the owner passed."
+    },
+    {
       "at": "2026-12-30 08:38 EST",
       "section": "Local hosted 1: Claude's tests",
       "version": "0.5.61",
@@ -530,6 +539,33 @@
       "fail": 0,
       "open": 2,
       "summary": "14 by Claude in two repeat runs: roofs, ladders, low beams, fear of an Angel, Angels in pairs. 3 by the owner: HCL10, HHI6, HGR1. Open: HCH9 (the taken body shoves every 3 s and seldom stomps), HFE6 (the test stood too far from the Angel)."
+    },
+    {
+      "at": "2026-12-30 11:39 EST",
+      "section": "Local hosted 1: Claude's tests",
+      "version": "0.5.63",
+      "pass": 1,
+      "fail": 0,
+      "open": 1,
+      "summary": "HFE6 passed by the owner: no panic from an Angel on the floor below. Open: HCH9, one more run on v0.5.64 or later."
+    },
+    {
+      "at": "2026-12-30 14:16 EST",
+      "section": "Batch 43: Down from a roof, the stomp on you",
+      "version": "0.5.64",
+      "pass": 2,
+      "fail": 0,
+      "open": 0,
+      "summary": "Both passed by the owner. The log shows the stomps on the hips, 10 health each. PT1 (test menu only in debug mode) passed as well."
+    },
+    {
+      "at": "2026-12-30 14:25 EST",
+      "section": "Batch 41: Flashlight at rest, eating sideways",
+      "version": "0.5.64",
+      "pass": 0,
+      "fail": 2,
+      "open": 0,
+      "summary": "Mostly right. Failed: MP25, the heavy flashlight hung in front of its leg beside an aimed handgun; MP26, it didn't crouch while eating. Both fixed in v0.5.65: batch 44."
     }
   ]
 }

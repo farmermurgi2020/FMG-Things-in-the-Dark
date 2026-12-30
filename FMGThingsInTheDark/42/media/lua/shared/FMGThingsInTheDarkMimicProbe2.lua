@@ -124,7 +124,15 @@ function P.wayOf(aiming, running, strafe)
     return strafe == "back" and "back" or running and "run" or "fwd"
 end
 
--- Is there an animation of this action on walking legs?
+-- The same while you crouch, standing or going (owner, 2026-12-30, test MP26). nil = upright: not crouching, running, or stepping while you aim (the game
+-- stands you up for that).
+function P.crouchOf(k, me, moving)
+    if not me:isSneaking() or moving and (me:isAiming() or me:isRunning() or me:isSprinting()) then return nil end
+    local key = k .. (moving and "_sneakwalk" or "_sneak")
+    return P.walks(key) and key or nil
+end
+
+-- Is there an animation of this action on walking or crouched legs?
 function P.walks(key) return (T.MimicProbeWalks or {})[key] == true end
 
 -- What a vanilla action puts in the player's hands can't be read back from the game, so it is noted when the action asks for it.

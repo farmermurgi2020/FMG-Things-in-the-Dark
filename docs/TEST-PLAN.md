@@ -956,6 +956,8 @@ Where: single
 | MP25 | Not aiming: a flashlight in the left hand, right hand empty, then a handgun in it. Stand, walk, run, sprint, crouch, crouch and walk. Then the flashlight in the right hand | The arm with the light stays as yours does, the light lies in its hand as in yours |
 | MP26 | Eat (pizza or a can), hold right click and go forward, back, left, right and slantwise. God mode off again | Its legs step the way it goes, no sliding. Slantwise it steps forward or back |
 
+- Result: batch closed, 2026-12-30, v0.5.64, single player. 2 fail, the rest of both as intended. MP25: aiming a handgun with the heavy flashlight in the left hand, the lamp hung in front of its leg instead of at its side; the other flashlights are right. Cause: the game's clip for that arm has another torso, on the copy's the arm swung in and the lamp was 0.11 tiles off, 0.16 on the move. MP26: it doesn't crouch while it eats. Both fixed in v0.5.65: batch 44.
+
 ## Batch 42: 3D Angels in Project Viewpoint (v0.5.61, RM-8)
 Where: single
 
@@ -974,6 +976,9 @@ the Angel ignores you and never leaves its gravestone. It leaves 30 seconds afte
 | VP7 | Go back to the normal iso view beside a statue and beside the pedestal | The sprites as before, no 3D model |
 | VP8 | See it change pose or square right after you look back, several times | It is there at once. Note it if it shows flat for a moment first |
 
+- Result: closed, 2026-12-30, v0.5.61 on 42.23.0, single player: 9 of 9 pass, by the owner. The log: Viewpoint took all 8 models and 32 tiles, none unreadable, all six poses and the pedestal shown, no errors from this mod. First try on v0.5.60: nothing 3D seen, the sleeping gravestone had no model yet.
+  Three Angels hunting at once were three gravestones: the placed one, and two at a church (10777 and 10782,10161) that woke when the owner passed.
+
 ## Batch 43: Down from a roof, the stomp on you (v0.5.64, RM-28)
 Where: single
 
@@ -983,6 +988,18 @@ God mode, invisible and ghost mode off for both.
 |---|---|---|
 | RD1 | Let an Angel follow you up to a roof, take the stairs or their last steps away, get down yourself and look away, within 40 tiles | It is on the ground after a few seconds and comes for you |
 | RD2 | "Taken body 14 tiles ahead, no weapon": let it shove you several times, then god mode on | It steps over you, its foot lands on you, your health falls by about a tenth each time; it steps back once you are up |
+
+- Result: batch closed, 2026-12-30, v0.5.64, single player. RD1, RD2 pass, by the owner. The log has RD2: stomps of 10 each, the foot 0.01 to 0.16 tiles from the hips. It says nothing about RD1 (lines about floors were off).
+
+## Batch 44: The heavy flashlight at its side, eating crouched (v0.5.65, RM-26)
+Where: single
+
+**Quit to the desktop once before it** (new animations). God mode **on** for both, off again at the end.
+
+| ID | Steps | Expected |
+|---|---|---|
+| MP27 | A handgun in the right hand, the big flashlight in the left. Aim: stand, walk in all directions, shoot | Its arm hangs at its side with the lamp in the hand, as yours does |
+| MP28 | Crouch, then eat, drink and reload: standing still, walking, and with right click held. God mode off again | It crouches whenever you do and stands up when you do (you stand up when you walk with right click held) |
 
 ## Open for later: hard to set up (RM-26, RM-28)
 
@@ -996,6 +1013,7 @@ No hurry: only when it comes up by itself.
 | CL3 | You on a flat roof with a tall fence on its edge and no stairs to it, the true form after you | It climbs up and goes over the tall fence in one move, about 3 seconds |
 | LA7 | Get into a car while it is breaking or climbing its way to you | It stops being on its way to you and does what it always does at a vehicle |
 
+- Progress 2026-12-30, v0.5.64, single player: PT1 pass, by the owner.
 - Progress 2026-12-29, v0.5.55, single player: CL3, LA7 pass. The log has both: up and down a wall of 2 floors over a tall fence; up to a boarded window, then the laugh and gone as its victim looked away.
 - Found by the owner: with a crate or something else it can't pass behind a window, the Mimic gets stuck. Decided by the owner (2026-12-29): it crawls over it, however many stand in a row, and lands on all fours. The moves are drawn (`FMGTitD_Mimic_Moves_v14.blend`), approved the same day, in the game with v0.5.56 (batch 38, CR1, CR2). In the log it came in through the window on floor 1 and then waited: "no stairs, ladder or wall to you".
 
@@ -1035,9 +1053,10 @@ Everything here can be read from positions, health, stages, panic and times in t
 - Progress: HWL2, HDO2, HBR1, HBR2, HBR6, HBR4, HBD5, HBR5, HBR7, HLA4, HHI7, HFL3, HWL1, HWL3, HCL1, HCL2, HCL7, HLA5, HTB2, HWI4, HWI5, HCL9, HUP1, HUP2, HUP3, HWI7, HWI8, HWI1, HLW7, HWI2, HWI3, HCR1, HCR2, HLW1, HLW2, HLW3, HLW4, HLW5, HLW6, HPT4, HMR1, HMR2, HMR3, HMR4, HAP1, HAP13, HAP15, HLR2, HWR4, HGB1, HIX1, HIX2, HIX3 pass
   Played by Claude on 2026-12-29 (0.5.59, four runs of the test script, 58 minutes). On buildings made for the test; doors opened, hits, kills and struggles won by command; looks and sounds not judged.
   In part: HUP1 (no basement), HLW4 (a copy of the building, not the Havisham Hotel), HWR4 (test forest, not a cemetery).
-- Progress: HBR8, HCL12, HCL4, HCL11, HHI5, HCL8, HHI4, HFE1, HFE2, HFE3, HFE4, HFE5, HAP2, HAP9, HCL10, HHI6, HGR1 pass
+- Progress: HBR8, HCL12, HCL4, HCL11, HHI5, HCL8, HHI4, HFE1, HFE2, HFE3, HFE4, HFE5, HAP2, HAP9, HCL10, HHI6, HGR1, HFE6 pass
   HBR8, HCL12, HCL4, HCL11, HHI5, HCL8, HHI4, HFE1, HFE2, HFE3, HFE4, HFE5, HAP2, HAP9: played by Claude on 2026-12-30 (0.5.61, two runs of the test script, 21 minutes), under the same conditions as above.
   HCL10, HHI6, HGR1: passed by the owner on their own hosted game, 2026-12-30 (0.5.61).
+  HFE6: passed by the owner on their own hosted game, 2026-12-30 (0.5.63): the Angel one floor below, no panic.
 
 | ID | Who | Steps | Expected |
 |---|---|---|---|
