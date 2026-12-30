@@ -1000,6 +1000,11 @@ Where: hosted
 
 Everything here can be read from positions, health, stages, panic and times in the two logs. What only eyes and ears can judge is left out on purpose: it is in "Local hosted 2". Each round below is meant as one or two runs of `/pz-hosted-test`; the scenes aren't written yet: first comes your session ("Local hosted 2"), and what its logs prove is marked here without a run.
 
+- Progress: HS23, HS25, HS26, HCA9, HRU1, HCH3, HCH5, HED1, HGM2, HCH11, HCL5, HCL6, HHI1, HHI3, HWI6, HPT3, HS21, HS29, HS30, HS31, HS32, HS33, HS34, HS35, HCA1, HCA2, HCA4, HCA6, HCA7, HCA8, HCA10, HCA11, HHA1, HHA4, HHA6, HHA10, HRU3, HRU2, HRU4, HRU5, HCH6, HGM1 pass
+  16 of them proven by Claude from the owner's hosted session of 2026-12-29 (0.5.55), 26 passed by the owner on 2026-12-29 (0.5.58). Of those 26 the logs show 14 in full (HCA8 from the 12:52 run, 0.5.56) and 5 in part:
+  HS32 (no hit from 10 to 15 tiles), HCA6 (no leap), HCA7 (not looking away after the laugh), HRU4 (not downwards), HCH6 (no fence, not killed while it ran).
+  Seven are not in the logs and count by the owner's word: HS35, HCA2, HCA11, HHA1, HHA4, HHA6, HRU5.
+
 | ID | Who | Steps | Expected |
 |---|---|---|---|
 | HS21 | Claude | =S21 | |
