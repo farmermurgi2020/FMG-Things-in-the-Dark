@@ -1381,6 +1381,9 @@ do
     zed = woken run(60) check(rawget(zed, "vars").fmgTitDMimicAnim == nil, "the game lets it get up by itself") zed.state = nil
     run(100) check(said("it takes the Pistol") and zed.hand ~= nil, "takes its weapon first") local n = 0 for _ in pairs(floor) do n = n + 1 end check(n == 0, "off the floor")
     run(600) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4, "runs up to me: " .. T.dist(me.x, me.y, zed.x, zed.y)) check(me.floored and hits >= 100, "an empty gun: shoves me down and stomps, " .. hits)
+    -- up again 2.5 s after a shove: the stomp still comes in time (test HCH9)
+    do local always = me.isOnFloor hits = 0 me.isOnFloor = function() return shoved ~= nil and NOW - shoved < 2500 end run(900) check(hits >= 200, "stomps before I am up again: " .. hits) me.isOnFloor = always end
+    for _ = 1, 120 do if not string.find(anim(), "^attack") and not string.find(anim(), "^stomp") and not string.find(anim(), "^strike") then break end run(1) end          -- the blow it is at first
     me.floored = false me.x = me.x + 6 run(20) check(string.find(anim(), "^run_handgun"), "follows, got " .. anim()) run(100) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4, "and reaches me again")
     -- round a wall
     me.x, me.y = zed.x, zed.y - 6 local wy = math.floor(zed.y) - 3 for x = math.floor(zed.x) - 5, math.floor(zed.x) + 5 do solid[K(x, wy, 0)] = true end
@@ -1977,6 +1980,16 @@ do
             for y = 57, 59 do local q = flat(cell, 54, y, 0) q.HasStairs, q.HasStairTopNorth, q.getApparentZ = nil, nil, nil end P.toServer("remove", {}) run(5)
         end
         tower("copy") tower("true form")
+        -- beside an edge upstairs the game would drop it: held while its own tile has a floor, let go where there is none (test HCL10)
+        begin(45.5, 55.5, 0, 54.5, 55.5, 1) block(52, 52, 57, 58, 1)
+        do
+            local c = {}
+            check(P.keepUp(c, 52.4, 55.5, 1) == 1, "beside the edge: held") check(P.keepUp(c, 52.3, 55.5, 0.7) == 1, "the game drops it: back up")
+            check(P.keepUp(c, 51.6, 55.5, 1) == nil, "past the edge: let go") check(P.keepUp(c, 51.6, 55.5, 0.6) == nil, "and it may fall")
+            check(P.keepUp(c, 54.9, 55.5, 1) == nil, "in the middle: the game has it") check(P.keepUp(c, 54.9, 55.5, 0.7) == 1, "but it isn't dropped there either")
+            check(P.keepUp(c, 60.5, 55.5, 0) == nil and P.keepUp(c, 60.5, 55.5, 0) == nil, "on the ground: never")
+        end
+        P.toServer("remove", {}) run(5)
         -- from every side
         for _, p in ipairs({ { 54.5, 46.5 }, { 54.5, 66.5 }, { 64.5, 55.5 } }) do begin(p[1], p[2], 0, 54.5, 55.5, 2) block(52, 52, 57, 58, 2, "hN", "hW") P.toServer("set", { mode = "pin" }) s = watch(1500, leaps) check(s.done and s.held and s.inside and s.jump < 0.12 and s.anims.mv_climbup_2_low, "from " .. p[1] .. "," .. p[2] .. ": floor " .. zed.zz .. " " .. s.jump .. tostring(s.held) .. tostring(s.inside)) P.toServer("remove", {}) run(5) end
         -- the copy at a bare wall: its true form for it, and the copy again up there

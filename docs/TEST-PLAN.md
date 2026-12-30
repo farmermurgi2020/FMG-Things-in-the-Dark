@@ -1025,6 +1025,9 @@ Everything here can be read from positions, health, stages, panic and times in t
 - Progress: HWL2, HDO2, HBR1, HBR2, HBR6, HBR4, HBD5, HBR5, HBR7, HLA4, HHI7, HFL3, HWL1, HWL3, HCL1, HCL2, HCL7, HLA5, HTB2, HWI4, HWI5, HCL9, HUP1, HUP2, HUP3, HWI7, HWI8, HWI1, HLW7, HWI2, HWI3, HCR1, HCR2, HLW1, HLW2, HLW3, HLW4, HLW5, HLW6, HPT4, HMR1, HMR2, HMR3, HMR4, HAP1, HAP13, HAP15, HLR2, HWR4, HGB1, HIX1, HIX2, HIX3 pass
   Played by Claude on 2026-12-29 (0.5.59, four runs of the test script, 58 minutes). On buildings made for the test; doors opened, hits, kills and struggles won by command; looks and sounds not judged.
   In part: HUP1 (no basement), HLW4 (a copy of the building, not the Havisham Hotel), HWR4 (test forest, not a cemetery).
+- Progress: HBR8, HCL12, HCL4, HCL11, HHI5, HCL8, HHI4, HFE1, HFE2, HFE3, HFE4, HFE5, HAP2, HAP9, HCL10, HHI6, HGR1 pass
+  HBR8, HCL12, HCL4, HCL11, HHI5, HCL8, HHI4, HFE1, HFE2, HFE3, HFE4, HFE5, HAP2, HAP9: played by Claude on 2026-12-30 (0.5.61, two runs of the test script, 21 minutes), under the same conditions as above.
+  HCL10, HHI6, HGR1: passed by the owner on their own hosted game, 2026-12-30 (0.5.61).
 
 | ID | Who | Steps | Expected |
 |---|---|---|---|

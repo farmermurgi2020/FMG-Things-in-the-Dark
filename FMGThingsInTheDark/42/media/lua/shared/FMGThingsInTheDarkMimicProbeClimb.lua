@@ -49,6 +49,22 @@ function P.windowAt(cell, x, y, x2, y2, z)
     return windowOn(sq, x == x2)
 end
 local function floored(sq) return sq ~= nil and sq:TreatAsSolidFloor() end
+-- Upstairs beside an edge or a stair hole: the game's own square for a zombie runs a tile ahead of it, finds no floor there and drops it (test HCL10,
+-- 2026-12-30). Returns the floor to keep it on while the square it really stands on carries it, else nil. c remembers the floor between frames.
+function P.keepUp(c, x, y, z)
+    local cell, near = getCell(), math.floor(z + 0.05)
+    local fx, fy, was = math.floor(x), math.floor(y), c.stand
+    local level = math.abs(z - near) <= 0.05 and near or nil
+    -- lower than a frame ago, on nearly the same spot: that is the drop
+    if was and z < was.z - 0.05 and z > was.z - 1.1 and T.dist(x, y, was.x, was.y) < 1.5 then level = was.z end
+    local own = level and level > 0 and cell:getGridSquare(fx, fy, level) or nil
+    if not floored(own) or own:HasStairs() then c.stand = nil return nil end
+    c.stand = { x = x, y = y, z = level }
+    for ax = fx - 1, fx + 1 do for ay = fy - 1, fy + 1 do
+        if not floored(cell:getGridSquare(ax, ay, level)) then return level end
+    end end
+    return z < level - 0.05 and level or nil
+end
 local function footing(sq) return sq:isFree(false) and not sq:HasStairs() and not sq:isVehicleIntersecting() end
 P.footing = footing
 

@@ -1664,9 +1664,11 @@ local function tick()
     end
     -- just off the stairs or a wall, whatever it does now: its height is still held
     if pose and (pose.fz == nil or pose.kept) then           -- kept: the same pose may be shown for longer than that
-        if current.level and now - current.levelAt < P.STAIRS.SETTLE then pose.z, pose.fz, pose.kept = current.level, current.level, true
+        local keep = mine and P.keepUp(current, pose.x, pose.y, zed:getZ()) or nil          -- and beside an edge upstairs for as long as it is there
+        if current.level and now - current.levelAt < P.STAIRS.SETTLE then keep = current.level end
+        if keep then pose.z, pose.fz, pose.kept = keep, keep, true
         elseif pose.kept then pose.fz, pose.kept = nil, nil end
-    end
+    else current.stand = nil end
     -- on a wall or a ladder: the game would let it fall (vanilla's own climbing sets the same mark), and high up the air beside the house has
     -- no squares of its own yet. On the steps too: lifted by the mod it fell down again at the top of them (test LA6)
     local air = pose ~= nil and (P.inAir(pose.k) or pose.fz ~= nil)

@@ -11,7 +11,8 @@ local RUN = 4.9                  -- a player's run, tiles a second
 local REACH = 1.2                -- how close it comes
 -- shown, lands, next one (ms). Half a second slower than at first, and it waits half a second once it is in reach and after it was hit,
 -- or you can't get a blow in (owner, 2026-12-27).
-local SWING = { melee = { 900, 350, 2000 }, shot = { 450, 100, 2100 }, shove = { 700, 300, 3000 }, stomp = { 900, 450, 1800 }, bash = { 900, 350, 1100 } }
+local SWING = { melee = { 900, 350, 2000 }, shot = { 450, 100, 2100 }, shove = { 700, 300, 1800 }, stomp = { 900, 450, 1800 }, bash = { 900, 350, 1100 } }
+-- shove: 1.8 s, so that the stomp comes while you are still down (3 s: you were up again and it only shoved, test HCH9)
 P.HUSK_REACT = 500
 -- At your side it keeps your pace in a fighting stance and swings as it goes. It used to stop and run by turns there, and slid along
 -- (owner, 2026-12-27, batch 20). STAY: see P.pace. NATURAL: tiles a second its steps cover as made, measured on vanilla's clips.

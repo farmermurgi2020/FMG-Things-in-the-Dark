@@ -90,3 +90,5 @@ end
 function W.sample()
     return { buff = buff, mult = buff and 2 or 0, out = mx and 1 or 0, md = far() or -1, stage = stage, mimics = W.options.Mimics, away = W.options.MimicKeepAway }
 end
+
+runFile((string.gsub(CHECK, "check%.lua$", "check-play.lua")))
