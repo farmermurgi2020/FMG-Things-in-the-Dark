@@ -99,8 +99,9 @@ function SM:testCollideAdjacent() return false end
 function SM:getBuilding() return nil end
 local function newSq(x, y, z) return setmetatable({ x = x, y = y, z = z, objs = {} }, SM) end
 local area = { 0, 0, 120, 120 }
+local upper = {}     -- squares that exist above the ground
 local cell = { getGridSquare = function(_, x, y, z)
-    if z ~= 0 or x < area[1] or y < area[2] or x > area[3] or y > area[4] then return nil end
+    if (z ~= 0 and not upper[K(x, y, z)]) or x < area[1] or y < area[2] or x > area[3] or y > area[4] then return nil end
     local k = K(x, y, z)
     if unloaded[k] then return nil end
     if map[k] == nil then map[k] = newSq(x, y, z) end
@@ -509,6 +510,19 @@ local loops = 0
 for _, l in ipairs(logs) do if string.find(l, "out of loaded range") then loops = loops + 1 end end
 realPrint("  left the loaded area " .. loops .. " times; reached the player after " .. n / 10 .. " s")
 check(grabs == 1 and loops == 0, "it comes through instead of going round and round")
+
+section("11b. on a roof with no way down (owner, 2026-12-30: over 4 minutes at its edge)")
+reset() local pr = player("P1", 50.5, 75.5)
+for x = 46, 54 do for y = 40, 48 do upper[K(x, y, 2)] = true solid[K(x, y, 0)] = true end end
+local ar = out(50, 44) ar.pz = 2
+step(60)
+check(ar.pz == 0, "comes out on the ground below: " .. where(ar)) check(ar.state ~= "out" or ar.py > 48, "and goes on to the player: " .. where(ar))
+step(200) check(grabs >= 1, "and catches them")
+reset() player("P1", 50.5, 75.5)
+for x = 46, 54 do for y = 40, 48 do upper[K(x, y, 2)] = true solid[K(x, y, 0)] = true end end
+ar = out(50, 44) ar.pz = 2
+step(60, function() see({ 1 }) end) check(where(ar) == "50,44,2", "watched: it stays up there: " .. where(ar))
+upper = {}
 
 section("12. after a grab, and what the mirror check costs")
 do
@@ -1368,11 +1382,12 @@ do
     run(1500) check(heard("Lose") == 1, "half a minute on the death screen: still going, once") ISPostDeathUI:onRespawn() run(60) check(heard("Lose") == 0, "gone when I start a new character")
     local ghost = me run(300) check(P.afraid("P1"), "the next one fears reflections") P.toServer("fear", { on = false }) check(woken == nil, "nobody near: my body lies still")
     -- a new character comes along
-    local hits, shoved = 0, nil
+    local hits, shoved, hp = 0, nil, 100
     local function newMe(x, y)
         local kept = P.savedProbe().husks fresh() P.savedProbe().husks = kept P.toServer("remove", {}) me.x, me.y = x, y
         function me:isDead() return false end me.isGodMod = function() return false end
-        me.getBodyDamage = function() return { DamageFromWeapon = function() hits = hits + 1 end, AddDamage = function(_, part, n) hits = hits + 100 end, getOverallBodyHealth = function() return 100 end } end
+        me.getBodyDamage = function() return { DamageFromWeapon = function() hits = hits + 1 end, AddDamage = function(_, part, n) hits = hits + 100 hp = hp - n * (({ [6] = 0.35, [7] = 0.4, [13] = 0.2, [14] = 0.2 })[part] or 0.3) end, calculateOverallHealth = function() end, getOverallBodyHealth = function() return hp end } end
+        me.isFallOnFront = function() return false end
         function me:setVariable(k, val) self.vars[k] = val if k == "BumpFall" then shoved = NOW self.floored = true end end
         function me:isOnFloor() return rawget(self, "floored") == true end function me:isBumpFall() return false end function me:getCurrentActionContextStateName() return "idle" end
     end
@@ -1385,7 +1400,16 @@ do
     do local always, name = me.isOnFloor, me.getCurrentActionContextStateName hits = 0
         me.isOnFloor = function() return shoved ~= nil and NOW - shoved > 400 and NOW - shoved < 1000 end
         me.getCurrentActionContextStateName = function() local t = shoved and NOW - shoved or 9999 return t < 1000 and "bumped" or t < 3000 and "getup" or "idle" end
-        run(900) check(hits >= 200, "stomps before I am up again: " .. hits)
+        -- and the fall takes me 1.25 tiles backwards, away from it (measured in the hosted run of 2026-12-30)
+        local fell, far, worst, stood, began = shoved, 2, 0, 0, false          -- counted from its next shove on
+        for _ = 1, 900 do
+            if shoved and shoved ~= fell then if not began then began, logs, hp, hits = true, {}, 100, 0 end fell, far = shoved, 0 local l = math.max(0.01, T.dist(me.x, me.y, zed.x, zed.y)) me.fx, me.fy = (zed.x - me.x) / l, (zed.y - me.y) / l stood = math.max(stood, l < 0.6 and 1 or 0) end
+            if fell and far < 1.25 then me.x, me.y, far = me.x - me.fx * 0.05, me.y - me.fy * 0.05, far + 0.05 end
+            run(1)
+        end
+        local feet = 0 for _, l in ipairs(logs) do local d = string.match(tostring(l), "foot comes down ([%d.]+)") if d then feet, worst = feet + 1, math.max(worst, tonumber(d)) end end
+        check(hits >= 200, "stomps before I am up again: " .. hits) check(feet >= 2 and worst <= 0.2, "its foot comes down on me: " .. feet .. " times, at most " .. worst .. " off")
+        check(stood == 0, "it steps back before it shoves me again") check(math.abs(100 - hp - hits / 10) < 0.01, "a stomp takes 10 of my health: " .. hp .. " after " .. hits / 100)
         hits, shoved = 0, nil me.isOnFloor = function() return false end me.getCurrentActionContextStateName = function() return "idle" end run(200) hits = 0 run(300) check(hits == 0, "on my feet: only shoves, " .. hits)
         me.isOnFloor, me.getCurrentActionContextStateName = always, name end
     for _ = 1, 120 do if not string.find(anim(), "^attack") and not string.find(anim(), "^stomp") and not string.find(anim(), "^strike") then break end run(1) end          -- the blow it is at first

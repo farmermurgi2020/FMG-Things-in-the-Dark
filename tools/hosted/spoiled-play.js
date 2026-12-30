@@ -44,6 +44,8 @@ X("HWL3", "one never gets there", "", frames("cornercopy_c", { dmin: 6 }));
 X("HCH9", "shoots with an empty gun", "fail", (c) => { c.push({ ev: "log", t: at(c, "pistol_off") - 200, text: "it_hits_hosttest_(shot)" }); });
 X("HCH9", "a weapon from nowhere", "fail", plus("bare", "it takes the Axe"));
 X("HCH9", "never stomps", "", without(/stomp/));
+X("HCH9", "stomps a tile short", "fail", plus("bare", "mimic probe: its foot comes down 0.86 tiles from your hips"));
+X("HCH9", "a stomp that takes nothing", "fail", plus("bare", "mimic probe: it hits hosttest (stomp), health 100 to 97"));
 X("HTB2", "breaks the open door", "fail", (c, s) => { s.push({ ev: "thing", tag: "door1", gone: "true", t: at(c, "run") + 5000 }); });
 X("HTB2", "stops at the tall fence", "", without(/climbs: tall/));
 X("HCL1", "sinks into the roof", "fail", frames("roof", { solid: 900 }));

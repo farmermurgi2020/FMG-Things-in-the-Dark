@@ -91,7 +91,10 @@ for _, n in ipairs({ "corner", "cornercopy" }) do
 end
 
 -- the taken body --------------------------------------------------------------------------------------
-local function hit(how) srv("mimic probe: it hits hosttest (" .. how .. ")") end
+local function hit(how)
+    if how == "stomp" then say("its foot comes down 0.08 tiles from your hips") end
+    srv("mimic probe: it hits hosttest (" .. how .. ")" .. (how == "stomp" and ", health 100 to 90" or ""))
+end
 local function gotUp() wait(400) srv("mimic probe: the body gets up, hosttest is 9.0 tiles away") W.server("husk", { items = "Base.Hammer,Base.TinnedSoup," }) wait(3000) end
 local function walk(y, f) while husk.y < y do husk.y = husk.y + 0.3 yield() end if f then f() end end
 plays.BODY = {

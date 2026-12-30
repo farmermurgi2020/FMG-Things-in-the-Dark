@@ -211,6 +211,13 @@ test("HCH9", "BODY", ["bat", "pistol", "bare"], HURT, (L, r) => {
   if (empty) r.must("gun: no shot after that", shots.every((e) => e.t <= empty.t + 500));
   r.want("gun: then it stomps", st.length > 0 && empty && st[st.length - 1].t > empty.t, `${st.length}`);
   r.want("no weapon: it stomps", hits("bare", "stomp").length > 0, `${hits("bare", "stomp").length}`);
+  // v0.5.64: on you and not a tile short, and it hurts (owner, 2026-12-30)
+  const num = (re) => L.all(re, "pistol", "bare").map((e) => words(e).match(re)).filter(Boolean);
+  const feet = num(/foot comes down ([\d.]+)/).map((m) => +m[1]), lost = num(/\(stomp\), health (\d+) to (\d+)/).map((m) => m[1] - m[2]);
+  r.want("its foot comes down", feet.length > 0, `${feet.length} times`);
+  r.must("on the player, at most 0.35 tiles off", feet.every((d) => d <= 0.35), `at most ${f(Math.max(0, ...feet))}`);
+  r.want("the health is in the log", lost.length > 0, `${lost.length} stomps`);
+  r.must("each stomp takes 8 or more health", lost.every((n) => n >= 8), `at least ${Math.min(100, ...lost)}`);
   r.must("no weapon: none taken", !L.said(/it takes the/, "bare"));
   const h = L.server.filter((e) => e.ev === "husk");
   r.want("hammer and soup are with it", h.some((e) => /Hammer/.test(e.items) && /Soup/.test(e.items)), h.map((e) => e.items).pop());

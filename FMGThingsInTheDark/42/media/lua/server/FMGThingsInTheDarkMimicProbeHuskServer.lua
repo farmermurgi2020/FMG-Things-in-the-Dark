@@ -244,6 +244,10 @@ local function pick(h)
 end
 
 local PARTS = { 4, 5, 6, 7, 11, 12, 13, 14 }           -- not the head, neck or hands, as for the copy's shots
+-- A stomp takes this much of the whole health. The game counts a part of the body for 0.2 to 0.4 of its own damage, so the 12 of before were
+-- only 2 to 5 (owner, 2026-12-30, test HCH9: "no damage").
+P.STOMP_HEALTH = 10
+local WEIGHT = { [4] = 0.3, [5] = 0.3, [6] = 0.35, [7] = 0.4, [11] = 0.3, [12] = 0.3, [13] = 0.2, [14] = 0.2 }     -- BodyPartType.getDamageModifyer
 local function strike(h, args, now)
     local target = type(args.who) == "string" and T.findPlayer(args.who)
     if not target or target:isDead() or now - (h.hitAt or 0) < 500 then return end
@@ -261,12 +265,16 @@ local function strike(h, args, now)
     if args.what == "shove" then return P.toClient(target, "shoved", {}) end
     if target:isGodMod() then return P.note("it hits you (" .. tostring(args.what) .. "), but god mode is on") end
     local body = target:getBodyDamage()
-    local part = PARTS[ZombRand(#PARTS) + 1]
-    if args.what == "stomp" then body:AddDamage(part, 12)
+    local part, more = PARTS[ZombRand(#PARTS) + 1], ""
+    if args.what == "stomp" then
+        local before = body:getOverallBodyHealth()
+        body:AddDamage(part, P.STOMP_HEALTH / WEIGHT[part])
+        body:calculateOverallHealth()
+        more = string.format(", health %.0f to %.0f", before, body:getOverallBodyHealth())
     elseif h.item then body:DamageFromWeapon(h.item, part)
     else return end
     if isServer() then sendDamage(target) end
-    P.note("it hits " .. args.who .. " (" .. tostring(args.what) .. ")")
+    P.note("it hits " .. args.who .. " (" .. tostring(args.what) .. ")" .. more)
 end
 
 local testBody = nil             -- the menu's test body, while it dies: it gets two things to carry

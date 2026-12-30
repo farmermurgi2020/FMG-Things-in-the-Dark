@@ -86,6 +86,7 @@ wake it, freeze it, get hunted or keep it from going home.
 - **Stairs**: with its target on another floor it walks to a staircase and is at the other end of the flight at once, one
   flight at a time. **Claude**: staircases within 25 tiles; with the target in a building only that building's, if it has
   one in range; a flight it came back down twice is skipped for a while.
+  With no way left down from a roof or an upper floor it comes straight out on the player's floor (v0.5.64).
 - **Several Angels** never share a tile. Each takes its own path where there is room, they queue in doorways, and one held up
   for 2 seconds passes through to a free tile beyond.
 - **Claude**: route searches are spread over server ticks, 10 ms a tick for all Angels together (3 ms a frame in single player).

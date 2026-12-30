@@ -974,6 +974,16 @@ the Angel ignores you and never leaves its gravestone. It leaves 30 seconds afte
 | VP7 | Go back to the normal iso view beside a statue and beside the pedestal | The sprites as before, no 3D model |
 | VP8 | See it change pose or square right after you look back, several times | It is there at once. Note it if it shows flat for a moment first |
 
+## Batch 43: Down from a roof, the stomp on you (v0.5.64, RM-28)
+Where: single
+
+God mode, invisible and ghost mode off for both.
+
+| ID | Steps | Expected |
+|---|---|---|
+| RD1 | Let an Angel follow you up to a roof, take the stairs or their last steps away, get down yourself and look away, within 40 tiles | It is on the ground after a few seconds and comes for you |
+| RD2 | "Taken body 14 tiles ahead, no weapon": let it shove you several times, then god mode on | It steps over you, its foot lands on you, your health falls by about a tenth each time; it steps back once you are up |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single

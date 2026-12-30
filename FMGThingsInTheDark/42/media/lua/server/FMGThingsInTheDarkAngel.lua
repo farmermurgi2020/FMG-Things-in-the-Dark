@@ -40,6 +40,7 @@ A.GOAL_MOVED_TILES = 1.5    -- its goal moved this far (or a fifth of the way to
 A.CLIP_PAUSE_MS = 1500      -- after passing through, this long before it may pass through again
 A.CLIP_TILES = { 2.0, 1.5, 1.0 }   -- tried in this order along the line to its target
 A.CLIP_FAR_TILES = { 4.0, 3.0 }     -- tried first when it was stuck again right after passing through
+A.DROP_RING = 6                     -- stuck on another floor than its target: comes out on a free square this close, on their floor
 A.CLIP_RING = 3                     -- nothing free on the line: any free square this close that is nearer its goal
 -- The game loads 13 to 19 chunks of 8 tiles around each player, by screen size (IsoChunkMap.CalcChunkWidth): at
 -- least 48 tiles out in each direction. Beyond 44 (square distance) from every player who counts its squares may not
@@ -709,6 +710,37 @@ end
 
 -- No route gets it closer: pass through what blocks it, along the line to its goal (or straight up / down to its
 -- target's floor when it stands under or over it). Lands only where it could stand.
+-- Up on a roof or an upper floor with no way left to a target below (its stairs were taken away, or it came up through the
+-- ceiling): straight down to their floor, or the next one under it that has a free square near. Owner, 2026-12-30: it stood at the
+-- edge of a roof for over 4 minutes, until its area unloaded.
+local function dropDown(a, r, target)
+    local fx, fy, zz, tz = math.floor(r.gx), math.floor(r.gy), r.gz, math.floor(target:getZ())
+    if tz >= zz then return false end
+    local floors, taken = {}, othersAt(a)
+    for z = tz, math.min(tz, 0), -1 do floors[#floors + 1] = z end
+    for z = tz + 1, zz - 1 do floors[#floors + 1] = z end
+    for _, z in ipairs(floors) do
+        local best, bestD = nil, nil
+        for dx = -A.DROP_RING, A.DROP_RING do
+            for dy = -A.DROP_RING, A.DROP_RING do
+                local sq = square(fx + dx, fy + dy, z)
+                if standable(sq) and not taken[tileKey(fx + dx, fy + dy, z)] then
+                    -- the nearest one; of two as near, the one closer to its target
+                    local d = math.max(math.abs(dx), math.abs(dy)) + T.dist(fx + dx + 0.5, fy + dy + 0.5, target:getX(), target:getY()) / 1000
+                    if bestD == nil or d < bestD then best, bestD = sq, d end
+                end
+            end
+        end
+        if best then
+            setGhost(r, best:getX() + 0.5, best:getY() + 0.5, z)
+            r.stairGoal = nil
+            T.dbg("Angel " .. a.id .. " no way down from floor " .. zz .. "; came out below at " .. best:getX() .. "," .. best:getY() .. "," .. z)
+            return true
+        end
+    end
+    return false
+end
+
 local function clipThrough(a, r, target, gx, gy)
     local zx, zy, zz = r.gx, r.gy, r.gz
     local tx, ty, tz = target:getX(), target:getY(), math.floor(target:getZ())
@@ -758,6 +790,7 @@ local function clipThrough(a, r, target, gx, gy)
         return true
     end
     r.clipMs = T.now()
+    if dropDown(a, r, target) then return true end
     T.dbg("Angel " .. a.id .. " no way round and found no square to pass through to")
     return false
 end

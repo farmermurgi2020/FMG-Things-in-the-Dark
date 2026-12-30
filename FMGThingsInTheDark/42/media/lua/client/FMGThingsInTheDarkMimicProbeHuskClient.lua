@@ -19,6 +19,9 @@ P.HUSK_REACT = 500
 -- STRIDE: the same for a swing on the move (make-mimic-probe-anims.js); somebody running gets away from that.
 local STAY = { TILES = 1.0, AGAIN = 0.15, RUN = 2.9, WALK = 2.5 }
 local NATURAL, STRIDE = { run = 4.57, aim = 1.35 }, 2.2
+-- A stomp: how far ahead of it the foot comes down, and how far behind the spot the game gives a lying player their hips are (both measured
+-- on vanilla's clips, Bob_AttackFloorStamp and Bob_StumbleBackFall). It stopped a tile short of you (owner, 2026-12-30, test HCH9).
+local STAMP, HIPS = 0.39, 0.22
 local CAN = { door = true, window = true, low = true, tall = true }        -- it follows you into houses and over fences
 
 function P.onHusk(command, args)
@@ -104,6 +107,12 @@ local function down(b, target, now)
     return (s == "bumped" and target:isBumpFall()) or (s == "getup" and b.shoved ~= nil and now - b.shoved < 6000)
 end
 
+-- Where the hips of somebody lying down are: behind them on their back, ahead of them on their front.
+local function hips(p)
+    local side = p:isFallOnFront() and HIPS or -HIPS
+    return p:getX() + p:getForwardDirectionX() * side, p:getY() + p:getForwardDirectionY() * side
+end
+
 local function act(b, what, target, now)
     if what == "shove" then b.shoved = now
     elseif what == "stomp" then P.log("the taken body stomps, you are down: " .. tostring(target:getCurrentActionContextStateName())) end
@@ -157,7 +166,11 @@ local function drive(key, b, z, now, ms)
         local a, times = b.act, SWING[b.act.what] or { b.act.ms }
         if a.target and not a.target:isDead() then
             local len = math.max(0.01, T.dist(a.target:getX(), a.target:getY(), x, y))
-            ux, uy = (a.target:getX() - x) / len, (a.target:getY() - y) / len
+            if a.what == "stomp" then        -- it stands over you: it looks at where the foot goes
+                local hx, hy = hips(a.target)
+                local h = T.dist(hx, hy, x, y)
+                if h > 0.1 then ux, uy = (hx - x) / h, (hy - y) / h end
+            else ux, uy = (a.target:getX() - x) / len, (a.target:getY() - y) / len end
             if a.moves then
                 local step = math.min(STRIDE * ms / 1000, math.max(0, len - 0.7))
                 local nx, ny = x + ux * step, y + uy * step
@@ -173,6 +186,11 @@ local function drive(key, b, z, now, ms)
                     snd = b.sound
                     if snd then P.shotSound(snd, x, y, fz) end
                 end
+                if a.what == "stomp" then
+                    local hx, hy = hips(a.target)
+                    P.log(string.format("its foot comes down %.2f tiles from your hips", T.dist(x + ux * STAMP, y + uy * STAMP, hx, hy)))
+                    b.over = now
+                end
                 if hits or a.what == "shot" then P.toServer("huskhit", { key = key, what = a.what, who = a.who, hit = hits == true }) end
             end
         end
@@ -184,7 +202,7 @@ local function drive(key, b, z, now, ms)
     elseif gx then
         local d = T.dist(x, y, gx, gy)
         local free = P.freeWay(cell, x, y, gx, gy, fz)
-        local gun = b.gun and (b.ammo or 0) > 0
+        local gun, armed = b.gun and (b.ammo or 0) > 0, b.type ~= nil and not b.gun
         local shoots = not b.wx and gun and d <= math.min(b.range * 0.7, 9) and T.clearLine(cell, math.floor(x), math.floor(y), fz, math.floor(gx), math.floor(gy))
         local close = not b.wx and free and d <= REACH + (b.reach and 0.4 or 0)
         if shoots or close then b.reach = b.reach or now else b.reach = nil end
@@ -196,7 +214,25 @@ local function drive(key, b, z, now, ms)
             ux, uy = (gx - x) / math.max(d, 0.01), (gy - y) / math.max(d, 0.01)
             k = "aim_" .. cls
             if ready then act(b, "shot", target, now) end
+        elseif not b.wx and free and not armed and down(b, target, now) then
+            -- over you, so that its foot comes down on you
+            b.pace, b.way, b.stuck = nil, nil, nil
+            local hx, hy = hips(target)
+            local h = T.dist(x, y, hx, hy)
+            if h > 0.1 then ux, uy = (hx - x) / h, (hy - y) / h end
+            local step = math.min(RUN * ms / 1000, h - STAMP)
+            local nx, ny = x + ux * step, y + uy * step
+            k = "aim_" .. cls
+            if step > 0.03 and P.canStep(cell, x, y, nx, ny, fz, true) then
+                x, y, k = nx, ny, "run_" .. cls
+            elseif now >= b.next and h < REACH then act(b, "stomp", target, now) end
+        elseif not b.wx and free and b.over and d < 0.8 and now - b.over < 3500 and not armed
+            and P.canStep(cell, x, y, x - ux * 0.1, y - uy * 0.1, fz, true) then
+            -- you are up again: a step back from you before the next shove
+            local step = math.min(STAY.WALK * ms / 1000, 0.8 - d + 0.01)
+            b.pace, x, y, k = nil, x - ux * step, y - uy * step, "aim_" .. cls
         elseif not b.wx and free then
+            b.over = nil
             b.pace, b.way, b.stuck = b.pace or {}, nil, nil
             local v = P.pace(b.pace, gx, gy, ux, uy, d, RUN, ms, STAY)
             if v > 0 then
@@ -204,7 +240,6 @@ local function drive(key, b, z, now, ms)
                 local gait = b.pace.run and "run" or "aim"
                 x, y, k, rate = x + ux * step, y + uy * step, (gait == "run" and "run_" or "aimfwd_") .. cls, v / NATURAL[gait]
             elseif d <= 3 then k = "aim_" .. cls end
-            local armed = b.type ~= nil and not b.gun
             if close and ready then act(b, armed and "melee" or down(b, target, now) and "stomp" or "shove", target, now) end
         else
             b.pace = nil
