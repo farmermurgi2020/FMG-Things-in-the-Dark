@@ -956,13 +956,15 @@ Where: single
 | MP25 | Not aiming: a flashlight in the left hand, right hand empty, then a handgun in it. Stand, walk, run, sprint, crouch, crouch and walk. Then the flashlight in the right hand | The arm with the light stays as yours does, the light lies in its hand as in yours |
 | MP26 | Eat (pizza or a can), hold right click and go forward, back, left, right and slantwise. God mode off again | Its legs step the way it goes, no sliding. Slantwise it steps forward or back |
 
-## Batch 42: 3D Angels in Project Viewpoint (v0.5.60, RM-8)
+## Batch 42: 3D Angels in Project Viewpoint (v0.5.61, RM-8)
 Where: single
 
-Close the game to the desktop first. Viewpoint on, a gravestone Angel near you.
+Close the game to the desktop first. Viewpoint on, a gravestone Angel near you. **God mode, invisible and ghost mode off**: with any of them on
+the Angel ignores you and never leaves its gravestone. It leaves 30 seconds after you first see it, once you look away.
 
 | ID | Steps | Expected |
 |---|---|---|
+| VP9 | In first or third person, look at a gravestone Angel that is still asleep at home, from all sides | A 3D Angel standing on its pedestal, not a flat picture |
 | VP1 | In first person, let an Angel come from far away: look away and back while it is farther than 15 tiles | A 3D statue, hands over its eyes, standing on the ground and facing you |
 | VP2 | Look away and back while it is 5 to 15 tiles away, a few times | Calm, or one arm reaching out towards you |
 | VP3 | Look away and back within 5 tiles until you have seen all four menacing poses | Lunge, kneel, grab and rising, each in 3D and facing you |

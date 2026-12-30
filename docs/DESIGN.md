@@ -109,7 +109,8 @@ Going home, after that wait or after a grab: its statue disappears and the grave
 - Chosen once each time it lands on a new square after moving unseen. Walking up to a statue you watch never changes it.
 - The tiles are 2D sprites made from vanilla's own gravestone figure (`tools/angel_sprites.py`; sheet by `tools/make-tiles.js`).
   Back views keep vanilla's outline.
-- With Project Viewpoint on, its first and third person view shows 3D models of the same six poses and the pedestal instead
+- With Project Viewpoint on, its first and third person view shows 3D models of the same six poses, the pedestal and the whole
+  gravestone (the calm Angel on the pedestal, for the game's own tiles `location_community_cemetary_01_11` to `_14`) instead
   (6,000 triangles each; `tools/angel_model3d.py`, then `tools/angel_viewpoint.py`). The iso view always keeps the sprites.
 
 ### Fear

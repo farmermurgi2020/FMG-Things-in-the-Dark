@@ -22,6 +22,7 @@ SPRITES = os.path.join(ROOT, "content", "sprites")
 OUT = os.path.join(ROOT, "FMGThingsInTheDark", "common", "media", "viewpoint")
 SHEET = "fmg_titd_angel_01_"
 FIRST = {"calm": 0, "reach": 4, "pedestal": 8, "lunge": 12, "kneel": 16, "grab": 20, "rising": 24}   # tools/make-tiles.js
+GRAVE = "location_community_cemetary_01_", 11      # the game's own angel gravestone (S, E, N, W): an Angel asleep at home
 TURN = (("S", 0), ("E", -90), ("N", 180), ("W", 90))
 os.makedirs(OUT, exist_ok=True)
 
@@ -160,6 +161,34 @@ for name in FIRST:
     export(name, bpy.data.objects[stem + "_Game"])
     save(pixels(os.path.join(SRC, stem + ".png")), os.path.join(OUT, name + ".png"))
 
+
+
+def gravestone(top=0.66):
+    """An Angel at home: the calm one standing on the pedestal, both as exported, so nothing jumps when it leaves."""
+    out, start = {"v": [], "vt": [], "vn": [], "f": []}, {"v": 0, "vt": 0, "vn": 0}
+    for name, dz in (("pedestal", 0.0), ("calm", top)):
+        out["f"].append("usemtl " + name)
+        lines = open(os.path.join(OUT, name + ".obj")).read().splitlines()
+        for text in lines:
+            kind, _, rest = text.partition(" ")
+            if kind == "v":
+                x, y, z = rest.split()
+                out["v"].append(f"v {x} {y} {float(z) + dz:.4f}")
+            elif kind in ("vt", "vn"):
+                out[kind].append(text)
+            elif kind == "f":
+                out["f"].append("f " + " ".join("/".join(str(int(i) + start[k]) for i, k in zip(c.split("/"), ("v", "vt", "vn")))
+                                                for c in rest.split()))
+        start = {k: len(out[k]) for k in start}
+    with open(os.path.join(OUT, "gravestone.obj"), "w", newline="\n") as h:
+        h.write("# FMG Things in the Dark: gravestone. x east, y south, z up, tile units\nmtllib gravestone.mtl\n")
+        h.write("\n".join(out["v"] + out["vt"] + out["vn"] + out["f"]) + "\n")
+    with open(os.path.join(OUT, "gravestone.mtl"), "w", newline="\n") as h:
+        h.write("".join(f"newmtl {n}\nKd 1 1 1\nd 1\nmap_Kd {n}.png\n" for n in ("pedestal", "calm")))
+    print("PACK gravestone", sum(q.startswith("f ") for q in out["f"]), "triangles")
+
+
+gravestone()
 with open(os.path.join(OUT, "angels.properties"), "w", newline="\n") as h:
     h.write("# Made by tools/angel_viewpoint.py. A bind is model,degrees,x,y,z,scale\n")
     h.write("id=fmg-things-in-the-dark\nname=FMG Things in the Dark\nversion=1\n")
@@ -167,4 +196,7 @@ with open(os.path.join(OUT, "angels.properties"), "w", newline="\n") as h:
         h.write(f"model.{name}={name}.obj\n")
         for i, (_, deg) in enumerate(TURN):
             h.write(f"bind.{SHEET}{first + i}={name},{deg},0,0,0,1\n")
+    h.write("model.gravestone=gravestone.obj\n")
+    for i, (_, deg) in enumerate(TURN):
+        h.write(f"bind.{GRAVE[0]}{GRAVE[1] + i}=gravestone,{deg},0,0,0,1\n")
 print("PACK done")
