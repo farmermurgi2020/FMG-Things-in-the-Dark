@@ -108,7 +108,9 @@ Going home, after that wait or after a grab: its statue disappears and the grave
 
 - Chosen once each time it lands on a new square after moving unseen. Walking up to a statue you watch never changes it.
 - The tiles are 2D sprites made from vanilla's own gravestone figure (`tools/angel_sprites.py`; sheet by `tools/make-tiles.js`).
-  Back views keep vanilla's outline. 3D models for Project Viewpoint wait for sour_kisel's permission.
+  Back views keep vanilla's outline.
+- With Project Viewpoint on, its first and third person view shows 3D models of the same six poses and the pedestal instead
+  (6,000 triangles each; `tools/angel_model3d.py`, then `tools/angel_viewpoint.py`). The iso view always keeps the sprites.
 
 ### Fear
 - An awake Angel within **5 tiles** (*setting* FearTiles, 0 = off) puts a player who counts in **full panic** at once and builds up **stress** (*setting*

@@ -2,6 +2,186 @@
   "intro": "RM-8 art. Each row shows the four facings (S, E, N, W) next to the vanilla Angelic Gravestone they are made from. 'Game size' is how big it is on screen at default zoom; the larger copies are blown up with hard pixels so you can see detail. Mark keep or redo; a redo note says what to change. Pictures come from content/sprites (local only, rebuilt by tools/angel_sprites.py in Blender).",
   "groups": [
     {
+      "title": "Weeping Angel: profiles for a 3D model (RM-8)",
+      "items": [
+        {
+          "id": "art:angel-profile-calm-1",
+          "name": "Calm: hands over the eyes",
+          "status": "round 1",
+          "when": "Never in the game: a 3D model may be built from these.",
+          "how": "The four approved sprites laid back over the figure they show, then looked at level from the front, both sides and the back. Left and right are the Angel's own.",
+          "pictures": [
+            {
+              "label": "Front",
+              "file": "angel_profile_calm_front.png"
+            },
+            {
+              "label": "Right",
+              "file": "angel_profile_calm_right.png"
+            },
+            {
+              "label": "Left",
+              "file": "angel_profile_calm_left.png"
+            },
+            {
+              "label": "Back",
+              "file": "angel_profile_calm_back.png"
+            }
+          ]
+        },
+        {
+          "id": "art:angel-profile-reach-1",
+          "name": "Reach: hood up, one hand out",
+          "status": "round 1",
+          "when": "Never in the game: a 3D model may be built from these.",
+          "how": "The four approved sprites laid back over the figure they show, then looked at level from the front, both sides and the back. Left and right are the Angel's own.",
+          "pictures": [
+            {
+              "label": "Front",
+              "file": "angel_profile_reach_front.png"
+            },
+            {
+              "label": "Right",
+              "file": "angel_profile_reach_right.png"
+            },
+            {
+              "label": "Left",
+              "file": "angel_profile_reach_left.png"
+            },
+            {
+              "label": "Back",
+              "file": "angel_profile_reach_back.png"
+            }
+          ]
+        },
+        {
+          "id": "art:angel-profile-lunge-1",
+          "name": "Lunge",
+          "status": "round 1",
+          "when": "Never in the game: a 3D model may be built from these.",
+          "how": "The four approved sprites laid back over the figure they show, then looked at level from the front, both sides and the back. Left and right are the Angel's own.",
+          "pictures": [
+            {
+              "label": "Front",
+              "file": "angel_profile_lunge_front.png"
+            },
+            {
+              "label": "Right",
+              "file": "angel_profile_lunge_right.png"
+            },
+            {
+              "label": "Left",
+              "file": "angel_profile_lunge_left.png"
+            },
+            {
+              "label": "Back",
+              "file": "angel_profile_lunge_back.png"
+            }
+          ]
+        },
+        {
+          "id": "art:angel-profile-kneel-1",
+          "name": "Kneel",
+          "status": "round 1",
+          "when": "Never in the game: a 3D model may be built from these.",
+          "how": "The four approved sprites laid back over the figure they show, then looked at level from the front, both sides and the back. Left and right are the Angel's own.",
+          "pictures": [
+            {
+              "label": "Front",
+              "file": "angel_profile_kneel_front.png"
+            },
+            {
+              "label": "Right",
+              "file": "angel_profile_kneel_right.png"
+            },
+            {
+              "label": "Left",
+              "file": "angel_profile_kneel_left.png"
+            },
+            {
+              "label": "Back",
+              "file": "angel_profile_kneel_back.png"
+            }
+          ]
+        },
+        {
+          "id": "art:angel-profile-grab-1",
+          "name": "Grab",
+          "status": "round 1",
+          "when": "Never in the game: a 3D model may be built from these.",
+          "how": "The four approved sprites laid back over the figure they show, then looked at level from the front, both sides and the back. Left and right are the Angel's own.",
+          "pictures": [
+            {
+              "label": "Front",
+              "file": "angel_profile_grab_front.png"
+            },
+            {
+              "label": "Right",
+              "file": "angel_profile_grab_right.png"
+            },
+            {
+              "label": "Left",
+              "file": "angel_profile_grab_left.png"
+            },
+            {
+              "label": "Back",
+              "file": "angel_profile_grab_back.png"
+            }
+          ]
+        },
+        {
+          "id": "art:angel-profile-rising-1",
+          "name": "Rising",
+          "status": "round 1",
+          "when": "Never in the game: a 3D model may be built from these.",
+          "how": "The four approved sprites laid back over the figure they show, then looked at level from the front, both sides and the back. Left and right are the Angel's own.",
+          "pictures": [
+            {
+              "label": "Front",
+              "file": "angel_profile_rising_front.png"
+            },
+            {
+              "label": "Right",
+              "file": "angel_profile_rising_right.png"
+            },
+            {
+              "label": "Left",
+              "file": "angel_profile_rising_left.png"
+            },
+            {
+              "label": "Back",
+              "file": "angel_profile_rising_back.png"
+            }
+          ]
+        },
+        {
+          "id": "art:angel-profile-pedestal-1",
+          "name": "Empty pedestal",
+          "status": "round 1",
+          "when": "Never in the game: a 3D model may be built from these.",
+          "how": "The four approved sprites laid back over the figure they show, then looked at level from the front, both sides and the back. Left and right are the Angel's own.",
+          "pictures": [
+            {
+              "label": "Front",
+              "file": "angel_profile_pedestal_front.png"
+            },
+            {
+              "label": "Right",
+              "file": "angel_profile_pedestal_right.png"
+            },
+            {
+              "label": "Left",
+              "file": "angel_profile_pedestal_left.png"
+            },
+            {
+              "label": "Back",
+              "file": "angel_profile_pedestal_back.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "Icon: haunting stage 0, \"I feel like I am being watched\" (keep one)",
       "items": [
         {

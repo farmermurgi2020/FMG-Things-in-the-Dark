@@ -956,6 +956,22 @@ Where: single
 | MP25 | Not aiming: a flashlight in the left hand, right hand empty, then a handgun in it. Stand, walk, run, sprint, crouch, crouch and walk. Then the flashlight in the right hand | The arm with the light stays as yours does, the light lies in its hand as in yours |
 | MP26 | Eat (pizza or a can), hold right click and go forward, back, left, right and slantwise. God mode off again | Its legs step the way it goes, no sliding. Slantwise it steps forward or back |
 
+## Batch 42: 3D Angels in Project Viewpoint (v0.5.60, RM-8)
+Where: single
+
+Close the game to the desktop first. Viewpoint on, a gravestone Angel near you.
+
+| ID | Steps | Expected |
+|---|---|---|
+| VP1 | In first person, let an Angel come from far away: look away and back while it is farther than 15 tiles | A 3D statue, hands over its eyes, standing on the ground and facing you |
+| VP2 | Look away and back while it is 5 to 15 tiles away, a few times | Calm, or one arm reaching out towards you |
+| VP3 | Look away and back within 5 tiles until you have seen all four menacing poses | Lunge, kneel, grab and rising, each in 3D and facing you |
+| VP4 | Walk round a statue while you look at it (switch the hunt off, or have it trapped by a mirror) | Whole from every side: no holes, no flicker, size right beside a zombie |
+| VP5 | Go to its home while it is out | The empty pedestal in 3D, plaque on the front, on the same spot and as big as the gravestone's block was |
+| VP6 | Repeat VP1 and VP3 in Viewpoint's third person view | The same 3D statues |
+| VP7 | Go back to the normal iso view beside a statue and beside the pedestal | The sprites as before, no 3D model |
+| VP8 | See it change pose or square right after you look back, several times | It is there at once. Note it if it shows flat for a moment first |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single
@@ -998,12 +1014,15 @@ Run by the `/pz-hosted-test` skill (this mod's part: `tools/hosted/`) on a separ
 
 Where: hosted
 
-Everything here can be read from positions, health, stages, panic and times in the two logs. What only eyes and ears can judge is left out on purpose: it is in "Local hosted 2". Each round below is meant as one or two runs of `/pz-hosted-test`; the scenes aren't written yet: first comes your session ("Local hosted 2"), and what its logs prove is marked here without a run.
+Everything here can be read from positions, health, stages, panic and times in the two logs. What only eyes and ears can judge is left out on purpose: it is in "Local hosted 2". Each round below is meant as one or two runs of `/pz-hosted-test`; what the logs of your own session ("Local hosted 2") prove is marked here without a run.
 
 - Progress: HS23, HS25, HS26, HCA9, HRU1, HCH3, HCH5, HED1, HGM2, HCH11, HCL5, HCL6, HHI1, HHI3, HWI6, HPT3, HS21, HS29, HS30, HS31, HS32, HS33, HS34, HS35, HCA1, HCA2, HCA4, HCA6, HCA7, HCA8, HCA10, HCA11, HHA1, HHA4, HHA6, HHA10, HRU3, HRU2, HRU4, HRU5, HCH6, HGM1 pass
   16 of them proven by Claude from the owner's hosted session of 2026-12-29 (0.5.55), 26 passed by the owner on 2026-12-29 (0.5.58). Of those 26 the logs show 14 in full (HCA8 from the 12:52 run, 0.5.56) and 5 in part:
   HS32 (no hit from 10 to 15 tiles), HCA6 (no leap), HCA7 (not looking away after the laugh), HRU4 (not downwards), HCH6 (no fence, not killed while it ran).
   Seven are not in the logs and count by the owner's word: HS35, HCA2, HCA11, HHA1, HHA4, HHA6, HRU5.
+- Progress: HWL2, HDO2, HBR1, HBR2, HBR6, HBR4, HBD5, HBR5, HBR7, HLA4, HHI7, HFL3, HWL1, HWL3, HCL1, HCL2, HCL7, HLA5, HTB2, HWI4, HWI5, HCL9, HUP1, HUP2, HUP3, HWI7, HWI8, HWI1, HLW7, HWI2, HWI3, HCR1, HCR2, HLW1, HLW2, HLW3, HLW4, HLW5, HLW6, HPT4, HMR1, HMR2, HMR3, HMR4, HAP1, HAP13, HAP15, HLR2, HWR4, HGB1, HIX1, HIX2, HIX3 pass
+  Played by Claude on 2026-12-29 (0.5.59, four runs of the test script, 58 minutes). On buildings made for the test; doors opened, hits, kills and struggles won by command; looks and sounds not judged.
+  In part: HUP1 (no basement), HLW4 (a copy of the building, not the Havisham Hotel), HWR4 (test forest, not a cemetery).
 
 | ID | Who | Steps | Expected |
 |---|---|---|---|
@@ -1097,7 +1116,7 @@ Round F: climbing and waiting
 | HCL11 | Claude | =CL11 | |
 | HCL12 | Claude | =CL12 | |
 | HLA4 | Claude | =LA4 | |
-| HLA5 | Claude | =LA5 | |
+| HLA5 | Claude | =LA5, but look only once it is on the ladder or stairs | It finishes the climb as the copy though you watch; watched from the start it stays down (v0.5.57) |
 | HHI1 | Claude | =HI1 | |
 | HHI3 | Claude | =HI3 | |
 | HHI4 | Claude | =HI4 | |
@@ -1115,7 +1134,7 @@ Round G: upstairs windows, leaps, marked points
 | HWI4 | Claude | =WI4 | |
 | HWI5 | Claude | =WI5 | |
 | HWI6 | Claude | =WI6 | |
-| HWI7 | Claude | =WI7 | |
+| HWI7 | Claude | =WI7 | It stays the copy, down on its own floor, and copies you (v0.5.57) |
 | HWI8 | Claude | =WI8 | |
 | HLW1 | Claude | =LW1 | |
 | HLW2 | Claude | =LW2 | |
