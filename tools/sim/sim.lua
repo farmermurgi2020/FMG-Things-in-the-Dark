@@ -1374,15 +1374,20 @@ do
         function me:isDead() return false end me.isGodMod = function() return false end
         me.getBodyDamage = function() return { DamageFromWeapon = function() hits = hits + 1 end, AddDamage = function(_, part, n) hits = hits + 100 end, getOverallBodyHealth = function() return 100 end } end
         function me:setVariable(k, val) self.vars[k] = val if k == "BumpFall" then shoved = NOW self.floored = true end end
-        function me:isOnFloor() return rawget(self, "floored") == true end
+        function me:isOnFloor() return rawget(self, "floored") == true end function me:isBumpFall() return false end function me:getCurrentActionContextStateName() return "idle" end
     end
     newMe(50.5, ghost.y - 11) run(300) check(woken == nil, "11 tiles away: still nothing")
     me.y = ghost.y - 9.5 run(60) check(woken ~= nil and said("the body gets up"), "9.5 tiles away: it gets up")
     zed = woken run(60) check(rawget(zed, "vars").fmgTitDMimicAnim == nil, "the game lets it get up by itself") zed.state = nil
     run(100) check(said("it takes the Pistol") and zed.hand ~= nil, "takes its weapon first") local n = 0 for _ in pairs(floor) do n = n + 1 end check(n == 0, "off the floor")
     run(600) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4, "runs up to me: " .. T.dist(me.x, me.y, zed.x, zed.y)) check(me.floored and hits >= 100, "an empty gun: shoves me down and stomps, " .. hits)
-    -- up again 2.5 s after a shove: the stomp still comes in time (test HCH9)
-    do local always = me.isOnFloor hits = 0 me.isOnFloor = function() return shoved ~= nil and NOW - shoved < 2500 end run(900) check(hits >= 200, "stomps before I am up again: " .. hits) me.isOnFloor = always end
+    -- as in the game: "on the floor" only from 0.4 to 1 s after a shove, then getting up until 3 s (test HCH9)
+    do local always, name = me.isOnFloor, me.getCurrentActionContextStateName hits = 0
+        me.isOnFloor = function() return shoved ~= nil and NOW - shoved > 400 and NOW - shoved < 1000 end
+        me.getCurrentActionContextStateName = function() local t = shoved and NOW - shoved or 9999 return t < 1000 and "bumped" or t < 3000 and "getup" or "idle" end
+        run(900) check(hits >= 200, "stomps before I am up again: " .. hits)
+        hits, shoved = 0, nil me.isOnFloor = function() return false end me.getCurrentActionContextStateName = function() return "idle" end run(200) hits = 0 run(300) check(hits == 0, "on my feet: only shoves, " .. hits)
+        me.isOnFloor, me.getCurrentActionContextStateName = always, name end
     for _ = 1, 120 do if not string.find(anim(), "^attack") and not string.find(anim(), "^stomp") and not string.find(anim(), "^strike") then break end run(1) end          -- the blow it is at first
     me.floored = false me.x = me.x + 6 run(20) check(string.find(anim(), "^run_handgun"), "follows, got " .. anim()) run(100) check(T.dist(me.x, me.y, zed.x, zed.y) < 1.4, "and reaches me again")
     -- round a wall

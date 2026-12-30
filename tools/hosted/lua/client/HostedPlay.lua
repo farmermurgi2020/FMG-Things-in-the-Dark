@@ -385,7 +385,7 @@ local function trapped(n) return function() local a = angel(n) return a ~= nil a
 local function count(label) return function() tell("count", { label = label }) end end
 H.tests.FEAR = scene({ build("fear", "graves", { graves = "16,12,N", roof = true }), phase("fear_put", 2, function() at(26, 28) face = { 31, 31 } me():getStats():set(CharacterStat.STRESS, 0) end), H.calm(),
     phase("asleep", 8, put(16, 15, 0, { 16, 25 })), phase("look", 8, turn({ 16, 12 }), function() return H.panic(me()) >= 0.95 end),
-    phase("stay", 140, nil), phase("leave", 80, put(16, 23, 0, { 16, 12 })), phase("roof", 14, function() tell("holdall", { ms = 16000 }) at(16, 8, 1) face = { 16, 12 } end),
+    phase("stay", 140, nil), phase("leave", 80, put(16, 23, 0, { 16, 12 })), phase("roof", 14, function() put2(16, 12, "N", "calm", 16000) at(16, 8, 1) face = { 16, 12 } end),
     phase("behind", 25, put(16, 25, 0, { 16, 31 }), function() return H.panic(me()) >= 0.95 end), phase("freeze", 3, turn("angel")) })
 H.tests.MIRROR = scene(
     { build("beside", "mirror"), phase("beside_put", 2, put(18, 12, 0, { 8, 12 })), phase("beside", 14, function() put2(24, 12, "W", "calm", 800) end, function() local a = angel() return a ~= nil and a.x <= 21.3 end), phase("beside_look", 5, turn("angel")) },

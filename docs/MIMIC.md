@@ -203,7 +203,7 @@ A matched headshot that kills both gives the next character Fear of Reflections 
 ### The body it took over (owner, 2026-12-26)
 - Killed in the choke, the player's body lies still until **any player comes within 10 tiles**. Then it gets up and hunts the nearest player.
 - It first takes the weapon it dropped (**Claude**: if someone took that one, any other weapon within 5 tiles) and uses it. With no weapon on the
-  floor it shoves the player down and stomps, 1.8 s after the shove, before they are up again (v0.5.62). **Claude**: a gun works until it is empty, then it shoves and stomps too.
+  floor it shoves the player down and stomps, 1.8 s after the shove, while they lie there or are getting up (v0.5.63). **Claude**: a gun works until it is empty, then it shoves and stomps too.
 - Anyone can kill it, for good. That gives no reward and doesn't take Fear of Reflections away.
 - It follows you into buildings (owner, 2026-12-27): opens doors that aren't locked or whose key it carries, breaks locked ones in (about 4
   blows), beats boards off, smashes windows and climbs through, goes over low and tall fences. **Claude**: another floor still stops it.

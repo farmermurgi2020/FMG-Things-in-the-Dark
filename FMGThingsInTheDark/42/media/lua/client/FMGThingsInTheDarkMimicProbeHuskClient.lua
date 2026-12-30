@@ -12,7 +12,7 @@ local REACH = 1.2                -- how close it comes
 -- shown, lands, next one (ms). Half a second slower than at first, and it waits half a second once it is in reach and after it was hit,
 -- or you can't get a blow in (owner, 2026-12-27).
 local SWING = { melee = { 900, 350, 2000 }, shot = { 450, 100, 2100 }, shove = { 700, 300, 1800 }, stomp = { 900, 450, 1800 }, bash = { 900, 350, 1100 } }
--- shove: 1.8 s, so that the stomp comes while you are still down (3 s: you were up again and it only shoved, test HCH9)
+-- shove: 1.8 s, so that the stomp comes while you are still down (test HCH9)
 P.HUSK_REACT = 500
 -- At your side it keeps your pace in a fighting stance and swings as it goes. It used to stop and run by turns there, and slid along
 -- (owner, 2026-12-27, batch 20). STAY: see P.pace. NATURAL: tiles a second its steps cover as made, measured on vanilla's clips.
@@ -96,7 +96,17 @@ Events.OnWeaponHitCharacter.Add(function(wielder, target, weapon, damage)
     end
 end)
 
+-- Down after its shove. The game's isOnFloor() is true only for the second half of the fall: it is taken back before you begin to get up
+-- (BumpedState.exit), so it only shoved again and again (test HCH9, 2026-12-30). Getting up from a chair or a bed doesn't count.
+local function down(b, target, now)
+    if target:isOnFloor() then return true end
+    local s = string.lower(tostring(target:getCurrentActionContextStateName()))
+    return (s == "bumped" and target:isBumpFall()) or (s == "getup" and b.shoved ~= nil and now - b.shoved < 6000)
+end
+
 local function act(b, what, target, now)
+    if what == "shove" then b.shoved = now
+    elseif what == "stomp" then P.log("the taken body stomps, you are down: " .. tostring(target:getCurrentActionContextStateName())) end
     b.turn = 3 - b.turn
     local moves = (what == "melee" or what == "shove") and b.pace ~= nil and (b.pace.v or 0) >= 1        -- its legs go on under the swing
     local name = what == "stomp" and "stomp" .. b.turn or (moves and "strike" or "attack") .. b.turn .. "_" .. (what == "shove" and "barehand" or b.cls)
@@ -195,7 +205,7 @@ local function drive(key, b, z, now, ms)
                 x, y, k, rate = x + ux * step, y + uy * step, (gait == "run" and "run_" or "aimfwd_") .. cls, v / NATURAL[gait]
             elseif d <= 3 then k = "aim_" .. cls end
             local armed = b.type ~= nil and not b.gun
-            if close and ready then act(b, armed and "melee" or target:isOnFloor() and "stomp" or "shove", target, now) end
+            if close and ready then act(b, armed and "melee" or down(b, target, now) and "stomp" or "shove", target, now) end
         else
             b.pace = nil
             local step, nx, ny, wx, wy = RUN * ms / 1000, nil, nil, nil, nil
@@ -229,6 +239,7 @@ local function show(b, z, now)
     if b.held ~= (b.type or "") then
         b.held = b.type or ""
         local item = b.type and instanceItem(b.type) or nil
+        P.guardFishing()
         z:setPrimaryHandItem(item)
         z:setSecondaryHandItem(b.both and item or nil)
         z:resetModelNextFrame()

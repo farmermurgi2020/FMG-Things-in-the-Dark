@@ -288,6 +288,8 @@ local function guardFishing()
     end
 end
 
+P.guardFishing = guardFishing
+
 -- Something in its hand that only has to look right: the game draws whatever model a weapon names, so a stand-in weapon with
 -- the burger's, saw's or book's model shows just that.
 local function showing(model)
