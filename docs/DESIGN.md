@@ -167,7 +167,9 @@ It reaches its target (**Claude**: 1.2 tiles, same floor) and goes home. On the 
   - Never on water, under a vehicle, in a safehouse, or where it would shut a doorway, a corridor or the foot of stairs.
   - Its gravestone and record carry the zone's id. Picked up by a player it becomes an ordinary one and no longer counts. The vanilla gravestones
     never count. Deleting the zone or lowering the maximum drops only what isn't put down yet.
-  - **Map reset**: at a restart, a zone Angel whose piece of map is no longer saved is deleted, also when it was awake. Pieces the reset kept keep theirs.
+  - **Map reset**: at a restart, a zone Angel whose piece of map is no longer saved is deleted, also when it was awake; so is one whose gravestone a player
+    put somewhere. The map's own ones sleep at home again. Pieces the reset kept keep theirs.
+- Purposes **Mimic Haunt Zone** and **Mimic Spawn Zone** (RM-31): [MIMIC.md](MIMIC.md) section 2.
   - The map shows a full square for each gravestone, a hollow one for a place still waiting, with the floor when it isn't 0.
 
 ### Sound

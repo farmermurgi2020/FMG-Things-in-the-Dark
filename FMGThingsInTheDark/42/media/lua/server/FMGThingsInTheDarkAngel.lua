@@ -1091,6 +1091,34 @@ function A.onPieceLoad(obj)
     T.log("removed a leftover Angel piece at " .. sq:getX() .. "," .. sq:getY())
 end
 
+-- The piece of map with its home was reset (FMGThingsInTheDarkSpawn.lua). It sleeps at home again; whether a gravestone
+-- stands there, as for the map's own ones, shows once that place is loaded. Without one it is gone: test AZ7, 2026-12-31,
+-- one put there by a player went hunting without a gravestone.
+function A.homeReset(a)
+    local hs = square(a.hx, a.hy, a.hz)
+    if hs and findObject(hs, T.isGrave) then
+        if a.state ~= "dormant" then A.goHome(a, "its piece of the map was reset") end
+        return
+    end
+    if hs then return A.delete(a.hx, a.hy, a.hz, nil, "a map reset") end
+    a.state, a.anew = "dormant", true
+    a.px, a.py, a.pz, a.look = nil, nil, nil, nil
+    a.sf, a.sx, a.sy, a.sz = nil, nil, nil, nil
+    a.trap, a.freedFrom, a.freedUntil, a.freedAngel, a.freedAngelUntil, a.aloneSince = nil, nil, nil, nil, nil, nil
+    A.run[a.id] = nil
+end
+
+local function lookAnew()
+    local list = {}
+    for _, a in pairs(S.getData().angels) do
+        if a.anew and square(a.hx, a.hy, a.hz) then list[#list + 1] = a end
+    end
+    for _, a in ipairs(list) do
+        a.anew = nil
+        if not A.graveAt(a.hx, a.hy, a.hz) then A.forget(a, "no gravestone at " .. a.homeKey .. " after a map reset") end
+    end
+end
+
 -- Brain tick -----------------------------------------------------------------------------------------
 -- A sleeping gravestone looks the way it faces.
 local function homeTrapped(a)
@@ -1580,6 +1608,7 @@ end
 
 function A.tick(now)
     local data = S.getData()
+    lookAnew()
     for _, a in pairs(data.angels) do
         if a.state == "restore" then
             -- only once its home is loaded (until v0.5.5 it tried, and logged a line, ten times a second for each one)
@@ -1659,7 +1688,8 @@ Events.OnObjectAdded.Add(function(obj)
     if sq == nil then return end
     -- moved by a player: it no longer belongs to a zone (owner, 2026-12-31)
     if obj:hasModData() then obj:getModData().fmgTitDZone = nil end
-    A.ensure(sq:getX(), sq:getY(), sq:getZ(), CFG.facingOfGrave[T.spriteName(obj)], "placed by a player")
+    -- not one of the map's own: a map reset takes it away for good (owner, 2026-12-31, test AZ7)
+    A.ensure(sq:getX(), sq:getY(), sq:getZ(), CFG.facingOfGrave[T.spriteName(obj)], "placed by a player").moved = true
 end)
 
 Events.OnObjectAboutToBeRemoved.Add(function(obj)

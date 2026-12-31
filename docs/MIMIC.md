@@ -23,10 +23,20 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Sandbox: Mimic on / off, and how many Mimics can target one player, **1 to 10**. No 0: that is what the switch is for.
 - A chance each night for every player who is inside a building (owner, 2026-12-27): sandbox **MimicNightChance** (0-100%, default 10), from
   day **MimicStartDay** on (default 3). Night is 22:00 to 04:00; at stage 0 it comes every night, whatever the chance. Players who count as for
-  the Angel. The whole map for now; zones later (RM-31). After stage 2 no new one for 7 days (a setting, comes with stage 2).
+  the Angel. The whole map, or only inside **Mimic Haunt Zones** once there is one (below). After stage 2 no new one for 7 days (a setting, comes with stage 2).
 - **Claude**: with several Mimics each has its own stage and timer. One icon per stage, with a number for how many. Default 1.
 - Only one fights at a time (owner, 2026-12-26). The others keep moving around about **30 tiles** away until it is their turn.
   **Claude**: they neither copy nor shoot while waiting, and slip out of sight when looked at.
+
+### Zones (RM-31, v0.5.74, Zone Manager; `...ProbeZones.lua`, shared and server)
+- **Mimic Haunt Zone**: the first visit comes only to a player inside one (owner, 2026-12-31); everything after it goes on anywhere. No such zone: the whole map
+  (**Claude**). The night's chance is taken once the player is in a building in the zone; leaving before the knock, it waits there until 04:00.
+- **Mimic Spawn Zone**: upstairs in buildings, never like normal zombies: at a restart, one per restart with the zone's chance (50%), up to the maximum for the whole
+  zone (3); extra ones go. It is a line in the saved data until somebody is within 34 tiles, then a body, never in front of somebody's eyes.
+  - "Allow mimics to become copies" off: whoever sees it gets stage 1, panic and stress, it laughs and runs, as at the second visit.
+  - On: within 40 tiles, floors ignored, it is a copy of the nearest player, at stage 2 from that moment.
+  - Passed over: stage 2, "Fought off Death", in a vehicle, god mode and so on. Met once it no longer counts, so a restart can add another.
+  - A map reset leaves the waiting ones: they are not on the map.
 
 ### Knocking (stages 0 and 1)
 - Always **3 slow knocks**, and the door shakes 3 times with them. That is the tell: nothing else knocks like this.

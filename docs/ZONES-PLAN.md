@@ -1,6 +1,6 @@
 # Plan: spawn zones and the Haunt Zone (RM-34, RM-31)
 
-Agreed with the owner on 2026-12-31. Steps 0 to 2 are built (v0.5.72; batch 49 passed but for AZ7, the map reset); next: step 3. Delete this file when both are done (what stays goes to DESIGN.md
+Agreed with the owner on 2026-12-31. All steps are built (v0.5.74); batch 51 to test. Delete this file when both are done (what stays goes to DESIGN.md
 and MIMIC.md). **Claude** marks what the owner hasn't decided.
 
 ## What the owner wants

@@ -629,6 +629,15 @@
       "fail": 0,
       "open": 1,
       "summary": "Passed: AZ1 to AZ6 in single player. Noted: after saving a zone the window stays on \"Saving...\", fixed in v0.5.73 (AD1). Asked for: \"Delete Weeping Angel\" for admins, nobody destroys a gravestone (AD2 to AD4). Open: AZ7, the map reset, set up by Claude."
+    },
+    {
+      "at": "2026-12-31 05:40 EST",
+      "section": "Batch 49 (AZ7) and batch 50: map reset, deleting an Angel",
+      "version": "0.5.73",
+      "pass": 4,
+      "fail": 1,
+      "open": 0,
+      "summary": "Passed: AD1 to AD4. Failed: AZ7, the reset deleted the zone's Angels, but one the owner had moved out of the zone still woke and hunted without a gravestone. Fixed in v0.5.74: ZR1."
     }
   ]
 }

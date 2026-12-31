@@ -45,9 +45,9 @@ local function plans()
 end
 
 -- Picking places at startup ------------------------------------------------------------------------
--- Every basement rectangle in the zone, cut to its edges. Asked map cell by map cell: over a larger area the game's own
+-- Every room rectangle in the zone on a floor that fits (basements; upstairs for the Mimics), cut to its edges. Asked map cell by map cell: over a larger area the game's own
 -- call skips rooms (step 0, 2026-12-31: 703 of 2275 in Muldraugh). A room across a cell border comes up twice.
-function W.basements(z)
+function W.roomsIn(z, fits)
     local list, seen, tiles = {}, {}, 0
     local grid = getWorld():getMetaGrid()
     for cy = math.floor(z.y1 / T.CELL), math.floor(z.y2 / T.CELL) do
@@ -59,7 +59,7 @@ function W.basements(z)
             for i = 0, rooms:size() - 1 do
                 local room = rooms:get(i)
                 local floor = room:getZ()
-                if floor < 0 then
+                if fits(floor) then
                     local rects = room:getRects()
                     for j = 0, rects:size() - 1 do
                         local c = rects:get(j)
@@ -79,6 +79,7 @@ function W.basements(z)
     end
     return { list = list, tiles = tiles }
 end
+function W.basements(z) return W.roomsIn(z, function(floor) return floor < 0 end) end
 
 local function basementTile(rects, total)
     if total <= 0 then return nil end
@@ -92,6 +93,8 @@ local function basementTile(rects, total)
     end
     return nil
 end
+
+W.roomTile = basementTile
 
 local function pick(plan, z, basement)
     local x, y, floor
@@ -133,16 +136,19 @@ function W.tidy()
 end
 
 -- A zone gravestone whose piece of map is no longer saved went with a map reset (FMG Soft Reset Tool): it is made anew,
--- while the list of Angels in the mod's data stays. Pieces of map the reset kept keep their Angels.
+-- while the list of Angels in the mod's data stays. Pieces of map the reset kept keep their Angels. One that a player
+-- put somewhere goes the same way (owner, 2026-12-31); the map's own gravestones are back at their places, asleep.
 local function dropReset()
-    local gone = {}
+    local list = {}
     for _, a in pairs(S.getData().angels) do
-        if a.zone then
-            local file = "map/" .. math.floor(a.hx / W.CHUNK) .. "/" .. math.floor(a.hy / W.CHUNK) .. ".bin"
-            if not checkSaveFileExists(file) and not S.Angel.graveAt(a.hx, a.hy, a.hz) then gone[#gone + 1] = a end
-        end
+        local file = "map/" .. math.floor(a.hx / W.CHUNK) .. "/" .. math.floor(a.hy / W.CHUNK) .. ".bin"
+        if not checkSaveFileExists(file) then list[#list + 1] = a end
     end
-    for _, a in ipairs(gone) do S.Angel.forget(a, "zone " .. a.zone .. ": its piece of the map was reset") end
+    for _, a in ipairs(list) do
+        if (a.zone or a.moved) and not S.Angel.graveAt(a.hx, a.hy, a.hz) then
+            S.Angel.forget(a, (a.zone and "zone " .. a.zone or "placed by a player") .. ": its piece of the map was reset")
+        else S.Angel.homeReset(a) end
+    end
 end
 
 function W.start()

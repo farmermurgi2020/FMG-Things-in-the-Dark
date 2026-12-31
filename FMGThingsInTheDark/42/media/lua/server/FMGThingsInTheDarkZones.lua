@@ -16,6 +16,11 @@ Z.MIN_SIDE = 3          -- tiles; a landing spot needs some room
 Z.MAX_SIDE = 4000
 Z.RATE_MS = 300         -- one change per player this often
 local lastChange = {}
+-- What else a purpose does: kinds[purpose] = { spots(id), tidy(), saved(id, zone) = text }. Filled by the files that own them.
+S.zoneKinds = S.zoneKinds or {}
+S.zoneKinds[S.Spawn.PURPOSE] = { spots = S.Spawn.spots, tidy = S.Spawn.tidy,
+    saved = function() return " Gravestones are added at the next restart, one each time." end }
+local function tidy() for _, kind in pairs(S.zoneKinds) do if kind.tidy then kind.tidy() end end end
 
 -- Single player: the one player owns the game. Multiplayer: the admin role (as FMG Vehicle Zoning).
 function Z.isAdmin(player)
@@ -65,7 +70,8 @@ local function sendList(player)
     local list = {}
     for id, z in pairs(zones()) do
         list[id] = { name = z.name, purpose = z.purpose, x1 = z.x1, y1 = z.y1, x2 = z.x2, y2 = z.y2, settings = z.settings }
-        if z.purpose == S.Spawn.PURPOSE then list[id].spots = S.Spawn.spots(id) end
+        local kind = S.zoneKinds[z.purpose]
+        if kind and kind.spots then list[id].spots = kind.spots(id) end
     end
     T.toClient(player, "zones", { zones = list })
 end
@@ -94,7 +100,7 @@ function Z.onCommand(player, command, args)
             send(player, false, "No such zone.")
         else
             list[args.id] = nil
-            S.Spawn.tidy()
+            tidy()
             T.log("zone " .. args.id .. " \"" .. z.name .. "\" deleted by " .. key)
             send(player, true, "Deleted " .. z.name .. ".")
         end
@@ -145,13 +151,27 @@ function Z.onCommand(player, command, args)
         id = "Z" .. data.nextZoneId
     end
     list[id] = { name = name, purpose = args.purpose, x1 = x1, y1 = y1, x2 = x2, y2 = y2, settings = settings }
-    S.Spawn.tidy()
+    tidy()
+    local kind = S.zoneKinds[args.purpose]
     T.log("zone " .. id .. " \"" .. name .. "\" (" .. args.purpose .. ") saved by " .. key .. ": "
         .. x1 .. "," .. y1 .. " to " .. x2 .. "," .. y2)
     send(player, true, "Saved " .. name .. " (" .. w .. " x " .. h .. " tiles)."
-        .. (args.purpose == S.Spawn.PURPOSE and " Gravestones are added at the next restart, one each time." or ""), id)
+        .. (kind and kind.saved and kind.saved(id, list[id]) or ""), id)
     sendList(player)
     return true
+end
+
+-- Is that spot inside a zone of this purpose, on any floor? Second answer: whether there is any such zone at all.
+function Z.inside(purpose, x, y)
+    local any = false
+    x, y = math.floor(x), math.floor(y)
+    for _, z in pairs(zones()) do
+        if z.purpose == purpose then
+            any = true
+            if x >= z.x1 and x <= z.x2 and y >= z.y1 and y <= z.y2 then return true, true end
+        end
+    end
+    return false, any
 end
 
 -- A random square inside a random zone of this purpose, bigger zones picked more often; nil when there is none.

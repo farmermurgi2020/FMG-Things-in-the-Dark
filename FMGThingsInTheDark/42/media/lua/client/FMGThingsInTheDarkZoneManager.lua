@@ -11,6 +11,7 @@ require "ISUI/ISPanel"
 require "ISUI/ISButton"
 require "ISUI/ISComboBox"
 require "ISUI/ISTextEntryBox"
+require "ISUI/ISTickBox"
 require "ISUI/ISLabel"
 require "ISUI/ISRichTextPanel"
 
@@ -72,11 +73,21 @@ function Panel:createChildren()
             local sy = y + (i - 1) * ROW
             local label = ISLabel:new(12, sy + 4, 20, s.label, 1, 1, 1, 1, UIFont.Small, true)
             self:addChild(label)
-            local entry = ISTextEntryBox:new(tostring(s.default), 248, sy, 60, 24)
-            entry:initialise()
-            self:addChild(entry)
-            entry:setOnlyNumbers(true)
-            entry:setTooltip(s.tip)
+            local entry
+            if s.tick then
+                entry = ISTickBox:new(248, sy + 2, 60, 20, "")
+                entry:initialise()
+                self:addChild(entry)
+                entry:addOption("")
+                entry:setSelected(1, s.default == 1)
+                entry.tooltip = s.tip
+            else
+                entry = ISTextEntryBox:new(tostring(s.default), 248, sy, 60, 24)
+                entry:initialise()
+                self:addChild(entry)
+                entry:setOnlyNumbers(true)
+                entry:setTooltip(s.tip)
+            end
             self.settingRows[#self.settingRows + 1] = { purpose = p.id, setting = s, label = label, entry = entry }
         end
     end
@@ -141,7 +152,8 @@ end
 function Panel:fillSettings(z)
     for _, row in ipairs(self.settingRows) do
         local v = z and z.purpose == row.purpose and z.settings and z.settings[row.setting.id] or nil
-        row.entry:setText(tostring(math.floor(v or row.setting.default)))
+        v = math.floor(v or row.setting.default)
+        if row.setting.tick then row.entry:setSelected(1, v == 1) else row.entry:setText(tostring(v)) end
     end
 end
 
@@ -150,7 +162,8 @@ function Panel:readSettings()
     local out, id = {}, self:purpose()
     for _, row in ipairs(self.settingRows) do
         if row.purpose == id then
-            local s, v = row.setting, tonumber(row.entry:getText())
+            local s, v = row.setting, nil
+            if s.tick then v = row.entry:isSelected(1) and 1 or 0 else v = tonumber(row.entry:getText()) end
             if v == nil or v ~= math.floor(v) or v < s.min or v > s.max then
                 return nil, s.label .. ": a whole number from " .. s.min .. " to " .. s.max .. "."
             end
@@ -250,7 +263,7 @@ function Panel:load(id)
     for _, s in pairs(z.spots or {}) do
         if s.w then waiting = waiting + 1 else there = there + 1 end
     end
-    local spots = z.spots and (" Gravestones: " .. there .. " on the map, " .. waiting .. " waiting until somebody comes near.") or ""
+    local spots = z.spots and p and p.spots and (" " .. string.format(p.spots, there, waiting)) or ""
     self:setStatus("Editing " .. z.name .. " (" .. (p and p.label or z.purpose) .. ", "
         .. (z.x2 - z.x1 + 1) .. " x " .. (z.y2 - z.y1 + 1) .. " tiles). Pick 2 corners to redraw it, Save to keep changes." .. spots)
     self:refreshList()
@@ -292,7 +305,7 @@ local function drawRectOnMap(map, b, color, selected, draft)
     end
 end
 
--- A zone's gravestones: a full square is on the map, a hollow one appears when somebody comes near; the floor when it isn't 0.
+-- A zone's gravestones or Mimics: a full square is on the map, a hollow one appears when somebody comes near; the floor when it isn't 0.
 local function drawSpots(map, z)
     for _, s in pairs(z.spots or {}) do
         local x, y = map.mapAPI:worldToUIX(s.x + 0.5, s.y + 0.5), map.mapAPI:worldToUIY(s.x + 0.5, s.y + 0.5)

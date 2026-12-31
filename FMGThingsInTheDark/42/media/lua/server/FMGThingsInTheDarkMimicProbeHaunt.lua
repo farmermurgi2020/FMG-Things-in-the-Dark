@@ -51,6 +51,13 @@ local function setStage(key, stage, why)
 end
 
 P.setStage, P.hauntOf, P.hauntHours = setStage, record, hours
+function P.visiting(key) return visits[key] ~= nil end
+
+-- May the first visit come to that player here? Only inside a Mimic Haunt Zone (owner, 2026-12-31); anywhere while there is none.
+function P.mayBegin(p)
+    local inside, any = T.Server.Zones.inside(P.HAUNT_ZONE, p:getX(), p:getY())
+    return inside or not any
+end
 
 -- Doors ----------------------------------------------------------------------------------
 -- The two squares it stands between.
@@ -179,6 +186,8 @@ end
 -- Seen, by whoever it is. Before anybody opened the door: it laughs and runs all the same (owner, 2026-12-27, test HA3). Whoever sees it on
 -- this visit, before or after, gets stage 1 too, with its panic and stress (owner, 2026-12-27).
 function P.lurkNoticed(p, key, who, open)
+    local m = P.mimicOf(key)
+    if m and m.lurk and m.lurk.zone then return P.zoneSeen(p, m) end          -- one of a spawn zone (FMGThingsInTheDarkMimicProbeZones.lua)
     if who ~= key and T.counts(p) and not P.buffed(who) then
         P.sighted(p, key)
         P.lurkSeen(p)
@@ -190,14 +199,15 @@ function P.lurkNoticed(p, key, who, open)
 end
 
 -- Somebody else than its victim has seen the Mimic, a copy or not: stage 1, whatever they had below that (owner, 2026-12-28).
-function P.sighted(p, victim)
+-- anybody: it was nobody's yet, so the one it is held for counts too.
+function P.sighted(p, victim, anybody)
     local key = T.playerKey(p)
     local r = record(key)
-    if key == victim or (r.stage or 0) >= 1 or not T.counts(p) then return end
+    if key == victim and not anybody or (r.stage or 0) >= 1 or not T.counts(p) then return end
     if P.buffed(key) then return P.log(key .. " saw the Mimic of " .. victim .. ": Fought off Death, nothing happens") end
     if visits[key] then P.visitOver(key, "it has seen the other one's") end
     r.due = nil
-    setStage(key, 1, "saw the Mimic of " .. victim)
+    setStage(key, 1, anybody and "saw the Mimic of a spawn zone" or "saw the Mimic of " .. victim)
 end
 
 -- Its victim sees it (FMGThingsInTheDarkMimicProbeLurk.lua reports it).
@@ -230,6 +240,7 @@ local function look(p, now)
     if hour < H.FROM or hour >= H.TO then return end
     if r.night ~= night then
         if not T.counts(p) or not P.isInside(p) then return end      -- the night's chance is taken when the player is in a building
+        if r.stage == nil and not P.mayBegin(p) then return end      -- and in the haunt zone, whenever that is this night
         r.night, r.due = night, nil
         local share = chance(key, r, night + 1)
         if ZombRand(100) < share then
@@ -239,6 +250,7 @@ local function look(p, now)
     end
     if r.due == nil or at < r.due or not T.counts(p) then return end
     if (r.stage or 0) >= 1 or P.buffed(key) then r.due = nil return end
+    if r.stage == nil and not P.mayBegin(p) then r.due = at + 0.1 return end          -- left the zone: it waits there until the night is over
     if begin(p, r.stage == 0 and 2 or 1, now) then r.due = nil else r.due = at + 0.1 end      -- tried again until the night is over
 end
 
@@ -291,6 +303,7 @@ function P.hauntMenu(p, args)
         elseif r.due then plan = string.format("It comes in %.1f hours.", math.max(0, r.due - at))
         elseif r.stage == 1 and not P.mirrorsAwake(r) then plan = string.format("The mirrors are quiet for %.1f more hours, until 22:00.", math.max(r.wake or 0, hour < H.FROM and at - hour + H.FROM or at - hour + 24 + H.FROM) - at)
         elseif r.stage == 1 then plan = "No visits at this stage. Keep out of every mirror's view."
+        elseif r.stage == nil and not P.mayBegin(p) then plan = "You are outside every Mimic Haunt Zone: no first visit here."
         elseif r.night == day - 1 then plan = "Not again tonight."
         elseif share == 0 then plan = day < T.cfg("MimicStartDay") and "It starts on day " .. T.cfg("MimicStartDay") .. "." or "The chance is 0%."
         elseif hour < H.FROM or hour >= H.TO then plan = "Tonight's chance: " .. share .. "%, decided at 22:00."

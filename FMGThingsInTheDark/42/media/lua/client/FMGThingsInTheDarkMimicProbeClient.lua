@@ -1336,6 +1336,7 @@ end
 local function dodge()
     local now = T.now()
     if zed == nil or S == nil then return end
+    if S.lurk and S.lurk.zone and not S.lurk.open and not T.counts(getSpecificPlayer(0)) then return end          -- god mode and so on: it doesn't stir
     local which = ZombRand(2) == 0 and "mv_dodgeleft" or "mv_dodgeright"
     if scene then
         if scene.step == "flee" and scene.jump == nil and now - (scene.dodgeAt or 0) > 1500 then scene.dodge, scene.dodgeAt = which, now end
@@ -1641,7 +1642,7 @@ local function tick()
         local x, y = spot()
         lurk.saw = P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now, "sighted", current.key)
     end
-    if S.lurk and not lurk.told2 then              -- door shut or open, and while it runs: whoever sees it (owner, 2026-12-27)
+    if S.lurk and not lurk.told2 and not (S.lurk.zone and not T.counts(getSpecificPlayer(0))) then              -- door shut or open, and while it runs: whoever sees it (owner, 2026-12-27)
         local x, y = spot()
         if P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now, "lurknoticed", current.key) then lurk.told2 = true end
         if S == nil or zed == nil then return end

@@ -312,6 +312,7 @@ local function watched(late)
 end
 
 local function vanish(player)
+    if M.lurk and not M.lurk.open and M.lurk.zone then return P.zoneSeen(player, M) end
     if M.lurk and not M.lurk.open then return P.visitOver(M.victim, "attacked behind the door") end
     if not M.lurk and M.mode ~= "flee" then return end
     if watched(T.now() - M.modeAt > P.LATE_MS) then return end
@@ -329,6 +330,15 @@ function P.lurkAt(player, out, inn)
     return of(key) ~= nil
 end
 
+-- One of a spawn zone (FMGThingsInTheDarkMimicProbeZones.lua): it stands there in its true form until somebody sees it. This player's game runs it.
+function P.lurkZone(player, x, y, z, dx, dy)
+    local key = T.playerKey(player)
+    if of(key) ~= nil or waiting()[key] ~= nil then return nil end
+    with(nil, spawn, player, { x = x, y = y, z = z, form = "true", fight = false, lurk = { dx = dx, dy = dy, open = false, zone = true } })
+    return of(key)
+end
+function P.waitsFor(key) return waiting()[key] ~= nil end
+
 function P.lurkOpen(victim, seen)     -- seen = where the one stands who saw it before that
     local m = of(victim)
     if m == nil or not m.lurk then return end
@@ -336,9 +346,9 @@ function P.lurkOpen(victim, seen)     -- seen = where the one stands who saw it 
     with(m, state, m.modeAt)
 end
 
-function P.unlurk(key)
+function P.unlurk(key, why)
     local m = of(key)
-    if m and m.lurk and not m.lurk.open then with(m, remove, "nobody opened") end
+    if m and m.lurk and not m.lurk.open then with(m, remove, why or "nobody opened") end
 end
 
 local function finishDying()

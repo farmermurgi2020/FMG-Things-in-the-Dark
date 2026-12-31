@@ -656,6 +656,7 @@ do
     clear() zone({ basement = 0, max = 3 })
     player("P1", 100.5, 100.5)
     local v = A.ensure(5, 5, 0, "S", "vanilla")
+    cell:getGridSquare(5, 5, 0):AddTileObject(IsoObject.new(cell, nil, T.Angel.graveByFacing.S))
     for _ = 1, 3 do restart() step(100) save() end
     check(S.Spawn.count("Z1") == 3, "three before the reset")
     local out1, kept
@@ -665,10 +666,30 @@ do
     local expect = 0
     for _, a in pairs(S.data.angels) do if a.zone and chunks["map/" .. math.floor(a.hx / 8) .. "/" .. math.floor(a.hy / 8) .. ".bin"] then expect = expect + 1 end end
     map, A.run = {}, {}
+    cell:getGridSquare(5, 5, 0):AddTileObject(IsoObject.new(cell, nil, T.Angel.graveByFacing.S))       -- the map's own is back
     restart()
     check(S.Spawn.count("Z1") == expect and expect < 3, "after a reset only those in kept pieces of map stay (" .. expect .. ")")
     check(S.data.angels[v.id] ~= nil and S.data.angels[out1.id] == nil, "the vanilla one stays, one that was out goes")
     check(#S.data.plans == 1, "the restart after it adds one")
+
+    -- a map reset and the ones that are no zone's (test AZ7): put down by a player = gone; the map's own = asleep at home again
+    clear() S.data.zones = {}
+    player("P1", 100.5, 100.5)
+    local function graveAt(x, y) local s = cell:getGridSquare(x, y, 0) local o = IsoObject.new(cell, s, T.Angel.graveByFacing.S) s:AddTileObject(o) return o end
+    fire("OnObjectAdded", graveAt(20, 20))
+    local moved, own, awake, old = A.byKey("20,20,0"), A.ensure(30, 30, 0, "S", "map"), A.ensure(40, 40, 0, "S", "map"), A.ensure(50, 50, 0, "S", "from a version before")
+    graveAt(30, 30) graveAt(40, 40) graveAt(50, 50)
+    check(moved.moved == true and own.moved == nil, "one a player put down is marked")
+    A.separate(awake, { seen = {}, lastSeenMs = 0 }) awake.px, awake.py = 44, 44
+    save() restart() step(20) check(S.data.angels[moved.id] and S.data.angels[own.id] and awake.state == "out" and S.data.angels[old.id], "a restart without a reset changes nothing")
+    chunks = {} map, A.run = {}, {}
+    for x = 0, 60 do for y = 0, 60 do unloaded[K(x, y, 0)] = true end end
+    restart() check(S.data.angels[moved.id] == nil, "reset: the one a player put down is gone at once")
+    check(S.data.angels[own.id] and awake.state == "dormant" and awake.px == nil and awake.anew, "the map's own stay, an awake one is asleep again")
+    step(20) check(S.data.angels[old.id] ~= nil, "nothing decided while its place isn't loaded")
+    unloaded = {} graveAt(30, 30) graveAt(40, 40) step(2)
+    check(S.data.angels[own.id] and S.data.angels[awake.id] and awake.anew == nil, "their gravestones are back: they stay")
+    check(S.data.angels[old.id] == nil, "no gravestone there: gone, it never hunts without one")
 
     -- basement
     clear() zone({ basement = 100, max = 1 })
@@ -959,6 +980,7 @@ do
     runFile("shared/FMGThingsInTheDarkMimicProbeMoves.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbeScene.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbe3.lua")
+    runFile("shared/FMGThingsInTheDarkMimicProbeZones.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeFear.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeHuskServer.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeServer.lua")
@@ -970,6 +992,7 @@ do
     runFile("client/FMGThingsInTheDarkMimicProbePoint.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeHaunt.lua")
     runFile("server/FMGThingsInTheDarkMimicProbeHunt.lua")
+    runFile("server/FMGThingsInTheDarkMimicProbeZones.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeLurk.lua")
     runFile("shared/FMGThingsInTheDarkMimicProbeRecorder.lua")
     -- its voice: every sound that plays, by name
@@ -2697,6 +2720,88 @@ do
         -- I am upstairs, nothing leads to me and I look at it: it stands there for good, nobody takes it to another side (v0.5.49)
         begin(2) untilOut(1200) me.getZ = function() return 1 end SM.isCouldSee = function() return true end zed.x, zed.y = me.x, me.y - 15 me.fx, me.fy = 0, -1 run(100) logs = {} local same, sx, sy = zed, zed.x, zed.y
         run(math.ceil(P.HUNT.STUCK / 20) + 200) check(zed == same and listed[zed] and P.mimicOf("P1") ~= nil and T.dist(zed.x, zed.y, sx, sy) < 0.1 and not said("comes from another side"), "it waits while I watch from upstairs, for " .. P.HUNT.STUCK / 1000 .. " s and more: " .. T.dist(zed.x, zed.y, sx, sy)) SM.isCouldSee = nil
+        -- the Mimic's zones (RM-31)
+        do
+            local S, rooms, realWorld = T.Server, {}, getWorld
+            local grid = { getRoomsIntersecting = function(_, x, y, w, h, out)
+                for _, r in ipairs(rooms) do if r.x < x + w and r.x + r.w > x and r.y < y + h and r.y + r.h > y then
+                    table.insert(out.l, { getZ = function() return r.z end, getRects = function() return list({ { getX = function() return r.x end, getY = function() return r.y end, getW = function() return r.w end, getH = function() return r.h end } }) end })
+                end end
+            end }
+            local base = realWorld and realWorld() or {}
+            getWorld = function() return setmetatable({ getMetaGrid = function() return grid end }, { __index = base }) end
+            ArrayList = { new = function() local l = {} return { l = l, size = function() return #l end, get = function(_, i) return l[i + 1] end } end }
+            S.data = S.data or S.getData()
+            local waits = function() return P.savedProbe().zoneMimics or {} end
+            local function floor(z) me.getZ = function() return z end end
+            local function zone(set, purpose, x1, y1, x2, y2) S.data.zones = { Z1 = { name = "test", purpose = purpose, x1 = x1 or 40, y1 = y1 or 40, x2 = x2 or 80, y2 = y2 or 80, settings = set } } end
+            local function new(set, stage)
+                begin(stage or -1, 120.5, 60.5) P.savedProbe().zoneMimics = nil floor(0) me.getVehicle = function() return nil end me.isGodMod = function() return false end
+                for k in pairs(upper) do upper[k] = nil end map = {}
+                for x = 50, 57 do for y = 50, 57 do upper[K(x, y, 1)] = true end end
+                rooms = { { x = 50, y = 50, w = 8, h = 8, z = 1 }, { x = 50, y = 50, w = 8, h = 8, z = 0 }, { x = 60, y = 50, w = 8, h = 8, z = -1 } }
+                zone(set, "mimicSpawn")
+            end
+            local function wait(ms) run(math.ceil(ms / 20)) end
+
+            -- restarts
+            new({ chance = 100, max = 2, copies = 0 }) wait(3000) check(#waits() == 0, "nothing during play")
+            for i = 1, 4 do P.zoneStart() check(#waits() == math.min(i, 2), "restart " .. i .. ": one more, at most 2, got " .. #waits()) end
+            for _, r in ipairs(waits()) do check(r.z == 1 and r.x >= 50 and r.x <= 57 and r.y >= 50 and r.y <= 57, "upstairs, in a room") end
+            wait(3000) check(P.mimicOut() == nil, "nobody near: no body")
+            S.data.zones.Z1.settings.max = 1 S.zoneKinds.mimicSpawn.tidy() check(#waits() == 1, "a lower maximum: extra ones go")
+            zone({ chance = 100, max = 2, copies = 0 }, "mimicSpawn", 70, 70, 80, 80) S.zoneKinds.mimicSpawn.tidy() check(#waits() == 0, "redrawn elsewhere: gone")
+            P.zoneStart() check(#waits() == 0 and said("no rooms upstairs"), "no upstairs in it: none, and the log says so")
+            check(string.find(S.zoneKinds.mimicSpawn.saved("Z1", S.data.zones.Z1), "no rooms upstairs"), "the window says so too")
+            new({ chance = 0, max = 2, copies = 0 }) P.zoneStart() check(#waits() == 0, "chance 0: none")
+            new({ chance = 50, max = 20, copies = 0 }) local realRand, s2, n = ZombRand, 11, 0 ZombRand = function(m) s2 = s2 * 48271 % 2147483647 return s2 % m end
+            for _ = 1, 200 do P.savedProbe().zoneMimics = nil P.zoneStart() n = n + #waits() end ZombRand = realRand check(n > 70 and n < 130, "chance 50%: " .. n .. " of 200 restarts")
+
+            -- copies off: it stands there till somebody sees it
+            local function standing(stage)
+                new({ chance = 100, max = 1, copies = 0 }, stage) P.zoneStart() me.x, me.y = 53.5, 75.5 me.fx, me.fy = 0, 1 floor(0) wait(1500)
+                if P.mimicOut() then zed.getZ = function() return 1 end end
+                return P.mimicOut()
+            end
+            local m = standing() check(m and m.lurk and m.form == "true" and zed and listed[zed] and P.hauntStage ~= 1, "I am near: it stands there, nothing happened yet")
+            check(math.floor(zed.x) == waits()[1].x and math.floor(zed.y) == waits()[1].y, "on its tile") check(#waits() == 1 and S.zoneKinds.mimicSpawn.spots("Z1")[1].w == nil, "still the zone's, a full square on the map")
+            wait(3000) check(rec().stage == nil and heard("Idle") == 0, "from below I don't see it")
+            me.x = 150.5 wait(2000) check(P.mimicOut() == nil and #waits() == 1, "I leave: no body, but it waits on") me.x = 53.5 me.y = 75.5 wait(2500) check(P.mimicOut() ~= nil, "back again: there it is") zed.getZ = function() return 1 end me.fy = -1 wait(1000) check(rec().stage == nil and not P.mimicOut().lurk.open, "facing it from the floor below: not seen")
+            -- god mode: it doesn't stir
+            local function meet() floor(1) me.x, me.y = zed.x, zed.y + (zed.y < 54 and 3 or -3) me.fx, me.fy = 0, zed.y > me.y and 1 or -1 end
+            me.isGodMod = function() return true end meet() wait(1500) check(rec().stage == nil and P.mimicOut() and not P.mimicOut().lurk.open and #waits() == 1, "god mode: seen, it doesn't stir") P.toServer("lurknoticed", { of = "P1" }) check(rec().stage == nil and not P.mimicOut().lurk.open, "nor when told so: the server refuses")
+            me.isGodMod = function() return false end me.stats[CharacterStat.PANIC] = 0 local z = zed wait(700)
+            check(rec().stage == 1 and me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "I see it: stage 1, panic and stress, got " .. tostring(rec().stage)) check(#waits() == 0, "met: no longer the zone's")
+            wait(1200) check(z.vars.fmgTitDMimicAnim == "mv_laugh" and everPlayed.Laugh == 1, "it laughs, got " .. tostring(z.vars.fmgTitDMimicAnim)) wait(5000) check(not listed[z] or T.dist(z.x, z.y, me.x, me.y) > 3.5, "and runs")
+            P.zoneStart() check(#waits() == 1, "the next restart adds another")
+            -- stages 1 and 2, the buff, a vehicle
+            m = standing(1) check(m ~= nil, "at stage 1 it stands there too") meet() wait(800) check(rec().stage == 1 and #waits() == 0, "seen at stage 1: stays 1")
+            m = standing() m.zed.x = m.zed.x P.setStage("P1", 2, "test") rec().hunt = nil wait(1500) check(P.mimicOf("P1") == nil or P.mimicOf("P1").hunt, "at stage 2: it makes room for my own") check(#waits() == 1, "and waits for others")
+            local realBuff = P.buffed P.buffed = function() return true end m = standing() check(m == nil and #waits() == 1, "Fought off Death: none for me") P.buffed = realBuff
+            -- hit at it without seeing
+            m = standing() P.toServer("vanish", {}) check(m.lurk.open and rec().stage == 1 and #waits() == 0, "struck at: as if seen")
+            -- somebody else sees it first
+            m = standing() p2.x, p2.y = 53.5, 53.5 p2.getAccessLevel = p2.getAccessLevel or function() return "" end P.onServer(p2, "lurknoticed", { of = "P1" }) check(P.savedProbe().haunt.P2 and P.savedProbe().haunt.P2.stage == 1 and rec().stage == nil and m.lurk.open, "somebody else sees it first: stage 1 for them, not for me") P.savedProbe().haunt.P2 = nil
+
+            -- copies on
+            new({ chance = 100, max = 1, copies = 1 }) P.zoneStart() me.x, me.y = 53.5, 98.5 wait(1500) check(P.mimicOut() == nil and rec().stage == nil, "40 tiles and more: nothing")
+            me.getVehicle = function() return {} end me.x, me.y = 53.5, 80.5 wait(1500) check(P.mimicOut() == nil and rec().stage == nil, "driving by: nothing") me.getVehicle = function() return nil end
+            me.isGodMod = function() return true end wait(1500) check(P.mimicOut() == nil, "god mode: nothing") me.isGodMod = function() return false end
+            wait(1100) m = P.mimicOut() check(rec().stage == 2 and m and m.hunt and m.form == "copy" and #waits() == 0, "within 40 tiles, another floor: stage 2, a copy of me") check(m and T.dist(m.zed.x, m.zed.y, 53.5, 53.5) < 8, "from where it waited")
+            new({ chance = 100, max = 1, copies = 1 }) P.zoneStart() me.x, me.y = 53.5, 85.5 p2.x, p2.y = 53.5, 62.5 P.savedProbe().haunt.P2 = nil local both = T.players T.players = function() return { me, p2 } end wait(1100) T.players = both check(P.savedProbe().haunt.P2 and P.savedProbe().haunt.P2.stage == 2 and rec().stage == nil, "the nearest player") P.setStage("P2", nil, "test") p2.x, p2.y = 48.5, 70.5
+            m = standing() S.data.zones.Z1.settings.copies = 1 wait(2500) check(rec().stage == 2 and P.mimicOf("P1") and P.mimicOf("P1").hunt, "switched on while it stands there: it copies")
+
+            -- the haunt zone: where the first visit may come
+            new() S.data.zones = {} me.x, me.y = 60.5, 60.5 check(P.mayBegin(me), "no haunt zone: anywhere") zone(nil, "mimicHaunt", 40, 40, 80, 80) check(P.mayBegin(me), "inside it") me.x = 81.5 check(not P.mayBegin(me), "outside: no first visit") me.x = 80.9 check(P.mayBegin(me), "its last tile counts")
+            local inHouse, realCfg = P.isInside, T.cfg P.isInside = function() return true end T.cfg = function(k) if k == "MimicNightChance" then return 100 elseif k == "MimicStartDay" then return 1 end return realCfg(k) end
+            local r = P.hauntOf("P1") r.night, r.due, r.stage = nil, nil, nil me.x = 100.5 wait(1200) check(r.night == nil and r.due == nil, "a night outside it: not picked, and nothing used up")
+            P.toServer("hauntmenu", {}) check(string.find(me.line, "outside every Mimic Haunt Zone"), "the menu says so: " .. me.line)
+            me.x = 60.5 wait(1200) check(r.due ~= nil, "I walk in later that night: it comes") r.due = HOURS me.x = 100.5 logs = {} wait(1200) check(r.due > HOURS - 0.2 and not said("the door at") and r.stage == nil, "I left again: it doesn't come to me there")
+            r.stage, r.night, r.due = 0, nil, nil wait(1200) check(r.due ~= nil, "at stage 0 it comes anywhere") r.stage, r.due = nil, nil
+            P.isInside, T.cfg = inHouse, realCfg
+
+            S.data.zones, P.savedProbe().zoneMimics = {}, nil for k in pairs(upper) do upper[k] = nil end getWorld = realWorld P.toServer("remove", {})
+        end
         P.ghostRun = realGhost begin(-1) SM.getProperties = realProps area = { 0, 0, 120, 120 } P.savedProbe().haunt = nil fresh() P.toServer("remove", {}) run(5)
     end
     if PART ~= "mimic" and PART ~= "doors" and PART ~= "roofs" then hunting() end

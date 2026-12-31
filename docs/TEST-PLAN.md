@@ -1067,7 +1067,7 @@ gravestones, so that none wakes. On the zone map a full square is a gravestone, 
 | AZ6 | Together | Pick up a whole gravestone of the zone (shovel) and put it down outside the zone. Open the Zone Manager, then restart and open it again | One square fewer at once; a new one after the restart |
 | AZ7 | Together | Claude has already renamed the folder "map" of your world 2026-12-30_13-57-56 to "map_old" (this is what the weekly reset does). Load that world and open the Zone Manager | The zone starts over with one hollow square; the graveyards of the map have their gravestones as always |
 
-- Progress: AZ1, AZ2, AZ3, AZ4, AZ5, AZ6 pass
+- Result: closed, 2026-12-31. AZ1 to AZ6 pass on v0.5.72. AZ7 (v0.5.73) fails: both zone Angels were deleted by the reset and one new one came, but the gravestone moved out of the zone in AZ6 stayed on the mod's list, woke twice and left "its pedestal" without a gravestone (log: Angel 4 at 6526,5551). Fixed in v0.5.74: ZR1.
   2026-12-31, v0.5.72, single player. Claude, from the log: one basement gravestone at 6580,5565,-1 (AZ3), one at ground level at 6535,5551 (AZ5), the
   picked-up one no longer counted and one more came at the next load (AZ6). The log shows no load with the zone full; that rule is only checked on a
   local server and in the simulator. AZ2's note, "Saving..." never changing, is fixed in v0.5.73 (AD1).
@@ -1083,6 +1083,28 @@ Debug mode, any world. God mode **on**, except in AD4.
 | AD2 | You | Sledgehammer in hand, right-click a whole gravestone, Destroy. Try it with the build cheat on as well | It can't be chosen for destroying either way. Picking it up with a shovel still works |
 | AD3 | You | Right-click a whole gravestone, "Delete Weeping Angel" | It disappears, with a short text over your head. Still gone after loading the world again |
 | AD4 | You | God mode off, wake an Angel and let it leave its pedestal. God mode on again. Right-click its statue or its pedestal, "Delete Weeping Angel" | Statue and pedestal both disappear, and it doesn't come back |
+
+- Result: closed, 2026-12-31, v0.5.73, single player: AD1 to AD4 pass. Both deletions are in the log.
+
+## Batch 51: Mimic Haunt Zone, Mimic Spawn Zone, the reset once more (v0.5.74, RM-31, RM-34)
+Where: single
+
+Debug mode, debug logging on. A "restart" is: quit to the main menu and load the world again. God mode **off** for ZS3 to ZS6 and ZH2, ZH3: a Mimic
+ignores you otherwise. Before each of ZS3 to ZS6: test menu > Haunting > "Set: no stage", and be without "Fought off Death". ZR1 first: it needs the
+map folder renamed by Claude.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| ZR1 | Together | On v0.5.74, before the map is reset: put a whole gravestone (shovel) down outside every zone and quit to the main menu. Tell Claude, who renames the map folder. Load the world and go there, god mode off | No gravestone there, no scream, no Angel. The graveyards have theirs as always |
+| ZS1 | You | Zone Manager: switch through all four purposes. Choose Mimic Spawn Zone | Three settings, the last one a box to tick; nothing overlaps or is cut off |
+| ZS2 | Together | Draw a Mimic Spawn Zone over streets with two-storey houses: chance 100, maximum 2, box off. Save, restart, open the Zone Manager | One hollow square with a floor number of 1 or more. After a second restart two, after a third still two |
+| ZS3 | Together | Go into that house and up to that floor, until you see it | It stands in a room in its true form, silent. The moment you see it: panic, stage 1 icon, it laughs and runs. Its square is gone from the map |
+| ZS4 | You | God mode on, walk up to the other one and look at it. God mode off, look again | Nothing with god mode on; then it laughs and runs |
+| ZS5 | Together | Tick the box, save, restart. Walk towards the hollow square from more than 50 tiles away | About 40 tiles away you get the stage 2 icon, and a copy of you comes out of the house after you |
+| ZS6 | You | Same as ZS5 with a new one, but drive past in a car without getting out | Nothing happens to you |
+| ZH1 | You | Draw a Mimic Haunt Zone over one house and its yard. Sandbox: Mimic chance per night 100, first day 1. No stage. After 22:00 inside a house **outside** the zone: test menu > "How does it stand?" | It says you are outside every Mimic Haunt Zone. Nobody knocks |
+| ZH2 | Together | The same night, before 03:00, go into the house in the zone and wait | It knocks, some time before 04:00. Open: stage 0 |
+| ZH3 | Together | The next night, in a house outside the zone | It comes there all the same (the second visit) |
 
 ## Open for later: hard to set up (RM-26, RM-28)
 
