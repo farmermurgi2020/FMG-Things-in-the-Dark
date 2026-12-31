@@ -1448,11 +1448,10 @@ Claude's, on the local test server. What the logs of the session above prove is 
   Second run, 2026-12-31, v0.5.77, 18.7 minutes, no errors from this mod: the other five pass. HZS2 and HAZ6: one, two, two; the gravestone carried out of the zone no longer counted and the next restart brought a new one.
   HZS4: 4.8 tiles away on floor 1, nothing with god mode on; with it off stage 1 at once, full panic, it ran 27 tiles. HAZ4: woke in the basement, up the stairs 22 seconds after the player had left, reached the player.
   HZR1: marked failed at first, by a wrong expectation of the test: the Angel on the map and the moved one were deleted, the gravestone that was only planned stayed and one was added (2 of 2). Judged again from the same logs.
-- HZS3 stays open. The owner marked it passed, the logs say otherwise: the Mimic of MSZ1 stood at 6960,5582,1, the owner 1 to 3.5 tiles away on the same floor and facing it for about 3 seconds with all modes off, and it never noticed:
-  no stage 1, panic 0, no laugh, no flight. Then god mode went on for 12 seconds (nothing happened, the first half of HZS4). In single player the same zone worked (07:26). Cause not known: the log doesn't say what the player's game took for
-  its height or how visible it was. HHA3, the same check on the ground floor, passed hosted.
-  v0.5.76: while it waits it counts as on the floor the server put it on, whatever height the player's game has for it (a guess at the cause), and the log says "it isn't noticed: ..." with the reason. To be played again; quit to the desktop first.
-  HZS4 passed on v0.5.77, but its Mimic stood at exactly floor height, so the run doesn't show whether the guess was right.
+- Result: closed, 2026-12-31, all pass. HZS3 passes on v0.5.77 (owner and logs): both waiting Mimics of MSZ1 (6960,5582,1 and 6962,5586,1) noticed the owner, stage 1, laughed and ran off, no errors.
+  It also worked on v0.5.75, as the owner said; Claude's "never noticed" was most likely wrong. A Mimic that gets its body with the player already in the room is faded in by the game and notices only once it can be seen:
+  4.3 s and 5.3 s after it appeared this time, and on v0.5.75 god mode was on again after 3.3 s at most. Its height was exactly its floor's, so the floor change of v0.5.76 wasn't the cure; it does no harm and stays.
+  On v0.5.75 the log didn't have how visible it was, so that part isn't proven.
 
 ## Dedicated 3: the voice add-on with two players (ThingsintheDark-Addon v0.3.1)
 

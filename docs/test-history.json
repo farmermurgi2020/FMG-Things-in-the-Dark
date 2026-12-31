@@ -674,6 +674,15 @@
       "fail": 0,
       "open": 1,
       "summary": "Two runs of the hosted script with server restarts and a map reset. Passed: HAZ5, HAD3, HZH1 (v0.5.76), HZS2, HZS4, HAZ6, HZR1, HAZ4 (v0.5.77). Found: Mimic Spawn Zones picked balconies and roofs, fixed in v0.5.77. HZR1 was judged again after its expectation was corrected. HZS3 stays open for the owner."
+    },
+    {
+      "at": "2026-12-31 12:41 EST",
+      "section": "Local hosted 4: zones, deleting an Angel, the map reset (HZS3)",
+      "version": "0.5.77",
+      "pass": 1,
+      "fail": 0,
+      "open": 0,
+      "summary": "HZS3 passed, by the owner and the logs: two waiting Mimics upstairs noticed the owner, laughed and ran. The earlier fail from the logs was most likely Claude's misreading: it was still fading in. Local hosted 4 is closed."
     }
   ]
 }
