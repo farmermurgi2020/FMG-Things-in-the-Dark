@@ -79,7 +79,7 @@ function W.tick()
     if lurk and lurk.open and W.now - lurk.at > 5200 then mx[2] = mx[2] - 0.8 if far() > 34 then mx, lurk = nil, nil end end
     quiet = quiet + W.passed
     if stage >= 0 and quiet >= 48 then stage, quiet = stage - 1, 0 end
-    if stage == -1 and not W.god and W.hours % 24 >= 15 and W.px == 200.5 then
+    if stage == -1 and not W.noVisit and not W.god and W.hours % 24 >= 15 and W.px == 200.5 then
         comes = comes or W.hours + 2
         if W.hours >= comes then comes = W.hours + 99 knock() end
     end
@@ -92,3 +92,5 @@ function W.sample()
 end
 
 runFile((string.gsub(CHECK, "check%.lua$", "check-play.lua")))
+
+runFile((string.gsub(CHECK, "check%.lua$", "check-zones.lua")))

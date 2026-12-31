@@ -35,6 +35,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
   zone (3); extra ones go. It is a line in the saved data until somebody is within 34 tiles, then a body, never in front of somebody's eyes.
   - "Allow mimics to become copies" off: whoever sees it gets stage 1, panic and stress, it laughs and runs, as at the second visit.
   - On: within 40 tiles, floors ignored, it is a copy of the nearest player, at stage 2 from that moment.
+  - While it stands and waits, here and behind the door of the second visit, its floor is the one the server put it on (`lurk.z`, v0.5.76, test HZS3); the log says why it isn't noticed.
   - Passed over: stage 2, "Fought off Death", in a vehicle, god mode and so on. Met once it no longer counts, so a restart can add another.
   - A map reset leaves the waiting ones: they are not on the map.
 

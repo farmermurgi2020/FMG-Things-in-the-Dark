@@ -1051,6 +1051,8 @@ Where: hosted
 |---|---|---|---|
 | MP34 | You | God mode on, copy near you. Crouch and eat a pizza, walking and standing still. Then crouched: drink, or reload a gun. Full? Test menu: "I can eat again (no longer full)". God mode off again | Its knees come up no higher than yours and its feet stand where yours do, in the same step |
 
+- Result: closed, 2026-12-31, v0.5.75, owner's hosted game: MP34 passes.
+
 ## Batch 49: Angel Spawn Zones (v0.5.72, RM-34)
 Where: single
 
@@ -1402,6 +1404,48 @@ After batch 38. **Quit to the desktop once before it** (new animations). God mod
 | HFL1 | Together | =FL1 Then let it shoot you, within 10 tiles | It copies you and both can be hurt; not with a floor between you | Shoot | Distance and damage of each shot |
 
 - Result: closed, 2026-12-29, v0.5.56, hosted by the owner. HCA12 passes (gone in both games at once, the laugh to its end). HS36 fails: the limp body is gone, but the thin one stayed as black splinters from the end of its animation until death, 2.2 seconds. HFL1 fails: a ladder led up to the roof, and the copy used open ladders though watched. Both show in single player too and are fixed in v0.5.57: FL4, CH12 in batch 39.
+
+## Local hosted 4: zones, deleting an Angel, the map reset (v0.5.75, RM-31, RM-34)
+
+Where: hosted
+
+Everything here passed in single player (batches 49 to 52). A "restart" is: quit to the main menu and host the same server again. On the zone map a full square is there, a hollow one waits for you; the number is the floor.
+
+Yours, one session with one restart. Host it yourself as admin, debug mode, debug logging on. God mode on; "modes off" means god mode, invisible and ghost mode off (they come back on at every load). Go in the order of the table.
+
+| ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
+|---|---|---|---|---|---|
+| HZL2 | You | Zone Manager, draw and save three zones at least 100 tiles apart: an Angel Spawn Zone over part of a town (basement chance 100, maximum 2); a Mimic Spawn Zone over two-storey houses (chance 100, maximum 2, box off); another one like it, box ticked. Then restart and open the Zone Manager | Each save ends on "Saved ...", not on "Saving...". Created by and Last saved show your player name and the date, before and after the restart. One hollow square in each zone | The window | |
+| HAZ3 | Together | Go to the Angel zone's hollow square, down into the basement | A gravestone in a room you can walk to, not in a doorway or at the stairs | Does it stand well | Where it was put, how many the zone counts |
+| HAD2 | You | Sledgehammer in hand, right-click that gravestone, Destroy | It can't be chosen for destroying | Can you pick it | |
+| HAD4 | Together | Modes off, wake that Angel and let it leave its pedestal. God mode on. Right-click its statue or its pedestal, "Delete Weeping Angel" | Statue and pedestal both disappear at once and stay away | Does anything stay behind on your screen | Its hunt, the deletion, nothing left on its list |
+| HZS3 | Together | Test menu > Haunting > "Set: no stage". Modes off. Go up to the hollow square's floor in the zone with the box **off** | It stands in a room in its true form, silent. The moment you see it: panic, stage 1 icon, it laughs and runs | Does it look and sound as in single player, no jump or slide | Its place, stage, panic, when it was gone in both games |
+| HZS5 | Together | "Set: no stage" again. Modes off. Walk towards the hollow square of the zone with the box **ticked**, from more than 50 tiles away. God mode on again at the end | About 40 tiles away you get the stage 2 icon, and a copy of you comes out after you | Does it wear your clothes, does it come out properly | Distance at stage 2, its way to you |
+
+Claude's, on the local test server. What the logs of the session above prove is marked without a run. One run of the script plays them all, with four server restarts and a fifth without the saved map (scenes ready since v0.5.76, not run yet).
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| HAZ4 | Claude | A zone's Angel in a basement is seen, then nobody looks | It wakes and hunts the player, up the stairs too |
+| HAZ5 | Claude | Angel Spawn Zone with basement chance 0, restart, go there | The gravestone stands at ground level on a tile that can be reached |
+| HAZ6 | Claude | Maximum 2, three restarts. Then a whole gravestone of the zone is picked up and put down outside it, one more restart | One more gravestone at each restart, never more than 2. The one picked up no longer counts, and one new one comes |
+| HAD3 | Claude | An admin deletes a whole gravestone, then leaves the area and comes back | Gone in the player's game and on the server, and it stays gone |
+| HZS2 | Claude | Mimic Spawn Zone, chance 100, maximum 2, three restarts | One Mimic waiting, then two, then still two, all on floor 1 or higher |
+| HZS4 | Claude | See a waiting Mimic with god mode on, then with all modes off | Nothing with god mode on; then stage 1, and it runs away |
+| HZS6 | Claude | Box ticked, the player drives past the place in a car without getting out | No stage, no copy |
+| HZH1 | Claude | A Mimic Haunt Zone with chance 100, no stage, the player spends the night in a house outside it | Nobody knocks |
+| HZH2 | Claude | The next night in a house inside the zone, sandbox chance 10 | It knocks before 04:00; the door opened: stage 0 |
+| HZR1 | Claude | A whole gravestone is put down outside every zone. Server off, map folder renamed, server on, go there | No gravestone and no Angel there; the zone's old ones are off the list too, and the zone starts over with one |
+
+- Progress: HZL2, HAZ3, HAD2, HAD4, HZS5, HZS6, HZH2 pass
+  2026-12-31, v0.5.75, the owner hosting, no errors from this mod in either log. HZL2 and HAD2 by the owner's word, HAZ3, HAD4 and HZS5 by the owner and the logs, HZS6 and HZH2 by Claude from the logs.
+  HAZ3: basement gravestone at 6323,5522,-1. HAD4: woke, left its pedestal, frozen by god mode on the same tile, then deleted; so its hunt (HAZ4) isn't shown.
+  HZS5: the copy came out in 6 of 6 clothes, down the stairs and through a window; it began when the owner got out of a car about 13 tiles away, so the 40 tiles aren't shown hosted.
+  HZS6: about 15 seconds in a car within 40 tiles, stage 0 all the time. HZH2: zone chance 100, sandbox 10, it knocked in the zone, opened: stage 0.
+- HZS3 stays open. The owner marked it passed, the logs say otherwise: the Mimic of MSZ1 stood at 6960,5582,1, the owner 1 to 3.5 tiles away on the same floor and facing it for about 3 seconds with all modes off, and it never noticed:
+  no stage 1, panic 0, no laugh, no flight. Then god mode went on for 12 seconds (nothing happened, the first half of HZS4). In single player the same zone worked (07:26). Cause not known: the log doesn't say what the player's game took for
+  its height or how visible it was. HHA3, the same check on the ground floor, passed hosted.
+  v0.5.76: while it waits it counts as on the floor the server put it on, whatever height the player's game has for it (a guess at the cause), and the log says "it isn't noticed: ..." with the reason. To be played again; quit to the desktop first.
 
 ## Dedicated 3: the voice add-on with two players (ThingsintheDark-Addon v0.3.1)
 

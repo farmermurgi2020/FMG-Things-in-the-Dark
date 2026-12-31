@@ -2,6 +2,7 @@
 module.exports = (E) => {
 const { expect, each, at, srvFrom, srvIn } = E;
 require("./spoiled-play.js")(E);
+require("./spoiled-zones.js")(E);
 const blows = (c, s) => s.filter((e) => e.ev === "door" && e.t > at(c, "locked"));
 expect("HMD5", "M.A.D. too far away", "fail", (c) => each(c, "far", (e) => { e.mad = 0.2; }));
 expect("HMD5", "M.A.D. never starts", "fail", (c) => c.forEach((e) => { if ("mad" in e) e.mad = 0; }));

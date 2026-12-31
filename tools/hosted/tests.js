@@ -1,7 +1,7 @@
 // RM-33: decides pass or fail from what both logs really showed (pz-hosted-test skill: judge.js has the helpers and says what a verdict is).
 module.exports = (J) => {
 const { f, range, none, samples, judge, unfinished, phaseAt, during, both, few, secs, least, clock } = J;
-const exports = { ...require("./play.js")(J) };
+const exports = { ...require("./play.js")(J), ...require("./zones.js")(J) };
 exports.HMD5 = {
   verdict(client, server) {
     const stop = unfinished(client, server);

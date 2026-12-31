@@ -75,6 +75,7 @@ local function house()
 end
 local function inward(n) return place2.ix + n * (place2.ix - place2.ox), place2.iy + n * (place2.iy - place2.oy) end
 local function toDoor() goTo(place2.ix, place2.iy) end
+H.house, H.toDoor = house, toDoor          -- HostedZones.lua too
 local isOpen = function() local d = door() return d ~= nil and d:IsOpen() end
 local isShut = function() local d = door() return d ~= nil and not d:IsOpen() end
 

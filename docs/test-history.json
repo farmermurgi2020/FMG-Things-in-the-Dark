@@ -656,6 +656,15 @@
       "fail": 0,
       "open": 0,
       "summary": "Passed in single player: ZR1, ZL1, ZL2, ZS3 to ZS6, ZH1, ZH2. ZH3 (the second visit outside the zone) not tried, unnecessary for the owner."
+    },
+    {
+      "at": "2026-12-31 10:01 EST",
+      "section": "Batch 48 (MP34) and Local hosted 4: zones, deleting an Angel, the map reset",
+      "version": "0.5.75",
+      "pass": 8,
+      "fail": 1,
+      "open": 8,
+      "summary": "Owner's hosted game. Passed: MP34, HZL2, HAZ3, HAD2, HAD4, HZS5; from the logs also HZS6 and HZH2. HZS3 was marked passed, but the logs show the Mimic upstairs never noticed the owner: stays open. Open for Claude: HAZ4 to HAZ6, HAD3, HZS2, HZS4, HZH1, HZR1."
     }
   ]
 }

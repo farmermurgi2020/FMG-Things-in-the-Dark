@@ -2797,6 +2797,9 @@ do
             check(rec().stage == 1 and me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "I see it: stage 1, panic and stress, got " .. tostring(rec().stage)) check(#waits() == 0, "met: no longer the zone's")
             wait(1200) check(z.vars.fmgTitDMimicAnim == "mv_laugh" and everPlayed.Laugh == 1, "it laughs, got " .. tostring(z.vars.fmgTitDMimicAnim)) wait(5000) check(not listed[z] or T.dist(z.x, z.y, me.x, me.y) > 3.5, "and runs")
             P.zoneStart() check(#waits() == 1, "the next restart adds another")
+            -- hosted the game's height for it can be a hair below its floor (test HZS3)
+            m = standing() zed.getZ = function() return 0.98 end meet() wait(800) check(rec().stage == 1 and #waits() == 0, "a hair below its floor: noticed all the same, got " .. tostring(rec().stage))
+            logs = {} m = standing() zed.getAlpha = function() return 0.1 end meet() wait(2500) check(rec().stage == nil and said("too faint"), "too faint: not noticed, and the log says why")
             -- stages 1 and 2, the buff, a vehicle
             m = standing(1) check(m ~= nil, "at stage 1 it stands there too") meet() wait(800) check(rec().stage == 1 and #waits() == 0, "seen at stage 1: stays 1")
             m = standing() m.zed.x = m.zed.x P.setStage("P1", 2, "test") rec().hunt = nil wait(1500) check(P.mimicOf("P1") == nil or P.mimicOf("P1").hunt, "at stage 2: it makes room for my own") check(#waits() == 1, "and waits for others")

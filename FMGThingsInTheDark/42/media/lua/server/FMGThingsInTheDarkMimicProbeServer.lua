@@ -326,7 +326,7 @@ function P.lurkAt(player, out, inn)
     local key = T.playerKey(player)
     if of(key) ~= nil or waiting()[key] ~= nil then return false end
     with(nil, spawn, player, { x = out:getX(), y = out:getY(), z = out:getZ(), form = "true", fight = false,
-        lurk = { dx = inn:getX() - out:getX(), dy = inn:getY() - out:getY(), open = false } })
+        lurk = { dx = inn:getX() - out:getX(), dy = inn:getY() - out:getY(), z = out:getZ(), open = false } })
     return of(key) ~= nil
 end
 
@@ -334,7 +334,7 @@ end
 function P.lurkZone(player, x, y, z, dx, dy)
     local key = T.playerKey(player)
     if of(key) ~= nil or waiting()[key] ~= nil then return nil end
-    with(nil, spawn, player, { x = x, y = y, z = z, form = "true", fight = false, lurk = { dx = dx, dy = dy, open = false, zone = true } })
+    with(nil, spawn, player, { x = x, y = y, z = z, form = "true", fight = false, lurk = { dx = dx, dy = dy, z = z, open = false, zone = true } })
     return of(key)
 end
 function P.waitsFor(key) return waiting()[key] ~= nil end

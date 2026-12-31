@@ -47,9 +47,29 @@ end
 -- Does this game's player see it on the second visit, whoever that is, door shut or not? Not in a glance of a few frames, nor when it is hidden
 -- in the dark. True once it is told to the server.
 local noticing = {}              -- [its zombie] = since when
+-- Why it isn't noticed, for the log (test HZS3): one line at each change, at most one a second, within 12 tiles.
+local function unseen(me, zed, x, y, z)
+    if (zed:getAlpha(0) or 1) < 0.4 then return "too faint" end
+    if math.floor(me:getZ()) ~= z then return "on another floor" end
+    if (x - me:getX()) * me:getForwardDirectionX() + (y - me:getY()) * me:getForwardDirectionY() <= 0 then return "behind me" end
+    return "something is in the way"
+end
+local blind = { at = 0 }
+local function tellBlind(me, zed, x, y, z, now)
+    if T.dist(x, y, me:getX(), me:getY()) > 12 or now - blind.at < 1000 then return end
+    local why = unseen(me, zed, x, y, z)
+    if why == blind.why and zed == blind.zed then return end
+    blind = { at = now, why = why, zed = zed }
+    P.log(string.format("it isn't noticed: %s (%.1f tiles, visible %.2f, my height %.3f, its height %.3f, its floor %d)", why, T.dist(x, y, me:getX(), me:getY()),
+        zed:getAlpha(0) or -1, me:getZ(), zed:getZ(), z))
+end
 function P.lurkWatch(zed, x, y, z, now, command, of)
     local me = getSpecificPlayer(0)
-    if me == nil or me:isDead() or (zed:getAlpha(0) or 1) < 0.4 or not seen(me, x, y, z) then noticing[zed] = nil return false end
+    if me == nil or me:isDead() or (zed:getAlpha(0) or 1) < 0.4 or not seen(me, x, y, z) then
+        noticing[zed] = nil
+        if me and command == "lurknoticed" then tellBlind(me, zed, x, y, z, now) end
+        return false
+    end
     noticing[zed] = noticing[zed] or now
     if now - noticing[zed] < P.LURK.NOTICE then return false end
     noticing[zed] = nil

@@ -243,6 +243,13 @@ local function spot()
     return zed:getX(), zed:getY()
 end
 
+-- While it stands and waits, its floor is the one the server put it on: hosted the game's own height for it may be a hair below that, and then it
+-- counted as a floor lower and never noticed anybody upstairs (test HZS3, 2026-12-31; not proven yet, P.lurkWatch writes down what it saw).
+local function lurkFloor()
+    if S.lurk and S.lurk.z and scene == nil then return S.lurk.z end
+    return math.floor(zed:getZ())
+end
+
 -- Copying (victim's game only) ----------------------------------------------------------------------
 local function setAnchor(me)
     local x, y = spot()
@@ -1319,7 +1326,7 @@ local function lurking(now)
     local x, y = spot()
     local dx, dy = me:getX() - x, me:getY() - y
     local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
-    local k, atYou = P.lurkNow(lurk, now, me, x, y, math.floor(zed:getZ()), S.lurk.open or lurk.dodgeAt ~= nil, S.lurk.seen ~= nil)
+    local k, atYou = P.lurkNow(lurk, now, me, x, y, lurkFloor(), S.lurk.open or lurk.dodgeAt ~= nil, S.lurk.seen ~= nil)
     if S.lurk.seen and not lurk.told then       -- it looks at the one who saw it
         dx, dy = S.lurk.seen.x - x, S.lurk.seen.y - y
         len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
@@ -1644,7 +1651,7 @@ local function tick()
     end
     if S.lurk and not lurk.told2 and not (S.lurk.zone and not T.counts(getSpecificPlayer(0))) then              -- door shut or open, and while it runs: whoever sees it (owner, 2026-12-27)
         local x, y = spot()
-        if P.lurkWatch(zed, x, y, math.floor(zed:getZ()), now, "lurknoticed", current.key) then lurk.told2 = true end
+        if P.lurkWatch(zed, x, y, lurkFloor(), now, "lurknoticed", current.key) then lurk.told2 = true end
         if S == nil or zed == nil then return end
     end
     if iAmVictim() and S.fight and not S.lurk and now - (current.cheatAt or 0) > 15000 then        -- why it neither changes nor leaps
