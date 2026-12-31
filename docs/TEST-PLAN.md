@@ -1065,7 +1065,24 @@ gravestones, so that none wakes. On the zone map a full square is a gravestone, 
 | AZ4 | You | God mode off, look at it, then look away | It wakes and hunts you like any other Angel, up the stairs too. God mode on again |
 | AZ5 | Together | Set the chance to 0 and the maximum to 3, save, restart, go to the new hollow square | The new gravestone stands at ground level, somewhere you can walk to |
 | AZ6 | Together | Pick up a whole gravestone of the zone (shovel) and put it down outside the zone. Open the Zone Manager, then restart and open it again | One square fewer at once; a new one after the restart |
-| AZ7 | Together | Quit to the main menu. In the world's save folder, rename the folder "map" to "map_old" (this is what the weekly reset does). Load the world | The zone starts over with one hollow square; the graveyards of the map have their gravestones as always |
+| AZ7 | Together | Claude has already renamed the folder "map" of your world 2026-12-30_13-57-56 to "map_old" (this is what the weekly reset does). Load that world and open the Zone Manager | The zone starts over with one hollow square; the graveyards of the map have their gravestones as always |
+
+- Progress: AZ1, AZ2, AZ3, AZ4, AZ5, AZ6 pass
+  2026-12-31, v0.5.72, single player. Claude, from the log: one basement gravestone at 6580,5565,-1 (AZ3), one at ground level at 6535,5551 (AZ5), the
+  picked-up one no longer counted and one more came at the next load (AZ6). The log shows no load with the zone full; that rule is only checked on a
+  local server and in the simulator. AZ2's note, "Saving..." never changing, is fixed in v0.5.73 (AD1).
+
+## Batch 50: Deleting an Angel, nobody destroys one (v0.5.73, RM-34)
+Where: single
+
+Debug mode, any world. God mode **on**, except in AD4.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| AD1 | You | Zone Manager: choose a saved zone, change a setting, press Save / update | The text ends on "Saved ...", not on "Saving..." |
+| AD2 | You | Sledgehammer in hand, right-click a whole gravestone, Destroy. Try it with the build cheat on as well | It can't be chosen for destroying either way. Picking it up with a shovel still works |
+| AD3 | You | Right-click a whole gravestone, "Delete Weeping Angel" | It disappears, with a short text over your head. Still gone after loading the world again |
+| AD4 | You | God mode off, wake an Angel and let it leave its pedestal. God mode on again. Right-click its statue or its pedestal, "Delete Weeping Angel" | Statue and pedestal both disappear, and it doesn't come back |
 
 ## Open for later: hard to set up (RM-26, RM-28)
 

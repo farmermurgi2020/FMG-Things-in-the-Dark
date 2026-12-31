@@ -201,12 +201,12 @@ function Panel:onSave()
         return
     end
     local b = bounds(self.corner1, self.corner2)
+    self:setStatus("Saving...")     -- before sending: in single player the answer is there before toServer returns
     T.toServer("zoneSave", {
         id = self.selectedId, name = self.nameEntry:getText(),
         purpose = self:purpose(), settings = settings,
         x1 = b.x1, y1 = b.y1, x2 = b.x2, y2 = b.y2,
     })
-    self:setStatus("Saving...")
 end
 
 function Panel:onNew()

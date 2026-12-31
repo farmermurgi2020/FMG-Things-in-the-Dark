@@ -751,6 +751,100 @@ do
     clear()
 end
 
+section("13c. an admin deletes an Angel; nobody destroys one; the Zone Manager says Saved")
+do
+    isClient = function() return false end
+    local menuCbs = #(cbs.OnFillWorldObjectContextMenu or {})
+    isServer = function() return false end
+    runFile("client/FMGThingsInTheDarkAdmin.lua")
+    isServer = function() return true end
+    local fill = cbs.OnFillWorldObjectContextMenu[menuCbs + 1]
+    local role = "admin"
+    local function menuOf(sq)
+        local opts = {}
+        isClient, isServer = function() return true end, function() return false end
+        getAccessLevel = function() return role end
+        fill(0, { addOption = function(_, name, e, f) opts[#opts + 1] = { name = name, e = e, f = f } end }, sq.objs, false)
+        isClient, isServer = function() return false end, function() return true end
+        return opts
+    end
+    local function pieces() local n = 0 for _, sq in pairs(map) do for _, o in ipairs(sq.objs) do if T.isPiece(o) or T.isGrave(o) then n = n + 1 end end end return n end
+    local admin, guest
+    local function new()
+        reset() sent = {}
+        S.data.zones = {}
+        admin, guest = player("P1", 100.5, 100.5), player("P2", 101.5, 100.5)
+        admin.getAccessLevel, guest.getAccessLevel = function() return "admin" end, function() return "user" end
+        return A.placeGrave(cell:getGridSquare(50, 50, 0), "S", "Z1")
+    end
+    local function del(who, e) S.onCommand(who, "angelDelete", e) end
+
+    local a = new()
+    role = "user" check(#menuOf(cell:getGridSquare(50, 50, 0)) == 0, "a player without the role gets no such option")
+    role = "admin"
+    local o = menuOf(cell:getGridSquare(50, 50, 0))
+    check(#o == 1 and o[1].name == "Delete Weeping Angel" and o[1].e.id == nil, "an admin gets it once on a gravestone")
+    check(#menuOf(cell:getGridSquare(51, 50, 0)) == 0, "not on other squares")
+    del(guest, o[1].e) check(A.byKey("50,50,0") == a and pieces() == 1, "the server refuses a player")
+    for _, bad in ipairs({ {}, { x = "50", y = 50, z = 0 }, { x = 50.5, y = 50, z = 0 }, { x = 50, y = 50, z = 0, id = "1" } }) do del(admin, bad) end
+    check(pieces() == 1, "wrong messages do nothing")
+    del(admin, o[1].e) check(pieces() == 0 and A.byKey("50,50,0") == nil and S.Spawn.count("Z1") == 0, "asleep: gravestone and record gone, no longer counts")
+    check(sent[#sent].c == "adminNote" and sent[#sent].a.text == "Weeping Angel deleted", "the admin is told")
+    del(admin, o[1].e) check(sent[#sent].a.text == "It isn't there any more", "a second time: nothing there")
+
+    -- awake: by its pedestal, by its statue, and after it moved on while the menu was open
+    for _, how in ipairs({ "pedestal", "statue", "moved" }) do
+        a = new()
+        A.separate(a, { seen = {}, lastSeenMs = 0 })
+        o = menuOf(cell:getGridSquare(50, 50, 0))
+        check(#o == 1 and o[1].e.id == a.id, "statue on its pedestal: one option")
+        if how ~= "pedestal" then step(200) end
+        local e = o[1].e
+        if how == "statue" then
+            A.markSeen(a.id, "P1")
+            for _, sq in pairs(map) do for _, ob in ipairs(sq.objs) do if T.isPiece(ob) and not T.isPedestal(ob) then e = menuOf(sq)[1].e end end end
+            check(e.x ~= 50 or e.y ~= 50, "its statue stands somewhere else")
+        end
+        check(pieces() == 2, how .. ": pedestal and statue stand, got " .. pieces())
+        del(admin, e)
+        check(pieces() == 0 and S.data.angels[a.id] == nil, how .. ": all of it gone, got " .. pieces())
+        step(100) check(pieces() == 0 and S.data.angels[a.id] == nil, how .. ": and it stays gone")
+    end
+
+    -- the sledgehammer: the cursor, the action and its last step
+    local broke = 0
+    ISMoveableSpriteProps = { canPickUpMoveable = function() return true end, canRotateMoveable = function() return true end, canScrapObject = function() return { canScrap = true } end }
+    ISDestroyCursor = { canDestroy = function() return true end }
+    ISDestroyStuffAction = { isValid = function() return true end, complete = function() broke = broke + 1 return true end }
+    fire("OnServerStarted")
+    a = new()
+    local grave = cell:getGridSquare(50, 50, 0).objs[1]
+    local function safe(ob) local act = { item = ob } return not ISDestroyCursor.canDestroy({}, ob) and not ISDestroyStuffAction.isValid(act) and not ISDestroyStuffAction.complete(act) end
+    check(safe(grave) and broke == 0, "a gravestone can't be destroyed")
+    check(ISMoveableSpriteProps.canPickUpMoveable({}, nil, grave:getSquare(), grave) == true, "but picked up")
+    A.separate(a, { seen = {}, lastSeenMs = 0 })
+    for _, ob in ipairs(cell:getGridSquare(50, 50, 0).objs) do check(safe(ob), "nor its pedestal or statue") end
+    local wall = IsoObject.new(cell, cell:getGridSquare(52, 50, 0), "walls_exterior_house_01_0")
+    check(ISDestroyCursor.canDestroy({}, wall) and ISDestroyStuffAction.isValid({ item = wall }) and ISDestroyStuffAction.complete({ item = wall }) and broke == 1, "anything else can")
+    ISMoveableSpriteProps, ISDestroyCursor, ISDestroyStuffAction = nil, nil, nil
+
+    -- the Zone Manager in single player: the answer comes back inside the call
+    local UI = setmetatable({}, { __index = function() return function() return {} end end })
+    ISPanel = { derive = function() return UI end }
+    ISWorldMap, ISContextMenu, require = {}, {}, function() end
+    isServer = function() return false end
+    runFile("client/FMGThingsInTheDarkZoneManager.lua")
+    local status, oldTo = {}, T.toServer
+    T.toServer = function() status[#status + 1] = "Saved test." end
+    UI.onSave({ corner1 = { x = 1, y = 1 }, corner2 = { x = 9, y = 9 }, readSettings = function() return {} end, purpose = function() return "angelSpawn" end,
+        nameEntry = { getText = function() return "test" end }, setStatus = function(_, t) status[#status + 1] = t end })
+    check(#status == 2 and status[1] == "Saving..." and status[2] == "Saved test.", "after a save the window ends on Saved, got " .. tostring(status[#status]))
+    T.toServer = oldTo
+    isServer = function() return true end
+    ISPanel, ISWorldMap, ISContextMenu = nil, nil, nil
+    reset()
+end
+
 end
 -- sets up the player's side for 15 too, so it runs in both halves
 section("14. player side: vision, sound and lag timing run without errors")

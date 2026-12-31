@@ -29,6 +29,9 @@ function C.onCommand(command, args)
         if player and n > 0 then
             player:setHaloNote(tostring(args.why) .. ": +" .. tostring(args.pct) .. "% XP on " .. n .. (n == 1 and " item" or " items"), 120, 220, 120, 400)
         end
+    elseif command == "adminNote" then
+        local player = getSpecificPlayer(0)
+        if player then player:setHaloNote(tostring(args.text), 220, 220, 220, 300) end
     elseif command == "zones" or command == "zoneResult" then
         if C.ZoneManager then C.ZoneManager.onCommand(command, args) end
     end

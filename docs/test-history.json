@@ -620,6 +620,15 @@
       "fail": 1,
       "open": 0,
       "summary": "Failed: MP33. In step now, but crouched its thighs were up to 18 degrees too high while it ate. Fixed in v0.5.71: MP34."
+    },
+    {
+      "at": "2026-12-31 04:57 EST",
+      "section": "Batch 49: Angel Spawn Zones",
+      "version": "0.5.72",
+      "pass": 6,
+      "fail": 0,
+      "open": 1,
+      "summary": "Passed: AZ1 to AZ6 in single player. Noted: after saving a zone the window stays on \"Saving...\", fixed in v0.5.73 (AD1). Asked for: \"Delete Weeping Angel\" for admins, nobody destroys a gravestone (AD2 to AD4). Open: AZ7, the map reset, set up by Claude."
     }
   ]
 }

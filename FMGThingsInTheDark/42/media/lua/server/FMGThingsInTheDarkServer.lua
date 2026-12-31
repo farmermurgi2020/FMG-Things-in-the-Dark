@@ -65,6 +65,17 @@ function S.onCommand(player, command, args)
         if type(args.try) == "number" then S.Grab.onResult(player, args) end
     elseif command == "protectEnd" then
         S.Grab.onProtectEnd(player)
+    elseif command == "angelDelete" then
+        if not S.Zones.isAdmin(player) then
+            T.log("delete refused: " .. T.playerKey(player) .. " is not an admin")
+            return
+        end
+        for _, k in ipairs({ "x", "y", "z", "id" }) do
+            local v = args[k]
+            if not (v == nil and k == "id") and (type(v) ~= "number" or v ~= math.floor(v)) then return end
+        end
+        local ok = S.Angel.delete(args.x, args.y, args.z, args.id, T.playerKey(player))
+        T.toClient(player, "adminNote", { text = ok and "Weeping Angel deleted" or "It isn't there any more" })
     elseif S.Zones then
         S.Zones.onCommand(player, command, args)
     end

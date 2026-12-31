@@ -1032,6 +1032,32 @@ function A.goHome(a, why)
     T.log("Angel " .. a.id .. " home asleep at " .. a.homeKey .. " (" .. tostring(why) .. ")")
 end
 
+-- An admin deletes an Angel for good, asleep or awake (owner, 2026-12-31): its gravestone, pedestal, statue and record.
+-- id: the Angel a statue or pedestal belongs to; nil for a whole gravestone. It may have woken or moved on since the
+-- menu opened, so its record counts, not only what still stands on the square. What stands where nothing is loaded is
+-- removed as a leftover when that place loads (onPieceLoad). Returns whether there was anything to delete.
+function A.delete(x, y, z, id, who)
+    local a
+    if id then a = S.getData().angels[id] else a = A.byKey(homeKey(x, y, z)) end
+    local sq, n = square(x, y, z), 0
+    edit("delete", function()
+        if id == nil then
+            local grave = findObject(sq, T.isGrave)
+            if grave then removeObject(grave) n = n + 1 end
+        else
+            n = n + removePieces(sq, id)
+        end
+        if a == nil then return end
+        local r = A.run[a.id]
+        local statue = liveStatue(a, r)
+        if statue then removeObject(statue) n = n + 1 end
+        if a.px then n = n + removePieces(square(a.px, a.py, a.pz), a.id) end
+        n = n + removePieces(square(a.hx, a.hy, a.hz), a.id)
+    end)
+    if a then A.forget(a, "deleted by " .. tostring(who)) end
+    return a ~= nil or n > 0
+end
+
 -- A piece loaded from the save (restart or chunk reload). An Angel that is out keeps the statue at its last spot
 -- (owner, 2026-12-19: it stays a statue where it was until a player comes back); anything else is a leftover.
 function A.onPieceLoad(obj)

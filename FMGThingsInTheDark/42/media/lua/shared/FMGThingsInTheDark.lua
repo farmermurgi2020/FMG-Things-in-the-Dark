@@ -544,6 +544,12 @@ local function installHooks()
             if protectedFromDestroy(self.item) then return false end
             return origValid(self)
         end
+        -- the server's own last word (owner, 2026-12-31: no player may destroy one, admins included)
+        local origComplete = ISDestroyStuffAction.complete
+        ISDestroyStuffAction.complete = function(self)
+            if protectedFromDestroy(self.item) then return false end
+            return origComplete(self)
+        end
     end
 
     if hooked.moveable and hooked.cursor and hooked.destroy and not hooked.logged then

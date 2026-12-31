@@ -59,6 +59,8 @@ The rules as they are now (checked against the code of v0.5.50, 2026-12-29). Whe
   new home, and it wakes at once because the player sees it.
 - Once **separated**, neither the pedestal nor the statue can be picked up, rotated, disassembled or destroyed. They have no
   inventory items or icons.
+- **Admins** right-click a gravestone, statue or pedestal: **Delete Weeping Angel** removes all of it and its record, asleep or awake
+  (`client/FMGThingsInTheDarkAdmin.lua`, `A.delete`; the server checks the role). Single player: only in debug mode (**Claude**). The game's Brush Tool works too.
 
 ### Who counts
 Living players only. Never animals. An admin only with invisible, god mode and ghost mode all off. Players who don't count never
