@@ -156,6 +156,17 @@ It reaches its target (**Claude**: 1.2 tiles, same floor) and goes home. On the 
   corners), name them and pick a **purpose**; zones can be selected, redrawn, renamed and deleted. It has an X button and closes with the map. Saved with
   the world; the server checks every change.
 - Purpose **Angel Drop off Zone**: where grabbed players land. Bigger zones are picked more often. More purposes come later (Mimics: RM-31).
+- A purpose can have settings of its own (`T.ZONE_PURPOSES`, saved with the zone); the window grows to show them.
+- Purpose **Angel Spawn Zone** (RM-34, `FMGThingsInTheDarkSpawn.lua`): settings *chance of a basement room* (50%) and *maximum gravestones* (3, for
+  the whole zone). At every restart (single player: every load), never during play, a zone below its maximum gets **one** more.
+  - The place is picked at the restart from the game's room list; the gravestone is put down once somebody comes near and the area loads, never within
+    10 tiles of a player who counts on that floor. Below ground only in basement rooms from which stairs can be reached. No basement in the
+    zone, or no good spot after 5 tries: ground level, indoors or out, where the open air can be reached.
+  - Never on water, under a vehicle, in a safehouse, or where it would shut a doorway, a corridor or the foot of stairs.
+  - Its gravestone and record carry the zone's id. Picked up by a player it becomes an ordinary one and no longer counts. The vanilla gravestones
+    never count. Deleting the zone or lowering the maximum drops only what isn't put down yet.
+  - **Map reset**: at a restart, a zone Angel whose piece of map is no longer saved is deleted, also when it was awake. Pieces the reset kept keep theirs.
+  - The map shows a full square for each gravestone, a hollow one for a place still waiting, with the floor when it isn't 0.
 
 ### Sound
 | Cue | When |

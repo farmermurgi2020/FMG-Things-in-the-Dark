@@ -84,7 +84,11 @@ function SM:isFree()
     for _, o in ipairs(self.objs) do if string.sub(o.name, 1, 6) ~= "mirror" then return false end end
     return true
 end
-function SM:HasStairs() return false end
+local stairTiles, indoor = {}, {}      -- for the spawn zones
+function SM:HasStairs() return stairTiles[K(self.x, self.y, self.z)] == true end
+function SM:isOutside() return self.z == 0 and not indoor[K(self.x, self.y, self.z)] end
+function SM:isInARoom() return self.z ~= 0 or indoor[K(self.x, self.y, self.z)] == true end
+function SM:isVehicleIntersecting() return false end
 function SM:HasStairTopNorth() return false end
 function SM:HasStairTopWest() return false end
 function SM:isDoorTo() return false end
@@ -115,6 +119,8 @@ runFile("server/FMGThingsInTheDarkAngel.lua")
 runFile("server/FMGThingsInTheDarkFear.lua")
 runFile("server/FMGThingsInTheDarkServer.lua")
 runFile("server/FMGThingsInTheDarkRewards.lua")
+runFile("server/FMGThingsInTheDarkSpawn.lua")
+runFile("server/FMGThingsInTheDarkZones.lua")
 local T = FMGThingsInTheDark
 local S, A = T.Server, T.Server.Angel
 local grabs = 0
@@ -584,6 +590,165 @@ do
     reset() q = player("P1", 52.5, 40.5) A.ensure(50, 40, 0, "S", "sim")
     step(50) check(q.stats:get(PANIC) == 0, "a gravestone nobody looked at: nothing")
     see({ 1 }) step(20) check(q.stats:get(PANIC) == 100, "once it woke: full panic")
+end
+
+section("13b. Angel Spawn Zones: one more per restart, basements, blocked ways, a map reset, the settings (RM-34)")
+do
+    local rooms, chunks, calls = {}, {}, 0
+    local function arr() local l = {} return { l = l, size = function() return #l end, get = function(_, i) return l[i + 1] end } end
+    ArrayList = { new = arr }
+    checkSaveFileExists = function(f) return chunks[f] == true end
+    getWorld = function() return { getMetaGrid = function() return { getRoomsIntersecting = function(_, x, y, w, h, out)
+        calls = calls + 1
+        check(w <= 256 and h <= 256 and math.floor(x / 256) == math.floor((x + w - 1) / 256), "asked one map cell at a time")
+        for _, r in ipairs(rooms) do
+            if r.x < x + w and r.x + r.w > x and r.y < y + h and r.y + r.h > y then
+                table.insert(out.l, { getZ = function() return r.z end, getRects = function()
+                    local a = arr()
+                    table.insert(a.l, { getX = function() return r.x end, getY = function() return r.y end, getW = function() return r.w end, getH = function() return r.h end })
+                    return a end })
+            end
+        end
+    end } end } end
+    local function restart() S.Spawn.rooms, S.Spawn.search = {}, nil fire("OnServerStarted") end
+    local function zone(set, purpose, x1, y1, x2, y2)
+        S.data.zones.Z1 = { name = "test", purpose = purpose or "angelSpawn", x1 = x1 or 10, y1 = y1 or 10, x2 = x2 or 60, y2 = y2 or 60, settings = set }
+    end
+    local function graves()
+        local list = {}
+        for _, sq in pairs(map) do for _, o in ipairs(sq.objs) do if T.isGrave(o) then list[#list + 1] = o end end end
+        return list
+    end
+    local function save()       -- the game saves every piece of map that has a gravestone of ours
+        chunks = {}
+        for _, a in pairs(S.data.angels) do chunks["map/" .. math.floor(a.hx / 8) .. "/" .. math.floor(a.hy / 8) .. ".bin"] = true end
+    end
+    local function basement(x1, y1, x2, y2, stair)
+        for x = x1, x2 do for y = y1, y2 do upper[K(x, y, -1)] = true end end
+        rooms[#rooms + 1] = { x = x1, y = y1, w = x2 - x1 + 1, h = y2 - y1 + 1, z = -1 }
+        if stair then stairTiles[K(stair[1], stair[2], -1)] = true end
+    end
+    local function clear() reset() rooms, chunks, stairTiles, indoor, calls = {}, {}, {}, {}, 0 for k in pairs(upper) do upper[k] = nil end end
+
+    clear() zone({ basement = 0, max = 3 })
+    player("P1", 100.5, 100.5)
+    step(50) check(#S.data.plans == 0 or S.data.plans[1] == nil, "nothing is added during play")
+    for i = 1, 5 do
+        restart() save()
+        check(S.Spawn.count("Z1") + select(2, S.Spawn.count("Z1")) == math.min(i, 3), "restart " .. i .. ": one more, at most 3")
+        step(100)
+        check(#graves() == math.min(i, 3), "restart " .. i .. ": " .. #graves() .. " gravestones stand")
+    end
+    for _, o in ipairs(graves()) do
+        local sq = o:getSquare()
+        check(sq.x >= 10 and sq.x <= 60 and sq.y >= 10 and sq.y <= 60 and sq.z == 0 and o.md.fmgTitDZone == "Z1", "inside the zone, marked as its own")
+    end
+    -- picked up by a player: doesn't count any more
+    local g = graves()[1]
+    fire("OnObjectAboutToBeRemoved", g)
+    check(S.Spawn.count("Z1") == 2, "a gravestone picked up no longer counts")
+    table.remove(g.sq.objs, 1)
+    g.sq = cell:getGridSquare(80, 80, 0) table.insert(g.sq.objs, g) fire("OnObjectAdded", g)
+    check(S.Spawn.count("Z1") == 2 and g.md.fmgTitDZone == nil and A.byKey("80,80,0") ~= nil, "put down elsewhere: an ordinary Angel")
+    restart() check(#S.data.plans == 1, "and the next restart adds one")
+
+    -- a map reset: zone Angels go, vanilla ones and those in kept pieces stay
+    clear() zone({ basement = 0, max = 3 })
+    player("P1", 100.5, 100.5)
+    local v = A.ensure(5, 5, 0, "S", "vanilla")
+    for _ = 1, 3 do restart() step(100) save() end
+    check(S.Spawn.count("Z1") == 3, "three before the reset")
+    local out1, kept
+    for _, a in pairs(S.data.angels) do if a.zone and not out1 then out1 = a elseif a.zone then kept = a end end
+    A.separate(out1, A.run[out1.id] or { seen = {}, lastSeenMs = 0 })
+    chunks = { ["map/" .. math.floor(kept.hx / 8) .. "/" .. math.floor(kept.hy / 8) .. ".bin"] = true }
+    local expect = 0
+    for _, a in pairs(S.data.angels) do if a.zone and chunks["map/" .. math.floor(a.hx / 8) .. "/" .. math.floor(a.hy / 8) .. ".bin"] then expect = expect + 1 end end
+    map, A.run = {}, {}
+    restart()
+    check(S.Spawn.count("Z1") == expect and expect < 3, "after a reset only those in kept pieces of map stay (" .. expect .. ")")
+    check(S.data.angels[v.id] ~= nil and S.data.angels[out1.id] == nil, "the vanilla one stays, one that was out goes")
+    check(#S.data.plans == 1, "the restart after it adds one")
+
+    -- basement
+    clear() zone({ basement = 100, max = 1 })
+    basement(20, 20, 26, 26, { 20, 20 })
+    player("P1", 60.5, 60.5)
+    for n = 1, 12 do
+        map, S.data.angels, S.data.plans, A.run = {}, {}, {}, {}
+        restart()
+        check(S.data.plans[1].z == -1, "chance 100: a basement place")
+        step(100)
+        local o = graves()[1]
+        check(o and o.sq.z == -1 and o.sq.x >= 20 and o.sq.x <= 26, "it stands in the basement room")
+        -- never next to the stairs so that they are shut off: from the stairs every other tile is still reachable
+        if o then check(not (o.sq.x + o.sq.y == 41 and (solid[K(21, 20, -1)] or solid[K(20, 21, -1)])), "the stairs stay open") end
+    end
+    -- close by: not in front of a player's eyes
+    map, S.data.angels, S.data.plans, A.run = {}, {}, {}, {}
+    players[1].x, players[1].y = 23.5, 23.5
+    players[1].getZ = function() return -1 end
+    restart() step(200) check(#graves() == 0, "not while a player stands 10 tiles or less away")
+    players[1].x = 60.5 step(100) check(#graves() == 1, "but once they left")
+
+    -- a sealed cellar: no stairs, so ground level in the end
+    clear() zone({ basement = 100, max = 1 })
+    basement(20, 20, 26, 26)
+    player("P1", 100.5, 100.5)
+    restart() step(6000)
+    check(#graves() == 1 and graves()[1].sq.z == 0, "a cellar without stairs is never used")
+    -- not loaded yet: waits
+    clear() zone({ basement = 100, max = 1 })
+    basement(20, 20, 26, 26, { 20, 20 })
+    player("P1", 100.5, 100.5)
+    for x = 0, 60 do for y = 0, 60 do unloaded[K(x, y, 0)] = true unloaded[K(x, y, -1)] = true end end
+    restart() step(300) check(#graves() == 0 and S.data.plans[1].moves == 0, "waits while the area isn't loaded")
+    unloaded = {} step(100) check(#graves() == 1, "appears once it is")
+    -- none in the zone
+    clear() zone({ basement = 100, max = 1 }) player("P1", 100.5, 100.5) restart() step(100)
+    check(#graves() == 1 and graves()[1].sq.z == 0, "no basement in the zone: ground level")
+
+    -- ways: a one-tile corridor is never blocked, its dead end may be
+    clear()
+    for y = 30, 40 do for x = 28, 32 do if x ~= 30 then solid[K(x, y, 0)] = true end end end
+    check(S.Spawn.blocksWay(cell:getGridSquare(30, 35, 0)), "a corridor would be blocked")
+    check(not S.Spawn.blocksWay(cell:getGridSquare(50, 50, 0)), "open ground isn't")
+    solid[K(30, 41, 0)] = true check(not S.Spawn.blocksWay(cell:getGridSquare(30, 40, 0)), "a dead end isn't")
+    walls[K(60, 60, 0) .. ">" .. K(61, 60, 0)], walls[K(61, 60, 0) .. ">" .. K(60, 60, 0)] = true, true
+    check(not S.Spawn.blocksWay(cell:getGridSquare(60, 60, 0)), "along a wall isn't")
+    clear() basement(20, 20, 20, 26, { 20, 20 })
+    check(S.Spawn.blocksWay(cell:getGridSquare(20, 21, -1)), "the foot of the stairs would be blocked")
+
+    -- a large zone is read cell by cell, a room across two cells counted once
+    clear() zone({ basement = 100, max = 1 }, nil, 0, 0, 999, 999)
+    rooms = { { x = 250, y = 20, w = 12, h = 5, z = -1 }, { x = 500, y = 700, w = 4, h = 4, z = -1 }, { x = 30, y = 30, w = 9, h = 9, z = 0 } }
+    restart()
+    check(S.Spawn.rooms.Z1.tiles == 12 * 5 + 16, "every basement tile once, got " .. S.Spawn.rooms.Z1.tiles)
+
+    -- the Zone Manager's settings
+    clear() isClient = function() return false end
+    local pl = player("P1", 100.5, 100.5)
+    pl.getAccessLevel = function() return "admin" end
+    local function saveZone(set, id, purpose)
+        NOW = NOW + 1000 sent = {}
+        S.onCommand(pl, "zoneSave", { id = id, name = "Z", purpose = purpose or "angelSpawn", x1 = 10, y1 = 10, x2 = 60, y2 = 60, settings = set })
+        local res, list for _, m in ipairs(sent) do if m.c == "zoneResult" then res = m.a elseif m.c == "zones" then list = m.a.zones end end
+        return res, list
+    end
+    local r, list = saveZone({ basement = 25, max = 4 })
+    check(r.ok and list.Z1.settings.basement == 25 and list.Z1.settings.max == 4 and #list.Z1.spots == 0, "settings are saved and sent back")
+    for _, bad in ipairs({ { basement = 101, max = 4 }, { basement = -1, max = 4 }, { basement = 1.5, max = 4 }, { basement = 50, max = 21 }, { basement = "x", max = 4 }, { basement = 0 / 0, max = 1 } }) do
+        r = saveZone(bad, "Z1") check(r.ok == false and S.data.zones.Z1.settings.max == 4, "a wrong value is refused")
+    end
+    r = saveZone(nil, "Z1") check(r.ok and S.data.zones.Z1.settings.basement == 50 and S.data.zones.Z1.settings.max == 3, "without values: the defaults")
+    restart() check(#S.data.plans == 1, "planned")
+    r, list = saveZone({ basement = 50, max = 0 }, "Z1") check(r.ok and #S.data.plans == 0, "maximum 0: the plan goes")
+    restart() check(#S.data.plans == 0, "and nothing is added")
+    saveZone({ basement = 50, max = 2 }, "Z1") restart()
+    r, list = saveZone(nil, "Z1", "angelDrop") check(r.ok and #S.data.plans == 0 and list.Z1.settings == nil and list.Z1.spots == nil, "another purpose: the plan goes, no settings")
+    S.data.zones.Z1.purpose = "angelSpawn" restart() NOW = NOW + 1000 S.onCommand(pl, "zoneDelete", { id = "Z1" })
+    check(#S.data.plans == 0, "a deleted zone's plan goes")
+    clear()
 end
 
 end

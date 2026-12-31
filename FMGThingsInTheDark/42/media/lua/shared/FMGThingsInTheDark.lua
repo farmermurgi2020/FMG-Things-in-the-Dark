@@ -366,11 +366,31 @@ end
 
 -- Zone purposes for the Zone Manager (ids are saved: never rename one). Colour: map rectangle (r, g, b).
 T.ZONE_PURPOSES = {
-    { id = "angelDrop", label = "Angel Drop off Zone", color = { 0.62, 0.22, 0.86 } },
+    { id = "angelDrop", label = "Angel Drop off Zone", name = "Drop-off zone", color = { 0.62, 0.22, 0.86 } },
+    -- settings: whole numbers, saved with the zone under their id (never rename one either)
+    { id = "angelSpawn", label = "Angel Spawn Zone", name = "Angel spawn zone", color = { 0.25, 0.75, 0.85 }, settings = {
+        { id = "basement", label = "Chance of a basement room (%)", min = 0, max = 100, default = 50,
+            tip = "The rest stand at ground level. A zone without basement rooms uses ground level only." },
+        { id = "max", label = "Maximum gravestones", min = 0, max = 20, default = 3,
+            tip = "For the whole zone. One is added at every restart until there are this many. The map's own gravestones don't count." },
+    } },
 }
 function T.zonePurpose(id)
     for _, p in ipairs(T.ZONE_PURPOSES) do
         if p.id == id then return p end
+    end
+    return nil
+end
+
+-- A zone's value for one of its purpose's settings.
+function T.zoneSetting(zone, id)
+    local p = T.zonePurpose(zone.purpose)
+    for _, s in ipairs(p and p.settings or {}) do
+        if s.id == id then
+            local v = zone.settings and zone.settings[id]
+            if v == nil then return s.default end
+            return v
+        end
     end
     return nil
 end

@@ -91,6 +91,8 @@ local function onTick()
         if not ok then T.log("angel tick error: " .. tostring(err)) end
         ok, err = pcall(S.Grab.tick, now)
         if not ok then T.log("grab tick error: " .. tostring(err)) end
+        ok, err = pcall(S.Spawn.tick, now)
+        if not ok then T.log("spawn zone tick error: " .. tostring(err)) end
         ok, err = pcall(S.Fear.tick, now)
         if not ok then T.log("fear tick error: " .. tostring(err)) end
     end

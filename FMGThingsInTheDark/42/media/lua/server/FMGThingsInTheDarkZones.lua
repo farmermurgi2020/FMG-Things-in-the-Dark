@@ -41,6 +41,22 @@ local function cleanName(v)
     return name
 end
 
+-- The purpose's own settings, as whole numbers within their limits. Returns nil and a message when one is wrong.
+local function cleanSettings(purpose, given)
+    local out = nil
+    given = type(given) == "table" and given or {}
+    for _, s in ipairs(T.zonePurpose(purpose).settings or {}) do
+        local v = given[s.id]
+        if v == nil then v = s.default end
+        if not isInt(v) or v < s.min or v > s.max then
+            return nil, s.label .. ": a whole number from " .. s.min .. " to " .. s.max .. "."
+        end
+        out = out or {}
+        out[s.id] = v
+    end
+    return out
+end
+
 local function send(player, ok, message, id)
     T.toClient(player, "zoneResult", { ok = ok, message = message, id = id })
 end
@@ -48,7 +64,8 @@ end
 local function sendList(player)
     local list = {}
     for id, z in pairs(zones()) do
-        list[id] = { name = z.name, purpose = z.purpose, x1 = z.x1, y1 = z.y1, x2 = z.x2, y2 = z.y2 }
+        list[id] = { name = z.name, purpose = z.purpose, x1 = z.x1, y1 = z.y1, x2 = z.x2, y2 = z.y2, settings = z.settings }
+        if z.purpose == S.Spawn.PURPOSE then list[id].spots = S.Spawn.spots(id) end
     end
     T.toClient(player, "zones", { zones = list })
 end
@@ -77,6 +94,7 @@ function Z.onCommand(player, command, args)
             send(player, false, "No such zone.")
         else
             list[args.id] = nil
+            S.Spawn.tidy()
             T.log("zone " .. args.id .. " \"" .. z.name .. "\" deleted by " .. key)
             send(player, true, "Deleted " .. z.name .. ".")
         end
@@ -92,6 +110,11 @@ function Z.onCommand(player, command, args)
     end
     if T.zonePurpose(args.purpose) == nil then
         send(player, false, "Pick a purpose.")
+        return true
+    end
+    local settings, wrong = cleanSettings(args.purpose, args.settings)
+    if wrong then
+        send(player, false, wrong)
         return true
     end
     if not (isInt(args.x1) and isInt(args.y1) and isInt(args.x2) and isInt(args.y2)) then
@@ -121,10 +144,12 @@ function Z.onCommand(player, command, args)
         data.nextZoneId = data.nextZoneId + 1
         id = "Z" .. data.nextZoneId
     end
-    list[id] = { name = name, purpose = args.purpose, x1 = x1, y1 = y1, x2 = x2, y2 = y2 }
+    list[id] = { name = name, purpose = args.purpose, x1 = x1, y1 = y1, x2 = x2, y2 = y2, settings = settings }
+    S.Spawn.tidy()
     T.log("zone " .. id .. " \"" .. name .. "\" (" .. args.purpose .. ") saved by " .. key .. ": "
         .. x1 .. "," .. y1 .. " to " .. x2 .. "," .. y2)
-    send(player, true, "Saved " .. name .. " (" .. w .. " x " .. h .. " tiles).", id)
+    send(player, true, "Saved " .. name .. " (" .. w .. " x " .. h .. " tiles)."
+        .. (args.purpose == S.Spawn.PURPOSE and " Gravestones are added at the next restart, one each time." or ""), id)
     sendList(player)
     return true
 end

@@ -1051,6 +1051,22 @@ Where: hosted
 |---|---|---|---|
 | MP34 | You | God mode on, copy near you. Crouch and eat a pizza, walking and standing still. Then crouched: drink, or reload a gun. Full? Test menu: "I can eat again (no longer full)". God mode off again | Its knees come up no higher than yours and its feet stand where yours do, in the same step |
 
+## Batch 49: Angel Spawn Zones (v0.5.72, RM-34)
+Where: single
+
+Debug mode, a new world. Debug logging on. A "restart" here is: quit to the main menu and load the world again. God mode **on** while you look for
+gravestones, so that none wakes. On the zone map a full square is a gravestone, a hollow one a place that waits for you; the number is the floor.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| AZ1 | You | World map, right-click, Zone Manager. Switch Purpose between the two kinds. Type 150 as the chance and press Save | The window grows by two settings for the Angel Spawn Zone and shrinks again; nothing overlaps or is cut off. 150 is refused with a message |
+| AZ2 | You | Draw an Angel Spawn Zone over most of a town (Muldraugh or West Point), chance 100, maximum 2. Save. Close and open the map | It says gravestones come at the next restart. No square in the zone yet, the settings are still 100 and 2 |
+| AZ3 | Together | Restart. Open the Zone Manager, teleport near the hollow square, go down into that basement. Then restart twice more and look at the map | A gravestone in a basement room that you can walk to, not in a doorway or at the stairs. One more square after the first restart, still 2 after the second |
+| AZ4 | You | God mode off, look at it, then look away | It wakes and hunts you like any other Angel, up the stairs too. God mode on again |
+| AZ5 | Together | Set the chance to 0 and the maximum to 3, save, restart, go to the new hollow square | The new gravestone stands at ground level, somewhere you can walk to |
+| AZ6 | Together | Pick up a whole gravestone of the zone (shovel) and put it down outside the zone. Open the Zone Manager, then restart and open it again | One square fewer at once; a new one after the restart |
+| AZ7 | Together | Quit to the main menu. In the world's save folder, rename the folder "map" to "map_old" (this is what the weekly reset does). Load the world | The zone starts over with one hollow square; the graveyards of the map have their gravestones as always |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single

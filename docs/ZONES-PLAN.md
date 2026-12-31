@@ -1,6 +1,6 @@
 # Plan: spawn zones and the Haunt Zone (RM-34, RM-31)
 
-Agreed with the owner on 2026-12-31. Nothing is built yet. Step 0 is done; next: steps 1 and 2. Delete this file when both are done (what stays goes to DESIGN.md
+Agreed with the owner on 2026-12-31. Steps 0 to 2 are built (v0.5.72, batch 49 to test); next: step 3. Delete this file when both are done (what stays goes to DESIGN.md
 and MIMIC.md). **Claude** marks what the owner hasn't decided.
 
 ## What the owner wants
@@ -27,9 +27,9 @@ and MIMIC.md). **Claude** marks what the owner hasn't decided.
 
 ## Steps
 0. **Done 2026-12-31**, results below: Lua can read the room list where nobody is, basements included.
-1. Zone Manager: the window grows with the chosen purpose's settings. Client `FMGThingsInTheDarkZoneManager.lua`; server
+1. **Built in v0.5.72.** Zone Manager: the window grows with the chosen purpose's settings. Client `FMGThingsInTheDarkZoneManager.lua`; server
    `FMGThingsInTheDarkZones.lua` (`zoneSave` must check and keep the new values, `sendList` must send them); `T.ZONE_PURPOSES` (ids are saved: never rename).
-2. Angel Spawn Zone. 3. Mimic Haunt Zone (`FMGThingsInTheDarkMimicProbeHaunt.lua`). 4. Mimic Spawn Zone.
+2. **Built in v0.5.72**: Angel Spawn Zone (`FMGThingsInTheDarkSpawn.lua`, described in DESIGN.md). 3. Mimic Haunt Zone (`FMGThingsInTheDarkMimicProbeHaunt.lua`). 4. Mimic Spawn Zone.
 
 Nothing is loaded at startup: the restart check picks places from the room list, the gravestone or Mimic appears when the area loads.
 

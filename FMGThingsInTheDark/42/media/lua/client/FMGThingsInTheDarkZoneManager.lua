@@ -1,6 +1,6 @@
 -- FMG Things in the Dark: Zone Manager (admin tool on the world map). Owner, 2026-12-20.
 -- World map > right-click > "Things In The Dark Zone Manager": draw rectangles (two corners), name them, pick a
--- purpose ("Angel Drop off Zone" for now), save, rename, delete. The server checks and stores every change.
+-- purpose with its own settings (T.ZONE_PURPOSES), save, rename, delete. The server checks and stores every change.
 -- Map hooks follow FMG Vehicle Zoning (save the original, handle only our own picking mode, else call it), with
 -- field names of our own (fmgTitD*) so both mods can be installed together.
 if isServer() then return end
@@ -23,6 +23,7 @@ C.ZoneManager = ZM
 local TITLE = "Things In The Dark Zone Manager"
 local Panel = ISPanel:derive("FMGThingsInTheDarkZonePanel")
 local panel
+local ROW = 30      -- height of one settings row
 
 -- Single player: the one player owns the game. Multiplayer: the admin role (the server checks again).
 local function isAdmin()
@@ -54,16 +55,32 @@ function Panel:createChildren()
     self.xButton.tooltip = "Close the zone manager and hide the zones"
     y = y + 30
     self:addChild(ISLabel:new(12, y + 4, 20, "Name", 1, 1, 1, 1, UIFont.Small, true))
-    self.nameEntry = ISTextEntryBox:new("Drop-off zone", 88, y, 220, 24)
+    self.nameEntry = ISTextEntryBox:new(T.ZONE_PURPOSES[1].name, 88, y, 220, 24)
     self.nameEntry:initialise()
     self:addChild(self.nameEntry)
     y = y + 32
     self:addChild(ISLabel:new(12, y + 4, 20, "Purpose", 1, 1, 1, 1, UIFont.Small, true))
-    self.purposeCombo = ISComboBox:new(88, y, 220, 24)
+    self.purposeCombo = ISComboBox:new(88, y, 220, 24, self, Panel.onPurposeChosen)
     self.purposeCombo:initialise()
     for _, p in ipairs(T.ZONE_PURPOSES) do self.purposeCombo:addOptionWithData(p.label, p.id) end
     self:addChild(self.purposeCombo)
-    y = y + 34
+    y = y + 32
+    -- each purpose's own settings; the window grows for the chosen one (owner, 2026-12-31)
+    self.settingRows, self.settingsY = {}, y
+    for _, p in ipairs(T.ZONE_PURPOSES) do
+        for i, s in ipairs(p.settings or {}) do
+            local sy = y + (i - 1) * ROW
+            local label = ISLabel:new(12, sy + 4, 20, s.label, 1, 1, 1, 1, UIFont.Small, true)
+            self:addChild(label)
+            local entry = ISTextEntryBox:new(tostring(s.default), 248, sy, 60, 24)
+            entry:initialise()
+            self:addChild(entry)
+            entry:setOnlyNumbers(true)
+            entry:setTooltip(s.tip)
+            self.settingRows[#self.settingRows + 1] = { purpose = p.id, setting = s, label = label, entry = entry }
+        end
+    end
+    y = y + 2
     self.pickButton = self:button(12, y, 144, "Pick 2 corners", Panel.onPick)
     self.saveButton = self:button(164, y, 144, "Save / update", Panel.onSave)
     y = y + 32
@@ -71,7 +88,8 @@ function Panel:createChildren()
     self.deleteButton = self:button(112, y, 96, "Delete", Panel.onDelete)
     self.closeButton = self:button(212, y, 96, "Close", Panel.onClose)
     y = y + 38
-    self:addChild(ISLabel:new(12, y + 4, 20, "Saved", 1, 1, 1, 1, UIFont.Small, true))
+    self.savedLabel = ISLabel:new(12, y + 4, 20, "Saved", 1, 1, 1, 1, UIFont.Small, true)
+    self:addChild(self.savedLabel)
     self.zoneCombo = ISComboBox:new(88, y, 220, 24, self, Panel.onZoneChosen)
     self.zoneCombo:initialise()
     self.zoneCombo:addOptionWithData("Select a saved zone...", nil)
@@ -85,7 +103,61 @@ function Panel:createChildren()
     self.status.marginLeft, self.status.marginTop, self.status.marginRight, self.status.marginBottom = 0, 2, 2, 2
     self.status:initialise()
     self:addChild(self.status)
+    self.baseHeight, self.movers = self.height, {}
+    for _, e in ipairs({ self.pickButton, self.saveButton, self.newButton, self.deleteButton, self.closeButton, self.savedLabel, self.zoneCombo, self.status }) do
+        self.movers[#self.movers + 1] = { e = e, y = e:getY() }
+    end
+    self:layout()
     self:setStatus("Pick 2 corners on the map, name the zone, then Save. Click a zone on the map to edit it.")
+end
+
+function Panel:purpose()
+    return self.purposeCombo:getOptionData(self.purposeCombo.selected)
+end
+
+-- Shows the chosen purpose's settings and moves everything below them.
+function Panel:layout()
+    local id, extra = self:purpose(), 0
+    for _, row in ipairs(self.settingRows) do
+        local on = row.purpose == id
+        row.label:setVisible(on)
+        row.entry:setVisible(on)
+        if on then extra = extra + ROW end
+    end
+    for _, m in ipairs(self.movers) do m.e:setY(m.y + extra) end
+    self:setHeight(self.baseHeight + extra)
+end
+
+function Panel:onPurposeChosen()
+    -- a name nobody typed goes along with the purpose
+    local name, p = self.nameEntry:getText(), T.zonePurpose(self:purpose())
+    for _, q in ipairs(T.ZONE_PURPOSES) do
+        if name == q.name and p then self.nameEntry:setText(p.name) break end
+    end
+    self:layout()
+end
+
+-- The settings of a saved zone, or the defaults (nil).
+function Panel:fillSettings(z)
+    for _, row in ipairs(self.settingRows) do
+        local v = z and z.purpose == row.purpose and z.settings and z.settings[row.setting.id] or nil
+        row.entry:setText(tostring(math.floor(v or row.setting.default)))
+    end
+end
+
+-- What was typed; nil and a message when something isn't a number within its limits.
+function Panel:readSettings()
+    local out, id = {}, self:purpose()
+    for _, row in ipairs(self.settingRows) do
+        if row.purpose == id then
+            local s, v = row.setting, tonumber(row.entry:getText())
+            if v == nil or v ~= math.floor(v) or v < s.min or v > s.max then
+                return nil, s.label .. ": a whole number from " .. s.min .. " to " .. s.max .. "."
+            end
+            out[s.id] = v
+        end
+    end
+    return out
 end
 
 function Panel:button(x, y, w, label, fn)
@@ -123,10 +195,15 @@ function Panel:onSave()
         self:setStatus("Pick both corners first.")
         return
     end
+    local settings, wrong = self:readSettings()
+    if wrong then
+        self:setStatus(wrong)
+        return
+    end
     local b = bounds(self.corner1, self.corner2)
     T.toServer("zoneSave", {
         id = self.selectedId, name = self.nameEntry:getText(),
-        purpose = self.purposeCombo:getOptionData(self.purposeCombo.selected),
+        purpose = self:purpose(), settings = settings,
         x1 = b.x1, y1 = b.y1, x2 = b.x2, y2 = b.y2,
     })
     self:setStatus("Saving...")
@@ -136,8 +213,9 @@ function Panel:onNew()
     self.selectedId = nil
     self.corner1, self.corner2 = nil, nil
     self:clearDraft()
-    self.nameEntry:setText("Drop-off zone")
-    self.purposeCombo.selected = 1
+    -- the purpose stays as chosen: several zones of one kind are often drawn in a row
+    self.nameEntry:setText(T.zonePurpose(self:purpose()).name)
+    self:fillSettings(nil)
     self.zoneCombo.selected = 1
     self:setStatus("New zone: pick 2 corners, name it, Save.")
 end
@@ -164,10 +242,17 @@ function Panel:load(id)
     for i = 1, #self.purposeCombo.options do
         if self.purposeCombo:getOptionData(i) == z.purpose then self.purposeCombo.selected = i end
     end
+    self:fillSettings(z)
+    self:layout()
     self.corner1, self.corner2 = { x = z.x1, y = z.y1 }, { x = z.x2, y = z.y2 }
     local p = T.zonePurpose(z.purpose)
+    local there, waiting = 0, 0
+    for _, s in pairs(z.spots or {}) do
+        if s.w then waiting = waiting + 1 else there = there + 1 end
+    end
+    local spots = z.spots and (" Gravestones: " .. there .. " on the map, " .. waiting .. " waiting until somebody comes near.") or ""
     self:setStatus("Editing " .. z.name .. " (" .. (p and p.label or z.purpose) .. ", "
-        .. (z.x2 - z.x1 + 1) .. " x " .. (z.y2 - z.y1 + 1) .. " tiles). Pick 2 corners to redraw it, Save to keep changes.")
+        .. (z.x2 - z.x1 + 1) .. " x " .. (z.y2 - z.y1 + 1) .. " tiles). Pick 2 corners to redraw it, Save to keep changes." .. spots)
     self:refreshList()
 end
 
@@ -207,16 +292,27 @@ local function drawRectOnMap(map, b, color, selected, draft)
     end
 end
 
+-- A zone's gravestones: a full square is on the map, a hollow one appears when somebody comes near; the floor when it isn't 0.
+local function drawSpots(map, z)
+    for _, s in pairs(z.spots or {}) do
+        local x, y = map.mapAPI:worldToUIX(s.x + 0.5, s.y + 0.5), map.mapAPI:worldToUIY(s.x + 0.5, s.y + 0.5)
+        if not s.w then map:drawRect(x - 4, y - 4, 8, 8, 0.95, 0.1, 0.35, 0.45) end
+        map:drawRectBorder(x - 4, y - 4, 8, 8, 1, 0, 0, 0)
+        if s.z ~= 0 then map:drawText(tostring(math.floor(s.z)), x + 7, y - 8, 0, 0, 0, 1, UIFont.Small) end
+    end
+end
+
 local function drawZones(map)
     if not panel or panel.map ~= map or not panel:isVisible() then return end
     for id, z in pairs(panel.zones) do
         local p = T.zonePurpose(z.purpose)
         drawRectOnMap(map, z, p and p.color or { 0.8, 0.8, 0.8 }, panel.selectedId == id, false)
+        drawSpots(map, z)
     end
     local first = map.fmgTitDCorner1
     local second = map.fmgTitDCorner2 or map.fmgTitDCursor
     if first and second then
-        local p = T.zonePurpose(panel.purposeCombo:getOptionData(panel.purposeCombo.selected))
+        local p = T.zonePurpose(panel:purpose())
         drawRectOnMap(map, bounds(first, second), p and p.color or { 1, 1, 1 }, true, true)
     end
 end

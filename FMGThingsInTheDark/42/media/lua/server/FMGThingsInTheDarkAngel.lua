@@ -108,8 +108,10 @@ end
 -- IsoObject.new(cell, square, name) uses the game's own named sprite. The two-argument new(square, name) used up to
 -- 0.1.4 builds a nameless copy of the sprite: the mod could no longer recognise the gravestone it rebuilt, so the
 -- copy stayed at home when the Angel left (test 2026-12-19).
-local function addTile(sq, sprite, angelId, kind)
+-- zone: the spawn zone a whole gravestone belongs to (RM-34); the vanilla ones look the same.
+local function addTile(sq, sprite, angelId, kind, zone)
     local obj = IsoObject.new(getCell(), sq, sprite)
+    if zone then obj:getModData().fmgTitDZone = zone end
     if angelId then
         local md = obj:getModData()
         md.fmgTitD = "piece"
@@ -186,6 +188,23 @@ function A.forget(a, why)
     S.getData().angels[a.id] = nil
     A.run[a.id] = nil
     T.log("Angel " .. a.id .. " forgotten (" .. tostring(why) .. ")")
+end
+
+-- Spawn zones (RM-34): a gravestone of ours on a free square, with its record. nil when it couldn't be put down.
+function A.placeGrave(sq, facing, zone)
+    local x, y, z = sq:getX(), sq:getY(), sq:getZ()
+    edit("spawn gravestone", function() addTile(sq, CFG.graveByFacing[facing], nil, nil, zone) end)
+    if not A.graveAt(x, y, z) then
+        T.log("zone " .. tostring(zone) .. ": gravestone not placed at " .. homeKey(x, y, z))
+        return nil
+    end
+    local a = A.ensure(x, y, z, facing, "spawn zone " .. tostring(zone))
+    a.zone = zone
+    return a
+end
+
+function A.graveAt(x, y, z)
+    return findObject(square(x, y, z), T.isGrave) ~= nil
 end
 
 -- Where the Angel is right now (whole tiles): its moving spot while it moves, else its last spot, else home.
@@ -315,6 +334,7 @@ local function stepOpen(s, n, dx, dy)
     if s:isWallTo(n) or s:isWindowTo(n) then return false end
     return not s:testCollideAdjacent(nil, dx, dy, 0)
 end
+A.standable, A.stepOpen = standable, stepOpen     -- also for the spawn zones
 
 -- A small binary heap of { f, key } for the search.
 local function heapPush(h, f, k)
@@ -997,7 +1017,7 @@ function A.goHome(a, why)
     -- Owner, 2026-12-19: the moving Angel just disappears and the gravestone stands whole again at home.
     edit("restore gravestone", function()
         removePieces(hs, a.id)
-        if findObject(hs, T.isGrave) == nil then addTile(hs, CFG.graveByFacing[a.facing] or CFG.graveByFacing.S, nil) end
+        if findObject(hs, T.isGrave) == nil then addTile(hs, CFG.graveByFacing[a.facing] or CFG.graveByFacing.S, nil, nil, a.zone) end
     end)
     if findObject(hs, T.isGrave) == nil then
         T.log("Angel " .. a.id .. ": gravestone not rebuilt at " .. a.homeKey .. " (on the square: " .. describe(hs) .. ")")
@@ -1584,7 +1604,12 @@ local function onGraveLoaded(obj)
     local sq = obj:getSquare()
     if sq == nil then return end
     local facing = CFG.facingOfGrave[T.spriteName(obj)]
-    S.whenReady(function() A.ensure(sq:getX(), sq:getY(), sq:getZ(), facing, "map") end)
+    local zone = obj:hasModData() and obj:getModData().fmgTitDZone or nil
+    S.whenReady(function()
+        local known = A.byKey(homeKey(sq:getX(), sq:getY(), sq:getZ()))
+        local a = A.ensure(sq:getX(), sq:getY(), sq:getZ(), facing, "map")
+        if not known and zone then a.zone = zone end     -- a zone's gravestone whose record was lost: it still counts
+    end)
 end
 
 local function onPieceSpriteLoaded(obj)
@@ -1606,6 +1631,8 @@ Events.OnObjectAdded.Add(function(obj)
     if S.data == nil or S.editing > 0 or not T.isGrave(obj) then return end
     local sq = obj:getSquare()
     if sq == nil then return end
+    -- moved by a player: it no longer belongs to a zone (owner, 2026-12-31)
+    if obj:hasModData() then obj:getModData().fmgTitDZone = nil end
     A.ensure(sq:getX(), sq:getY(), sq:getZ(), CFG.facingOfGrave[T.spriteName(obj)], "placed by a player")
 end)
 
