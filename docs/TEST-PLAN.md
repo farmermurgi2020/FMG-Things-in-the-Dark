@@ -1040,6 +1040,17 @@ Quit to the desktop first.
 |---|---|---|---|
 | MP33 | You | God mode on, copy near you. Crouch and eat a pizza: walk 10 seconds without stopping, then in short steps with stops, then stand still. Then crouch and walk without eating. Full? Test menu: "I can eat again (no longer full)". God mode off again | Its feet go up and down with yours, and stop when yours do. Standing, the pizza is at its mouth when yours is; walking, the bite may be up to a third of a second off, and more the longer you walk without stopping |
 
+- Result: batch closed, 2026-12-31, v0.5.70, owner's hosted game. MP33 fails: upright walking is right, crouched walking isn't. The recording shows the steps in time (within 2%). The cause was in the clips: the legs hang from the lower back, and straightening the back for the action lifted the thighs up to 18 degrees and the feet 0.2 tiles. The game holds a player's thighs in place (IsoPlayer.java, addBoneReparent). Fixed in v0.5.71: MP34.
+
+## Batch 48: Crouched legs (v0.5.71, RM-26)
+Where: hosted
+
+**Quit to the desktop first** (new animations).
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| MP34 | You | God mode on, copy near you. Crouch and eat a pizza, walking and standing still. Then crouched: drink, or reload a gun. Full? Test menu: "I can eat again (no longer full)". God mode off again | Its knees come up no higher than yours and its feet stand where yours do, in the same step |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single

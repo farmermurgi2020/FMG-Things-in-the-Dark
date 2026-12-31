@@ -211,17 +211,37 @@ function weights(mask) {
   for (const bone of Object.keys(PARENT)) for (const [name, share, below] of mask) for (let b = bone; b; b = below ? PARENT[b] : null) if (b === name) w[bone] = Math.max(w[bone] || 0, share);
   return b => w[b] || 0;
 }
+// The legs hang from Bip01_Spine, but the game holds a player's thighs to Bip01 (IsoPlayer.java, addBoneReparent): what the action does to the back never moves
+// them. Without that the copy's thighs came up with its back, 18 degrees and more too high (owner, tests MP28, MP29, MP32, MP33).
+function below(k, get, t, bones) {   // where the last of these bones is, seen from Bip01
+  let R = [1, 0, 0, 0], T = [0, 0, 0];
+  for (const b of bones) { const v = turned(get(k["Bip01_" + b].T, t), R); T = T.map((x, i) => x + v[i]); R = times(get(k["Bip01_" + b].R, t), R); }
+  return { T, R };
+}
 function crouched(name, crouch, action, speed, looped, mask) {
   const source = read(action), legs = keys(read(crouch)), top = keys(source), w = weights(mask), L = length(source), W = length(read(crouch));
   const rate = looped ? Math.max(1, Math.round(L / speed / W)) * W / L : 1 / speed, count = Math.max(24, Math.round(L * rate / W * 20)), changed = new Set();
   let text = put(source, name, (bone, part) => {
     if (part === "S" || w(bone) === 1 || !legs[bone] || !legs[bone][part] || bone === "Translation_Data") return null;
     changed.add(bone);
+    const side = (bone.match(/^Bip01_([LR])_Thigh$/) || [])[1];
+    if (side) return Array.from({ length: count + 1 }, (_, i) => {
+      const t = Math.round(L * i / count), own = below(legs, at, t * rate, ["Pelvis", "Spine", side + "_Thigh"]);
+      const got = (b, p) => blend(at(legs[b][p], t * rate), last(top[b][p], t), w(b)), body = {};
+      for (const b of ["Bip01_Pelvis", "Bip01_Spine"]) body[b] = { R: got(b, "R"), T: got(b, "T") };
+      const up = below(body, v => v, t, ["Pelvis", "Spine"]);
+      return [t, part === "R" ? times(own.R, back(up.R)) : turned(own.T.map((x, j) => x - up.T[j]), back(up.R))];
+    });
     return Array.from({ length: count + 1 }, (_, i) => { const t = Math.round(L * i / count); return [t, blend(at(legs[bone][part], t * rate), last(top[bone][part], t), w(bone))]; });
   });
   for (const side of ["R", "L"]) text = inHand(text, name, side, w("Bip01_" + side + "_Hand") > 0 ? t => grip(top, side, t) : t => { const s = t * rate % W; return grip(legs, side, s); });
   const got = keys(text);
-  for (const [t, v] of got.Bip01_L_Thigh.R) if (!same(v, at(legs.Bip01_L_Thigh.R, t * rate))) throw Error(name + ": legs differ at " + t);
+  for (const side of ["L", "R"]) for (const [t] of got.Bip01_L_Thigh.R) {      // read it back: thigh and foot where the crouch has them
+    const far = ["Pelvis", "Spine", side + "_Thigh"], foot = [...far, side + "_Calf", side + "_Foot"];
+    if (!same(below(got, last, t, far).R, below(legs, at, t * rate, far).R)) throw Error(name + ": the thigh is off at " + t);
+    const a = below(got, last, t, foot).T, b = below(legs, at, t * rate, foot).T;
+    if (Math.hypot(...a.map((x, i) => x - b[i])) * 1.5 > 0.01) throw Error(name + ": the foot is off at " + t);
+  }
   if (changed.size < 14) throw Error(name + ": only " + changed.size + " bones crouch");
   // how far it leans, chest over hips: never straighter than halfway to the action, as the player
   const lean = (k, t) => { let R = [1, 0, 0, 0], T = [0, 0, 0]; for (const b of ["Pelvis", "Spine", "Spine1", "Neck"]) { const v = turned(last(k["Bip01_" + b].T, t), R); T = T.map((x, i) => x + v[i]); R = times(last(k["Bip01_" + b].R, t), R); } return T; };
