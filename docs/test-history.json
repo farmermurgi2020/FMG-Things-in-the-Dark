@@ -665,6 +665,15 @@
       "fail": 1,
       "open": 8,
       "summary": "Owner's hosted game. Passed: MP34, HZL2, HAZ3, HAD2, HAD4, HZS5; from the logs also HZS6 and HZH2. HZS3 was marked passed, but the logs show the Mimic upstairs never noticed the owner: stays open. Open for Claude: HAZ4 to HAZ6, HAD3, HZS2, HZS4, HZH1, HZR1."
+    },
+    {
+      "at": "2026-12-31 12:24 EST",
+      "section": "Local hosted 4: zones, deleting an Angel, the map reset (Claude's part)",
+      "version": "0.5.77",
+      "pass": 8,
+      "fail": 0,
+      "open": 1,
+      "summary": "Two runs of the hosted script with server restarts and a map reset. Passed: HAZ5, HAD3, HZH1 (v0.5.76), HZS2, HZS4, HAZ6, HZR1, HAZ4 (v0.5.77). Found: Mimic Spawn Zones picked balconies and roofs, fixed in v0.5.77. HZR1 was judged again after its expectation was corrected. HZS3 stays open for the owner."
     }
   ]
 }

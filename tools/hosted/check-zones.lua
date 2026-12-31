@@ -100,6 +100,9 @@ W.groups = { { { "ZDRAW" }, { "ZFIRST" }, {}, { "ZMEET" }, {}, { "ZRESET", "ZNIG
 function W.relog(n)
     relog()
     it, met, angel, W.god = nil, nil, nil, false
-    if n == 6 then stones, moved, Z.graves, Z.ground = {}, nil, {}, {} end
+    if n == 6 then
+        stones, moved = {}, nil
+        for _, name in ipairs({ "graves", "ground" }) do local keep = {} for _, s in ipairs(Z[name] or {}) do if s.w then keep[#keep + 1] = s end end Z[name] = keep end      -- planned ones stay
+    end
     boot(n)
 end

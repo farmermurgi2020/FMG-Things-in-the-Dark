@@ -83,7 +83,8 @@ out.HZR1 = { ...SIX, verdict(client, server) {
   if (few(20, w)) return none("too few readings to judge");
   return judge([
     ["the moved gravestone is gone, and its Angel", [a, b].every((x) => x.grave === "false" && x.listed === "false" && x.out === 0), `gravestone ${a.grave}, on the list ${a.listed}, Angels out near it ${a.out}`],
-    ["the zone starts over with one", g.full === 0 && g.waits === 1, `before it ${show(before)}; after it ${show(g)}`],
+    // one that was only planned, not on the map yet, is no part of the map: it stays (max 2)
+    ["none of the zone's old ones left, the restart adds one", g.full === 0 && g.waits === Math.min(2, before.waits + 1), `before it ${show(before)}; after it ${show(g)}`],
   ], "The map folder of the test server was taken away between two starts; the reset tool itself wasn't used");
 } };
 

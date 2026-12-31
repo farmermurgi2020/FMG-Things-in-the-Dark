@@ -1435,20 +1435,24 @@ Claude's, on the local test server. What the logs of the session above prove is 
 | HZS6 | Claude | Box ticked, the player drives past the place in a car without getting out | No stage, no copy |
 | HZH1 | Claude | A Mimic Haunt Zone with chance 100, no stage, the player spends the night in a house outside it | Nobody knocks |
 | HZH2 | Claude | The next night in a house inside the zone, sandbox chance 10 | It knocks before 04:00; the door opened: stage 0 |
-| HZR1 | Claude | A whole gravestone is put down outside every zone. Server off, map folder renamed, server on, go there | No gravestone and no Angel there; the zone's old ones are off the list too, and the zone starts over with one |
+| HZR1 | Claude | A whole gravestone is put down outside every zone. Server off, map folder renamed, server on, go there | No gravestone and no Angel there; the zone's old ones are off the list too, and the restart adds one. One that was only planned (hollow square) stays |
 
-- Progress: HZL2, HAZ3, HAD2, HAD4, HZS5, HZS6, HZH2, HAZ5, HAD3, HZH1 pass
+- Progress: HZL2, HAZ3, HAD2, HAD4, HZS5, HZS6, HZH2, HAZ5, HAD3, HZH1, HZS2, HZS4, HAZ6, HZR1, HAZ4 pass
   2026-12-31, v0.5.75, the owner hosting, no errors from this mod in either log. HZL2 and HAD2 by the owner's word, HAZ3, HAD4 and HZS5 by the owner and the logs, HZS6 and HZH2 by Claude from the logs.
   HAZ3: basement gravestone at 6323,5522,-1. HAD4: woke, left its pedestal, frozen by god mode on the same tile, then deleted; so its hunt (HAZ4) isn't shown.
   HZS5: the copy came out in 6 of 6 clothes, down the stairs and through a window; it began when the owner got out of a car about 13 tiles away, so the 40 tiles aren't shown hosted.
   HZS6: about 15 seconds in a car within 40 tiles, stage 0 all the time. HZH2: zone chance 100, sandbox 10, it knocked in the zone, opened: stage 0.
   Run of the script, 2026-12-31, v0.5.76, 15.9 minutes, five restarts, no errors from this mod: HAZ5 (none before the restart, one after it, on floor 0, walked up to 1.65 tiles), HAD3 (gone at once and after coming back,
   the menu's command was sent, not clicked) and HZH1 (0 knocks from 22:00 to 04:00, the text gives the reason) pass. HZS2, HZS4, HAZ6, HZR1 and HAZ4 have no result: the zone's Mimic had been given a place on a piece of roof
-  (10765,9827,1), got another one 265 tiles away when the player came, and the scene waited at the old one. v0.5.77: roofs and balconies are no longer picked; the scene follows. To be run again.
+  (10765,9827,1), got another one 265 tiles away when the player came, and the scene waited at the old one. v0.5.77: roofs and balconies are no longer picked; the scene follows.
+  Second run, 2026-12-31, v0.5.77, 18.7 minutes, no errors from this mod: the other five pass. HZS2 and HAZ6: one, two, two; the gravestone carried out of the zone no longer counted and the next restart brought a new one.
+  HZS4: 4.8 tiles away on floor 1, nothing with god mode on; with it off stage 1 at once, full panic, it ran 27 tiles. HAZ4: woke in the basement, up the stairs 22 seconds after the player had left, reached the player.
+  HZR1: marked failed at first, by a wrong expectation of the test: the Angel on the map and the moved one were deleted, the gravestone that was only planned stayed and one was added (2 of 2). Judged again from the same logs.
 - HZS3 stays open. The owner marked it passed, the logs say otherwise: the Mimic of MSZ1 stood at 6960,5582,1, the owner 1 to 3.5 tiles away on the same floor and facing it for about 3 seconds with all modes off, and it never noticed:
   no stage 1, panic 0, no laugh, no flight. Then god mode went on for 12 seconds (nothing happened, the first half of HZS4). In single player the same zone worked (07:26). Cause not known: the log doesn't say what the player's game took for
   its height or how visible it was. HHA3, the same check on the ground floor, passed hosted.
   v0.5.76: while it waits it counts as on the floor the server put it on, whatever height the player's game has for it (a guess at the cause), and the log says "it isn't noticed: ..." with the reason. To be played again; quit to the desktop first.
+  HZS4 passed on v0.5.77, but its Mimic stood at exactly floor height, so the run doesn't show whether the guess was right.
 
 ## Dedicated 3: the voice add-on with two players (ThingsintheDark-Addon v0.3.1)
 

@@ -20,6 +20,7 @@ expect("HAZ6", "no new one", "fail", (c, s) => zone(s, "graves", 5, (z) => { z.w
 expect("HAZ6", "not picked up", "", (c, s) => { s.find((e) => e.ev === "pickup").got = "false"; });
 expect("HZR1", "the Angel stays", "fail", (c, s) => look(s, "aftermoved", (l) => { l.listed = "true"; }));
 expect("HZR1", "the zone keeps its old ones", "fail", (c, s) => zone(s, "graves", 6, (z) => { z.full = 1; }));
+expect("HZR1", "no new one", "fail", (c, s) => zone(s, "graves", 6, (z) => { z.waits = 0; }));
 expect("HZR1", "place not loaded", "", (c, s) => look(s, "aftermoved", (l) => { l.loaded = "false"; }));
 expect("HAZ4", "stays in the basement", "fail", (c, s) => srvIn(c, s, "hunted", (e) => { e.az = -1; }));
 expect("HAZ4", "never woke", "", (c, s) => { for (const p of ["sees", "hunted"]) srvIn(c, s, p, (e) => { e.a = "dormant"; }); });
