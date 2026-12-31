@@ -19,8 +19,8 @@ const ENTITIES = [{
   hint: "They can't move when they are being looked at.",
 }, {
   id: "mimic", no: "002", name: "The Mimic", origin: "The Mandela Catalogue",
-  // our own drawing and the game's model drawn with its shader (tools/sim/shade.sh <png>), not the owner's reference picture
-  still: ["sprites/mimic_look_void2_close.png", "crop=470:216:560:60"], model: "Image/mimic_shade.png",
+  // the owner's picture as a camera feed (cctv.py) and the game's model drawn with its shader (tools/sim/shade.sh <png>)
+  still: ["Image/mimic_cctv.png", "null"], cam: ["CAM 02", "03:12:47 AM"], model: "Image/mimic_shade.png",
   purpose: "Chooses one survivor and haunts them, night after night, until it can take their place.",
   behaviour: "It begins outside, in the dark. Each time you let it, it comes a little closer. When it is done learning, it looks exactly like you.",
   contain: "Can be killed, but not by just anyone. Suggested method: <b>face it yourself</b>.",
@@ -44,6 +44,7 @@ h1{font:108px/1 Anton;letter-spacing:2px;text-transform:uppercase;color:#efe9da}
 figure{position:relative;border:4px solid #39424f;overflow:hidden;min-height:0;background:#05070a}
 figcaption{position:absolute;left:0;top:0;background:#8e1b1f;color:#fff;font:26px/1 Oswald;letter-spacing:2px;text-transform:uppercase;padding:9px 16px 11px}
 .ref{width:100%;height:100%;object-fit:cover;object-position:50% 35%;display:block}
+.cam{position:absolute;left:18px;right:18px;bottom:12px;display:flex;justify-content:space-between;font:700 25px/1 Consolas,monospace;color:#e4e8f2;opacity:.85;text-shadow:2px 2px 0 #000}
 .game{background:linear-gradient(#0c121c,#26364a 62%,#33475d 80%,#151b1a 81%,#0c100f)}
 .row{position:absolute;inset:0;display:flex;justify-content:space-evenly;align-items:flex-end;padding:0 10px 16px 60px}
 .row canvas{image-rendering:pixelated;filter:drop-shadow(0 0 3px #000) drop-shadow(0 6px 6px #000)}
@@ -52,7 +53,7 @@ h2{font:34px/1.2 Oswald;letter-spacing:3px;text-transform:uppercase;color:#d8474
 .hint{border:4px solid #8e1b1f;background:#1b1216;padding:22px 28px}.hint p{font-size:36px;color:#fff}
 </style><div class="sheet"><header><div><div class="k">Entity name</div><h1>${e.name}</h1></div>
 <div class="no"><b>Entity ${e.no}</b><span class="k">Origin: ${e.origin}</span></div></header>
-<div class="pics"><figure><img class="ref" src="${pathToFileURL(ref).href}"><figcaption>On record</figcaption></figure>
+<div class="pics"><figure><img class="ref" src="${pathToFileURL(ref).href}">${e.cam ? `<div class="cam"><span>${e.cam[0]}</span><span>${e.cam[1]}</span></div>` : ""}<figcaption>On record</figcaption></figure>
 <figure class="game">${e.model ? e.views : '<div class="row"></div>'}<figcaption>In game</figcaption></figure></div>
 <div class="info"><section><h2>Purpose</h2><p>${e.purpose}</p></section><section><h2>Behaviour</h2><p>${e.behaviour}</p></section>
 <section><h2>Containing method</h2><p>${e.contain}</p></section><section class="hint"><h2>Hint</h2><p>${e.hint}</p></section></div></div>
