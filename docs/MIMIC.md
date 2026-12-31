@@ -1,6 +1,6 @@
-# Entity 003: The Mimic (design and build plan)
+# Entity 002: The Mimic (design and build plan)
 
-Written 2026-12-26 (RM-22). In the test files so far, not uploaded. Lines marked **Claude** are suggestions or findings, not owner decisions.
+Written 2026-12-26 (RM-22). On the Workshop from v0.6.0. Lines marked **Claude** are suggestions or findings, not owner decisions.
 Inspired by the Alternates of The Mandela Catalogue; called **The Mimic**. No suicide theme: it works through panic, stress
 and lost sleep.
 
@@ -324,7 +324,7 @@ the kick), losing, change, change back, hurt, death.
 
 ## 6. Risk test (RM-24), before any art
 In the local copy of this mod with ugly stand-ins (owner, 2026-12-26; not FMGProbe). Hosted game first. All test code sits in
-files named `FMGThingsInTheDarkMimicProbe*.lua`; **remove them before the next Workshop upload**. Part 1: MP1-MP5, part 2: MP6-MP15.
+files named `FMGThingsInTheDarkMimicProbe*.lua`; they stay and ship since v0.6.0 (owner, 2026-12-31). Part 1: MP1-MP5, part 2: MP6-MP15.
 
 | ID | Question | Pass when | If it fails |
 |---|---|---|---|

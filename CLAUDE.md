@@ -1,6 +1,6 @@
 # FMG Things in the Dark
 
-Project Zomboid Build 42 mod: pop-culture horror entities. Weeping Angels are released; The Mimic (Entity 003) is in test.
+Project Zomboid Build 42 mod: pop-culture horror entities. The Weeping Angels (001) and The Mimic (002).
 Follow the `pz-b42-modding` skill for conventions and workflow.
 
 ## Where to look
@@ -57,8 +57,7 @@ every session; keep this file under about 100 lines.
   pz-b42-modding skill (`scripts/workbench/`) and run its `setup.js` on every mod. The rest is this mod's own.
 
 ## Before a Workshop upload
-- Remove all Mimic test files: `FMGThingsInTheDarkMimicProbe*.lua` and what the `make-mimic-probe-*.js` scripts made
-  (`--remove`). `ship.sh` warns and prints the commands while any are left.
+- The Mimic ships since 0.6.0. Its files keep "MimicProbe" in their names (saves and ThingsintheDark-Addon use it); `ship.sh` stops when its generated files are missing.
 - The page names each Entity and its source but never tells how to beat it, and doesn't name upcoming ones. Each Entity gets a
   data sheet picture (`tools/datasheet/build.js`).
 

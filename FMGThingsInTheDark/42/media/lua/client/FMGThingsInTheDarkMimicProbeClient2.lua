@@ -1,5 +1,5 @@
--- FMG Things in the Dark: MIMIC RISK TEST, player side of the parts that need no Mimic (door knocks, body item,
--- double XP, going far away). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, player side of the parts that need no Mimic (door knocks, body item,
+-- double XP, going far away).
 if isServer() then return end
 
 local T = FMGThingsInTheDark

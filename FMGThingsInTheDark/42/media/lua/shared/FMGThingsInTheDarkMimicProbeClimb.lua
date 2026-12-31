@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST (RM-28), shared part of getting to another floor. TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC (RM-28), shared part of getting to another floor.
 -- You are on a roof: which stairs, ladder or wall leads up to you (or down), and where it is and how high while it climbs (owner, 2026-12-28).
 local T = FMGThingsInTheDark
 local P = T.MimicProbe

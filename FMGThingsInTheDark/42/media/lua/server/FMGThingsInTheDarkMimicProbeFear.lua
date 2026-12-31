@@ -1,5 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, Fear of Reflections (owner; it did nothing until 2026-12-27). Server, also single player.
--- TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, Fear of Reflections (owner; it did nothing until 2026-12-27). Server, also single player.
 -- After a death by the Mimic the player's next character has it for 5 in-game days: in view of a mirror, facing it, full panic. The
 -- mirror's area is the Angel's: up to 5 tiles in front of the glass, no wall between. Bathroom cabinets count.
 if isClient() then return end

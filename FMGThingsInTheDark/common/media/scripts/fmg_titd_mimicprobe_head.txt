@@ -1,4 +1,4 @@
-/* Mimic risk test (RM-28). TEST CODE, not for upload: the head with a mouth that opens, worn only during the losing scene. */
+/* The Mimic (RM-28). The head with a mouth that opens, worn only during the losing scene. */
 module Base
 {
 	item FMGTitDMimicProbeHead

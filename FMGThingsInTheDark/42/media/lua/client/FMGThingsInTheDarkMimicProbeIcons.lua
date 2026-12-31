@@ -1,5 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, the three effect icons (RM-25, RM-29; approved on the Workbench 2026-12-27). TEST CODE, remove
--- before an upload.
+-- FMG Things in the Dark: THE MIMIC, the three effect icons (RM-25, RM-29; approved on the Workbench 2026-12-27).
 -- A column left of the game's moodles, drawn like them: same size option, same round background, text when the mouse is over one. With
 -- FMG-RNGesus in the game it stands one column further left, that one is taken. Pictures: tools/make-mimic-probe-body.js.
 if isServer() then return end

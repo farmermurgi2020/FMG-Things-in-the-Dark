@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, the takeover, player side. TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, the takeover, player side.
 -- The game that runs the body (always the one of a player close to it) decides what it does; every game shows it.
 if isServer() then return end
 

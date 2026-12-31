@@ -1,5 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, the void that goes with its true form (RM-27; owner, 2026-12-27). TEST CODE, remove before
--- an upload.
+-- FMG Things in the Dark: THE MIMIC, the void that goes with its true form (RM-27; owner, 2026-12-27).
 -- The shreds round its body and the black pool under it are part of the body itself (tools/make-mimic-probe-body.js, its own shader). This
 -- file adds what stays in the world: the ground it crossed, black for a while and closing again, and black shreds rising round its feet.
 if isServer() then return end

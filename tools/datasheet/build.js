@@ -17,6 +17,14 @@ const ENTITIES = [{
   behaviour: "Exists in a quantum-locked state. While anyone is looking at it, it is nothing but stone. The moment nobody is, it moves.",
   contain: "Cannot be killed. Suggested method: <b>trap it</b>.",
   hint: "They can't move when they are being looked at.",
+}, {
+  id: "mimic", no: "002", name: "The Mimic", origin: "The Mandela Catalogue",
+  // our own drawing and the game's model drawn with its shader (tools/sim/shade.sh <png>), not the owner's reference picture
+  still: ["sprites/mimic_look_void2_close.png", "crop=470:216:560:60"], model: "Image/mimic_shade.png",
+  purpose: "Chooses one survivor and haunts them, night after night, until it can take their place.",
+  behaviour: "It begins outside, in the dark. Each time you let it, it comes a little closer. When it is done learning, it looks exactly like you.",
+  contain: "Can be killed, but not by just anyone. Suggested method: <b>face it yourself</b>.",
+  hint: "Not everything that knocks is a visitor.",
 }];
 
 function html(e, ref) {
@@ -45,12 +53,12 @@ h2{font:34px/1.2 Oswald;letter-spacing:3px;text-transform:uppercase;color:#d8474
 </style><div class="sheet"><header><div><div class="k">Entity name</div><h1>${e.name}</h1></div>
 <div class="no"><b>Entity ${e.no}</b><span class="k">Origin: ${e.origin}</span></div></header>
 <div class="pics"><figure><img class="ref" src="${pathToFileURL(ref).href}"><figcaption>On record</figcaption></figure>
-<figure class="game"><div class="row"></div><figcaption>In game</figcaption></figure></div>
+<figure class="game">${e.model ? e.views : '<div class="row"></div>'}<figcaption>In game</figcaption></figure></div>
 <div class="info"><section><h2>Purpose</h2><p>${e.purpose}</p></section><section><h2>Behaviour</h2><p>${e.behaviour}</p></section>
 <section><h2>Containing method</h2><p>${e.contain}</p></section><section class="hint"><h2>Hint</h2><p>${e.hint}</p></section></div></div>
 <script>
 // crop each sprite to its own box, twice its size
-const list=${JSON.stringify(e.sprites.map((s) => "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "content", "sprites", s + ".png")).toString("base64")))};
+const list=${JSON.stringify((e.sprites || []).map((s) => "data:image/png;base64," + fs.readFileSync(path.join(ROOT, "content", "sprites", s + ".png")).toString("base64")))};
 list.forEach((src,i)=>{const c=document.createElement("canvas");document.querySelector(".row").append(c);const im=new Image();im.onload=()=>{
  const t=document.createElement("canvas");t.width=im.width;t.height=im.height;const x=t.getContext("2d");x.drawImage(im,0,0);const d=x.getImageData(0,0,im.width,im.height).data;
  let a=1e9,b=1e9,m=0,n=0;for(let y=0;y<im.height;y++)for(let q=0;q<im.width;q++)if(d[(y*im.width+q)*4+3]>40){a=Math.min(a,q);m=Math.max(m,q);b=Math.min(b,y);n=Math.max(n,y)}
@@ -61,7 +69,11 @@ list.forEach((src,i)=>{const c=document.createElement("canvas");document.querySe
 fs.mkdirSync(OUT, { recursive: true });
 for (const e of ENTITIES) {
   const ref = path.join(OUT, e.id + "_ref.png"), page = path.join(OUT, e.id + ".html"), png = path.join(OUT, e.id + ".png");
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", path.join(ROOT, "content", "Image", e.gif), "-vf", `select=eq(n\\,${e.gifFrame})`, "-frames:v", "1", ref]);
+  if (e.still) execFileSync("ffmpeg", ["-v", "error", "-y", "-i", path.join(ROOT, "content", e.still[0]), "-vf", e.still[1], "-frames:v", "1", ref]);
+  else execFileSync("ffmpeg", ["-v", "error", "-y", "-i", path.join(ROOT, "content", "Image", e.gif), "-vf", `select=eq(n\\,${e.gifFrame})`, "-frames:v", "1", ref]);
+  // the middle row of the model picture is dusk: the 3rd and 5th figure, walking and running
+  if (e.model) e.views = `<div style="position:absolute;inset:0;display:flex;background:#33383b">${[1040, 2080].map((x) =>
+    `<div style="flex:1;background:url('${u(ROOT, "content", e.model)}') -${x * 0.75}px -${745 * 0.75}px / ${2600 * 0.75}px auto;filter:brightness(1.7)"></div>`).join("")}</div>`;
   fs.writeFileSync(page, html(e, ref));
   execFileSync(EDGE, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files", "--window-size=1920,1080",
     "--virtual-time-budget=3000", "--screenshot=" + png, pathToFileURL(page).href], { stdio: "ignore", timeout: 60000 });

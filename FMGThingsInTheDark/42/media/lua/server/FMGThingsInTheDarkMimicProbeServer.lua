@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, server part (also single player). TEST CODE, see the shared file.
+-- FMG Things in the Dark: THE MIMIC, server part (also single player).
 -- Owns the Mimics, one for each victim (owner, 2026-12-28): spawns and removes them, keeps their health, decides which damage counts, hurts
 -- the victim. M is the one it is busy with just now: everything below is about that one, and with() says which it is.
 if isClient() then return end
@@ -94,6 +94,29 @@ local function state(now, turned)
     tellAll("state", { turned = turned, fought = fought, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, off = M.off, lurk = M.lurk, dying = M.dying ~= nil })
 end
 
+-- The Mutants (Workshop 3796669056) looks at every new zombie a moment later and makes a mutant of it when its look number is one of
+-- those it claims (6 kinds, 0.4% each by default). A Mimic gets a number it doesn't claim; the look itself is taken off anyway.
+P.LOOKS = 32768                       -- the lowest 15 bits of the look number are the variant, 1 to 500
+function P.plainLook(zed)
+    local C = PZTheMutants and PZTheMutants.Classification
+    local pid = zed:getPersistentOutfitID()
+    if C == nil or C.getTypeForVariant == nil then return pid end
+    if pid == 0 then zed:getOutfitName() pid = zed:getPersistentOutfitID() end      -- single player: the number is only picked when asked for
+    if pid == 0 then return pid end
+    local variant = pid % P.LOOKS
+    if variant < 0 then variant = variant + P.LOOKS end          -- the game's Lua keeps the minus sign (women's numbers)
+    if C.getTypeForVariant(variant) == nil then return pid end
+    for i = 1, 499 do
+        local v = (variant - 1 + i) % 500 + 1
+        if C.getTypeForVariant(v) == nil then
+            P.log("The Mutants would have taken this zombie: look " .. variant .. " changed to " .. v)
+            return pid - variant + v
+        end
+    end
+    P.log("The Mutants claims every look there is: this Mimic may be turned into one of its own")
+    return pid
+end
+
 local function spawn(player, args)
     if not (P.num(args.x, 0, 100000) and P.num(args.y, 0, 100000)) then return end
     if T.dist(args.x, args.y, player:getX(), player:getY()) > 42 then return end
@@ -115,7 +138,7 @@ local function spawn(player, args)
     P.hold(zed)
     zed:setHealth(P.BODY_HP)
     -- the server puts clothes on a zombie at its death if it never did before: do it now, then take them off
-    zed:dressInPersistentOutfitID(zed:getPersistentOutfitID())
+    zed:dressInPersistentOutfitID(P.plainLook(zed))
     zed:getItemVisuals():clear()
     M = { zed = zed, victim = T.playerKey(player), hp = args.hp or 2 * T.cfg("MimicHealth"), max = 2 * T.cfg("MimicHealth"), delay = args.delay or T.cfg("MimicDelay"), copying = true, hunt = args.hunt,
         form = args.form or "copy", mode = args.lurk and "lurk" or "stand", lurk = args.lurk, fight = args.fight ~= false, kicks = args.kicks or 0 }

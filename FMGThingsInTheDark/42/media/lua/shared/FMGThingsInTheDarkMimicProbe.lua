@@ -1,5 +1,5 @@
--- FMG Things in the Dark: MIMIC RISK TEST (RM-24, docs/MIMIC.md section 6, part 1: MP1-MP5). TEST CODE: delete every
--- FMGThingsInTheDarkMimicProbe*.lua file and the fmg_titd_mimicprobe_* animation entries before any Workshop upload.
+-- FMG Things in the Dark: THE MIMIC (RM-24, docs/MIMIC.md section 6, part 1: MP1-MP5).
+-- "MimicProbe" in the names is from its test days and stays: saves and ThingsintheDark-Addon use it.
 -- Shared part: constants, dressing a zombie as a player, the mirror maths, and refusing every hit on the Mimic.
 local T = FMGThingsInTheDark
 T.MimicProbe = T.MimicProbe or {}

@@ -916,9 +916,9 @@ for _, w in ipairs({ "first in sight %(Viewpoint on%)", "first draw of fmg_titd_
     check(string.find(txt, w) ~= nil, "timing log has: " .. w)
 end
 
--- TEST CODE (RM-24): goes away with the FMGThingsInTheDarkMimicProbe files
+-- The Mimic
 if PART ~= "angels" then
-section("15. Mimic risk test: mirror, hits, shots, fire")
+section("15. The Mimic: mirror, hits, shots, fire")
 do
     isServer = function() return false end
     isClient = function() return false end
@@ -1117,6 +1117,21 @@ do
         logs = {} run(100, 0.02, 0) check(count("read%-you") >= 3 and count("read%-it") >= 3, "log: moving, twice a second: " .. count("read%-you") .. ", " .. count("read%-it"))
         T.cfg = function(n) if n == "DebugLog" then return false end return asIs(n) end logs = {} run(300) check(count("read%-") == 0, "log: nothing without debug logging")
         T.cfg = asIs fresh() run(5)
+    end
+    -- The Mutants (Workshop 3796669056) claims looks 2 to 13 of 500: a Mimic must never keep one of those
+    do
+        local make, keep = addZombiesInOutfit, pids
+        addZombiesInOutfit = function(...) local l = make(...) function zed:dressInPersistentOutfitID(v) self.pid = v end return l end
+        local function look(pid) pids = pid - 1 fresh() local v = zed.pid % 32768 if v < 0 then v = v + 32768 end return v, zed.pid end
+        local base = 7 * 65536
+        check(look(base + 5) == 5, "without The Mutants the look number stays")
+        PZTheMutants = { Classification = { getTypeForVariant = function(v) return v >= 2 and v <= 13 and "Puker" or nil end } }
+        check(look(base + 5) == 14, "a look The Mutants claims is changed to a free one: " .. look(base + 5))
+        check(look(base + 200) == 200, "a free look stays")
+        local v, pid = look(-2147483648 + base + 5) check(v == 14 and pid == -2147483648 + base + 14, "a woman's look number (below zero) too: " .. v)
+        PZTheMutants.Classification.getTypeForVariant = function() return "Puker" end
+        check(look(base + 5) == 5 and said("claims every look"), "every look claimed: it stays and the log says so")
+        PZTheMutants = nil addZombiesInOutfit, pids = make, keep fresh() run(5)
     end
     run(50, 0.04, 0) check(near(zed.x, 52.5) and near(zed.y, 52.5), "I step 2 tiles east, so does it: " .. zed.x .. "," .. zed.y)
     check(zed.vars.fmgTitDMimicAnim == "walk_handgun", "walk with the gun, got " .. tostring(zed.vars.fmgTitDMimicAnim))

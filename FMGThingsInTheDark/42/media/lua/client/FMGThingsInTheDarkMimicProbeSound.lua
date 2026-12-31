@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, its voice (RM-29). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, its voice (RM-29).
 -- Every game plays the sounds itself from the animation it shows, at the Mimic's place, so nothing is sent for them. Files and
 -- sound script: tools/make-mimic-probe-sounds.js.
 if isServer() then return end

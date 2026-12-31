@@ -249,7 +249,7 @@ write(FILES.clothing, `<?xml version="1.0" encoding="utf-8"?>
 ${skins.map(s => `	<textureChoices>${s}</textureChoices>`).join("\n")}
 </clothingItem>
 `);
-write(FILES.item, `/* Mimic risk test (RM-28). TEST CODE, not for upload: the head with a mouth that opens, worn only during the losing scene. */
+write(FILES.item, `/* The Mimic (RM-28). The head with a mouth that opens, worn only during the losing scene. */
 module Base
 {
 	item ${HEAD}
@@ -268,7 +268,7 @@ module Base
 // the thin body: the Mimic's own item once more with the other model, the same skin
 const again = (t, a, b) => { if (!t.includes(a)) throw Error("the body's clothing file has changed: " + a); return t.split(a).join(b); }, old = fs.readFileSync(MEDIA + BODY_FILES.clothing, "utf8");
 write(FILES.thinClothing, again(old, "Skinned/fmg_titd_mimicprobe/FMGTitDMimicProbeBody", "Skinned/fmg_titd_mimicprobe_thin/" + THIN).replace(/<m_GUID>[^<]*/, "<m_GUID>" + GUID_THIN));
-write(FILES.thinItem, `/* Mimic risk test (RM-28). TEST CODE, not for upload: the Mimic's thin body, worn only while it squeezes itself into its victim. */
+write(FILES.thinItem, `/* The Mimic (RM-28). The Mimic's thin body, worn only while it squeezes itself into its victim. */
 module Base
 {
 	item ${THIN}
@@ -289,7 +289,7 @@ guidTable(true);
 
 // ---- for the mod's Lua: how far along its way over the player the Mimic is, per frame (1 unit = 1.5 tiles) ----------------------------
 const [start] = TRAVEL.Leap, tiles = a => a.map(x => (x * 1.5).toFixed(3)).join(", "), share = a => a.map(x => (1 - x / start).toFixed(4)).join(", ");
-fs.writeFileSync(LUA, `-- FMG Things in the Dark: MIMIC RISK TEST (RM-28). TEST CODE, written by tools/make-mimic-probe-moves.js, don't edit.
+fs.writeFileSync(LUA, `-- FMG Things in the Dark: THE MIMIC (RM-28). Written by tools/make-mimic-probe-moves.js, don't edit.
 -- Where the Mimic is in each frame of its leap (share of the way to the player) and when it is thrown off (share of the whole throw).
 -- Over a fence: tiles past the fence, minus = still before it. Up a wall (climb, floors, what is on the edge): the same past the wall, and
 -- up = how many floors up it is by then.

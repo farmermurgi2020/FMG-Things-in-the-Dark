@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, readings for the log (RM-33; owner, 2026-12-29). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, readings for the log (RM-33; owner, 2026-12-29).
 -- The owner plays, Claude reads the logs afterwards: twice a second where the player and the Mimic are and what it is doing (the player's game
 -- knows that first), and panic, stress, health and stage (the server's). Only with debug logging on, while a Mimic, a stage or fear is about and
 -- a minute longer. A reading like the one before is written again only every 5 s. Whatever counts to the tile is logged where it happens.

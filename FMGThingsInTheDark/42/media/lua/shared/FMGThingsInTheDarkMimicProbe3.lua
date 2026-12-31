@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, shared part after the test of 2026-12-27. TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, shared part after the test of 2026-12-27.
 -- Taking hidden items off a player for real, who the Mimic leaves alone, and its body that nobody can drag away.
 local T = FMGThingsInTheDark
 local P = T.MimicProbe

@@ -1,5 +1,5 @@
--- FMG Things in the Dark: MIMIC RISK TEST, the smoke that hides each change of body (owner, 2026-12-27: thicker, the moment itself must
--- not show). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, the smoke that hides each change of body (owner, 2026-12-27: thicker, the moment itself must
+-- not show).
 -- Drawn by every game over the Mimic in the look of its void (owner, 2026-12-27): the same black pool spreads on the ground, the same torn
 -- shreds rise from it, soft black discs behind them cover what changes. Pictures: tools/mimic_void.py.
 if isServer() then return end

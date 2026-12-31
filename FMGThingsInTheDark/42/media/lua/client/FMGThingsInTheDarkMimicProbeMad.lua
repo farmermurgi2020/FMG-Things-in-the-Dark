@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, M.A.D. on the screen (RM-25; owner, 2026-12-27). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, M.A.D. on the screen (RM-25; owner, 2026-12-27).
 -- Within 10 tiles of your Mimic the screen is M.A.D.: faint at first, and the closer it gets the narrower, darker and more
 -- blurred the view, with a heartbeat in it and a shaking picture. Killing it or driving it off ends it. What is outside the clear circle
 -- stays visible as a strong blur, or nobody would see it come (owner, 2026-12-27).

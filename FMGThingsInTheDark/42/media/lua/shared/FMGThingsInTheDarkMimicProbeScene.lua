@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST (RM-28), shared part of the fight up close. TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC (RM-28), shared part of the fight up close.
 -- Which moves belong together, where the Mimic is during a leap or a throw, which animation shows, and ways round obstacles.
 local T = FMGThingsInTheDark
 local P = T.MimicProbe

@@ -1,6 +1,6 @@
-// Mimic risk test (RM-24): lets a zombie play the player's own movement clips. Writes one small animation entry per pose and
+// The Mimic (RM-24): lets a zombie play the player's own movement clips. Writes one small animation entry per pose and
 // weapon type into 42/media/AnimSets/zombie/idle (names start with fmg_titd_mimicprobe_). The clips are vanilla's; only
-// their names are read from vanilla's player entries. Test code: remove together with the MimicProbe Lua files.
+// their names are read from vanilla's player entries.
 //   node tools/make-mimic-probe-anims.js            write
 //   node tools/make-mimic-probe-anims.js --remove   delete them all
 const fs = require("fs"), path = require("path");
@@ -562,7 +562,7 @@ for (const [key, clip, ways] of [["call", "Bob_EmoteShout", { fwd: "Bob_Walk", .
     }
   }
 }
-fs.writeFileSync(TABLE, `-- FMG Things in the Dark: MIMIC RISK TEST (RM-24, MP8). TEST CODE, written by tools/make-mimic-probe-anims.js, don't edit.
+fs.writeFileSync(TABLE, `-- FMG Things in the Dark: THE MIMIC (RM-24, MP8). Written by tools/make-mimic-probe-anims.js, don't edit.
 -- What the player's own action animations ask for, and the Mimic's animation for it. hands = it keeps the weapon in hand.
 FMGThingsInTheDark = FMGThingsInTheDark or {}
 FMGThingsInTheDark.MimicProbeActions = {

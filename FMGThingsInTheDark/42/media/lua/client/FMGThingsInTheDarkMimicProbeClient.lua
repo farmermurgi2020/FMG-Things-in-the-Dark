@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, player side. TEST CODE, see the shared file.
+-- FMG Things in the Dark: THE MIMIC, player side.
 -- The victim's game works out the copying (it knows the victim's moves first) and sends it on; every game dresses the
 -- zombie and plays its moves; the game that runs the zombie also puts it in its place.
 -- Every victim has a Mimic of their own (owner, 2026-12-28), and this game shows all of them. The values below are those of the one it is busy

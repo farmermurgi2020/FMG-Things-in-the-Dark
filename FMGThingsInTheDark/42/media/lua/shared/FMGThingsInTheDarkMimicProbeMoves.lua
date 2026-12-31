@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST (RM-28). TEST CODE, written by tools/make-mimic-probe-moves.js, don't edit.
+-- FMG Things in the Dark: THE MIMIC (RM-28). Written by tools/make-mimic-probe-moves.js, don't edit.
 -- Where the Mimic is in each frame of its leap (share of the way to the player) and when it is thrown off (share of the whole throw).
 -- Over a fence: tiles past the fence, minus = still before it. Up a wall (climb, floors, what is on the edge): the same past the wall, and
 -- up = how many floors up it is by then.

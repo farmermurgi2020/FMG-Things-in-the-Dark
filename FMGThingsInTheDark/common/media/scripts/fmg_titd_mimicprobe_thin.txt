@@ -1,4 +1,4 @@
-/* Mimic risk test (RM-28). TEST CODE, not for upload: the Mimic's thin body, worn only while it squeezes itself into its victim. */
+/* The Mimic (RM-28). The Mimic's thin body, worn only while it squeezes itself into its victim. */
 module Base
 {
 	item FMGTitDMimicProbeThin

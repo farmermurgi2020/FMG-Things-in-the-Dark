@@ -348,6 +348,8 @@ Replaces the parked tests WA3, WA5, WA10, WA14, WA22, WA23, WR6, ZM8, TP9 and TS
 | DS13 | Together | Both run about with several Angels out for 5 minutes | No hitches; I read the server log for the numbers | Play, note the time of a hitch | Tick times on the server |
 | DS14 | Together | An awake Angel within 5 tiles of P2, P1 more than 5 tiles from every Angel | Only P2 gets full panic and rising stress | Look at both moodles | Panic and stress of both |
 
+- Result: closed 2026-12-31 without being played, replaced by "Dedicated 1" further down, which takes its steps from here.
+
 ## Batch 12: Fear (v0.5.8, RM-23)
 
 Hosted game or single player, debug logging on, god mode, invisible and ghost mode **off**, not a Veteran (Desensitized).
@@ -1453,6 +1455,64 @@ Claude's, on the local test server. What the logs of the session above prove is 
   4.3 s and 5.3 s after it appeared this time, and on v0.5.75 god mode was on again after 3.3 s at most. Its height was exactly its floor's, so the floor change of v0.5.76 wasn't the cure; it does no harm and stays.
   On v0.5.75 the log didn't have how visible it was, so that part isn't proven.
 
+## Dedicated 1: the release on Thunderdome (RM-20, RM-31, RM-34, RM-26)
+
+Where: dedicated
+
+After the Workshop upload. P1 is the admin: the role must be named exactly "admin", in debug mode for the Mimic test menu. P2 is a normal player. Sandbox "debug logging" on. God mode,
+invisible and ghost mode **off** for both (P1's come back on at every load). Three parts: A alone, B with P2, C with the server's other mods. Two restarts, both in part A.
+
+**A. Simple check, P1 alone**
+
+| ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
+|---|---|---|---|---|---|
+| DA1 | Claude | The server starts with the new version, P1 joins | Right version on both sides, no errors from this mod, every animation and sound loads |  | Both logs |
+| DA2 | Together | Zone Manager: save an Angel Spawn Zone, a Mimic Spawn Zone (chance 100, box off) and a Mimic Haunt Zone. Trap one Angel with a mirror. Restart the server | All three zones are still listed, the first two have a hollow square; the Angel is still trapped on the same tile | The window, the Angel | What was placed where, the trap before and after |
+| DA3 | Together | Look at an Angelic Gravestone, wait 30 seconds, look away and let it catch you. Stand still, then walk, then go back to it | Static and scream, you land far away or in the drop-off zone; zombies ignore you until 5 seconds after you move; it hunts you again | Screen, sound, zombies | Woken, route, landing, protection over |
+| DA4 | Together | Go to the Mimic zone's hollow square, on its floor | It stands there in its true form; panic, stage 1, it laughs and runs | Look and sound | Its place, stage, when it was gone |
+| DA5 | Together | Test menu "Set: stage 2". Let it copy you, let it grab you once and win, then kill it | A copy with your clothes and weapon, a fair struggle, a body at the end, "Fought off Death" | Does it feel as in the hosted game | Delays, keys, damage, reward |
+| DA6 | Together | "Set: stage 1", log off, restart the server, log in | Still stage 1, no plain zombie left where a Mimic was | Icon | Stage before and after |
+
+**B. What the other player sees, P1 and P2**
+
+| ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
+|---|---|---|---|---|---|
+| DB1 | Together | =DS3 | | Say when you swapped | It never moved while either looked |
+| DB2 | You | =DS4 | | Compare both screens | |
+| DB3 | Together | =DS5 | | Play it | Whom it hunts, distances |
+| DB4 | Together | =DS6 | | What each of you heard | Who was sent which sound |
+| DB5 | Together | =DS7 | | What each screen showed | Landing place, only P2 was sent it |
+| DB6 | Together | =DS14 | | Both moodles | Panic and stress of both |
+| DB7 | You | =DS10 | | Both menus | |
+| DB8 | Together | =DS11 | | Log off and in | Its place before and after |
+| DB9 | You | =DM1 | | What each of you heard | |
+| DB10 | Together | =DM2 | | P2's icons and screen | Stage, panic and stress of both |
+| DB11 | Together | =DM3 | | P2's icon | Both stages |
+| DB12 | Together | =DM5 | | Who stepped when | Time and stage of each |
+| DB13 | Together | =DM6 | | Does each copy the right player | Victim, distance, health of each |
+| DB14 | Together | =DM7 | | Shoot | Damage by player |
+| DB15 | You | =DM8 | | P2's screen | |
+| DB16 | Together | P1 loses the struggle and dies. P2 goes to the body, then kills it. Before that P2, at no stage, looks at it | It gets up and attacks P2; P2 gets no stage from it; everything P1 carried is on it | Both screens | When it got up, whom it hunts, its bag (=DM4) |
+
+**C. With the server's other mods**
+
+What the files already show (2026-12-31, the server's mod list of 2026-12-24): nobody else uses tile number 8143 or replaces the game's body shaders. Aegis, Daily Challenges and New Music change the
+same tile functions and all pass the question on, so the statues' protection should hold.
+
+| ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
+|---|---|---|---|---|---|
+| DC1 | You | Project Viewpoint: P1 in first person, look at an Angel, then at a Mimic as a copy and in its true form | 3D Angel; the Mimic whole, right size, right clothes | P1's screen | |
+| DC2 | Together | Project A-Life: a Mimic at stage 2 within 15 tiles of some of its NPCs, then an awake Angel near them | The NPCs go on as before, not frozen or sent away; their shots hurt neither | The NPCs | Damage and who dealt it |
+| DC3 | Claude | The Mutants, Cry of Fear Monsters, PhunSprinters 2: every Mimic of parts A and B | None was turned into another monster or began to act as a zombie |  | Look number and health of each Mimic from beginning to end |
+| DC4 | Together | One of their monsters within 10 tiles while a Mimic fights you | It keeps away like any zombie, and is itself again afterwards | The monster before and after | Held and let go |
+| DC5 | Together | Shoot and hit the copy with a Guns of Marz gun (Viewpoint True Ballistics on), then with an axe (Real Limbs, Wounds Overhaul, Tripping Zombies on) | It uses the same gun; each hit counts once; it loses no limb and doesn't fall before it is dead | Gun, limbs, falls | Each hit and its damage |
+| DC6 | You | Status icons beside FMG-RNGesus, Moodle Framework and CH Status HUD | Nothing covers anything else | The right edge of the screen | |
+| DC7 | Together | FMG-RNGesus: kill your Mimic with a gem weapon in hand | The item gains XP and the copy on the body has the same gems | The weapon on the body | XP and item data |
+| DC8 | Together | Sledgehammer on a gravestone outside and inside an Aegis zone; then P1 "Delete Weeping Angel" | Can't be destroyed in either place; the admin's delete works | Try it | The deletion |
+| DC9 | Together | At stage 0, spend a night in an RV interior, then let an Angel catch you just after leaving it | No errors, no Mimic stuck in there, you land on the normal map | Where you end up | Knocks, landing |
+| DC10 | Together | FMG Reset Tool: the next weekly reset | The zones' Angels are gone from map and list, one new one per zone after the restart; vanilla gravestones as before | One look at a cemetery | Lists before and after |
+| DC11 | Claude | The whole session with every mod on | The mod's work on the server stays short: no pause of more than 50 ms from it outside the first 5 minutes after a join |  | Timing lines |
+
 ## Dedicated 3: the voice add-on with two players (ThingsintheDark-Addon v0.3.1)
 
 Where: dedicated
@@ -1469,7 +1529,7 @@ Both mods and ZombieBuddy on, voice chat on. The add-on's own tests alone (VE5 t
 
 Where: dedicated
 
-**Not yet:** the Mimic is still test code that must not go on the Workshop, so this waits for its release version on the Thunderdome server. P1 has the Mimic, P2 is the other player. None of this was ever tested. All modes off for both.
+P1 has the Mimic, P2 is the other player. None of this was ever tested. All modes off for both.
 
 | ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
 |---|---|---|---|---|---|
@@ -1481,3 +1541,5 @@ Where: dedicated
 | DM6 | Together | Both at stage 2, stand together; then kill one Mimic | Two Mimics, each only after its own victim; the other one stays | Does each copy the right player | Victim, distance and health of each |
 | DM7 | Together | P2 shoots P1's Mimic, then a taken body | Only its victim can hurt a Mimic; anyone can kill a taken body | Shoot | Damage by player |
 | DM8 | You | P2 watches P1's Mimic copy, change, climb, leap and struggle with P1 | P2 sees the same as P1: right clothes, right poses, no jumps | P2's screen | |
+
+- Result: closed 2026-12-31 without being played, replaced by "Dedicated 1" further down, which takes its steps from here.

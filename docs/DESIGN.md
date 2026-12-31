@@ -220,5 +220,5 @@ What came of the open questions:
   (tests PW1 / PW2). That is why the Angel has no zombie, and why A-Life NPCs have nothing to shoot at.
 - **Not settled here**: whether `setZombiesDontAttack` also stops zombies noticing the player.
 
-## Entity 003: The Mimic
+## Entity 002: The Mimic
 Its own document: [MIMIC.md](MIMIC.md) (design, risk test, build steps).

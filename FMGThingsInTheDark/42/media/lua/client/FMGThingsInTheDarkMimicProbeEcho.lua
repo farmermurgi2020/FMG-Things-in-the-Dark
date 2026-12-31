@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, the copy has your voice (owner, 2026-12-27). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, the copy has your voice (owner, 2026-12-27).
 -- A shout, a whisper, a jump: the game plays them from your character's own voice and pitch, and tells no mod. So this looks which of them
 -- starts, and the copy makes the same one from where it stands. A grunt is still fading out when the next one begins, so looking missed
 -- most of them (test VO1: 3 of more than 20); the game plays one with every blow, so the blow itself says which. Its quiet undertone

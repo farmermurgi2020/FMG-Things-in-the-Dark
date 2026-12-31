@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST (RM-24, MP8). TEST CODE, written by tools/make-mimic-probe-anims.js, don't edit.
+-- FMG Things in the Dark: THE MIMIC (RM-24, MP8). Written by tools/make-mimic-probe-anims.js, don't edit.
 -- What the player's own action animations ask for, and the Mimic's animation for it. hands = it keeps the weapon in hand.
 FMGThingsInTheDark = FMGThingsInTheDark or {}
 FMGThingsInTheDark.MimicProbeActions = {

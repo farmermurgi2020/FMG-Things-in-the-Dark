@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, the takeover, server part (also single player). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, the takeover, server part (also single player).
 -- Owner, 2026-12-26: the body of a player the Mimic killed lies still until any player comes within 10 tiles. Then it gets up, takes the
 -- weapon it dropped and hunts the nearest player; without a weapon it shoves them down and stomps. Anyone can kill it, and nobody
 -- gets anything for it.

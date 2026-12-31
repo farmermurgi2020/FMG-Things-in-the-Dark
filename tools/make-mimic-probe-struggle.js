@@ -1,7 +1,7 @@
 // Draws the Mimic's struggle button and ring (approved 2026-12-26, "ui-struggle-C3-stone") as pictures for the game, straight from
 // the draft's own drawing code in tools/workbench/ui.html, so the two can't differ. White parts get their colour in the game.
 //   node tools/make-mimic-probe-struggle.js            writes 42/media/textures/fmg_titd_mimicprobe_struggle/<size>/*.png
-//   node tools/make-mimic-probe-struggle.js --remove   takes them out again (before a Workshop upload)
+//   node tools/make-mimic-probe-struggle.js --remove   takes them out again
 // Needs Microsoft Edge (headless). Two sizes: 100 (up to about 1300 pixels screen height) and 150.
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), os = require("os");
 const { execFileSync } = require("child_process");

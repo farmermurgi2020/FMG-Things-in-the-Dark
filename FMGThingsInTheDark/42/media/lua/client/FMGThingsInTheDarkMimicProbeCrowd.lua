@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, zombies keep out of the fight (owner, 2026-12-27). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, zombies keep out of the fight (owner, 2026-12-27).
 -- While a Mimic is within 20 tiles of its victim, zombies come up to 10 tiles of that player and of the Mimic and no closer; the ones already
 -- nearer walk away (sandbox: MimicKeepAway). Out there they wait as they do for somebody they see but can't reach: turned to the player, shuffling about. Each game holds
 -- back the zombies it runs itself.

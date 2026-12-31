@@ -1,9 +1,9 @@
-// The Mimic's sounds (TEST CODE, RM-29), made from CC0 recordings on freesound.org (free for any use, no credit needed).
+// The Mimic's sounds (RM-29), made from CC0 recordings on freesound.org (free for any use, no credit needed).
 //   node tools/make-mimic-probe-sounds.js --drafts   cuts every option to content/cuts/mimic for the Workbench (Approvals > Sounds)
 //   ... --drafts --only=Wail                         cuts only that moment's options
 //   node tools/make-mimic-probe-sounds.js --preview  the whole mirror sequence of stage 2 as one clip to listen to, on the Workbench
 //   node tools/make-mimic-probe-sounds.js            puts the kept option of each moment in the mod, with the sound script
-//   node tools/make-mimic-probe-sounds.js --remove   takes them out of the mod again (before a Workshop upload)
+//   node tools/make-mimic-probe-sounds.js --remove   takes them out of the mod again
 // Recordings: content/Sound FX/freesound/<id>.mp3 (git-ignored; page: https://freesound.org/s/<id>/). Each is pitched, roughened and
 // set to the loudness of the owner's reference. A loop's end is faded into its own beginning. Needs ffmpeg.
 const fs = require("fs"), path = require("path");
@@ -209,7 +209,7 @@ for (const p of picks) if (!p[2].length && p[1].first) { p[2] = [p[1].options[0]
 const wrong = picks.filter((p) => p[2].length !== 1);
 if (wrong.length) { console.error("Not one kept option for: " + wrong.map((p) => `${p[0]} (${p[2].length})`).join(", ")); process.exit(1); }
 remove();
-let script = "/* The Mimic's sounds, TEST CODE (RM-29), written by tools/make-mimic-probe-sounds.js, don't edit.\n   All from CC0 recordings on freesound.org. */\nmodule Base\n{\n";
+let script = "/* The Mimic's sounds (RM-29), written by tools/make-mimic-probe-sounds.js, don't edit.\n   All from CC0 recordings on freesound.org. */\nmodule Base\n{\n";
 for (const [n, m, [o], borrowed] of picks) {
   if (!borrowed) cut(n, m, o, path.join(MEDIA, "sound", file(n)));
   script += `    /* ${(o[5].layers || [[o[1]]]).map((l) => "freesound.org/s/" + l[0]).join(", ")} */\n    sound FMGTitDMimicProbe_${n}\n    {\n        category = World,\n${o[5].loop ? "        loop = true,\n" : ""}\n        clip\n        {\n` +

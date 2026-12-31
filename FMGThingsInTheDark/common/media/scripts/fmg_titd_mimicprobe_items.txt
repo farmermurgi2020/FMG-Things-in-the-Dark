@@ -1,4 +1,4 @@
-/* Mimic risk test (RM-24). TEST CODE, not for upload: the hidden item that carries the Mimic's body.
+/* The Mimic (RM-24). The hidden item that carries the Mimic's body.
    Never base:zeddmg: the game dresses its own zombies in anything from there at random (test of 2026-12-27). */
 module Base
 {

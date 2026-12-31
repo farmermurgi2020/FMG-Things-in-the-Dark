@@ -1,5 +1,4 @@
--- FMG Things in the Dark: MIMIC, its two zones for the Zone Manager (RM-31, owner 2026-12-31). Still in the test files, see
--- FMGThingsInTheDarkMimicProbe.lua: the purposes go away with them before an upload. Ids are saved: never rename one.
+-- FMG Things in the Dark: MIMIC, its two zones for the Zone Manager (RM-31, owner 2026-12-31). Ids are saved: never rename one.
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 P.HAUNT_ZONE, P.SPAWN_ZONE = "mimicHaunt", "mimicSpawn"

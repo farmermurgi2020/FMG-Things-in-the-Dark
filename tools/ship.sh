@@ -17,6 +17,18 @@ for f in $(find "$MOD" -path '*Translate*' -name '*.json'); do
 done
 echo "   ok"
 
+# The Mimic's big files are made by the make-mimic-probe-*.js scripts and are not in git: never ship without them (owner, 2026-12-31).
+M="$MOD/common/media"
+need() { local n; n=$(find "$1" -name "$2" -type f 2>/dev/null | wc -l); if [ "$n" -lt "$3" ]; then echo "!! $1: $n files, at least $3 needed. Run the make-mimic-probe-*.js scripts (CLAUDE.md, Tools)."; exit 1; fi; }
+need "$M/anims_X/fmg_titd_mimicprobe_mix" "*.x" 739
+need "$M/anims_X/fmg_titd_mimicprobe_moves" "*.x" 117
+need "$M/anims_X/fmg_titd_mimicprobe" "*.x" 11
+need "$M/sound" "tid_mimicprobe_*.ogg" 14
+need "$M/textures/fmg_titd_mimicprobe" "*.png" 1
+need "$M/models_X/Skinned/fmg_titd_mimicprobe" "*" 2
+need "$M/models_X/Skinned/fmg_titd_mimicprobe_head" "*" 2
+need "$M/models_X/Skinned/fmg_titd_mimicprobe_thin" "*" 1
+
 # The game dresses its own zombies at random in anything whose place is zeddmg (Mimic skins on ordinary zombies, 2026-12-27).
 if grep -rlE "BodyLocation *= *base:zeddmg" "$MOD" --include=*.txt; then echo "!! an item sits in base:zeddmg: random zombies would wear it"; exit 1; fi
 
@@ -50,11 +62,4 @@ WS="$USERPROFILE/Zomboid/Workshop/FMG Things in the Dark/Contents/mods/$MOD"
 if [ -d "$WS" ]; then
   echo "== mirror to the Workshop upload folder"
   node tools/mirror.js "$MOD" "$WS" || echo "   mirror is NOT exact (see above)"
-fi
-
-# Test code that must never reach the Workshop (RM-24, owner 2026-12-26).
-PROBE=$(find "$MOD" \( -ipath '*mimicprobe*' -o -name fileGuidTable.xml \) -type f | wc -l)
-if [ "$PROBE" != 0 ]; then
-  echo "!! NOT FOR UPLOAD: $PROBE Mimic test files are in the mod, and in the Workshop upload folder too."
-  echo "!! Before an upload: node tools/make-mimic-probe-anims.js --remove; node tools/make-mimic-probe-moves.js --remove; node tools/make-mimic-probe-body.js --remove; node tools/make-mimic-probe-struggle.js --remove; node tools/make-mimic-probe-sounds.js --remove; delete FMGThingsInTheDarkMimicProbe*.lua; ship again."
 fi

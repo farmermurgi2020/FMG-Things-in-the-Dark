@@ -1,5 +1,5 @@
--- FMG Things in the Dark: MIMIC RISK TEST, "run to a point" (owner, 2026-12-29). You mark a square on any floor and watch from outside how its true form
--- gets there: the same search and the same moves as after you, only the marked square stands in for you. TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, "run to a point" (owner, 2026-12-29). You mark a square on any floor and watch from outside how its true form
+-- gets there: the same search and the same moves as after you, only the marked square stands in for you.
 if isServer() then return end
 
 local T = FMGThingsInTheDark

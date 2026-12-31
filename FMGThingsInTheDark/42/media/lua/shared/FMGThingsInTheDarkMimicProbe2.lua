@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST (RM-24), shared part of part 2 (MP6-MP15). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC (RM-24), shared part of part 2 (MP6-MP15).
 -- The true form's body, the copied weapon, what the player's hands are doing, and where the pin puts the two.
 local T = FMGThingsInTheDark
 local P = T.MimicProbe

@@ -3,7 +3,7 @@
 // Every clip stores where each bone sits, so the long body needs its own copies. Bones the Mimic has no use for do extra
 // work: BackPack is the jaw, Prop1 / Prop2 (held items) are the ends of the right / left fingers, DressBack / DressBack02 (a skirt) the middle of the left / right ones.
 // Needs content/blender/mimic_mesh.json and content/sprites/mimic_skin_blood2.png (not in the repo). Its big outputs (body, skin,
-// clips) are git-ignored: run this again after a fresh checkout. Still test code: every file has "mimicprobe" in its name
+// clips) are git-ignored: run this again after a fresh checkout. Every file has "mimicprobe" in its name
 // except common/media/fileGuidTable.xml.
 //   node tools/make-mimic-probe-body.js                write (and check)
 //   node tools/make-mimic-probe-body.js --remove       delete everything it wrote
@@ -250,7 +250,7 @@ ${[[NAME, GUID], [DEAD, GUID_DEAD]].map(([n, g]) => `	<files>
 	</files>
 `).join("")}</fileGuidTable>
 `);
-write(FILES.item, `/* Mimic risk test (RM-24). TEST CODE, not for upload: the hidden item that carries the Mimic's body.
+write(FILES.item, `/* The Mimic (RM-24). The hidden item that carries the Mimic's body.
    Never base:zeddmg: the game dresses its own zombies in anything from there at random (test of 2026-12-27). */
 module Base
 {

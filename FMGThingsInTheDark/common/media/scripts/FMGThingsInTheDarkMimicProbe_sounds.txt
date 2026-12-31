@@ -1,4 +1,4 @@
-/* The Mimic's sounds, TEST CODE (RM-29), written by tools/make-mimic-probe-sounds.js, don't edit.
+/* The Mimic's sounds (RM-29), written by tools/make-mimic-probe-sounds.js, don't edit.
    All from CC0 recordings on freesound.org. */
 module Base
 {

@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST (RM-28), shared part of the leaps along a wall. TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC (RM-28), shared part of the leaps along a wall.
 -- The wall under the window can't be climbed from the ground: nothing to stand on, no way there, or the lowest floor is open. It goes up another
 -- piece of wall it can get to and leaps across, 2 tiles at a time, level or up, also onto a wall up to 3 tiles nearer or farther back; where only
 -- the lowest floor is open it jumps up past that (owner, 2026-12-29).

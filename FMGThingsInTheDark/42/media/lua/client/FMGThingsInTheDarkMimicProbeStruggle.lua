@@ -1,4 +1,4 @@
--- FMG Things in the Dark: MIMIC RISK TEST, the struggle on screen (MP9). TEST CODE, remove before an upload.
+-- FMG Things in the Dark: THE MIMIC, the struggle on screen (MP9).
 -- A broken gravestone with the key to tap, in a ring of 24 pieces of stone. One colour for all of it: yellow at the start, red
 -- when you lose, green when you win (owner, 2026-12-26). Pictures: tools/make-mimic-probe-struggle.js.
 if isServer() then return end
