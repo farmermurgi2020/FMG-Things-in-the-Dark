@@ -41,7 +41,7 @@ end
 
 -- Panel -------------------------------------------------------------------------------------------
 function Panel:new(map)
-    local o = ISPanel.new(self, 12, 12, 320, 330)
+    local o = ISPanel.new(self, 12, 12, 320, 392)
     o.map = map
     o.background = true
     o.zones = {}
@@ -106,20 +106,38 @@ function Panel:createChildren()
     self.zoneCombo:addOptionWithData("Select a saved zone...", nil)
     self:addChild(self.zoneCombo)
     y = y + 32
-    self.status = ISRichTextPanel:new(12, y, 296, self.height - y - 8)
-    self.status.background = false
-    self.status.border = false
-    self.status.clip = true
-    self.status.autosetheight = false
-    self.status.marginLeft, self.status.marginTop, self.status.marginRight, self.status.marginBottom = 0, 2, 2, 2
-    self.status:initialise()
-    self:addChild(self.status)
+    self.status = self:textBox(y, self.height - y - 56)
+    -- owner, 2026-12-31: by whom it was made, when it was last saved and by whom
+    self.info = self:textBox(self.height - 50, 44)
     self.baseHeight, self.movers = self.height, {}
-    for _, e in ipairs({ self.pickButton, self.saveButton, self.newButton, self.deleteButton, self.closeButton, self.savedLabel, self.zoneCombo, self.status }) do
+    for _, e in ipairs({ self.pickButton, self.saveButton, self.newButton, self.deleteButton, self.closeButton, self.savedLabel, self.zoneCombo, self.status, self.info }) do
         self.movers[#self.movers + 1] = { e = e, y = e:getY() }
     end
     self:layout()
     self:setStatus("Pick 2 corners on the map, name the zone, then Save. Click a zone on the map to edit it.")
+end
+
+function Panel:textBox(y, h)
+    local t = ISRichTextPanel:new(12, y, 296, h)
+    t.background = false
+    t.border = false
+    t.clip = true
+    t.autosetheight = false
+    t.marginLeft, t.marginTop, t.marginRight, t.marginBottom = 0, 2, 2, 2
+    t:initialise()
+    self:addChild(t)
+    return t
+end
+
+function Panel:showInfo()
+    local z = self.selectedId and self.zones[self.selectedId]
+    local text = ""
+    if z then
+        text = "Created by " .. (z.by or "(not recorded)") .. " <LINE> "
+            .. (z.saved and "Last saved " .. z.saved .. " by " .. (z.editor or "?") or "Last saved: not recorded")
+    end
+    self.info:setText(text)
+    self.info:paginate()
 end
 
 function Panel:purpose()
@@ -140,12 +158,19 @@ function Panel:layout()
 end
 
 function Panel:onPurposeChosen()
+    -- a saved zone keeps its kind: with another one chosen, the next Save makes a new zone (owner, 2026-12-31: the list shows one kind)
+    if self.selectedId then
+        self:onNew()
+        self:layout()
+        return
+    end
     -- a name nobody typed goes along with the purpose
     local name, p = self.nameEntry:getText(), T.zonePurpose(self:purpose())
     for _, q in ipairs(T.ZONE_PURPOSES) do
         if name == q.name and p then self.nameEntry:setText(p.name) break end
     end
     self:layout()
+    self:refreshList()
 end
 
 -- The settings of a saved zone, or the defaults (nil).
@@ -229,7 +254,7 @@ function Panel:onNew()
     -- the purpose stays as chosen: several zones of one kind are often drawn in a row
     self.nameEntry:setText(T.zonePurpose(self:purpose()).name)
     self:fillSettings(nil)
-    self.zoneCombo.selected = 1
+    self:refreshList()
     self:setStatus("New zone: pick 2 corners, name it, Save.")
 end
 
@@ -265,7 +290,7 @@ function Panel:load(id)
     end
     local spots = z.spots and p and p.spots and (" " .. string.format(p.spots, there, waiting)) or ""
     self:setStatus("Editing " .. z.name .. " (" .. (p and p.label or z.purpose) .. ", "
-        .. (z.x2 - z.x1 + 1) .. " x " .. (z.y2 - z.y1 + 1) .. " tiles). Pick 2 corners to redraw it, Save to keep changes." .. spots)
+        .. (z.x2 - z.x1 + 1) .. " x " .. (z.y2 - z.y1 + 1) .. " tiles). Pick 2 corners to redraw it, Save to keep changes." .. spots .. (z.note and " " .. z.note or ""))
     self:refreshList()
 end
 
@@ -276,16 +301,19 @@ end
 
 function Panel:refreshList()
     self.zoneCombo:clear()
-    self.zoneCombo:addOptionWithData("Select a saved zone...", nil)
-    local ids = {}
-    for id in pairs(self.zones) do ids[#ids + 1] = id end
-    table.sort(ids, function(a, b) return (tonumber(a:sub(2)) or 0) < (tonumber(b:sub(2)) or 0) end)
+    -- only the zones of the chosen purpose (owner, 2026-12-31)
+    local ids, purpose = {}, self:purpose()
+    for id, z in pairs(self.zones) do if z.purpose == purpose then ids[#ids + 1] = id end end
+    self.zoneCombo:addOptionWithData(#ids > 0 and "Select a saved zone..." or "None of this kind yet", nil)
+    local function number(id) return tonumber(id:match("%d+$")) or 0 end
+    table.sort(ids, function(a, b) return number(a) < number(b) end)
     local sel = 1
     for _, id in ipairs(ids) do
         self.zoneCombo:addOptionWithData(self.zones[id].name .. " (" .. id .. ")", id)
         if id == self.selectedId then sel = #self.zoneCombo.options end
     end
     self.zoneCombo.selected = sel
+    self:showInfo()
 end
 
 -- Map drawing -------------------------------------------------------------------------------------

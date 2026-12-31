@@ -59,6 +59,18 @@ function P.mayBegin(p)
     return inside or not any
 end
 
+-- The first visit's chance there: the haunt zone's own instead of the sandbox setting (owner, 2026-12-31), the highest where zones overlap.
+local function firstChance(p)
+    local best, x, y = nil, math.floor(p:getX()), math.floor(p:getY())
+    for _, z in pairs(T.Server.getData().zones) do
+        if z.purpose == P.HAUNT_ZONE and x >= z.x1 and x <= z.x2 and y >= z.y1 and y <= z.y2 then best = math.max(best or 0, T.zoneSetting(z, "chance")) end
+    end
+    return best or T.cfg("MimicNightChance")
+end
+
+-- A haunt zone was drawn or changed: whoever wasn't picked tonight can be, so it works at once.
+function P.nightAnew() for _, r in pairs(list()) do if r.stage == nil and r.due == nil then r.night = nil end end end
+
 -- Doors ----------------------------------------------------------------------------------
 -- The two squares it stands between.
 local function sides(o)
@@ -217,11 +229,11 @@ function P.lurkSeen(p)
 end
 
 -- The clock ------------------------------------------------------------------------------------------
-local function chance(key, r, day)
+local function chance(p, key, r, day)
     if P.buffed(key) then return 0 end
     if r.stage == 0 then return 100 end
     if r.stage ~= nil or day < T.cfg("MimicStartDay") then return 0 end
-    return T.cfg("MimicNightChance")
+    return firstChance(p)
 end
 
 local function look(p, now)
@@ -241,12 +253,14 @@ local function look(p, now)
     if r.night ~= night then
         if not T.counts(p) or not P.isInside(p) then return end      -- the night's chance is taken when the player is in a building
         if r.stage == nil and not P.mayBegin(p) then return end      -- and in the haunt zone, whenever that is this night
-        r.night, r.due = night, nil
-        local share = chance(key, r, night + 1)
+        r.due = nil
+        local share = chance(p, key, r, night + 1)
+        if share == 0 then return end                                 -- the night isn't used up: a zone or setting changed now still counts
+        r.night = night
         if ZombRand(100) < share then
             r.due = at + (H.TO - hour) * 0.8 * ZombRand(100) / 100
             P.log(string.format("%s: it comes tonight, in %.1f hours (chance %d%%)", key, r.due - at, share))
-        elseif share > 0 then P.log(key .. ": not tonight (chance " .. share .. "%)") end
+        else P.log(key .. ": not tonight (chance " .. share .. "%)") end
     end
     if r.due == nil or at < r.due or not T.counts(p) then return end
     if (r.stage or 0) >= 1 or P.buffed(key) then r.due = nil return end
@@ -279,7 +293,7 @@ function P.hauntMenu(p, args)
     local text = nil
     if args.stage ~= nil then
         if visits[key] then finish(key, "menu") end
-        if args.stage >= 0 then P.buffOff(p, "Fought off Death taken away for the test.") end
+        P.buffOff(p, "Fought off Death taken away for the test.")      -- for "no stage" too: it stayed, and no Mimic came (test ZS3)
         setStage(key, (args.stage == 0 or args.stage == 1 or args.stage == 2) and args.stage or nil, "menu")
         r.night, r.due = nil, nil
         tell(p)
@@ -293,7 +307,7 @@ function P.hauntMenu(p, args)
     if args.away == true then if r.away then r.away = 0 else text = "It isn't waiting for that: get into a vehicle for a minute first." end end
     if text == nil and args.visit == nil then
         local at = hours()
-        local day, hour, share = math.floor(at / 24) + 1, at % 24, chance(key, r, math.floor(at / 24) + 1)
+        local day, hour, share = math.floor(at / 24) + 1, at % 24, chance(p, key, r, math.floor(at / 24) + 1)
         local plan
         if r.stage == 2 then plan = P.huntPlan(p, r)
         elseif not T.counts(p) then plan = "It never comes while god mode, invisible or ghost mode is on."        -- tests HA8, HA9: it just said "no visit"

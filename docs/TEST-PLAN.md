@@ -1106,6 +1106,33 @@ map folder renamed by Claude.
 | ZH2 | Together | The same night, before 03:00, go into the house in the zone and wait | It knocks, some time before 04:00. Open: stage 0 |
 | ZH3 | Together | The next night, in a house outside the zone | It comes there all the same (the second visit) |
 
+- Result: closed, 2026-12-31, v0.5.74, single player. ZS1, ZS2 pass (the hollow squares appear). ZS3 fails, and no knock in the haunt zone: not the
+  zones, but the character still had "Fought off Death" (112 of its 120 hours left), and this world has first day 3 and chance 10% on day 1. "Set: no
+  stage" didn't take the buff away and nothing said why. Changed in v0.5.75; everything still open is in batch 52.
+
+## Batch 52: Mimic zones again, the reset, the Zone Manager's list (v0.5.75, RM-31, RM-34)
+Where: single
+
+Debug mode, debug logging on. A "restart" is: quit to the main menu and load the world again. Once, before ZS3: test menu > Haunting > "Set: no stage
+(takes Fought off Death away too)", and sandbox "Mimics: first day" 1. God mode, invisible and ghost mode **off** where it says so; the cheat panel
+switches yours on again at every load.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| ZR1 | Together | The map folder is renamed already. Load the world, all three modes off, go to where you put the four gravestones (6522,5555; 6540,5533; 6543,5559; 6519,5583) | No gravestone there, no scream, no Angel |
+| ZL1 | You | Zone Manager: choose each purpose and open the Saved list. Click a zone of another kind on the map | Only that kind's zones, with ids such as ASZ1 and MHZ1. The clicked one is loaded and the purpose switches with it |
+| ZL2 | You | Save a zone, then look at the bottom of the window | Created by and Last saved with date and name; nothing cut off. For your older zones "not recorded" until you save them |
+| ZS3 | Together | Draw a new Mimic Spawn Zone over two-storey houses: chance 100, maximum 2, box off. Restart. Modes off, go up to the floor of the hollow square | It stands in a room in its true form, silent. The moment you see it: panic, stage 1 icon, it laughs and runs. Its square is gone from the map |
+| ZS4 | You | Restart. God mode on, walk up to the next one and look at it. All modes off, look again | Nothing with god mode on; then it laughs and runs |
+| ZS5 | Together | "Set: no stage". Tick the box, save, restart. Modes off, walk towards the hollow square from more than 50 tiles away | About 40 tiles away you get the stage 2 icon, and a copy of you comes after you |
+| ZS6 | You | "Set: no stage", restart, modes off. Drive past the next one without getting out | Nothing happens to you |
+| ZH1 | You | "Set: no stage". Haunt zone: chance 100, Save. After 22:00, modes off, inside a house **outside** the zone: test menu > "How does it stand?" | It says you are outside every Mimic Haunt Zone. Nobody knocks |
+| ZH2 | Together | The same night, before 03:00, go into a house in the zone and wait. Sandbox chance stays at 10 | "How does it stand?" says in how many hours it comes. It knocks then; opened: stage 0 |
+| ZH3 | Together | The next night, in a house outside the zone | It comes there all the same (the second visit) |
+
+- Result: closed, 2026-12-31, v0.5.75, single player: ZR1, ZL1, ZL2, ZS3 to ZS6, ZH1, ZH2 pass, the log agrees. ZH3 not tried: the owner finds it
+  unnecessary (stage 0 coming anywhere is checked in the simulator).
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single

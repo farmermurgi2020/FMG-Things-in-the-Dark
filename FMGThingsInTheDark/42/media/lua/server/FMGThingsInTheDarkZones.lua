@@ -16,7 +16,7 @@ Z.MIN_SIDE = 3          -- tiles; a landing spot needs some room
 Z.MAX_SIDE = 4000
 Z.RATE_MS = 300         -- one change per player this often
 local lastChange = {}
--- What else a purpose does: kinds[purpose] = { spots(id), tidy(), saved(id, zone) = text }. Filled by the files that own them.
+-- What else a purpose does: kinds[purpose] = { spots(id), tidy(), saved(id, zone, player) = text, note(player) = text or nil, renamed(ids) }. Filled by the files that own them.
 S.zoneKinds = S.zoneKinds or {}
 S.zoneKinds[S.Spawn.PURPOSE] = { spots = S.Spawn.spots, tidy = S.Spawn.tidy,
     saved = function() return " Gravestones are added at the next restart, one each time." end }
@@ -31,9 +31,41 @@ end
 local function zones()
     local data = S.getData()
     data.zones = data.zones or {}
-    data.nextZoneId = data.nextZoneId or 0
     return data.zones, data
 end
+
+-- A zone's id says its kind: ASZ1, ADoZ1, MHZ1, MSZ1 (owner, 2026-12-31). Each kind counts on its own; a number is never used twice.
+local function newId(purpose)
+    local _, data = zones()
+    local code = T.zonePurpose(purpose).code
+    data.zoneNumbers = data.zoneNumbers or {}
+    data.zoneNumbers[code] = (data.zoneNumbers[code] or 0) + 1
+    return code .. data.zoneNumbers[code]
+end
+
+-- Until v0.5.74 they were all Z1, Z2 and so on: renamed once, with everything that belongs to them. The mark on a gravestone in
+-- the map keeps the old id, so the list of old ones stays.
+function Z.renameOld()
+    local list, data = zones()
+    local old = {}
+    for id, z in pairs(list) do if id:find("^Z%d+$") and T.zonePurpose(z.purpose) then old[#old + 1] = id end end
+    if #old == 0 then return end
+    table.sort(old, function(a, b) return tonumber(a:sub(2)) < tonumber(b:sub(2)) end)
+    data.zoneRenamed = data.zoneRenamed or {}
+    for _, id in ipairs(old) do
+        local new = newId(list[id].purpose)
+        list[new], list[id], data.zoneRenamed[id] = list[id], nil, new
+        T.log("zone " .. id .. " \"" .. list[new].name .. "\" is now " .. new)
+    end
+    for _, a in pairs(data.angels) do a.zone = Z.idNow(a.zone) end
+    for _, p in ipairs(data.plans or {}) do p.zone = Z.idNow(p.zone) end
+    for _, kind in pairs(S.zoneKinds) do if kind.renamed then kind.renamed(Z.idNow) end end
+end
+function Z.idNow(id)
+    local renamed = S.getData().zoneRenamed
+    return id and renamed and renamed[id] or id
+end
+S.whenReady(function() Z.renameOld() end)
 
 local function isInt(v)
     return type(v) == "number" and v == v and v == math.floor(v) and math.abs(v) < 1000000
@@ -69,8 +101,10 @@ end
 local function sendList(player)
     local list = {}
     for id, z in pairs(zones()) do
-        list[id] = { name = z.name, purpose = z.purpose, x1 = z.x1, y1 = z.y1, x2 = z.x2, y2 = z.y2, settings = z.settings }
+        list[id] = { name = z.name, purpose = z.purpose, x1 = z.x1, y1 = z.y1, x2 = z.x2, y2 = z.y2, settings = z.settings,
+            by = z.by, saved = z.saved, editor = z.editor }
         local kind = S.zoneKinds[z.purpose]
+        if kind and kind.note then list[id].note = kind.note(player) end
         if kind and kind.spots then list[id].spots = kind.spots(id) end
     end
     T.toClient(player, "zones", { zones = list })
@@ -92,7 +126,7 @@ function Z.onCommand(player, command, args)
         return true
     end
     lastChange[key] = now
-    local list, data = zones()
+    local list = zones()
 
     if command == "zoneDelete" then
         local z = type(args.id) == "string" and list[args.id] or nil
@@ -140,6 +174,10 @@ function Z.onCommand(player, command, args)
         sendList(player)
         return true
     end
+    if id ~= nil and list[id].purpose ~= args.purpose then
+        send(player, false, "A saved zone keeps its purpose. Press New to draw another kind.")
+        return true
+    end
     if id == nil then
         local count = 0
         for _ in pairs(list) do count = count + 1 end
@@ -147,16 +185,18 @@ function Z.onCommand(player, command, args)
             send(player, false, "Zone limit reached (" .. Z.MAX_ZONES .. ").")
             return true
         end
-        data.nextZoneId = data.nextZoneId + 1
-        id = "Z" .. data.nextZoneId
+        id = newId(args.purpose)
     end
-    list[id] = { name = name, purpose = args.purpose, x1 = x1, y1 = y1, x2 = x2, y2 = y2, settings = settings }
+    -- by whom and when (owner, 2026-12-31): the date on the server's clock
+    local before = list[id]
+    list[id] = { name = name, purpose = args.purpose, x1 = x1, y1 = y1, x2 = x2, y2 = y2, settings = settings,
+        by = before == nil and key or before.by, saved = os.date("%Y-%m-%d"), editor = key }
     tidy()
     local kind = S.zoneKinds[args.purpose]
     T.log("zone " .. id .. " \"" .. name .. "\" (" .. args.purpose .. ") saved by " .. key .. ": "
         .. x1 .. "," .. y1 .. " to " .. x2 .. "," .. y2)
     send(player, true, "Saved " .. name .. " (" .. w .. " x " .. h .. " tiles)."
-        .. (kind and kind.saved and kind.saved(id, list[id]) or ""), id)
+        .. (kind and kind.saved and kind.saved(id, list[id], player) or ""), id)
     sendList(player)
     return true
 end

@@ -638,6 +638,24 @@
       "fail": 1,
       "open": 0,
       "summary": "Passed: AD1 to AD4. Failed: AZ7, the reset deleted the zone's Angels, but one the owner had moved out of the zone still woke and hunted without a gravestone. Fixed in v0.5.74: ZR1."
+    },
+    {
+      "at": "2026-12-31 06:48 EST",
+      "section": "Batch 51: Mimic zones, first round",
+      "version": "0.5.74",
+      "pass": 2,
+      "fail": 1,
+      "open": 7,
+      "summary": "Passed: ZS1, ZS2. Failed: ZS3, no Mimic upstairs and no knocks: the character still had Fought off Death, and the world's first day was 3. Asked for: a chance of its own per haunt zone, the list by purpose, ids by kind, who created and saved a zone. The rest moved to batch 52."
+    },
+    {
+      "at": "2026-12-31 07:38 EST",
+      "section": "Batch 52: Mimic zones again, the reset, the Zone Manager's list",
+      "version": "0.5.75",
+      "pass": 9,
+      "fail": 0,
+      "open": 0,
+      "summary": "Passed in single player: ZR1, ZL1, ZL2, ZS3 to ZS6, ZH1, ZH2. ZH3 (the second visit outside the zone) not tried, unnecessary for the owner."
     }
   ]
 }

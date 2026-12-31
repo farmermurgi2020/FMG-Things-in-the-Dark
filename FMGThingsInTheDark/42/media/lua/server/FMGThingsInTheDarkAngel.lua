@@ -1663,7 +1663,7 @@ local function onGraveLoaded(obj)
     S.whenReady(function()
         local known = A.byKey(homeKey(sq:getX(), sq:getY(), sq:getZ()))
         local a = A.ensure(sq:getX(), sq:getY(), sq:getZ(), facing, "map")
-        if not known and zone then a.zone = zone end     -- a zone's gravestone whose record was lost: it still counts
+        if not known and zone then a.zone = S.Zones.idNow(zone) end     -- a zone's gravestone whose record was lost: it still counts
     end)
 end
 

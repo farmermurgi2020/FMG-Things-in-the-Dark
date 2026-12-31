@@ -365,10 +365,11 @@ function T.isTrapped(x, y, z, lookX, lookY, skipKey)
 end
 
 -- Zone purposes for the Zone Manager (ids are saved: never rename one). Colour: map rectangle (r, g, b).
+-- code: what a zone's own id starts with, ASZ1 (owner, 2026-12-31).
 T.ZONE_PURPOSES = {
-    { id = "angelDrop", label = "Angel Drop off Zone", name = "Drop-off zone", color = { 0.62, 0.22, 0.86 } },
+    { id = "angelDrop", code = "ADoZ", label = "Angel Drop off Zone", name = "Drop-off zone", color = { 0.62, 0.22, 0.86 } },
     -- settings: whole numbers, saved with the zone under their id (never rename one either); tick = a box, 0 or 1
-    { id = "angelSpawn", label = "Angel Spawn Zone", name = "Angel spawn zone", spots = "Gravestones: %d on the map, %d waiting until somebody comes near.", color = { 0.25, 0.75, 0.85 }, settings = {
+    { id = "angelSpawn", code = "ASZ", label = "Angel Spawn Zone", name = "Angel spawn zone", spots = "Gravestones: %d on the map, %d waiting until somebody comes near.", color = { 0.25, 0.75, 0.85 }, settings = {
         { id = "basement", label = "Chance of a basement room (%)", min = 0, max = 100, default = 50,
             tip = "The rest stand at ground level. A zone without basement rooms uses ground level only." },
         { id = "max", label = "Maximum gravestones", min = 0, max = 20, default = 3,

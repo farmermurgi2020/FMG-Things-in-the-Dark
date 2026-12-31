@@ -169,6 +169,8 @@ It reaches its target (**Claude**: 1.2 tiles, same floor) and goes home. On the 
     never count. Deleting the zone or lowering the maximum drops only what isn't put down yet.
   - **Map reset**: at a restart, a zone Angel whose piece of map is no longer saved is deleted, also when it was awake; so is one whose gravestone a player
     put somewhere. The map's own ones sleep at home again. Pieces the reset kept keep theirs.
+- Zone ids: ASZ, ADoZ, MHZ, MSZ + number (`code` in `T.ZONE_PURPOSES`); up to v0.5.74 Z1, Z2..., renamed once (`Z.renameOld`; a gravestone's mark in the map
+  keeps the old one, `Z.idNow` translates).
 - Purposes **Mimic Haunt Zone** and **Mimic Spawn Zone** (RM-31): [MIMIC.md](MIMIC.md) section 2.
   - The map shows a full square for each gravestone, a hollow one for a place still waiting, with the floor when it isn't 0.
 

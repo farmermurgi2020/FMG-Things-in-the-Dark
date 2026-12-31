@@ -757,18 +757,34 @@ do
         return res, list
     end
     local r, list = saveZone({ basement = 25, max = 4 })
-    check(r.ok and list.Z1.settings.basement == 25 and list.Z1.settings.max == 4 and #list.Z1.spots == 0, "settings are saved and sent back")
+    check(r.ok and list.ASZ1.settings.basement == 25 and list.ASZ1.settings.max == 4 and #list.ASZ1.spots == 0, "settings are saved and sent back")
     for _, bad in ipairs({ { basement = 101, max = 4 }, { basement = -1, max = 4 }, { basement = 1.5, max = 4 }, { basement = 50, max = 21 }, { basement = "x", max = 4 }, { basement = 0 / 0, max = 1 } }) do
-        r = saveZone(bad, "Z1") check(r.ok == false and S.data.zones.Z1.settings.max == 4, "a wrong value is refused")
+        r = saveZone(bad, "ASZ1") check(r.ok == false and S.data.zones.ASZ1.settings.max == 4, "a wrong value is refused")
     end
-    r = saveZone(nil, "Z1") check(r.ok and S.data.zones.Z1.settings.basement == 50 and S.data.zones.Z1.settings.max == 3, "without values: the defaults")
+    r = saveZone(nil, "ASZ1") check(r.ok and S.data.zones.ASZ1.settings.basement == 50 and S.data.zones.ASZ1.settings.max == 3, "without values: the defaults")
     restart() check(#S.data.plans == 1, "planned")
-    r, list = saveZone({ basement = 50, max = 0 }, "Z1") check(r.ok and #S.data.plans == 0, "maximum 0: the plan goes")
+    r, list = saveZone({ basement = 50, max = 0 }, "ASZ1") check(r.ok and #S.data.plans == 0, "maximum 0: the plan goes")
     restart() check(#S.data.plans == 0, "and nothing is added")
-    saveZone({ basement = 50, max = 2 }, "Z1") restart()
-    r, list = saveZone(nil, "Z1", "angelDrop") check(r.ok and #S.data.plans == 0 and list.Z1.settings == nil and list.Z1.spots == nil, "another purpose: the plan goes, no settings")
-    S.data.zones.Z1.purpose = "angelSpawn" restart() NOW = NOW + 1000 S.onCommand(pl, "zoneDelete", { id = "Z1" })
+    saveZone({ basement = 50, max = 2 }, "ASZ1") restart()
+    r, list = saveZone(nil, "ASZ1", "angelDrop") check(r.ok == false and S.data.zones.ASZ1.purpose == "angelSpawn", "a saved zone keeps its purpose")
+    -- ids by kind, by whom and when (owner, 2026-12-31)
+    local first = list or S.data.zones check(S.data.zones.ASZ1.by == "P1" and S.data.zones.ASZ1.editor == "P1" and string.find(S.data.zones.ASZ1.saved, "^%d%d%d%d%-%d%d%-%d%d$"), "by whom and when, got " .. tostring(S.data.zones.ASZ1.saved))
+    pl.getUsername = function() return "P9" end local realKey = T.playerKey T.playerKey = function(p) return p == pl and "P9" or realKey(p) end
+    r, list = saveZone({ basement = 50, max = 2 }, "ASZ1") T.playerKey = realKey
+    check(list.ASZ1.by == "P1" and list.ASZ1.editor == "P9" and list.ASZ1.saved ~= nil, "edited by another admin: created by stays, edited by changes")
+    r, list = saveZone(nil, nil, "angelDrop") check(r.ok and r.id == "ADoZ1" and list.ADoZ1, "a drop-off zone counts on its own, got " .. tostring(r.id))
+    r = saveZone() check(r.id == "ASZ2", "the second one") NOW = NOW + 1000 S.onCommand(pl, "zoneDelete", { id = "ASZ2" }) r = saveZone() check(r.id == "ASZ3", "a number is never used twice") NOW = NOW + 1000 S.onCommand(pl, "zoneDelete", { id = "ASZ3" })
+    restart() NOW = NOW + 1000 S.onCommand(pl, "zoneDelete", { id = "ASZ1" })
     check(#S.data.plans == 0, "a deleted zone's plan goes")
+
+    -- zones of before v0.5.75 get their new ids once, with what belongs to them
+    clear() local D = S.getData() D.zoneNumbers = nil
+    D.zones = { Z10 = { name = "b", purpose = "angelSpawn", x1 = 1, y1 = 1, x2 = 9, y2 = 9 }, Z2 = { name = "a", purpose = "angelSpawn", x1 = 1, y1 = 1, x2 = 9, y2 = 9 }, Z3 = { name = "d", purpose = "angelDrop", x1 = 1, y1 = 1, x2 = 9, y2 = 9 }, Z4 = { name = "?", purpose = "gone", x1 = 1, y1 = 1, x2 = 9, y2 = 9 } }
+    D.angels = { x = { id = 1, zone = "Z10" }, y = { id = 2 } } D.plans = { { zone = "Z2", x = 1, y = 1, z = 0 } }
+    S.Zones.renameOld() S.Zones.renameOld()
+    check(D.zones.ASZ1.name == "a" and D.zones.ASZ2.name == "b" and D.zones.ADoZ1.name == "d" and D.zones.Z10 == nil and D.zones.Z4 ~= nil, "renamed in their old order; an unknown kind stays")
+    check(D.angels.x.zone == "ASZ2" and D.angels.y.zone == nil and D.plans[1].zone == "ASZ1" and S.Zones.idNow("Z10") == "ASZ2" and S.Zones.idNow("ASZ2") == "ASZ2" and S.Zones.idNow(nil) == nil, "Angels, plans and old marks follow")
+    D.angels = {} D.plans = {} D.zones = {}
     clear()
 end
 
@@ -861,6 +877,13 @@ do
         nameEntry = { getText = function() return "test" end }, setStatus = function(_, t) status[#status + 1] = t end })
     check(#status == 2 and status[1] == "Saving..." and status[2] == "Saved test.", "after a save the window ends on Saved, got " .. tostring(status[#status]))
     T.toServer = oldTo
+    local shown, about = {}, nil
+    local win = setmetatable({ zones = { ASZ10 = { name = "c", purpose = "angelSpawn", by = "Ann", saved = "2026-12-31", editor = "Bob" }, ASZ2 = { name = "b", purpose = "angelSpawn" }, ADoZ1 = { name = "a", purpose = "angelDrop" } }, selectedId = "ASZ10",
+        purpose = function() return "angelSpawn" end, info = { setText = function(_, x) about = x end, paginate = function() end },
+        zoneCombo = { options = shown, clear = function() for k in pairs(shown) do shown[k] = nil end end, addOptionWithData = function(_, l, d) shown[#shown + 1] = { l, d } end } }, { __index = UI })
+    win:refreshList() check(#shown == 3 and shown[2][2] == "ASZ2" and shown[3][2] == "ASZ10" and win.zoneCombo.selected == 3, "the list shows the chosen kind only, in order")
+    check(about == "Created by Ann <LINE> Last saved 2026-12-31 by Bob", "and who made it: " .. tostring(about)) win.selectedId = "ASZ2" win:refreshList() check(string.find(about, "not recorded"), "an old one: not recorded")
+    win.purpose = function() return "mimicSpawn" end win.selectedId = nil win:refreshList() check(#shown == 1 and shown[1][1] == "None of this kind yet" and about == "", "none of a kind")
     isServer = function() return true end
     ISPanel, ISWorldMap, ISContextMenu = nil, nil, nil
     reset()
@@ -2024,9 +2047,9 @@ do
         P.toServer("spawn", { x = 50.5, y = 52.5 }) door.open = false me.line = nil P.toServer("hauntmenu", { visit = 2 }) check(me.line and string.find(me.line, "out already"), "one is out already: not now") P.toServer("remove", {})
         P.toServer("hauntmenu", { visit = 2 }) run(20) z = zed run(200) NOW = NOW + 70000 run(20) check(not listed[z] and said("nobody opened"), "left shut: gone")
         -- nights
-        house() win = opening("IsoDoor", 47) V = SandboxVars.FMGThingsInTheDark V.MimicStartDay, V.MimicNightChance = 5, 100 HOURS = 24 * 3 + 16 local h0 = HOURS run(60) check(rec().due == nil and rec().night == 3, "day 4: too early " .. tostring(me.line) .. tostring(rec().due) .. " " .. tostring(rec().night) .. " at " .. HOURS)
+        house() win = opening("IsoDoor", 47) V = SandboxVars.FMGThingsInTheDark V.MimicStartDay, V.MimicNightChance = 5, 100 HOURS = 24 * 3 + 16 local h0 = HOURS run(60) check(rec().due == nil and rec().night == nil, "day 4: too early " .. tostring(me.line) .. tostring(rec().due) .. " " .. tostring(rec().night) .. " at " .. HOURS)
         P.toServer("hauntmenu", {}) check(string.find(me.line, "Day 4, 23:%d%d, no stage. Not again tonight") or string.find(me.line, "It starts on day 5"), "it says why: " .. me.line) HOURS = 24 * 4 + 14 P.toServer("hauntmenu", {}) check(string.find(me.line, "100%%, decided at 22:00"), "and when: " .. me.line)
-        me.isGodMod = function() return true end P.toServer("hauntmenu", {}) check(string.find(me.line, "god mode"), "god mode: it says so (tests HA8, HA9)") me.isGodMod = function() return false end run(60) check(rec().night == 3, "day 5, 21:00: not yet") HOURS = 24 * 4 + 15.1 me.y = 70.5 run(60) check(rec().night == 3, "out in the open: not picked")
+        me.isGodMod = function() return true end P.toServer("hauntmenu", {}) check(string.find(me.line, "god mode"), "god mode: it says so (tests HA8, HA9)") me.isGodMod = function() return false end run(60) check(rec().night == nil, "day 5, 21:00: not yet") HOURS = 24 * 4 + 15.1 me.y = 70.5 run(60) check(rec().night == nil, "out in the open: not picked")
         me.y = 60.5 run(60) check(rec().due and rec().due < 24 * 4 + 21, "in the house: it comes tonight") HOURS = rec().due + 0.01 run(60) check(count("knock") == 1, "and knocks") win.open = true run(3) check(rec().stage == 0, "stage 0") win.open = false
         run(60) HOURS = 24 * 4 + 20.5 run(60) check(rec().due == nil, "once a night") V.MimicNightChance = 0 HOURS = 24 * 5 + 15.2 run(60) check(rec().due ~= nil, "at stage 0 it comes every night, whatever the chance")
         rec().stage = nil rec().night = nil rec().due = nil run(60) check(rec().due == nil, "chance 0: nobody new") V.MimicNightChance = 30 local picked = 0 local s2 = 11 ZombRand = function(n) s2 = s2 * 48271 % 2147483647 return s2 % n end      -- the pretend one above repeats too soon for counting
@@ -2792,12 +2815,29 @@ do
             m = standing() S.data.zones.Z1.settings.copies = 1 wait(2500) check(rec().stage == 2 and P.mimicOf("P1") and P.mimicOf("P1").hunt, "switched on while it stands there: it copies")
 
             -- the haunt zone: where the first visit may come
-            new() S.data.zones = {} me.x, me.y = 60.5, 60.5 check(P.mayBegin(me), "no haunt zone: anywhere") zone(nil, "mimicHaunt", 40, 40, 80, 80) check(P.mayBegin(me), "inside it") me.x = 81.5 check(not P.mayBegin(me), "outside: no first visit") me.x = 80.9 check(P.mayBegin(me), "its last tile counts")
+            new() S.data.zones = {} me.x, me.y = 60.5, 60.5 check(P.mayBegin(me), "no haunt zone: anywhere") zone({ chance = 100 }, "mimicHaunt", 40, 40, 80, 80) check(P.mayBegin(me), "inside it") me.x = 81.5 check(not P.mayBegin(me), "outside: no first visit") me.x = 80.9 check(P.mayBegin(me), "its last tile counts")
             local inHouse, realCfg = P.isInside, T.cfg P.isInside = function() return true end T.cfg = function(k) if k == "MimicNightChance" then return 100 elseif k == "MimicStartDay" then return 1 end return realCfg(k) end
             local r = P.hauntOf("P1") r.night, r.due, r.stage = nil, nil, nil me.x = 100.5 wait(1200) check(r.night == nil and r.due == nil, "a night outside it: not picked, and nothing used up")
             P.toServer("hauntmenu", {}) check(string.find(me.line, "outside every Mimic Haunt Zone"), "the menu says so: " .. me.line)
             me.x = 60.5 wait(1200) check(r.due ~= nil, "I walk in later that night: it comes") r.due = HOURS me.x = 100.5 logs = {} wait(1200) check(r.due > HOURS - 0.2 and not said("the door at") and r.stage == nil, "I left again: it doesn't come to me there")
             r.stage, r.night, r.due = 0, nil, nil wait(1200) check(r.due ~= nil, "at stage 0 it comes anywhere") r.stage, r.due = nil, nil
+            -- its own chance instead of the sandbox setting (owner, 2026-12-31), at once
+            local function set(c, box) me.x = 60.5 S.data.zones = { MHZ1 = { name = "t", purpose = "mimicHaunt", x1 = 40, y1 = 40, x2 = 80, y2 = 80, settings = c and { chance = c } } } if box then S.data.zones.MHZ2 = { name = "u", purpose = "mimicHaunt", x1 = 50, y1 = 50, x2 = 70, y2 = 70, settings = { chance = box } } end r.night, r.due, r.stage = nil, nil, nil end
+            local cfg, day = 100, 1 T.cfg = function(k) if k == "MimicNightChance" then return cfg elseif k == "MimicStartDay" then return day end return realCfg(k) end
+            set(0) wait(1200) check(r.due == nil and r.night == nil, "sandbox 100%, zone 0%: nothing, and the night isn't used up")
+            cfg = 0 set(100) wait(1200) check(r.due ~= nil, "sandbox 0%, zone 100%: it comes")
+            set(0, 100) wait(1200) check(r.due ~= nil, "two zones over each other: the higher chance")
+            S.data.zones = {} r.night, r.due = nil, nil wait(1200) check(r.due == nil, "no zone: the sandbox chance (0%)")
+            local n2, rr, s3 = 0, ZombRand, 7 ZombRand = function(m) s3 = s3 * 48271 % 2147483647 return s3 % m end set() cfg = 100
+            for k = 1, 400 do r.night, r.due = nil, nil P.hauntTick(NOW + k * 1000) if r.due then n2 = n2 + 1 end end ZombRand = rr NOW = NOW + 401000 check(n2 > 15 and n2 < 75, "a zone without a value: 10%, got " .. n2 .. " of 400")
+            set(100) r.night = math.floor(HOURS / 24) wait(1200) check(r.due == nil, "not picked tonight") local text = S.zoneKinds.mimicHaunt.saved("MHZ1", S.data.zones.MHZ1, me) wait(1200) check(r.due ~= nil, "a zone is saved: picked anew the same night") check(string.find(text, "from now on") and not string.find(text, "Fought"), "the window says so: " .. text)
+            -- why nothing comes: the window and the log say it (test ZS3)
+            local note = S.zoneKinds.mimicHaunt.note check(note(me) == nil, "nothing in the way") day = 90 set(100) wait(1200) check(r.due == nil and string.find(note(me), "start on day 90") and S.zoneKinds.mimicSpawn.note(me) == nil, "the first day of the sandbox settings still counts, and it says so") day = 1
+            me.isGodMod = function() return true end check(string.find(note(me), "God mode"), "god mode") me.isGodMod = function() return false end
+            local buff = P.buffed P.buffed = function() return true, 60 end check(string.find(note(me), "Fought off Death.*2.5 more days"), "the buff: " .. tostring(note(me)))
+            new({ chance = 100, max = 1, copies = 0 }) P.zoneStart() me.x, me.y = 53.5, 75.5 logs = {} wait(2500) local lines = 0 for _, l in ipairs(logs) do if string.find(l, "doesn't come for P1: Fought off Death", 1, true) then lines = lines + 1 end end check(lines == 1 and P.mimicOut() == nil, "the log says why, once, got " .. lines) P.buffed = buff
+            wait(1500) check(P.mimicOut() ~= nil, "without the buff it stands there")
+            P.savedProbe().zoneMimics = { { zone = "Z7", x = 1, y = 1, z = 1 } } S.zoneKinds.mimicSpawn.renamed(function(id) return id == "Z7" and "MSZ1" or id end) check(waits()[1].zone == "MSZ1", "its Mimics follow a new id")
             P.isInside, T.cfg = inHouse, realCfg
 
             S.data.zones, P.savedProbe().zoneMimics = {}, nil for k in pairs(upper) do upper[k] = nil end getWorld = realWorld P.toServer("remove", {})

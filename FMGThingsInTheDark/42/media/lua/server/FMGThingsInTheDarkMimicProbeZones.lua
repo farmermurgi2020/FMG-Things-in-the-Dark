@@ -74,12 +74,28 @@ local function spots(id)
     return out
 end
 
+-- Why no Mimic would come to this admin now: the window says it, or a zone seems to do nothing (owner's test ZS3, 2026-12-31).
+local function note(p, haunt)
+    if not T.cfg("Mimics") then return "Mimics are switched off in the sandbox settings." end
+    if p == nil then return nil end
+    local on, left = P.buffed(T.playerKey(p))
+    if on then return "You have Fought off Death: no Mimic comes to you" .. (left and string.format(" for %.1f more days.", left / 24) or ".") end
+    local day, first = math.floor(getGameTime():getWorldAgeHours() / 24) + 1, T.cfg("MimicStartDay")
+    if haunt and day < first then return "First visits start on day " .. first .. " (sandbox settings); this is day " .. day .. "." end
+    if not T.counts(p) then return "God mode, invisible or ghost mode is on: no Mimic comes to you." end
+    return nil
+end
+local function noted(text, p, haunt) local n = note(p, haunt) return text .. (n and " " .. n or "") end
+
 S.zoneKinds = S.zoneKinds or {}
-S.zoneKinds[P.SPAWN_ZONE] = { spots = spots, tidy = tidy, saved = function(id, z)
+S.zoneKinds[P.SPAWN_ZONE] = { spots = spots, tidy = tidy, note = function(p) return note(p) end, saved = function(id, z, p)
     if upstairs(id, z).tiles == 0 then return " There are no rooms upstairs in it, so no Mimic can come here." end
-    return " At each restart one Mimic may be added."
+    return noted(" At each restart one Mimic may be added.", p)
+end, renamed = function(now) for _, r in ipairs(list()) do r.zone = now(r.zone) end end }
+S.zoneKinds[P.HAUNT_ZONE] = { note = function(p) return note(p, true) end, saved = function(_, _, p)
+    P.nightAnew()
+    return noted(" It works from now on: first visits come only inside Mimic Haunt Zones, with each zone's own chance.", p, true)
 end }
-S.zoneKinds[P.HAUNT_ZONE] = { saved = function() return " First visits now happen only inside Mimic Haunt Zones." end }
 
 local function start()
     if S.data == nil or S.disabled then return end
@@ -157,16 +173,27 @@ local function facing(rec)
 end
 
 -- Meeting it ----------------------------------------------------------------------------------------
-local function may(p)
+local function whyNot(p)
     local key = T.playerKey(p)
-    return T.counts(p) and p:getVehicle() == nil and P.hauntOf(key).stage ~= 2 and not P.buffed(key)
-        and P.mimicOf(key) == nil and not P.waitsFor(key)
+    if P.buffed(key) then return "Fought off Death" end
+    if not T.counts(p) then return "god mode, invisible, ghost mode or dead" end
+    if p:getVehicle() ~= nil then return "in a vehicle" end
+    if P.hauntOf(key).stage == 2 then return "at stage 2" end
+    if P.mimicOf(key) ~= nil or P.waitsFor(key) then return "another Mimic is out for them" end
+    return nil
 end
+local told = {}          -- told[place and player] = the reason last written, so the log gets each one once
 local function nearest(rec, tiles)
     local best, bestD = nil, tiles
     for _, p in ipairs(T.players()) do
         local d = T.dist(p:getX(), p:getY(), rec.x + 0.5, rec.y + 0.5)
-        if d <= bestD and may(p) then best, bestD = p, d end
+        if d <= tiles then
+            local why = whyNot(p)
+            if why == nil and d <= bestD then best, bestD = p, d end
+            local k = rec.zone .. " " .. rec.x .. "," .. rec.y .. "," .. rec.z .. " " .. T.playerKey(p)
+            if why and told[k] ~= why then P.log("zone " .. rec.zone .. ": the Mimic at " .. rec.x .. "," .. rec.y .. "," .. rec.z .. " doesn't come for " .. T.playerKey(p) .. ": " .. why) end
+            told[k] = why
+        end
     end
     return best
 end

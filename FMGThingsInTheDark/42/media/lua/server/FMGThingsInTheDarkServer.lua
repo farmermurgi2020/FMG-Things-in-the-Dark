@@ -22,7 +22,6 @@ function S.getData()
     data.angels = data.angels or {}
     data.nextId = data.nextId or 0
     data.zones = data.zones or {}            -- Zone Manager rectangles (server/FMGThingsInTheDarkZones.lua)
-    data.nextZoneId = data.nextZoneId or 0
     -- Owner, 2026-12-20 (RM-12): an Angel that was out stays out after a load. Its walker is never saved (OnSave turns
     -- it into a statue), so it starts again as its saved statue where it last stood ("pending" until that square loads).
     -- Only an Angel already on its way home ("restore") keeps going home. Until 0.3.0 every "out" Angel was sent home here.
