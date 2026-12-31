@@ -1,4 +1,4 @@
-"""Workshop thumbnail: the lunging Angel sprite and two silhouettes on the owner's background.
+"""Workshop thumbnail: the lunging Angel sprite, the Mimic and the silhouette of what comes next on the owner's background.
 Everything comes from files in content/ (git-ignored). Run: py tools/thumbnail.py
 Writes content/Image/out/thumbnail_1024.png and _512.png."""
 import os
@@ -68,12 +68,31 @@ def mask_death_angel():
     return fill_holes(largest(m), 900)
 
 
-def mask_mimic():
-    im = Image.open(os.path.join(IMG, "Mimic.png")).convert("RGB").resize((894, 1200), Image.LANCZOS)
-    a = np.array(im.filter(ImageFilter.MedianFilter(3))).astype(int)
-    m = (a[..., 0] - a[..., 1] > 35) | (a.max(axis=2) < 70)
-    m = np.array(Image.fromarray((m * 255).astype("uint8")).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))) > 0
-    return fill_holes(largest(m), 2200)
+def mimic(height, edge=(128, 152, 186)):
+    """The Mimic as the game draws it (first figure of content/Image/mimic_shade.png, from tools/sim/shade.sh), without the pool under it."""
+    im = np.asarray(Image.open(os.path.join(IMG, "mimic_shade.png")).convert("RGB")).astype(float)[130:475, 190:340]
+    a = np.clip((np.abs(im - im[2, 2]).sum(2) - 60) / 170, 0, 1)
+    red = np.clip((im[..., 0] - im[..., 1] - 12) / 20, 0, 1)
+    white = np.clip((im.min(2) - 170) / 40, 0, 1)
+    # only the body and the flames close to it
+    body = Image.fromarray((((red > .5) | (white > .5)) * 255).astype("uint8")).filter(ImageFilter.MaxFilter(3))
+    wide, close = (np.asarray(body.filter(ImageFilter.MaxFilter(n))) > 0 for n in (25, 5))
+    a = a * np.where(np.arange(im.shape[0])[:, None] < 150, wide, close)
+    rgb = im * np.array([2.3, 1.7, 1.7]) * red[..., None] + np.array([9, 9, 14]) * (1 - red[..., None])
+    rgb = rgb * (1 - white[..., None]) + 255 * white[..., None]
+    im = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a * 255]).astype("uint8"))
+    h = height // PX
+    s = np.pad(np.asarray(im.resize((round(im.width * h / im.height), h), Image.LANCZOS)), ((2, 2), (2, 2), (0, 0)))
+    # eyes and teeth shine: too small to survive the shrinking on their own
+    shine = np.asarray(Image.fromarray((white * 255).astype("uint8")).resize((s.shape[1] - 4, s.shape[0] - 4), Image.BOX)) > 26
+    s[2:-2, 2:-2][shine] = (255, 250, 232, 255)
+    on = s[..., 3] > 110
+    s[..., 3] = on * 255
+    near = np.zeros_like(on)
+    for d in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        near |= np.roll(on, d, (0, 1))
+    s[near & ~on] = edge + (255,)
+    return Image.fromarray(s).resize((s.shape[1] * PX, s.shape[0] * PX), Image.NEAREST)
 
 
 def silhouette(mask, height, flip=False, edge=(128, 152, 186)):
@@ -178,9 +197,8 @@ def in_front(bg):
 
 def main():
     bg = Image.open(os.path.join(IMG, "FMG_ThingsInTheDark_Logo_Background.jpeg")).convert("RGBA")
-    mimic, death = mask_mimic(), mask_death_angel()
-    for name, m in (("mimic", mimic), ("death", death)):
-        Image.fromarray((m * 255).astype("uint8")).save(os.path.join(OUT, f"mask_{name}.png"))
+    death = mask_death_angel()
+    Image.fromarray((death * 255).astype("uint8")).save(os.path.join(OUT, "mask_death.png"))
     # the Death Angel is the biggest: behind the fence, its head over the bars on the left
     front = bg.copy()
     front.putalpha(Image.fromarray((in_front(bg) * 255).astype("uint8")))
@@ -188,10 +206,8 @@ def main():
     put(bg, s, 454, 852)
     bg.alpha_composite(front)
     put(bg, question(8), 160, 398)
-    s = silhouette(mimic, 420)
-    shadow(bg, 878, 896, 150)
-    put(bg, s, 878, 900)
-    put(bg, question(6), 868, 592)
+    shadow(bg, 882, 890, 150)          # announced with 0.6.0: no question mark any more (owner, 2026-12-31)
+    put(bg, mimic(420), 886, 922)
     s = angel(2.5)
     shadow(bg, 160, 908, 190)
     put(bg, s, 172, 916)
