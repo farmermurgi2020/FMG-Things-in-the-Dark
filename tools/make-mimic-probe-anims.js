@@ -470,7 +470,7 @@ for (const file of [...files.values()].sort()) {
     seen.set(sig, "act_" + file.replace(/\.xml$/, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase());
     const ms = Math.round(length(read(e.m_AnimName)) / TICKS / speed * 1000);
     write(seen.get(sig), e.m_AnimName, speed, looped, OUT, undefined, HANDTIME);
-    info[seen.get(sig)] = `{ ms = ${ms}, kind = "act", of = "${seen.get(sig)}", loop = ${looped} }`;
+    info[seen.get(sig)] = `{ ms = ${ms}, kind = "act", of = "${seen.get(sig)}", loop = ${looped}, clip = "${e.m_AnimName.toLowerCase()}", secs = ${(length(read(e.m_AnimName)) / TICKS).toFixed(4)} }`;      // clip, secs: P.beatOf
     // what a player can do while walking (MP8): the same on walking legs, and on the legs of every way you step while you aim (test MP24: eating sideways it slid)
     const act = seen.get(sig);
     if (WALKING.test(act)) for (const [d, legs] of Object.entries({ fwd: "Bob_Walk", ...AIMLEGS })) {

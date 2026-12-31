@@ -109,7 +109,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - Aiming on the move its arms stay still, and a flashlight stays in its own hand, beside a handgun too (owner, 2026-12-29, v0.5.57). **Claude**: only while aiming.
 - Whatever it holds lies in its hand as in the game's own animation, also while it walks, shoots or eats (owner, 2026-12-29, v0.5.58).
 - The arm with a flashlight is held as the player's, aiming or not; what it eats or drinks while aiming has legs for four ways (owner, 2026-12-29, v0.5.59).
-- It crouches while it eats, drinks, smokes, reloads or bandages when the victim does (owner, 2026-12-30, v0.5.65), leaning forward as they do, and runs crouched too (v0.5.66).
+- It crouches while it eats, drinks, smokes, reloads or bandages when the victim does (owner, 2026-12-30, v0.5.65), leaning forward as they do, and runs crouched too (v0.5.66). Crouched, it steps in time with them and stops when they do (`P.beatOf`, v0.5.70).
 - In the struggle the victim's own voice is heard, two of the game's pain sounds in turn (owner, 2026-12-29, v0.5.57).
 - It has the victim's voice too (owner, 2026-12-27): swing grunts, shouts and whispers with the hand to the mouth, same voice and pitch, over its own quiet undertone.
   The taken body doesn't: that one makes the Mimic's sounds.

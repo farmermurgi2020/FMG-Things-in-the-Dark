@@ -1014,6 +1014,29 @@ do
             run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneak", "I crouch and eat: so does it, got " .. zed.vars.fmgTitDMimicAnim)
             R.player(NOW) check(rec.me == true and rec.it == true, "both are recorded while I eat crouched (test MP32)") R.player(NOW + R.RECORD_MS + 1) check(rec.me == false and rec.it == false, "for 6 s")
             run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneakwalk", "and on the move, got " .. zed.vars.fmgTitDMimicAnim)
+            do          -- test MP32: its step is mine, its hands at most half a step off, and it stops when I stop
+                local tracks, S8 = {}, T.MimicProbeClips.act_eatpizza_sneakwalk.steps
+                me.dbgGetAnimTrackName = function(_, l, i) local t = tracks[l] and tracks[l][i + 1] return t and t[1] or "" end
+                me.dbgGetAnimTrackTime = function(_, l, i) local t = tracks[l] and tracks[l][i + 1] return t and t[2] or 0 end
+                local function apart(a, b) local d = math.abs(a - b) % 1 return math.min(d, 1 - d) end
+                local step, bite, worst, hands, leap, last = 0.31, 0.77, 0, 0, 0, nil
+                run(5) me.bool.isMoving = true
+                for i = 1, 200 do
+                    step, bite = (step + 0.024) % 1, (bite + 0.0032) % 1
+                    tracks = { [0] = { { "Bob_WalkSneak_Handgun", (step + 0.4) % 1 * 2 / 3 }, { "Bob_WalkSneak_Handgun_Slow", 0.1 }, { "Bob_WalkSneak_Handgun", step * 2 / 3 }, { "Bob_WalkSneakToStop_Hgun", 0.2 } }, { { "Bob_IdleSneakFlashlight", 0 } }, { { "Bob_IdleEatingPizza", bite * 4 } } }
+                    run(1, 0, -0.02)
+                    local f = zed.vars.fmgTitDMimicHands
+                    if i > 2 then worst = math.max(worst, apart(f * S8, step)) if i < 20 then hands = math.max(hands, apart(f, bite)) end leap = math.max(leap, apart(f, last)) end
+                    last = f
+                end
+                check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneakwalk" and worst < 0.001, "its step is mine, " .. worst .. " off")
+                check(hands < 0.075, "its hands are at most half a step off, " .. hands) check(leap < 0.02, "and never jump, " .. leap)
+                me.bool.isMoving = false run(1, 0, -0.004) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneak", "I stop: it stops with me, got " .. zed.vars.fmgTitDMimicAnim)
+                check(apart(zed.vars.fmgTitDMimicHands, bite) < 0.001, "standing, its hands are where mine are")
+                local eats = me.str.PerformingAction me.str.PerformingAction, me.bool.isMoving = nil, true run(5, 0, -0.02)
+                check(string.find(zed.vars.fmgTitDMimicAnim, "^sneakwalk_") and apart(zed.vars.fmgTitDMimicLegs, step) < 0.001, "and in step without the pizza, " .. zed.vars.fmgTitDMimicAnim)
+                me.str.PerformingAction, me.bool.isMoving, me.dbgGetAnimTrackName, me.dbgGetAnimTrackTime = eats, nil, nil, nil
+            end
             me.aim = true run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_aimfwd", "aiming on the move: upright as I am, got " .. zed.vars.fmgTitDMimicAnim)
             run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneak", "aiming, standing still: crouched, got " .. zed.vars.fmgTitDMimicAnim) me.aim = nil
             me.isSneaking = sneaking run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza", "I get up: so does it, got " .. zed.vars.fmgTitDMimicAnim)

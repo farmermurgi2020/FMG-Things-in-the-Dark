@@ -602,6 +602,15 @@
       "fail": 0,
       "open": 0,
       "summary": "VE5 to VE10 pass on the owner's hosted game: like over a walkie-talkie, only after you stop talking, the taken body repeats it, everything deleted when it was killed (seen in both logs). With a second player: VD1 to VD3."
+    },
+    {
+      "at": "2026-12-31 01:48 EST",
+      "section": "Batch 46: The taken body's shooting, eating crouched recorded",
+      "version": "0.5.69",
+      "pass": 1,
+      "fail": 1,
+      "open": 0,
+      "summary": "Passed: MP31, the taken body stands still to shoot while you back away. Failed: MP32, eating crouched the copy's legs were out of step with yours. Fixed in v0.5.70: MP33."
     }
   ]
 }

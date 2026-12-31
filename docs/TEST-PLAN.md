@@ -1029,6 +1029,17 @@ Quit to the desktop first.
 | MP31 | You | God mode off, a loaded gun in hand. Test menu: "Taken body 14 tiles ahead, my weapon beside it". Let it take the gun, then aim at it and back away for 10 seconds or more. Then run off | It stands still while it aims and shoots, the first shot about half a second after it stops, then one every 2 seconds. Only when you are about 12 tiles away does it run after you, and stop again |
 | MP32 | Together | God mode on, copy near you. Crouch and eat a pizza, first standing, then walking, 10 seconds each. Full? Test menu: "I can eat again (no longer full)". A picture of the two side by side, walking the same way, helps. God mode off again | For Claude: the log says "read-anim recording you and the copy" and the files are in Zomboid/Recording. The copy may still look wrong |
 
+- Result: batch closed, 2026-12-31, v0.5.69, owner's hosted game. MP31 passes. MP32 fails, four pictures and a recording: the back leans as the player's now, the legs were out of step. The copy's step took 0.625 s against the player's 0.667 s and never began with it, so its legs were up to 20 degrees off on average, 59 at worst; in step they are 1 degree off, 7 at worst. Fixed in v0.5.70: MP33.
+
+## Batch 47: Crouched in step with you (v0.5.70, RM-26)
+Where: hosted
+
+Quit to the desktop first.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| MP33 | You | God mode on, copy near you. Crouch and eat a pizza: walk 10 seconds without stopping, then in short steps with stops, then stand still. Then crouch and walk without eating. Full? Test menu: "I can eat again (no longer full)". God mode off again | Its feet go up and down with yours, and stop when yours do. Standing, the pizza is at its mouth when yours is; walking, the bite may be up to a third of a second off, and more the longer you walk without stopping |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single

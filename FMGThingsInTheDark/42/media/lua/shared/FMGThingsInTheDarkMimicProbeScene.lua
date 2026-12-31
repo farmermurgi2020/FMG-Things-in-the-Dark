@@ -43,8 +43,9 @@ function P.animator()
     local legs, stride, clockAt, showing, strike, strikeShows, hands, move, moveAt, pace = 0, nil, 0, nil, nil, nil, nil, nil, 0, 1
     local moveN = nil
     -- skip: a move that begins later in its clip, in ms; rate: how fast it walks, or reloads standing still, 1 = as made; under: the plain
-    -- steps under an action on the move; n: the number of a blow, so the same one twice begins again (test BD2)
-    return function(body, key, now, skip, rate, under, n)
+    -- steps under an action on the move; n: the number of a blow, so the same one twice begins again (test BD2); you: where the victim is in the
+    -- same step and action (P.beatOf), in the victim's own game only
+    return function(body, key, now, skip, rate, under, n, you)
         local clips = T.MimicProbeClips or {}
         local c, slots = clips[key], T.MimicProbeSlots or 6
         local ms, before = math.max(0, math.min(500, now - clockAt)), legs
@@ -72,6 +73,7 @@ function P.animator()
             body:setVariable(c.var, P.moveAt(c, now - moveAt))
         elseif c.kind == "walk" then
             stride, showing = c.ms, key
+            if you and you.legs then legs = you.legs end
         elseif c.kind == "attack" then
             if strike ~= key then
                 -- begins at the next of the places in the stride it was made for (at most a ninth of a second on), so no foot jumps
@@ -91,7 +93,13 @@ function P.animator()
                 hands.f = hands.f + ms / c.ms * (c.steps == nil and rate or 1)
                 if c.loop then hands.f = part(hands.f) else hands.f = math.min(1, hands.f) end
             end
-            hands.seen, showing = now, key
+            -- Your step exactly, and of the places in the clip with that step the one nearest to your hands: half a step off at most. On the move it then
+            -- stays with it (its clip has a whole number of steps, yours needn't), or the hands would jump.
+            if you and c.steps and you.legs then
+                local near = hands.key == key and hands.f or you.hands or hands.f
+                hands.f = part((math.floor(near * c.steps - you.legs + 0.5) + you.legs) / c.steps)
+            elseif you and you.hands then hands.f = you.hands end
+            hands.seen, hands.key, showing = now, key, key
             body:setVariable("fmgTitDMimicHands", hands.f)
             if c.steps then legs, stride = part(hands.f * c.steps), c.ms / c.steps else stride = nil end
         end

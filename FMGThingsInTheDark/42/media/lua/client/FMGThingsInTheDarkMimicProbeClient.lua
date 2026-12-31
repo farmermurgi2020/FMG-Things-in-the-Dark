@@ -1703,7 +1703,7 @@ local function tick()
         if S.lurk then zed:setTargetAndCurrentDirection(S.lurk.dx, S.lurk.dy) return end
         return P.voice(k, zed:getX(), zed:getY(), zed:getZ(), now, iAmVictim(), nil, current.key)
     end
-    playAnim(zed, pose.k, now, pose.s, pose.r, pose.u, pose.n)
+    playAnim(zed, pose.k, now, pose.s, pose.r, pose.u, pose.n, S.form == "copy" and S.copying and iAmVictim() and P.beatOf(getSpecificPlayer(0), pose.k) or nil)
     -- inside you, 2 seconds before you die: what is left of its thin body is flat and lay there as black splinters (owner, 2026-12-29, test HS36)
     if pose.k ~= P.THIN_POSE then current.thinAt = nil
     else

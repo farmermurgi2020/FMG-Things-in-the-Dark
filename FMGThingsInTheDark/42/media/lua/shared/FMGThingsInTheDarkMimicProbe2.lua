@@ -127,6 +127,8 @@ end
 -- The same while you crouch, standing or going (owner, 2026-12-30, test MP26). nil = upright: not crouching, or stepping while you aim (the game stands you
 -- up for that).
 function P.crouchOf(k, me, moving)
+    -- your legs stop at once, the copy still glides on its last hundredths of a tile: it went on stepping for up to 20 frames (test MP32)
+    if moving and me.dbgGetAnimTrackName and (me:dbgGetAnimTrackName(0, 0) or "") ~= "" and not me:getVariableBoolean("isMoving") then moving = false end
     if not me:isSneaking() or moving and (me:isAiming() or me:isSprinting()) then return nil end
     local key = k .. (moving and "_sneakwalk" or "_sneak")
     return P.walks(key) and key or nil
@@ -134,6 +136,31 @@ end
 
 -- Is there an animation of this action on walking or crouched legs?
 function P.walks(key) return (T.MimicProbeWalks or {})[key] == true end
+
+-- Where the player is in their crouched step and in what they do with their hands, 0 to 1 each, read from the game's own animations (owner, 2026-12-31,
+-- test MP32: out of step its knee went up while both your feet stood, and it looked crouched deeper). Of two tracks with one name the last is the new one.
+P.CROUCH_STRIDE = 3200 / 4800         -- seconds, every crouched walk of the game
+function P.beatOf(me, key)
+    local c = (T.MimicProbeClips or {})[key]
+    if c == nil or me == nil or me.dbgGetAnimTrackName == nil or not (string.find(key, "^sneakwalk_") or string.find(key, "^act_.*_sneak")) then return nil end
+    local you = {}
+    if c.kind == "walk" or c.steps then
+        for i = 0, 15 do
+            local name = string.lower(me:dbgGetAnimTrackName(0, i) or "")
+            if name == "" then break end
+            if string.find(name, "^bob_walksneak") and not string.find(name, "^bob_walksneakto") and not string.find(name, "slow") then you.legs = me:dbgGetAnimTrackTime(0, i) / P.CROUCH_STRIDE % 1 end
+        end
+    end
+    local act = c.kind == "act" and T.MimicProbeClips[c.of] or nil
+    if act and act.clip then
+        for layer = 1, 3 do for i = 0, 7 do
+            local name = string.lower(me:dbgGetAnimTrackName(layer, i) or "")
+            if name == "" then break end
+            if name == act.clip then you.hands = math.max(0, math.min(1, me:dbgGetAnimTrackTime(layer, i) / act.secs)) end
+        end end
+    end
+    return you
+end
 
 -- What a vanilla action puts in the player's hands can't be read back from the game, so it is noted when the action asks for it.
 function P.watchHands()
