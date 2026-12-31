@@ -75,6 +75,7 @@ function W.tick()
         if s.w and d < 30 and d > 10 then s.w = nil stones[key(s.x, s.y, s.z)] = true end
     end end
     local m = Z.mimics and Z.mimics[1]
+    if m and not W.movedOnce and FMGHosted.scene == "ZMEET" and W.dist(m.x, m.y, W.px, W.py) < 34 then W.movedOnce = true m = { x = m.x - 200, y = m.y, z = m.z, w = true } Z.mimics[1] = m end      -- no room there: the zone gives it another place
     if m and it == nil and not W.god and FMGHosted.scene == "ZMEET" and W.dist(m.x, m.y, W.px, W.py) < 34 and not met then it = { x = m.x + 0.5, y = m.y + 0.5, z = m.z } end
     if it and not met and not W.god and pz == 1 then met = W.now table.remove(Z.mimics, 1) toServer("hauntmenu", { stage = 1 }) W.stats.PANIC = 100 end
     if it and met and W.now - met > 5000 then it.x = it.x + 0.6 if it.x - W.px > 34 then it = nil end end

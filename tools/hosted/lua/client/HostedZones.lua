@@ -95,12 +95,19 @@ H.tests.ZFIRST = {
 }
 
 -- 3 is a restart nobody plays. 4: still at the maximum. The Mimic upstairs, first with god mode; then one gravestone of the zone is carried out of it.
+local asked = 0
 local function its() local r = T.MimicProbe.readings()[1] return r and r[2] or nil end
 local function toMimic(on) return function() local m = first("mimics", false) or first("mimics", true) if m == nil then return "no Mimic waits in the zone" end at.mimic = m me():teleportTo(m.x + 0.5, m.y + 0.5 + on, 0) end end
 H.tests.ZMEET = {
     { n = "nostage", s = 4, start = function() send("hauntmenu", { stage = -1 }) end },
     count("fourth"),
-    { n = "below", s = 40, start = toMimic(16), done = function() return its() ~= nil end, why = "the Mimic of the zone never appeared for the player" },
+    { n = "below", s = 120, start = function() local why = toMimic(16)() asked, zones = getTimestampMs() + 4000, nil return why end, done = function()
+        if its() then return true end
+        local w = zones and first("mimics", false)            -- no room there: it got another place in the zone
+        if w and H.dist(w.x, w.y, at.mimic.x, at.mimic.y) > 20 then at.mimic = w me():teleportTo(w.x + 0.5, w.y + 16.5, 0) end
+        if getTimestampMs() >= asked then asked, zones = getTimestampMs() + 3000, nil tell("zones", { label = "mwait" }) end
+        return false
+    end, why = "the Mimic of the zone never appeared for the player" },
     { n = "settle", s = 4, start = function() local m = its() if m then at.mimic = { x = math.floor(m.x), y = math.floor(m.y), z = math.floor(m.z + 0.05) } end end },
     ask("room", "near", "room", function() return at.mimic end),
     { n = "godon", s = 2, start = function() god(true) end },

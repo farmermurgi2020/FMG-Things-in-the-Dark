@@ -31,7 +31,7 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 ### Zones (RM-31, v0.5.75, Zone Manager; `...ProbeZones.lua`, shared and server)
 - **Mimic Haunt Zone**: the first visit comes only to a player inside one (owner, 2026-12-31); everything after it goes on anywhere. No such zone: the whole map
   (**Claude**). Each zone has its own chance per night, instead of the sandbox setting (owner). "Mimics: first day" still counts. The night's chance is taken once the player is in a building in the zone; leaving before the knock, it waits there until 04:00.
-- **Mimic Spawn Zone**: upstairs in buildings, never like normal zombies: at a restart, one per restart with the zone's chance (50%), up to the maximum for the whole
+- **Mimic Spawn Zone**: upstairs in buildings (balconies and roofs, which the map calls rooms named "emptyoutside", don't count since v0.5.77), never like normal zombies: at a restart, one per restart with the zone's chance (50%), up to the maximum for the whole
   zone (3); extra ones go. It is a line in the saved data until somebody is within 34 tiles, then a body, never in front of somebody's eyes.
   - "Allow mimics to become copies" off: whoever sees it gets stage 1, panic and stress, it laughs and runs, as at the second visit.
   - On: within 40 tiles, floors ignored, it is a copy of the nearest player, at stage 2 from that moment.

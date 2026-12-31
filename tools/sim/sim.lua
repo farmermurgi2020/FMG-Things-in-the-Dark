@@ -603,7 +603,7 @@ do
         check(w <= 256 and h <= 256 and math.floor(x / 256) == math.floor((x + w - 1) / 256), "asked one map cell at a time")
         for _, r in ipairs(rooms) do
             if r.x < x + w and r.x + r.w > x and r.y < y + h and r.y + r.h > y then
-                table.insert(out.l, { getZ = function() return r.z end, getRects = function()
+                table.insert(out.l, { getName = function() return r.name or "room" end, getZ = function() return r.z end, getRects = function()
                     local a = arr()
                     table.insert(a.l, { getX = function() return r.x end, getY = function() return r.y end, getW = function() return r.w end, getH = function() return r.h end })
                     return a end })
@@ -2748,7 +2748,7 @@ do
             local S, rooms, realWorld = T.Server, {}, getWorld
             local grid = { getRoomsIntersecting = function(_, x, y, w, h, out)
                 for _, r in ipairs(rooms) do if r.x < x + w and r.x + r.w > x and r.y < y + h and r.y + r.h > y then
-                    table.insert(out.l, { getZ = function() return r.z end, getRects = function() return list({ { getX = function() return r.x end, getY = function() return r.y end, getW = function() return r.w end, getH = function() return r.h end } }) end })
+                    table.insert(out.l, { getName = function() return r.name or "room" end, getZ = function() return r.z end, getRects = function() return list({ { getX = function() return r.x end, getY = function() return r.y end, getW = function() return r.w end, getH = function() return r.h end } }) end })
                 end end
             end }
             local base = realWorld and realWorld() or {}
@@ -2776,6 +2776,8 @@ do
             zone({ chance = 100, max = 2, copies = 0 }, "mimicSpawn", 70, 70, 80, 80) S.zoneKinds.mimicSpawn.tidy() check(#waits() == 0, "redrawn elsewhere: gone")
             P.zoneStart() check(#waits() == 0 and said("no rooms upstairs"), "no upstairs in it: none, and the log says so")
             check(string.find(S.zoneKinds.mimicSpawn.saved("Z1", S.data.zones.Z1), "no rooms upstairs"), "the window says so too")
+            new({ chance = 100, max = 20, copies = 0 }) table.insert(rooms, { x = 60, y = 60, w = 16, h = 16, z = 1, name = "emptyoutside" }) for _ = 1, 20 do P.zoneStart() end
+            local roof = 0 for _, r in ipairs(waits()) do if r.x >= 60 then roof = roof + 1 end end check(#waits() == 20 and roof == 0, "never on a roof or balcony, got " .. roof .. " of " .. #waits())
             new({ chance = 0, max = 2, copies = 0 }) P.zoneStart() check(#waits() == 0, "chance 0: none")
             new({ chance = 50, max = 20, copies = 0 }) local realRand, s2, n = ZombRand, 11, 0 ZombRand = function(m) s2 = s2 * 48271 % 2147483647 return s2 % m end
             for _ = 1, 200 do P.savedProbe().zoneMimics = nil P.zoneStart() n = n + #waits() end ZombRand = realRand check(n > 70 and n < 130, "chance 50%: " .. n .. " of 200 restarts")

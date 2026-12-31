@@ -47,6 +47,7 @@ end
 -- Picking places at startup ------------------------------------------------------------------------
 -- Every room rectangle in the zone on a floor that fits (basements; upstairs for the Mimics), cut to its edges. Asked map cell by map cell: over a larger area the game's own
 -- call skips rooms (step 0, 2026-12-31: 703 of 2275 in Muldraugh). A room across a cell border comes up twice.
+-- "emptyoutside" is the map's name for balconies and pieces of roof: no rooms (hosted run 2026-12-31: a Mimic was given a place on a roof).
 function W.roomsIn(z, fits)
     local list, seen, tiles = {}, {}, 0
     local grid = getWorld():getMetaGrid()
@@ -59,7 +60,7 @@ function W.roomsIn(z, fits)
             for i = 0, rooms:size() - 1 do
                 local room = rooms:get(i)
                 local floor = room:getZ()
-                if fits(floor) then
+                if fits(floor) and room:getName() ~= "emptyoutside" then
                     local rects = room:getRects()
                     for j = 0, rects:size() - 1 do
                         local c = rects:get(j)

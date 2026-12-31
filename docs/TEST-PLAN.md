@@ -1422,7 +1422,7 @@ Yours, one session with one restart. Host it yourself as admin, debug mode, debu
 | HZS3 | Together | Test menu > Haunting > "Set: no stage". Modes off. Go up to the hollow square's floor in the zone with the box **off** | It stands in a room in its true form, silent. The moment you see it: panic, stage 1 icon, it laughs and runs | Does it look and sound as in single player, no jump or slide | Its place, stage, panic, when it was gone in both games |
 | HZS5 | Together | "Set: no stage" again. Modes off. Walk towards the hollow square of the zone with the box **ticked**, from more than 50 tiles away. God mode on again at the end | About 40 tiles away you get the stage 2 icon, and a copy of you comes out after you | Does it wear your clothes, does it come out properly | Distance at stage 2, its way to you |
 
-Claude's, on the local test server. What the logs of the session above prove is marked without a run. One run of the script plays them all, with four server restarts and a fifth without the saved map (scenes ready since v0.5.76, not run yet).
+Claude's, on the local test server. What the logs of the session above prove is marked without a run. One run of the script plays them all, with four server restarts and a fifth without the saved map.
 
 | ID | Who | Steps | Expected |
 |---|---|---|---|
@@ -1437,11 +1437,14 @@ Claude's, on the local test server. What the logs of the session above prove is 
 | HZH2 | Claude | The next night in a house inside the zone, sandbox chance 10 | It knocks before 04:00; the door opened: stage 0 |
 | HZR1 | Claude | A whole gravestone is put down outside every zone. Server off, map folder renamed, server on, go there | No gravestone and no Angel there; the zone's old ones are off the list too, and the zone starts over with one |
 
-- Progress: HZL2, HAZ3, HAD2, HAD4, HZS5, HZS6, HZH2 pass
+- Progress: HZL2, HAZ3, HAD2, HAD4, HZS5, HZS6, HZH2, HAZ5, HAD3, HZH1 pass
   2026-12-31, v0.5.75, the owner hosting, no errors from this mod in either log. HZL2 and HAD2 by the owner's word, HAZ3, HAD4 and HZS5 by the owner and the logs, HZS6 and HZH2 by Claude from the logs.
   HAZ3: basement gravestone at 6323,5522,-1. HAD4: woke, left its pedestal, frozen by god mode on the same tile, then deleted; so its hunt (HAZ4) isn't shown.
   HZS5: the copy came out in 6 of 6 clothes, down the stairs and through a window; it began when the owner got out of a car about 13 tiles away, so the 40 tiles aren't shown hosted.
   HZS6: about 15 seconds in a car within 40 tiles, stage 0 all the time. HZH2: zone chance 100, sandbox 10, it knocked in the zone, opened: stage 0.
+  Run of the script, 2026-12-31, v0.5.76, 15.9 minutes, five restarts, no errors from this mod: HAZ5 (none before the restart, one after it, on floor 0, walked up to 1.65 tiles), HAD3 (gone at once and after coming back,
+  the menu's command was sent, not clicked) and HZH1 (0 knocks from 22:00 to 04:00, the text gives the reason) pass. HZS2, HZS4, HAZ6, HZR1 and HAZ4 have no result: the zone's Mimic had been given a place on a piece of roof
+  (10765,9827,1), got another one 265 tiles away when the player came, and the scene waited at the old one. v0.5.77: roofs and balconies are no longer picked; the scene follows. To be run again.
 - HZS3 stays open. The owner marked it passed, the logs say otherwise: the Mimic of MSZ1 stood at 6960,5582,1, the owner 1 to 3.5 tiles away on the same floor and facing it for about 3 seconds with all modes off, and it never noticed:
   no stage 1, panic 0, no laugh, no flight. Then god mode went on for 12 seconds (nothing happened, the first half of HZS4). In single player the same zone worked (07:26). Cause not known: the log doesn't say what the player's game took for
   its height or how visible it was. HHA3, the same check on the ground floor, passed hosted.
