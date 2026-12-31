@@ -68,8 +68,9 @@ def mask_death_angel():
     return fill_holes(largest(m), 900)
 
 
-def mimic(bg, height, cx, foot, px=2):
+def mimic(bg, height, cx, foot, px=2, mist=True):
     """The game's own Mimic in the pose of the owner's drawing, with its black flames and the pool under it. height is the body's alone.
+    mist=False: only the Mimic, for an empty picture (the video's title card).
     Pictures: OWN=tools/sim/lean.js POSES='{"Run":1}' SHOT="180,8,900,0.6,N" tools/sim/shade.sh, N 0 body, 1 flames, 2 pool."""
     body, flames, pool = (Image.open(os.path.join(IMG, f"mimic_lean_{n}.png")).convert("RGBA") for n in ("body", "flames", "pool"))
     x0, y0, x1, y1 = body.getchannel("A").point(lambda v: 255 * (v > 200)).getbbox()
@@ -91,18 +92,19 @@ def mimic(bg, height, cx, foot, px=2):
         f[:, :46] = f[:, 978:] = 0                       # nothing over the frame
         bg.alpha_composite(Image.fromarray(f))
 
-    # mist lit by the moon behind it: black flames need something to be black against
-    yy, xx = np.mgrid[0:256, 0:256] * 4
-    far = np.hypot((xx - cx) / 200, (yy - (foot - height * .66)) / 330)
-    mist = np.zeros((256, 256, 4))
-    mist[..., :3] = (112, 140, 176)
-    mist[..., 3] = np.round(np.clip(1 - far, 0, 1) ** .7 * 9) / 9 * 225
-    mist[:, :12] = mist[:, 244:] = 0
-    keep = bg.copy()
-    bg.alpha_composite(Image.fromarray(mist.astype("uint8")).resize((1024, 1024), Image.NEAREST))
-    # the mist is behind the fence
-    keep.putalpha(Image.fromarray((in_front(keep) * 255).astype("uint8")))
-    bg.alpha_composite(keep)
+    if mist:
+        # mist lit by the moon behind it: black flames need something to be black against
+        yy, xx = np.mgrid[0:256, 0:256] * 4
+        far = np.hypot((xx - cx) / 200, (yy - (foot - height * .66)) / 330)
+        glow = np.zeros((256, 256, 4))
+        glow[..., :3] = (112, 140, 176)
+        glow[..., 3] = np.round(np.clip(1 - far, 0, 1) ** .7 * 9) / 9 * 225
+        glow[:, :12] = glow[:, 244:] = 0
+        keep = bg.copy()
+        bg.alpha_composite(Image.fromarray(glow.astype("uint8")).resize((1024, 1024), Image.NEAREST))
+        # the mist is behind the fence
+        keep.putalpha(Image.fromarray((in_front(keep) * 255).astype("uint8")))
+        bg.alpha_composite(keep)
     p = small(pool)
     h, w = p.shape[:2]
     p = np.asarray(Image.fromarray(np.clip(p, 0, 255).astype("uint8")).resize((round(w * .52), h), Image.BOX)).astype(float)   # narrower, or it runs out of the picture

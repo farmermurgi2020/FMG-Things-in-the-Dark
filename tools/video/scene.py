@@ -1,7 +1,8 @@
 """Animated full-screen (16:9) version of the Workshop thumbnail: the YouTube intro and end card.
 Uses the owner's files in content/ (git-ignored) and the cut-outs of tools/thumbnail.py.
-  py tools/video/scene.py still <intro|end> <seconds> <out.png>
-  py tools/video/scene.py render <intro|end>        writes content/Video/work/<name>.mp4 (no sound)"""
+  py tools/video/scene.py still <intro|intro2|end> <seconds> <out.png>
+  py tools/video/scene.py render <intro|intro2|end>        writes <name>.mp4 (no sound) into content/Video/work, or into VIDEO_WORK if that is set
+intro = Entity 001's, intro2 = Entity 002's (12.8 s, the Mimic comes last)."""
 import os
 import subprocess
 import sys
@@ -14,12 +15,17 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import thumbnail as T  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..")
-WORK = os.path.join(ROOT, "content", "Video", "work")
+WORK = os.path.join(ROOT, "content", "Video", os.environ.get("VIDEO_WORK", "work"))
 FONTS = os.path.join(ROOT, "..", "FMG-ServerManagmentTool", "java", "res", "fonts")
 W, H, OY, OX, FPS = 1536, 864, 44, 256, 60      # canvas; picture (x, y) sits at canvas (x + OX, y - OY)
+EYES = (1172, 1199)
+MX = 1228                                       # where the Mimic stands
 STEP = 39.1                                     # distance between fence bars
 INTRO, END, STATIC = 5.8, 20.0, 0.6             # seconds; STATIC = the noise burst at a join
 SLAM, BLINK1, BLINK2, MARKS = 0.8, 2.3, 3.8, 4.8  # intro beats, on the hits of the music
+# intro2: the title slams on the first big hit, the Mimic on the second one, 6.8 s later
+INTRO2, ANGEL2, REACH2, DEATH2, DARK2, MIMIC2, NAME2 = 12.8, 2.3, 3.8, 5.3, 6.9, 7.6, 9.8
+LENGTH = {"intro": INTRO, "intro2": INTRO2, "end": END}
 
 
 def rgba(rgb, alpha):
@@ -102,7 +108,13 @@ def build():
 
     # creatures
     L["death"] = T.silhouette(T.mask_death_angel(), 640, edge=(98, 118, 150))
-    L["mimic"] = T.silhouette(T.mask_mimic(), 440)
+    im = Image.new("RGBA", (1024, 1024))
+    T.mimic(im, 430, 512, 900, mist=False)
+    box = im.getbbox()
+    L["mimic"], L["mimic_at"] = im.crop(box), ((box[0] + box[2]) / 2 - 512, (box[1] + box[3]) / 2 - 900)       # from between its feet
+    y, x = np.mgrid[0:H, 0:W]
+    far = np.clip(1 - np.hypot((x - MX) / 215, (y - 570) / 350), 0, 1) ** .7
+    L["moonlit"] = rgba(np.ones((H, W, 3)) * (112, 140, 176), (np.round(far * 9) / 9 * 225)[::4, ::4].repeat(4, 0).repeat(4, 1)[:H, :W])
     for pose in ("calm", "pose_reach", "pose_lunge", "pose_grab", "pose_rising"):
         L[pose] = angel(pose)
     L["q8"], L["q6"] = T.question(8), T.question(6)
@@ -181,6 +193,13 @@ def text_block():
     return im
 
 
+def name_line():
+    im = Image.new("RGBA", (900, 90))
+    ImageDraw.Draw(im).text((450, 45), "ENTITY 002: THE MIMIC", font=font("Anton-Regular", 60), fill=(226, 58, 60, 255), anchor="mm",
+                            stroke_width=6, stroke_fill=(6, 7, 12, 255))
+    return im
+
+
 def mod_cards():
     """The other mods' Workshop pictures, framed."""
     out = []
@@ -215,6 +234,10 @@ def frame(L, name, t):
         blinks = [4.0, 8.0, 12.0, 16.0]
         pose = ["pose_lunge", "pose_grab", "pose_reach", "pose_rising", "pose_lunge"][sum(t >= b for b in blinks)]
         death, mimic, marks = 1, 1, 9
+    elif name == "intro2":
+        blinks = [ANGEL2, REACH2, DEATH2, NAME2]
+        pose = [None, "calm", "pose_reach", "pose_lunge", "pose_grab"][sum(t >= b for b in blinks)]
+        death, mimic, marks = t >= DEATH2, t >= MIMIC2, t - DEATH2 - 0.5
     else:
         blinks = [BLINK1, BLINK2]
         pose = ["calm", "pose_reach", "pose_lunge"][sum(t >= b for b in blinks)]
@@ -223,6 +246,8 @@ def frame(L, name, t):
     dx, dy = (440, 536 + 2 * sway)
     if death:
         paste(base, L["death"], dx, dy)
+    if mimic:
+        base.alpha_composite(L["moonlit"])
     base.alpha_composite(L["fence"])
     m = np.roll(L["mist"], int(t * 26), axis=1) * 0.62 + np.roll(L["mist"], -int(t * 15) + 500, axis=1) * 0.4
     fog = np.empty((H, W, 4), "uint8")
@@ -234,16 +259,17 @@ def frame(L, name, t):
     d.rectangle([0, H - 6, W, H], fill=(9, 10, 17, 255))
     step = {"calm": 0, "pose_reach": 14, "pose_lunge": 30}.get(pose, 30)
     if mimic:
-        im = L["mimic"]
-        paste(base, im, 1226, 846 - im.height / 2 + sway)
-    im = L[pose]
-    paste(base, im, 190 + step, 848 - im.height / 2)
+        x, y = L["mimic_at"]
+        p = min(1, (t - MIMIC2) / 0.18) if name == "intro2" else 1          # it leaps out of the picture's depth
+        s = 1 + 0.35 * (1 - p)
+        paste(base, L["mimic"], MX + x * s, 850 + y * s, s)
+    if pose:
+        im = L[pose]
+        paste(base, im, 190 + step, 848 - im.height / 2)
     if marks > 0:
         pop = 1 + 0.7 * max(0, 1 - marks / 0.18)
         a = min(1, marks / 0.08)
         paste(base, L["q8"], dx - 262, dy - 178, pop, a)
-        if mimic:
-            paste(base, L["q6"], 1216, 846 - 330 + sway, pop, a)
 
     # badge and title
     if end:
@@ -264,9 +290,21 @@ def frame(L, name, t):
         if t >= SLAM - 0.16:
             p = min(1, (t - SLAM + 0.16) / 0.16)
             paste(base, L["title"], tx, ty, 1 + 1.3 * (1 - p) ** 2, p)
+        if name == "intro2" and t >= NAME2 - 0.14:
+            p = min(1, (t - NAME2 + 0.14) / 0.14)
+            paste(base, L["name"], 768, 806, 1 + 0.8 * (1 - p) ** 2, p)
     base.alpha_composite(L["vignette"])
     if end:
         more_mods(base, L, t)
+
+    # the lights go out, two eyes open, then it is there
+    if name == "intro2" and DARK2 <= t < MIMIC2:
+        base = Image.new("RGBA", (W, H), (3, 3, 6, 255))
+        if t > DARK2 + 0.25:
+            d = ImageDraw.Draw(base)
+            k = min(1, (t - DARK2 - 0.25) / 0.12)
+            for ex in EYES:
+                d.ellipse([ex - 7, 450 - 7 * k, ex + 7, 450 + 7 * k], fill=(255, 250, 232, 255))
 
     # blink, slow push-in, shake on the slam
     shut = max(lids(t, b) for b in blinks)
@@ -277,8 +315,10 @@ def frame(L, name, t):
         d.rectangle([0, H - h, W, H], fill=(0, 0, 0, 255))
     z = 1.0 + (0.0012 * t if end else 0.005 * t)
     sx = sy = 0
-    if not end and SLAM <= t < SLAM + 0.35:
-        k = 9 * (1 - (t - SLAM) / 0.35)
+    hits = [] if end else [SLAM] + ([MIMIC2, NAME2] if name == "intro2" else [])
+    hit = next((h for h in hits if h <= t < h + 0.35), None)
+    if hit is not None:
+        k = (22 if hit == MIMIC2 else 9) * (1 - (t - hit) / 0.35)
         sx, sy, z = k * np.sin(t * 95), k * np.cos(t * 121), z + 0.015
     cw, ch = W / z, H / z
     x0 = min(max(0, (W - cw) / 2 + sx), W - cw)
@@ -286,11 +326,11 @@ def frame(L, name, t):
     out = np.array(base.convert("RGB").resize((1920, 1080), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))).astype(float)
 
     # light: fade in, flash on the slam, static at the join, fade out
-    dur = END if end else INTRO
+    dur = LENGTH[name]
     if not end:
         out *= ease(t, 0, 0.5)
-        if SLAM <= t < SLAM + 0.2:
-            out += 90 * (1 - (t - SLAM) / 0.2)
+        if hit is not None and t < hit + 0.2:
+            out += (150 if hit == MIMIC2 else 90) * (1 - (t - hit) / 0.2)
         noise_amount = max(0, (t - (dur - STATIC)) / STATIC)
     else:
         noise_amount = max(0, 1 - t / STATIC)
@@ -319,6 +359,7 @@ def start():
     global LAYERS
     LAYERS = build()
     LAYERS["text"] = text_block()
+    LAYERS["name"] = name_line()
     LAYERS["mods"] = mod_cards()
 
 
@@ -334,7 +375,7 @@ def main():
             Image.fromarray(frame(LAYERS, name, float(t))).save(sys.argv[4].replace("%", t))
         return
     fps = 30 if name == "end" else FPS          # the end card moves slowly; written out as 60 either way
-    n = round((END if name == "end" else INTRO) * fps)
+    n = round(LENGTH[name] * fps)
     out = os.path.join(WORK, name + ".mp4")
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1920x1080", "-r", str(fps),
                            "-i", "-", "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "14", "-vf",
