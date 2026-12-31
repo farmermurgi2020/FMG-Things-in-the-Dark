@@ -16,6 +16,21 @@ local function write(name, text, now)
 end
 local function spot(x, y, z) return string.format("%.1f,%.1f,%.1f", x, y, z) end
 
+-- What the game mixes for you and for the copy while both do something crouched (test MP29, 2026-12-30: still different, though the files agree): its own
+-- animation recorder, on both for 6 s, twice a session. Files in Zomboid/Recording, kept there by the game.
+R.RECORD_MS, R.RECORDS = 6000, 2
+local films, film = 0, nil
+local function both(active) for _, who in ipairs(film.who) do pcall(who.setAnimRecorderActive, who, active, true) end end
+function R.film(me, m, now)
+    if film then
+        if now >= film.till then both(false) film = nil P.log("read-anim recording over") end
+    elseif films < R.RECORDS and m and m.form == "copy" and string.find(m.move, "^act_%w+_sneak") and m.zed and me.setAnimRecorderActive then
+        films, film = films + 1, { till = now + R.RECORD_MS, who = { me, m.zed } }
+        both(true)
+        P.log("read-anim recording you and the copy: " .. m.move)
+    end
+end
+
 -- The player's own game.
 local busyAt = nil
 function R.player(now)
@@ -23,6 +38,9 @@ function R.player(now)
     if me == nil then return end
     local list, mad = P.readings(), P.madLevel and P.madLevel() or 0
     if #list > 0 or mad > 0 then busyAt = now end
+    local own = nil
+    for _, one in ipairs(list) do if one[1] == T.playerKey(me) then own = one[2] end end
+    R.film(me, own, now)
     if busyAt == nil or now - busyAt > R.AFTER then return end
     local sq = me:getCurrentSquare()
     write("read-you", string.format("at=%s face=%.1f,%.1f %s%s mad=%.2f stage=%s dead=%s modes=%s", spot(me:getX(), me:getY(), me:getZ()), me:getForwardDirectionX(),

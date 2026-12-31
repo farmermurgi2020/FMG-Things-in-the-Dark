@@ -1779,7 +1779,7 @@ local function reading()
     if S == nil or zed == nil then return nil end
     local x, y = spot()
     return { form = S.form, mode = S.mode, move = tostring(pose and pose.k), x = x, y = y, z = pose and (pose.fz or pose.z) or zed:getZ(), hp = S.hp, air = current.air,
-        rush = S.dying and "dying" or S.lurk and "behind-the-door" or rush.waits and "waits" or rush.on and "unseen" or "-" }
+        zed = zed, rush = S.dying and "dying" or S.lurk and "behind-the-door" or rush.waits and "waits" or rush.on and "unseen" or "-" }
 end
 function P.readings() return gather(reading) end
 function P.trueBodies() return gather(trueBody) end
@@ -1853,6 +1853,10 @@ Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, worldObject
     menu:addOption("Copy of me, 15 tiles ahead", 15, spawnAhead)
     menu:addOption("True form, 8 tiles ahead (MP6)", 8, spawnAhead, "true")
     P.menuHusk(menu)
+    menu:addOption("I can eat again (no longer full)", nil, function()
+        getSpecificPlayer(0):getBodyDamage():setHealthFromFoodTimer(0)
+        P.toServer("eatagain", {})
+    end)
     P.menu2(menu)
     local c = mimics[myKey() or ""]
     for _, key in ipairs(keys()) do c = c or mimics[key] end           -- mine, else anybody's

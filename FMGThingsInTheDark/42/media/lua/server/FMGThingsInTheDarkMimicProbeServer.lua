@@ -598,7 +598,7 @@ end
 function P.onServer(player, command, args)
     if player == nil then return end
     if string.sub(command, 1, 4) == "husk" then return P.huskCommand(player, command, args) end
-    if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "fear" or command == "bodyitem" or command == "hauntmenu" then
+    if command == "spawn" or command == "remove" or command == "set" or command == "knock" or command == "xp" or command == "fear" or command == "bodyitem" or command == "hauntmenu" or command == "eatagain" then
         if not allowed(player) then return P.log(command .. " refused: " .. T.playerKey(player) .. " is not an admin") end
     end
     if command == "spawn" then return P.spawnFor(player, { x = args.x, y = args.y, form = args.form == "true" and "true" or "copy" }) end
@@ -608,6 +608,7 @@ function P.onServer(player, command, args)
         return setDouble(player, args.on == true)
     end
     if command == "hauntmenu" then return P.hauntMenu(player, args) end
+    if command == "eatagain" then player:getBodyDamage():setHealthFromFoodTimer(0) return P.log(T.playerKey(player) .. " can eat again") end
     if command == "fear" then return P.setFear(player, args.on == true) end
     if command == "noshow" then return with(of(T.playerKey(player)), noShow, player, args) end
     if command == "mad" then return P.setMad(player, args.on == true) end

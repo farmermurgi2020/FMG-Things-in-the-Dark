@@ -1010,7 +1010,9 @@ do
         me.str.FoodType = "pizza"
         do          -- test MP26: crouched it eats crouched, standing still and on the move; aiming on the move the game stands you up
             local sneaking = me.isSneaking me.isSneaking = function() return true end
+            local rec, body, R = {}, zed, P.recorder me.setAnimRecorderActive = function(_, v) rec.me = v end body.setAnimRecorderActive = function(_, v) rec.it = v end
             run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneak", "I crouch and eat: so does it, got " .. zed.vars.fmgTitDMimicAnim)
+            R.player(NOW) check(rec.me == true and rec.it == true, "both are recorded while I eat crouched (test MP32)") R.player(NOW + R.RECORD_MS + 1) check(rec.me == false and rec.it == false, "for 6 s")
             run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneakwalk", "and on the move, got " .. zed.vars.fmgTitDMimicAnim)
             me.aim = true run(5, 0, -0.02) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_aimfwd", "aiming on the move: upright as I am, got " .. zed.vars.fmgTitDMimicAnim)
             run(5) check(zed.vars.fmgTitDMimicAnim == "act_eatpizza_sneak", "aiming, standing still: crouched, got " .. zed.vars.fmgTitDMimicAnim) me.aim = nil
@@ -1507,6 +1509,20 @@ do
     P.toServer("husktest", { armed = true, x = me.x, y = me.y - 14 }) check(said("a body at"), "the menu's test body lies there")
     addZombiesInOutfit = lay me.y = me.y - 5 run(260) check(woken ~= nil and said("it takes the Pistol"), "and gets up when I come") zed = woken
     check(#P.takenBodies() == 1 and P.takenBodies()[1].of == FMGThingsInTheDark.playerKey(me) and P.takenBodies()[1].x ~= nil and P.takenUp()[P.takenBodies()[1].key].zed == zed, "the add-on hears whose body it is and where")
+    -- I back away from it, aiming, about a tile a second (owner, 2026-12-30, test HCH9): at the edge of its reach it ran and aimed by turns, slid along and didn't shoot for 7 s
+    do
+        run(120) gun.ammo = 9 local l = math.max(0.01, T.dist(me.x, me.y, zed.x, zed.y)) local ux, uy = (me.x - zed.x) / l, (me.y - zed.y) / l
+        me.x, me.y = zed.x + ux * 9.5, zed.y + uy * 9.5 me.floored = false
+        local t0, first, slid, flips, was, shots, had = NOW, nil, 0, 0, nil, 0, gun.ammo
+        for _ = 1, 500 do
+            local bx, by = zed.x, zed.y run(1, ux * 0.02, uy * 0.02)
+            local k = string.match(anim(), "^%a+") if k ~= "run" then slid = slid + T.dist(bx, by, zed.x, zed.y) end
+            if (k == "run") ~= was then flips, was = flips + 1, k == "run" end
+            if gun.ammo < had then shots, had = shots + had - gun.ammo, gun.ammo first = first or NOW - t0 end
+        end
+        check(first and first < 1500, "I back away: its first shot comes at once, after " .. tostring(first) .. " ms") check(shots >= 4, "and it goes on shooting: " .. shots .. " in 10 s")
+        check(slid < 0.05, "it doesn't slide while it aims or shoots: " .. slid .. " tiles") check(flips <= 7, "no running and stopping by turns: " .. flips) me.moving = false gun.ammo = 3 P.toServer("huskpick", { key = P.takenBodies()[1].key }) run(60)
+    end
     logs = {} local realRand = ZombRand ZombRand = function() return 0 end run(900)
     check(said("it hits P1 %(shot%)") and said("its gun is empty") and gun.ammo == 0, "shoots until its gun is empty") check(hits > 3 and me.floored, "then shoves and stomps")
     listed, bodies, floor = {}, {}, {} ZombRand = realRand run(60)

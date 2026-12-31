@@ -1017,6 +1017,18 @@ Played on the owner's own hosted game, in one session with the voice tests of Th
 | MP29 | You | Crouch and eat (pizza or a can), drink, reload: standing still and walking | Its back leans forward as far as yours. Its feet may be at another point of the step |
 | MP30 | You | Crouch and run: with empty hands, with a gun and the big flashlight, with a bat. Stand up while running | It runs crouched as you do, and upright as soon as you are |
 
+- Result: batch closed, 2026-12-30, v0.5.68, owner's hosted game, all animations loaded. MP30 passes. MP29 fails: eating pizza while walking crouched still looks as before. Not understood yet: the right animation played (act_eatpizza_sneakwalk), it leans 15 degrees, as much as the game's own mix comes to on paper. So v0.5.69 records what the game really mixes for both: MP32. The owner couldn't eat several times in a row: the character was full, and the server puts the debug slider back; v0.5.69 has a menu item for it.
+
+## Batch 46: The taken body's shooting, eating crouched recorded (v0.5.69, RM-26, RM-33)
+Where: hosted
+
+Quit to the desktop first.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| MP31 | You | God mode off, a loaded gun in hand. Test menu: "Taken body 14 tiles ahead, my weapon beside it". Let it take the gun, then aim at it and back away for 10 seconds or more. Then run off | It stands still while it aims and shoots, the first shot about half a second after it stops, then one every 2 seconds. Only when you are about 12 tiles away does it run after you, and stop again |
+| MP32 | Together | God mode on, copy near you. Crouch and eat a pizza, first standing, then walking, 10 seconds each. Full? Test menu: "I can eat again (no longer full)". A picture of the two side by side, walking the same way, helps. God mode off again | For Claude: the log says "read-anim recording you and the copy" and the files are in Zomboid/Recording. The copy may still look wrong |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single
@@ -1074,6 +1086,8 @@ Everything here can be read from positions, health, stages, panic and times in t
   HCL10, HHI6, HGR1: passed by the owner on their own hosted game, 2026-12-30 (0.5.61).
   HFE6: passed by the owner on their own hosted game, 2026-12-30 (0.5.63): the Angel one floor below, no panic.
 
+HCH9 was played by the owner on 2026-12-30 (v0.5.68): it takes the gun, shoots until it is empty, shoves and stomps, but slid along while you backed away and shot late. Fixed in v0.5.69, played again as MP31.
+
 | ID | Who | Steps | Expected |
 |---|---|---|---|
 | HS21 | Claude | =S21 | |
@@ -1127,7 +1141,6 @@ Round D: chase, fight and taken body (struggles are won and lost by the test men
 | HGM1 | Claude | =GM1 | |
 | HGM2 | Claude | =GM2 | |
 | HDO2 | Claude | =DO2 | |
-| HCH9 | Claude | =CH9 | |
 | HCH11 | Claude | =CH11 | |
 | HTB2 | Claude | =TB2 | |
 
@@ -1285,6 +1298,18 @@ After batch 38. **Quit to the desktop once before it** (new animations). God mod
 | HFL1 | Together | =FL1 Then let it shoot you, within 10 tiles | It copies you and both can be hurt; not with a floor between you | Shoot | Distance and damage of each shot |
 
 - Result: closed, 2026-12-29, v0.5.56, hosted by the owner. HCA12 passes (gone in both games at once, the laugh to its end). HS36 fails: the limp body is gone, but the thin one stayed as black splinters from the end of its animation until death, 2.2 seconds. HFL1 fails: a ladder led up to the roof, and the copy used open ladders though watched. Both show in single player too and are fixed in v0.5.57: FL4, CH12 in batch 39.
+
+## Dedicated 3: the voice add-on with two players (ThingsintheDark-Addon v0.3.1)
+
+Where: dedicated
+
+Both mods and ZombieBuddy on, voice chat on. The add-on's own tests alone (VE5 to VE10) passed on 2026-12-30.
+
+| ID | Steps | Expected |
+|---|---|---|
+| VD1 | Talk near your copy, then let the Mimic really kill you. The other player goes to your body | It gets up; they hear your earlier sentences from it |
+| VD2 | Both stand near it | Both hear the same sentence at the same moment |
+| VD3 | One of you kills it | Silent for both. Claude reads the deleting in the logs of both games and the server |
 
 ## Dedicated 2: the Mimic with two players (RM-26, RM-33)
 

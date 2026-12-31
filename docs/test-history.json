@@ -584,6 +584,24 @@
       "fail": 0,
       "open": 2,
       "summary": "Doesn't count: the game had loaded only 18 of 856 animations (mod list changed in the menu while they were loading). MP29 and MP30 to be played again."
+    },
+    {
+      "at": "2026-12-30 18:33 EST",
+      "section": "Batch 45: Leaning while it crouches, running crouched; HCH9",
+      "version": "0.5.68",
+      "pass": 1,
+      "fail": 2,
+      "open": 0,
+      "summary": "Passed: MP30, it runs crouched. Failed: MP29, eating crouched on the move still looks different, recorded next time (MP32); HCH9, the taken body slid along and hardly shot while you backed away, fixed in v0.5.69 (MP31)."
+    },
+    {
+      "at": "2026-12-30 18:33 EST",
+      "section": "Voice add-on, batch 2 (ThingsintheDark-Addon v0.3.1)",
+      "version": "0.5.68",
+      "pass": 6,
+      "fail": 0,
+      "open": 0,
+      "summary": "VE5 to VE10 pass on the owner's hosted game: like over a walkie-talkie, only after you stop talking, the taken body repeats it, everything deleted when it was killed (seen in both logs). With a second player: VD1 to VD3."
     }
   ]
 }

@@ -22,6 +22,9 @@ local NATURAL, STRIDE = { run = 4.57, aim = 1.35 }, 2.2
 -- A stomp: how far ahead of it the foot comes down, and how far behind the spot the game gives a lying player their hips are (both measured
 -- on vanilla's clips, Bob_AttackFloorStamp and Bob_StumbleBackFall). It stopped a tile short of you (owner, 2026-12-30, test HCH9).
 local STAMP, HIPS = 0.39, 0.22
+-- Shooting: it takes its stand at NEAR tiles at most (0.7 of the gun's range), and stays there till you are AWAY tiles farther; then it runs BACK tiles nearer
+-- than its first stand. With one edge for both it ran and aimed by turns while you backed away, slid along and hardly shot (owner, 2026-12-30, test HCH9).
+local GUN = { NEAR = 9, AWAY = 3, BACK = 2 }
 local CAN = { door = true, window = true, low = true, tall = true }        -- it follows you into houses and over fences
 
 function P.onHusk(command, args)
@@ -218,7 +221,11 @@ local function drive(key, b, z, now, ms)
         local d = T.dist(x, y, gx, gy)
         local free = P.freeWay(cell, x, y, gx, gy, fz)
         local gun, armed = b.gun and (b.ammo or 0) > 0, b.type ~= nil and not b.gun
-        local shoots = not b.wx and gun and d <= math.min(b.range * 0.7, 9) and T.clearLine(cell, math.floor(x), math.floor(y), fz, math.floor(gx), math.floor(gy))
+        local edge = gun and math.min(b.range * 0.7, GUN.NEAR) or 0
+        if b.stands then edge = math.max(edge, math.min(b.range * 0.9, edge + GUN.AWAY)) elseif b.lostYou then edge = math.max(edge * 0.6, edge - GUN.BACK) end
+        local shoots = not b.wx and gun and d <= edge and T.clearLine(cell, math.floor(x), math.floor(y), fz, math.floor(gx), math.floor(gy))
+        if b.stands and not shoots then b.lostYou = true elseif shoots then b.lostYou = nil end
+        b.stands = shoots or nil
         local close = not b.wx and free and d <= REACH + (b.reach and 0.4 or 0)
         if shoots or close then b.reach = b.reach or now else b.reach = nil end
         local ready = b.reach and now - b.reach >= P.HUSK_REACT and now >= b.next
