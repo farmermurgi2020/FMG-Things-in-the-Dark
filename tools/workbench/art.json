@@ -2,6 +2,45 @@
   "intro": "RM-8 art. Each row shows the four facings (S, E, N, W) next to the vanilla Angelic Gravestone they are made from. 'Game size' is how big it is on screen at default zoom; the larger copies are blown up with hard pixels so you can see detail. Mark keep or redo; a redo note says what to change. Pictures come from content/sprites (local only, rebuilt by tools/angel_sprites.py in Blender).",
   "groups": [
     {
+      "title": "Workshop thumbnails, both mods (2026-12-31)",
+      "items": [
+        {
+          "id": "art:thumb-main-3",
+          "name": "FMG Things in the Dark",
+          "status": "round 3",
+          "when": "The Workshop picture and the poster in the game's mod list.",
+          "how": "Round 2 was too tall and had no shadow. Now the in-game Mimic in the pose of your drawing: as tall as the fence, wrist over the rail, with its black flames and the pool under it.",
+          "pictures": [
+            {
+              "label": "Full size",
+              "file": "thumb_main_3.png"
+            },
+            {
+              "label": "As in Steam's lists",
+              "file": "thumb_main_3_small.png"
+            }
+          ]
+        },
+        {
+          "id": "art:thumb-voice-4",
+          "name": "Voice Add-on",
+          "status": "round 4",
+          "when": "The Workshop picture and the poster in the game's mod list.",
+          "how": "The approved main thumbnail, plus VOICE ADD-ON and NEEDS ZOMBIEBUDDY with ZombieBuddy's own icon beside its name.",
+          "pictures": [
+            {
+              "label": "Full size",
+              "file": "thumb_voice_4.png"
+            },
+            {
+              "label": "As in Steam's lists",
+              "file": "thumb_voice_4_small.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "Weeping Angel: profiles for a 3D model (RM-8)",
       "items": [
         {

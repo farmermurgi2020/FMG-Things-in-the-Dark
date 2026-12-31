@@ -1,21 +1,16 @@
-# 0.6.0: texts to paste at the upload
+# 0.6.1: texts to paste at the upload
 
 ## Change notes
 ```
-0.6.0
-- New Entity: The Mimic. It haunts one player at a time, in stages. Sandbox switch "Mimics", on by default
-- New zones in the Zone Manager: Angel Spawn Zone, Mimic Haunt Zone, Mimic Spawn Zone, each with its own settings
-- Admins can right-click a gravestone or statue and choose "Delete Weeping Angel"
-- Nobody can destroy an Angelic Gravestone, a statue or a pedestal with a sledgehammer any more
-- 3D models of the Angels for Project Viewpoint
-- The Mutants mod can no longer turn a Mimic into one of its own
-- An Angel on a roof with no way down to its prey no longer gets stuck there
-- A weekly map reset now also removes the Angels that came from zones
+0.6.1
+- New thumbnail: Entity 002, The Mimic, shows its face. Nothing else changed since 0.6.0
 ```
+
+(0.6.0 went up 2026-12-31 13:13. The Discord post covers both; one post is enough.)
 
 ## Discord post
 ```
-**FMG Things in the Dark 0.6.0 is out!**
+**FMG Things in the Dark 0.6.1 is out!**
 <https://steamcommunity.com/sharedfiles/filedetails/?id=3863087270>
 
 **New Entity: The Mimic**

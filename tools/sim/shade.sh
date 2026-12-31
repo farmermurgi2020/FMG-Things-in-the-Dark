@@ -8,6 +8,7 @@ GAME="${PZ_DIR:-D:/SteamLibrary/steamapps/common/ProjectZomboid}"
 JDK="${JDK:-$HOME/tools/jdk25}"
 M="$ROOT/FMGThingsInTheDark/common/media"
 POSES="${POSES:-{\"Idle\":2,\"Walk\":2,\"Run\":1\}}" node tools/make-mimic-probe-body.js --poses "$OUT.json"
+[ -z "${OWN:-}" ] || node "$OWN" "$OUT.json"     # a pose of its own, for pictures (lean.js)
 node -e '
 const fs=require("fs"),d=JSON.parse(fs.readFileSync(process.argv[1])),P=d.poses,n=d.uv.length,a=[],w=d.uv.map(()=>[]);
 d.bones.forEach((b,k)=>b.ids.forEach((i,j)=>w[i].push([b.w[j],k])));

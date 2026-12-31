@@ -1,6 +1,6 @@
 """Workshop thumbnail: the lunging Angel sprite, the Mimic and the silhouette of what comes next on the owner's background.
 Everything comes from files in content/ (git-ignored). Run: py tools/thumbnail.py
-Writes content/Image/out/thumbnail_1024.png and _512.png."""
+Writes content/Image/out/thumbnail_1024.png and _512.png; poster.png and workshop/preview.png are copied from those by hand once approved."""
 import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -68,31 +68,77 @@ def mask_death_angel():
     return fill_holes(largest(m), 900)
 
 
-def mimic(height, edge=(128, 152, 186)):
-    """The Mimic as the game draws it (first figure of content/Image/mimic_shade.png, from tools/sim/shade.sh), without the pool under it."""
-    im = np.asarray(Image.open(os.path.join(IMG, "mimic_shade.png")).convert("RGB")).astype(float)[130:475, 190:340]
-    a = np.clip((np.abs(im - im[2, 2]).sum(2) - 60) / 170, 0, 1)
-    red = np.clip((im[..., 0] - im[..., 1] - 12) / 20, 0, 1)
-    white = np.clip((im.min(2) - 170) / 40, 0, 1)
-    # only the body and the flames close to it
-    body = Image.fromarray((((red > .5) | (white > .5)) * 255).astype("uint8")).filter(ImageFilter.MaxFilter(3))
-    wide, close = (np.asarray(body.filter(ImageFilter.MaxFilter(n))) > 0 for n in (25, 5))
-    a = a * np.where(np.arange(im.shape[0])[:, None] < 150, wide, close)
-    rgb = im * np.array([2.3, 1.7, 1.7]) * red[..., None] + np.array([9, 9, 14]) * (1 - red[..., None])
-    rgb = rgb * (1 - white[..., None]) + 255 * white[..., None]
-    im = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a * 255]).astype("uint8"))
-    h = height // PX
-    s = np.pad(np.asarray(im.resize((round(im.width * h / im.height), h), Image.LANCZOS)), ((2, 2), (2, 2), (0, 0)))
-    # eyes and teeth shine: too small to survive the shrinking on their own
-    shine = np.asarray(Image.fromarray((white * 255).astype("uint8")).resize((s.shape[1] - 4, s.shape[0] - 4), Image.BOX)) > 26
-    s[2:-2, 2:-2][shine] = (255, 250, 232, 255)
-    on = s[..., 3] > 110
-    s[..., 3] = on * 255
-    near = np.zeros_like(on)
-    for d in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-        near |= np.roll(on, d, (0, 1))
-    s[near & ~on] = edge + (255,)
-    return Image.fromarray(s).resize((s.shape[1] * PX, s.shape[0] * PX), Image.NEAREST)
+def mimic(bg, height, cx, foot, px=2):
+    """The game's own Mimic in the pose of the owner's drawing, with its black flames and the pool under it. height is the body's alone.
+    Pictures: OWN=tools/sim/lean.js POSES='{"Run":1}' SHOT="180,8,900,0.6,N" tools/sim/shade.sh, N 0 body, 1 flames, 2 pool."""
+    body, flames, pool = (Image.open(os.path.join(IMG, f"mimic_lean_{n}.png")).convert("RGBA") for n in ("body", "flames", "pool"))
+    x0, y0, x1, y1 = body.getchannel("A").point(lambda v: 255 * (v > 200)).getbbox()
+    k = height / px / (y1 - y0)
+
+    def small(im):
+        a = np.asarray(im).astype(float)
+        a[..., :3] *= a[..., 3:] / 255                  # shrink without the empty dots' colour
+        out = np.dstack([np.asarray(Image.fromarray(a[..., c].astype("float32")).resize((round(im.width * k), round(im.height * k)), Image.BOX)) for c in range(4)])
+        out[..., :3] /= np.maximum(out[..., 3:], 1) / 255
+        return out
+
+    def lay(a, dx=0, dy=0):
+        im = Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
+        im = im.resize((im.width * px, im.height * px), Image.NEAREST)
+        full = Image.new("RGBA", bg.size)
+        full.paste(im, (round(cx - (x0 + x1) / 2 * k * px + dx), round(foot - y1 * k * px + dy)))
+        f = np.asarray(full).copy()
+        f[:, :46] = f[:, 978:] = 0                       # nothing over the frame
+        bg.alpha_composite(Image.fromarray(f))
+
+    # mist lit by the moon behind it: black flames need something to be black against
+    yy, xx = np.mgrid[0:256, 0:256] * 4
+    far = np.hypot((xx - cx) / 200, (yy - (foot - height * .66)) / 330)
+    mist = np.zeros((256, 256, 4))
+    mist[..., :3] = (112, 140, 176)
+    mist[..., 3] = np.round(np.clip(1 - far, 0, 1) ** .7 * 9) / 9 * 225
+    mist[:, :12] = mist[:, 244:] = 0
+    keep = bg.copy()
+    bg.alpha_composite(Image.fromarray(mist.astype("uint8")).resize((1024, 1024), Image.NEAREST))
+    # the mist is behind the fence
+    keep.putalpha(Image.fromarray((in_front(keep) * 255).astype("uint8")))
+    bg.alpha_composite(keep)
+    p = small(pool)
+    h, w = p.shape[:2]
+    p = np.asarray(Image.fromarray(np.clip(p, 0, 255).astype("uint8")).resize((round(w * .52), h), Image.BOX)).astype(float)   # narrower, or it runs out of the picture
+    lay(p, dx=(w - p.shape[1]) * px / 2)
+    f = small(flames)
+    f[..., 3] = np.round(np.clip(f[..., 3] * 1.25, 0, 255) / 51) * 51      # few steps, like the rest of the picture
+    f[..., :3] = (4, 4, 8)
+    # the same flames once more, larger, behind: at this size the game's own would be a thin line
+    n = Image.fromarray(np.clip(f, 0, 255).astype("uint8"))
+    for wide, tall in ((1.22, 1.13), (1.1, 1.06)):
+        g = np.asarray(n.resize((round(n.width * wide), round(n.height * tall)), Image.NEAREST)).astype(float)
+        lay(g, dx=-(x0 + x1) / 2 * k * px * (wide - 1), dy=-y1 * k * px * (tall - 1))
+    lay(f)
+    b = small(body)
+    rgb, on = b[..., :3], b[..., 3] > 120
+    pale = np.clip((rgb.min(2) - 50) / 50, 0, 1)[..., None]                # eyes and teeth
+    lit = 255 * (np.clip(rgb * np.array([1.6, 1.15, 1.15]) / 255, 0, 1) ** np.array([.78, .95, .95]))
+    b[..., :3] = lit * (1 - pale) + np.clip(rgb * 1.5 + 50, 0, 255) * pale
+    # eyes: too small to survive the shrinking, so both are set by hand where the model has them, white in a black hollow
+    big = np.asarray(body.crop((x0, y0, x1, y0 + (y1 - y0) // 6)))
+    lab, size = label((big[..., :3].min(2) > 200) & (big[..., 3] > 200))
+    blobs = []
+    for n in range(1, len(size)):
+        ys, xs = np.where(lab == n)
+        if len(ys) > 40 and .6 < (np.ptp(xs) + 1) / (np.ptp(ys) + 1) < 1.7:
+            blobs.append((len(ys) / ((np.ptp(xs) + 1) * (np.ptp(ys) + 1)), len(ys), xs.mean(), ys.mean()))
+    eyes = sorted((e for e in blobs if e[0] > .6), key=lambda e: -e[1])[:2]
+    print("eyes", [(round(e[2]), round(e[3]), e[1]) for e in eyes])
+    for _, _, ex, ey in eyes:
+        u, v = int((x0 + ex) * k), int((y0 + ey) * k)
+        b[v - 2:v + 4, u - 1:u + 3, :3] = b[v - 1:v + 3, u - 2:u + 4, :3] = (6, 2, 4)
+        b[v:v + 2, u:u + 2, :3] = (255, 250, 232)
+    near = grow(on, 1)
+    b[..., 3] = near * 255
+    b[near & ~on] = (10, 3, 6, 255)
+    lay(b)
 
 
 def silhouette(mask, height, flip=False, edge=(128, 152, 186)):
@@ -190,13 +236,22 @@ def in_front(bg):
     # badge: its brown outline against the blue night, with everything inside it
     badge = largest((r > b + 4) & (yy > 50) & (yy < 545) & (xx > 255) & (xx < 745))
     m |= fill_holes(badge, 400000)
-    # title: pale and red letters plus their black outline
+    return m | title_of(bg)
+
+
+def title_of(bg):
+    """The title: pale and red letters plus their black outline."""
+    a = np.array(bg.convert("RGB")).astype(int)
+    r, b, v = a[..., 0], a[..., 2], a.sum(axis=2) // 3
+    yy, xx = np.mgrid[0:1024, 0:1024]
     title = (yy > 545) & (yy < 795) & (xx > 225) & (xx < 800) & ((v > 125) & (r > b + 8) | (r > b + 40))
-    return m | title | grow(title, 9) & (v < 34) | grow(title, 3)
+    return title | grow(title, 9) & (v < 34) | grow(title, 3)
 
 
 def main():
     bg = Image.open(os.path.join(IMG, "FMG_ThingsInTheDark_Logo_Background.jpeg")).convert("RGBA")
+    title = bg.copy()
+    title.putalpha(Image.fromarray((title_of(bg) * 255).astype("uint8")))
     death = mask_death_angel()
     Image.fromarray((death * 255).astype("uint8")).save(os.path.join(OUT, "mask_death.png"))
     # the Death Angel is the biggest: behind the fence, its head over the bars on the left
@@ -206,8 +261,12 @@ def main():
     put(bg, s, 454, 852)
     bg.alpha_composite(front)
     put(bg, question(8), 160, 398)
-    shadow(bg, 882, 890, 150)          # announced with 0.6.0: no question mark any more (owner, 2026-12-31)
-    put(bg, mimic(420), 886, 922)
+    # no question mark since 0.6.0; as tall as the fence, leaning on its rail (owner, 2026-12-31)
+    words = bg.crop((740, 905, 980, 955))
+    mimic(bg, 410, 880, 900)
+    white = np.asarray(words.convert("L")) > 90
+    bg.paste(words, (740, 905), Image.fromarray((white * 255).astype("uint8")))      # "A FMG MOD" stays on top of the pool
+    bg.alpha_composite(title)
     s = angel(2.5)
     shadow(bg, 160, 908, 190)
     put(bg, s, 172, 916)

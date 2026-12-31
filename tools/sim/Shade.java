@@ -1,5 +1,6 @@
 // Draws the Mimic with its own shader on this PC's graphics card, without the game: proves the shader compiles and shows what it does.
 // Run by tools/sim/shade.sh: <shaders folder> <poses.bin> <skin.png> <out.png>. Each row a light (day, dusk, night), each column a pose.
+// SHOT="turn,tilt,size,middle,void" (void 0: the body alone, 1: with its flames, 2: only the pool) (environment): one row instead, for pictures: bright light, see-through background; size in pixels per unit.
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.*;
@@ -49,16 +50,19 @@ public class Shade {
         BufferedImage im = ImageIO.read(new File(a[2])); int S = im.getWidth(); ByteBuffer px = BufferUtils.createByteBuffer(S * S * 4);
         for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) { int c = im.getRGB(x, y); px.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) 255); } px.flip();
         glBindTexture(GL_TEXTURE_2D, glGenTextures()); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, S, S, 0, GL_RGBA, GL_UNSIGNED_BYTE, px); glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        int C = 520, H = 620, W = C * poses, lights = 3;
+        String shot = System.getenv("SHOT"); float[] cam = new float[5]; if (shot != null) for (int i = 0; i < 5; i++) cam[i] = Float.parseFloat(shot.split(",")[i]);
+        int C = shot == null ? 520 : Math.round(cam[2] * 2), H = shot == null ? 620 : C, W = C * poses, lights = shot == null ? 3 : 1;
         int fb = glGenFramebuffers(), col = glGenRenderbuffers(), dep = glGenRenderbuffers(); glBindFramebuffer(GL_FRAMEBUFFER, fb);
         glBindRenderbuffer(GL_RENDERBUFFER, col); glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H * lights); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, col);
         glBindRenderbuffer(GL_RENDERBUFFER, dep); glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, W, H * lights); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, dep);
         glUseProgram(prog); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glEnable(GL_CULL_FACE); glCullFace(GL_FRONT);
         float[][] back = { { .55f, .57f, .5f }, { .2f, .21f, .22f }, { .05f, .055f, .07f } }; float[] amb = { .45f, .2f, .05f }, sun = { .6f, .2f, .02f };
+        if (shot != null) { back[0] = new float[] { 0, 0, 0 }; amb[0] = .75f; sun[0] = 1.1f; glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); int kept = 0; for (int i = 0; i < idx.length; i += 3) if (cam[4] > 1.5f ? uv[idx[i] * 2] > 1.5f && uv[idx[i] * 2] < 5.5f : uv[idx[i] * 2] < 1.5f || cam[4] > .5f && uv[idx[i] * 2] > 5.5f) { idx[kept] = idx[i]; idx[kept + 1] = idx[i + 1]; idx[kept + 2] = idx[i + 2]; kept += 3; } idx = java.util.Arrays.copyOf(idx, kept); }
         glEnable(GL_SCISSOR_TEST);
         for (int L = 0; L < lights; L++) for (int k = 0; k < poses; k++) {
-            int X = k * C, Y = (lights - 1 - L) * H; glViewport(X, Y, C, H); glScissor(X, Y, C, H); glClearColor(back[L][0], back[L][1], back[L][2], 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            int X = k * C, Y = (lights - 1 - L) * H; glViewport(X, Y, C, H); glScissor(X, Y, C, H); glClearColor(back[L][0], back[L][1], back[L][2], shot == null ? 1 : 0); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             org.joml.Matrix4f m = new org.joml.Matrix4f().ortho(-1.05f, 1.05f, -.67f, 1.83f, -10, 10).rotateX((float) Math.toRadians(30)).rotateY((float) Math.toRadians(k % 2 == 0 ? 200 : 45)).scale(-1, 1, 1);
+            if (shot != null) m = new org.joml.Matrix4f().ortho(-1, 1, cam[3] - 1, cam[3] + 1, -10, 10).rotateX((float) Math.toRadians(cam[1])).rotateY((float) Math.toRadians(cam[0])).scale(-1, 1, 1);
             glUniformMatrix4fv(glGetUniformLocation(prog, "ModelViewProjection"), false, m.get(new float[16]));
             glUniformMatrix4fv(glGetUniformLocation(prog, "MatrixPalette"), false, pal[k]);
             glUniform1f(glGetUniformLocation(prog, "Alpha"), 1); glUniform3f(glGetUniformLocation(prog, "TintColour"), 1, 1, 1); glUniform3f(glGetUniformLocation(prog, "AmbientColour"), amb[L], amb[L], amb[L]);
@@ -71,8 +75,8 @@ public class Shade {
         }
         if (glGetError() != 0) { System.out.println("FAIL GL error"); System.exit(1); }
         ByteBuffer o = BufferUtils.createByteBuffer(W * H * lights * 4); glReadPixels(0, 0, W, H * lights, GL_RGBA, GL_UNSIGNED_BYTE, o);
-        BufferedImage out = new BufferedImage(W, H * lights, BufferedImage.TYPE_INT_RGB);
-        for (int y = 0; y < H * lights; y++) for (int x = 0; x < W; x++) { int i = ((H * lights - 1 - y) * W + x) * 4; out.setRGB(x, y, (o.get(i) & 255) << 16 | (o.get(i + 1) & 255) << 8 | o.get(i + 2) & 255); }
+        BufferedImage out = new BufferedImage(W, H * lights, shot == null ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < H * lights; y++) for (int x = 0; x < W; x++) { int i = ((H * lights - 1 - y) * W + x) * 4; out.setRGB(x, y, (o.get(i + 3) & 255) << 24 | (o.get(i) & 255) << 16 | (o.get(i + 1) & 255) << 8 | o.get(i + 2) & 255); }
         ImageIO.write(out, "png", new File(a[3])); System.out.println("drawn: " + a[3]);
     }
 }
