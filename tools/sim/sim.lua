@@ -1009,6 +1009,8 @@ do
     runFile("server/FMGThingsInTheDarkMimicProbeServer.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeEcho.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeCrowd.lua")
+    Viewpoint = nil          -- the game's own view
+    runFile("client/FMGThingsInTheDarkView3D.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeHuskClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient2.lua")
@@ -1389,6 +1391,7 @@ do
     isoToScreenX, isoToScreenY = function(_, x) return x * 100 end, function(_, _, y) return y * 100 end
     ISUIElement.backMost = function() end
     getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 1080 end, getZoom = function() return 1 end } end
+    Viewpoint = nil          -- the game's own view, as before; its first person view has its checks at the end of the void's
     runFile("client/FMGThingsInTheDarkMimicProbeSmoke.lua") smokeReady()
     -- M.A.D. on the screen: grows as it comes, beats, shakes, ends with it
     local function value() return { setTargets = function(s, a, b) s.v = a if a ~= b then s.odd = true end end } end
@@ -1469,6 +1472,36 @@ do
             wall, high = false, 0 run(5) local _, u1 = P.voidPatches() run(60) local n2, u2 = P.voidPatches()
             check(u1 < 0.7 and n2 >= 6 and u2 > 0.9, "it spreads out again where it lands: " .. u1 .. ", " .. u2 .. ", " .. n2 .. " squares")
             P.trueBodies, isoToScreenY = bodiesOf, toY P.toServer("remove", {}) run(300)
+        end
+        -- Project Viewpoint's first and third person view: in its camera's place, the trail drawn here, no pool on a wall
+        do
+            local V, on, view = T.View3D, true, nil
+            local function look(x, y, z, yaw, pitch) view = { mode = "FIRST_PERSON", fov = 90, eye = { x = x, y = y, z = z, yaw = yaw, pitch = pitch } } end
+            getCore = function() return { getScreenWidth = function() return 1000 end, getScreenHeight = function() return 1080 end, getZoom = function() return 1 end } end
+            look(0, 0, 0, 0, 0) NOW = NOW + 16
+            Viewpoint = { Loot = { viewOn = function() return on end }, Addons = { viewState = function() return view end } }
+            local x, y, tile = V.spot(10, 0, 0) check(near(x, 500) and near(y, 540) and near(tile, 54 * math.sqrt(2), 0.01), "straight ahead: the middle, sized by distance: " .. tostring(x) .. ", " .. tostring(y) .. ", " .. tostring(tile))
+            check((V.spot(10, 2, 0)) > 500 and select(2, V.spot(10, 0, 1)) < 540 and V.spot(-10, 0, 0) == nil, "yaw 0 looks along x: y is to the right, higher is up, nothing behind the camera")
+            look(0, 0, 0, 90, 0) NOW = NOW + 16 check((V.spot(-2, 10, 0)) > 500, "a quarter turn on: the other axis")
+            on = false check((V.spot(3, 4, 0)) == 300, "its view off: the game's own place again") on = true
+            view = nil NOW = NOW + 16 check(V.spot(1, 1, 0) == nil, "no camera yet: nothing is drawn")
+            -- the real thing: a Mimic in its true form, seen from 6 tiles away
+            local flats, tall, wrong, sky = 0, 0, 0, 0
+            ISUIElement.drawTextureAllPoint = function(_, tex, x1, y1, x2, y2, x3, y3, x4, y4, r, g, b, a) flats = flats + 1 if not (a > 0 and a <= 1) then wrong = wrong + 1 end if math.min(y1, y2, y3, y4) < 0 then sky = sky + 1 end end
+            ISUIElement.drawTextureScaled = function(_, tex, x, y, w, h, a) tall = tall + 1 if not (a >= 0 and a <= 1) or x ~= x or w <= 0 then wrong = wrong + 1 end end
+            local across, open = P.viewAcross, true P.viewAcross = function() return open end
+            local function face() local _, bx, by = P.trueBody() look(bx - 6, by, 0.65, 0, -5) return bx, by end
+            fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) view = nil run(60) face() run(20) NOW = NOW + 16 draw()
+            check(tall > 0 and wrong == 0, "shreds round it: " .. tall .. ", wrong " .. wrong)
+            P.toServer("set", { mode = "walk" }) for _ = 1, 60 do run(1) face() end NOW = NOW + 16 flats = 0 draw()
+            check(flats > 0 and sky == 0 and wrong == 0, "its trail lies on the ground: " .. flats .. " pictures, " .. sky .. " in the sky")
+            open = false for _ = 1, 40 do NOW = NOW + 30 draw() end tall, flats = 0, 0 NOW = NOW + 30 draw() check(tall == 0 and flats == 0, "a wall in between: nothing shows through: " .. tall .. ", " .. flats)
+            open = true for _ = 1, 40 do NOW = NOW + 30 draw() end tall = 0 NOW = NOW + 30 draw() check(tall > 0, "and back again")
+            local cam, sides = V.now(), true for i = 0, 15 do local ox, oy = P.wispAt(i, 0.5, cam) if math.abs(ox * cam.rx + oy * cam.ry) < 0.45 then sides = false end end check(sides, "none of them over its face")
+            SandboxVars.FMGThingsInTheDark.MimicFlames = false tall, flats = 0, 0 draw() check(tall == 0 and flats > 0, "flames off: the trail stays") SandboxVars.FMGThingsInTheDark.MimicFlames = nil
+            tall, flats = 0, 0 P.smoke(view.eye.x + 4, view.eye.y, 0, 0) run(5) NOW = NOW + 100 draw() check(tall > 40 and flats > 0 and wrong == 0, "the thick smoke of a change, and its pool: " .. tall)
+            on = false flats = 0 NOW = NOW + 16 draw() check(flats == 0, "back in the game's own view nothing is laid on the ground twice") on = true
+            P.viewAcross = across P.toServer("remove", {}) run(300) ISUIElement.drawTextureAllPoint = nil Viewpoint = nil
         end
         -- icons
         local colour = { getR = function() return 0.8 end, getG = function() return 0.2 end, getB = function() return 0.2 end } local mouse = 0
@@ -2354,6 +2387,23 @@ do
             P.toServer("remove", {}) run(5)
         end
         trueUp("flat, 1 floor", 1, nil, nil, "flat") trueUp("low fence", 1, "hN", "hW", "low") trueUp("tall fence", 1, "tN", "tW", "tall") trueUp("a wall as fence", 1, "WN", "WW", "tall")
+        -- in Project Viewpoint the wall takes its pool with another body, and gives it back (RM-35)
+        for _, on in ipairs({ true, false }) do
+            Viewpoint = { Loot = { viewOn = function() return on end }, Addons = { viewState = function() return nil end } }
+            begin(45.5, 55.5, 0, 54.5, 55.5, 3) block(52, 52, 57, 58, 3) P.toServer("set", { mode = "pin" })
+            local worn, lost = { wall = {}, ground = {} }, 0
+            for _ = 1, 1500 do
+                run(1) local k = zed.vars.fmgTitDMimicAnim or ""
+                local body = P.isTrue(zed, P.DEAD) and "dead" or P.isTrue(zed) and "whole" or "none"
+                local where = worn[string.find(k, "^mv_climb") and "wall" or "ground"] where[body] = (where[body] or 0) + 1
+                if P.trueBody() == nil then lost = lost + 1 end
+                if k == "mv_leap" then break end
+            end
+            check(zed.zz == 3 and lost <= 1, "Viewpoint " .. tostring(on) .. ": up the wall, always known as its true form, lost " .. lost)
+            check(on and (worn.wall.dead or 0) > 20 and (worn.wall.whole or 0) <= 1 or not on and worn.wall.dead == nil and (worn.wall.whole or 0) > 20, "its body on the wall: " .. tostring(worn.wall.dead) .. " without the pool, " .. tostring(worn.wall.whole) .. " with")
+            run(5) check(P.isTrue(zed), "and whole again on the roof") P.toServer("remove", {}) run(5)
+        end
+        Viewpoint = nil
         trueUp("3 floors", 3, nil, nil, "flat") trueUp("4 floors, tall", 4, "tN", "tW", "tall")
         begin(45.5, 55.5, 0, 54.5, 55.5, 5) block(52, 52, 57, 58, 5) P.toServer("remove", {}) run(5)
         -- higher than there are clips: the middle of one again and again (owner, 2026-12-29)

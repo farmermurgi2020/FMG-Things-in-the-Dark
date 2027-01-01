@@ -33,18 +33,22 @@ end
 local View = ISUIElement:derive("FMGTitDMimicSmoke")
 function View:render()
     local now, disc = T.now(), getTexture("media/textures/NewShadow.png")
-    local zoom = getCore():getZoom(0)
+    local eye = T.View3D          -- where it is on the screen, in the game's own view or in Viewpoint's
+    local solid = eye.on()
     for _, c in ipairs(clouds) do
         local t = now - c.at
         local thick = P.smokeAt(t)
-        if thick > 0 then
-            local tile = 128 / zoom * c.size              -- one tile across, in pixels
-            local cx, cy = isoToScreenX(0, c.x, c.y, c.z), isoToScreenY(0, c.x, c.y, c.z)
+        local cx, cy, tile = nil, nil, nil
+        if thick > 0 then cx, cy, tile = eye.spot(c.x, c.y, c.z) end
+        if cx and solid then thick = thick * eye.clear(c, c.x, c.y, c.z) end
+        if cx and thick > 0 then
+            tile = tile * c.size                          -- one tile across, in pixels
             local age = math.max(0, t + RISE) / 1000
             local open = 0.55 + 0.45 * math.min(1, age / 0.4)
             local pool = getTexture(P.VOIDS .. "ground_0.png")
             local wide = 3.1 * open * tile
-            if pool then self:drawTextureScaled(pool, cx - wide / 2, cy - wide / 4, wide, wide / 2, c.dim * math.min(1, thick * 1.2), 1, 1, 1) end
+            if solid then eye.flat(self, pool, c.x, c.y, c.z, 0.78 * open * c.size, c.dim * math.min(1, thick * 1.2))
+            elseif pool then self:drawTextureScaled(pool, cx - wide / 2, cy - wide / 4, wide, wide / 2, c.dim * math.min(1, thick * 1.2), 1, 1, 1) end
             for i = 0, DISCS - 1 do
                 local r = math.sqrt((i + 0.5) / DISCS)
                 local x, y = math.cos(i * TURN) * r * 0.68 * open, 0.66 + math.sin(i * TURN) * r * 0.98 + 0.12 * age

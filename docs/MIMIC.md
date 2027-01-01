@@ -319,6 +319,8 @@ the kick), losing, change, change back, hurt, death.
 - Look (v0.5.26): its own shader through `m_Shader` in the clothing file. Nearly white parts of the skin ignore the light. A second black skin v0.5.27: larger, softer pool, smaller shreds, trail and change smoke from the same torn black pictures (`tools/mimic_void.py`).
   outside the body, seen from the inside only, gives the shreds; a flat square under its hips is the pool. The game gives body shaders
   no clock, so the bones' places are used as one: it all moves only while the Mimic does.
+- Project Viewpoint (v0.6.2, RM-35) draws bodies with its own shader, leaves `isoToScreenX` as it is and doesn't show ground pictures. So: the pool is also painted into a corner
+  of the skin (`tools/mimic_pool_skin.py`), and smoke, shreds and trail are placed with its camera (`FMGThingsInTheDarkView3D.lua`, `T.View3D`). New effects: use `T.View3D.spot`, never `isoToScreenX`.
 - M.A.D. vision: vanilla headgear narrows the view through `VisionModifier`, so an invisible worn item may do the same. It multiplies
   with Eagle Eyed and other traits instead of overriding them.
 

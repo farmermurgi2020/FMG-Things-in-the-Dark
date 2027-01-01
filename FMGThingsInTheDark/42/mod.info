@@ -1,7 +1,7 @@
 name=FMG Things in the Dark
 id=FMGThingsInTheDark
 description=Horror entities from pop culture walk the world. The Weeping Angels: don't blink. The Mimic: don't open the door.
-modversion=0.6.1
+modversion=0.6.2
 poster=poster.png
 pack=FMGThingsInTheDark
 tiledef=FMGThingsInTheDark 8143

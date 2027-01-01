@@ -1137,6 +1137,23 @@ switches yours on again at every load.
 - Result: closed, 2026-12-31, v0.5.75, single player: ZR1, ZL1, ZL2, ZS3 to ZS6, ZH1, ZH2 pass, the log agrees. ZH3 not tried: the owner finds it
   unnecessary (stage 0 coming anywhere is checked in the simulator).
 
+## Batch 53: The Mimic in Project Viewpoint (v0.6.2, RM-35)
+Where: single
+
+Close the game to the desktop first (new body and skin). Viewpoint on, night or dusk, a Mimic in its true form from the "Mimic test" menu. God mode, invisible and
+ghost mode on for VM1 to VM5, so that it only follows you. Numbers that are a matter of taste: how dark, how much, how large.
+
+| ID | Steps | Expected |
+|---|---|---|
+| VM1 | First person: look at it standing, walking and running | A torn black pool flat on the ground under it; no red square, nothing dips in and out of the ground |
+| VM2 | The same, look at the smoke round it, and turn your head quickly | Black shreds rise to its left and right, stay with it as you turn, never over its face |
+| VM3 | Let it walk past you on a road, look at the ground behind it | A black trail that closes after some seconds, flat on the ground |
+| VM4 | Watch it change from the copy to the true form and back | The thick smoke is where it stands and hides the change |
+| VM5 | Repeat VM1 to VM4 in Viewpoint's third person; then stand so that a house wall is between you and it | The same; behind the wall no smoke or trail shows through |
+| VM6 | Modes off. Let it climb a wall after you, or kill it | No pool on the wall, back where it lands; dead: no flames, a shadow stays round the body |
+| VM7 | Switch to the game's own view while it stands there | Everything as before: moving pool, flames, trail |
+| VM8 | Modes off again after the test, look at the frame rate in VM2 and VM4 | No new stutter |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single

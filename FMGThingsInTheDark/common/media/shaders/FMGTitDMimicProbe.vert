@@ -56,8 +56,22 @@ void main()
 		theVoid = vec3(2.0, 0.0, clock);
 		if(uv.x < 5.5)
 		{
-			theVoid.y = clamp(dot(normalize(MatrixPalette[int(boneIndices.x)][0].xyz), normalize(MatrixPalette[int(boneIndices.y)][0].xyz)), 0.0, 1.0);
-			positionScaled = vec4((boneEffect * vec4(0.00000, 0.68202, 0.01605, 1.0)).xyz * vec3(1.0, 0.0, 1.0) + position.xyz, 1.0);
+			// Nearly all of its weight is on the bone on the ground, for Project Viewpoint, which draws it with its own shader and only by the bones
+			// (owner, 2027-01-01). What counts here are the two others, 1% each: the hips and the skirt.
+			mat4 a = mat4(0.0), b = mat4(0.0);
+			int found = 0;
+			for(int i = 0; i < 4; i++)
+				if(boneWeights[i] > 0.0 && boneWeights[i] < 0.5)
+				{
+					if(found == 0)
+						a = MatrixPalette[int(boneIndices[i])];
+					else
+						b = MatrixPalette[int(boneIndices[i])];
+					found++;
+				}
+			theVoid.y = found == 2 ? clamp(dot(normalize(a[0].xyz), normalize(b[0].xyz)), 0.0, 1.0) : 1.0;
+			vec3 hips = found == 2 ? ((a + b) * vec4(0.00000, 0.68202, 0.01605, 1.0)).xyz * 0.5 : vec3(0.0);
+			positionScaled = vec4(hips.x + position.x, 0.004, hips.z + position.z, 1.0);
 		}
 		else
 		{

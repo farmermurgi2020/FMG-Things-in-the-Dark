@@ -1577,10 +1577,13 @@ local function tick()
     local victim = victimPlayer()
     if S.form == "true" then
         local want = S.dying and P.DEAD or pose and pose.k == P.THIN_POSE and P.THIN or P.BODY
+        -- On a wall it has no pool. The game's own view fades it in the shader, Viewpoint doesn't use that one: there it gets the body without
+        -- (that one's flames are missing too, which Viewpoint never shows anyway)
+        if want == P.BODY and pose and string.sub(tostring(pose.k), 1, 8) == "mv_climb" and T.View3D.on() then want = P.DEAD end
         if look ~= want or not P.isTrue(zed, want) then
             if look == want then P.log("lost its body, putting it back")
             elseif want == P.THIN then P.log("its thin body, for the way in")
-            elseif want == P.DEAD then P.log("dying: its flames go out")
+            elseif want == P.DEAD then P.log(S.dying and "dying: its flames go out" or "on a wall in Viewpoint: its body without the pool")
             else
                 P.log("takes its true form")
                 -- loaded now, or it would be missing for a moment in the middle of the ending
@@ -1738,7 +1741,7 @@ end
 
 -- The Mimic in its true form as this game shows it, and where; nil while it is a copy, dying or not here.
 local function trueBody()
-    if S == nil or S.dying or S.form ~= "true" or zed == nil or not (P.isTrue(zed) or P.isTrue(zed, P.THIN)) then return nil end
+    if S == nil or S.dying or S.form ~= "true" or zed == nil or not (P.isTrue(zed) or P.isTrue(zed, P.THIN) or P.isTrue(zed, P.DEAD)) then return nil end
     if pose then return zed, pose.x, pose.y, pose.z or zed:getZ(), string.sub(tostring(pose.k), 1, 8) == "mv_climb" end          -- on a wall?
     return zed, zed:getX(), zed:getY(), zed:getZ()
 end

@@ -58,11 +58,13 @@ end
 local ghosts = {}                    -- what ran from the first door: { way, z, t, x, y, patches, smoked }
 local View = ISUIElement:derive("FMGTitDMimicVoid")
 function View:render()
+    if T.View3D.on() then self:trails() end
     if T.cfg("MimicFlames") == false then return end          -- the flames beside it (sandbox; owner, 2026-12-27)
     for _, v in pairs(voids) do if v.seen > 0 then self:wisps(v.place, v.seen) end end
     for _, g in ipairs(ghosts) do if not g.over then self:wisps(g, g.strength) end end
 end
 function View:wisps(place, seen)
+    if T.View3D.on() then return self:wisps3D(place, seen) end
     local V, now, tile = P.VOID, T.now(), 128 / getCore():getZoom(0)
     for i = 0, V.WISPS - 1 do
         local u = (now / V.CYCLE + i / V.WISPS * 3.7) % 1
@@ -75,6 +77,51 @@ function View:wisps(place, seen)
         local a = 0.55 * seen * math.sin(u * math.pi)
         if tex and a > 0 then self:drawTextureScaled(tex, x - size / 2, y - size * (0.9 + 1.1 * u), size, size * (1 + u), a, 1, 1, 1) end
     end
+end
+
+-- The same in Viewpoint's first and third person view (owner, 2027-01-01). That view doesn't draw the flames of its body, so more of them rise here,
+-- from the ground up to its shoulders. They lie over the whole picture: to its left and right only, as the camera sees it, never over its face.
+P.VOID3D = { WISPS = 16, GROUND = 0.7, NEAR = 0.9 }          -- shreds; size of one ground picture (1 = two tiles); tiles round its body with little of them
+function P.wispAt(i, u, cam)
+    local side = i % 2 == 0 and 1 or -1
+    local r = 0.5 + 0.12 * ((i * 5) % 4) + 0.25 * u
+    return side * r * cam.rx, side * r * cam.ry, ((i * 7) % 5) / 5 * 0.45
+end
+function View:wisps3D(place, seen)
+    local V, W, E, now = P.VOID, P.VOID3D, T.View3D, T.now()
+    local cam, z = E.now(), place.h or place.z
+    if cam == nil then return end
+    seen = seen * E.clear(place, place.x, place.y, z)
+    if seen <= 0 then return end
+    for i = 0, W.WISPS - 1 do
+        local u = (now / V.CYCLE + i / W.WISPS * 3.7) % 1
+        local ox, oy, up = P.wispAt(i, u, cam)
+        local x, y, tile = E.spot(place.x + ox, place.y + oy, z + up)
+        local tex = getTexture(P.VOIDS .. "shred_" .. i % 8 .. ".png")
+        local a = 0.55 * seen * math.sin(u * math.pi)
+        if x and tex and a > 0 then
+            local size = (0.3 + 0.2 * u) * tile
+            self:drawTextureScaled(tex, x - size / 2, y - size * (0.9 + 1.1 * u), size, size * (1 + u), a, 1, 1, 1)
+        end
+    end
+end
+-- And its trail: Viewpoint doesn't draw the game's ground pictures. by = the body it belongs to, its own pool lies there already.
+function View:trail(patches, by, x, y, z)
+    local V, W, E = P.VOID, P.VOID3D, T.View3D
+    local me = getSpecificPlayer(0)
+    for key, p in pairs(patches) do
+        local a = p.a * V.DARK * math.max(0.2, math.min(1, T.dist(p.x, p.y, x, y) - W.NEAR + 0.5))
+        if by then a = a * E.past(p.x, p.y, p.z, x, y, z) end
+        if me then a = a * E.past(p.x, p.y, p.z, me:getX(), me:getY(), me:getZ()) end
+        if a > 0.01 then a = a * E.clear(p, p.x, p.y, p.z) end
+        if a > 0.01 then E.flat(self, getTexture(P.VOIDS .. "ground_" .. math.floor(p.x * 7 + p.y * 13) % 4 .. ".png"), p.x, p.y, p.z, W.GROUND, a) end
+    end
+end
+function View:trails()
+    if T.View3D.now() == nil then return end
+    for _, v in pairs(voids) do self:trail(v.patches, true, v.place.x, v.place.y, v.place.h or v.place.z) end
+    for _, r in ipairs(rests) do self:trail(r.patches, false, r.x, r.y, r.z) end
+    for _, g in ipairs(ghosts) do self:trail(g.patches, false, g.x, g.y, g.z) end
 end
 
 -- Its flames die with it; the black ground stays a while. The one on its body would be cut off square by the game (test MD3).
@@ -155,6 +202,7 @@ local function ghostTick(now, ms)
 end
 function P.ghostCount() return #ghosts, ghosts[1] end
 
+local function next3D(t) for _ in pairs(t) do return true end return false end          -- the game's Lua has no next()
 function P.voidTick(now)
     local ms = math.max(0, math.min(200, now - lastMs))
     lastMs = now
@@ -165,7 +213,8 @@ function P.voidTick(now)
         bodies[b[1]] = b[2]
         local v = voids[b[1]] or { patches = {}, seen = 0 }
         if voids[b[1]] == nil then P.log("the void is with it") end
-        v.place, voids[b[1]] = { x = b[3], y = b[4], z = math.floor(b[5] + 0.01), h = b[5] }, v
+        v.place = v.place or {}
+        v.place.x, v.place.y, v.place.z, v.place.h, voids[b[1]] = b[3], b[4], math.floor(b[5] + 0.01), b[5], v
         -- on a wall it has no shadow on the ground: it fades as it sets off and spreads out again where it lands (owner, 2026-12-29). The pool of
         -- its body does the same in its climbs (tools/make-mimic-probe-moves.js, POOL)
         v.down = b[6] and math.max(0, (v.down or 1) - ms / P.VOID.OFF) or math.min(1, (v.down or 1) + ms / P.VOID.ON)
@@ -183,6 +232,7 @@ function P.voidTick(now)
     end
     for _, key in ipairs(over) do voids[key] = nil P.log("the void has closed") end
     for _, g in ipairs(ghosts) do if not g.over then draws = true end end
+    if T.View3D.on() and (#rests > 0 or #ghosts > 0 or next3D(voids)) then draws = true end          -- there the trail is drawn here too
     if draws and view == nil then
         view = ISUIElement.new(View, 0, 0, 1, 1)         -- one pixel, so it never takes a click; it draws outside itself
         view:initialise() view:addToUIManager() view:backMost()

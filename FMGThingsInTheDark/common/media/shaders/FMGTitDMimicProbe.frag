@@ -45,7 +45,7 @@ void main()
 		// the pool: tongues that creep outwards, torn at the edge; there is less of it, and smaller, while it climbs
 		if(theVoid.y < 0.02)
 			discard;
-		vec2 p = (vec2(texCoords.x - 4.0, texCoords.y) * 2.0 - 1.0) / mix(0.35, 1.0, theVoid.y);
+		vec2 p = ((texCoords - vec2(4.0, 0.0) - vec2(0.01953125, 0.00390625)) / 0.08593750 * 2.0 - 1.0) / mix(0.35, 1.0, theVoid.y);
 		float r = length(p);
 		float t = theVoid.z * 0.12;
 		vec2 way = p / max(r, 0.001);
