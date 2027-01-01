@@ -1,7 +1,8 @@
 -- FMG Things in the Dark: what the caught player sees and hears.
 -- Glitch (0.8 s) -> the Angel GIF on a bad black-and-white TV under see-through static (at least 5 s, until the landing is good) -> prone at the new spot, sounds
 -- fade out. Electronic glitch 1-4 and jumpscare roar 1-4 loop in random order meanwhile. Then zombies
--- ignore the player while they stand still, and for 5 s after they start moving.
+-- ignore the player while they stand still, and for 5 s after they start moving. Meanwhile they have a white outline, which every player sees,
+-- and a countdown at the top of their screen that starts with the first step (owner, 2027-01-01).
 if isServer() then return end
 
 require "ISUI/ISUIElement"
@@ -211,7 +212,7 @@ function G.start()
     if player == nil then return end
     G.t0, G.phase, G.landed, G.target, G.fadeT0 = T.now(), "glitch", false, nil, nil
     G.soundOn, G.ref = true, nil
-    G.protect = nil
+    G.stopProtected(player)
     G.tear, G.slip, G.nextTear, G.nextSlip = nil, nil, nil, nil
     for f = 0, 16 do angelTex(f) end   -- load every frame now, not mid-screen
     showOverlay()
@@ -239,6 +240,78 @@ function G.land(args)
     G.target = { x = args.x, y = args.y, z = args.z or 0, try = args.try, last = args.last, t0 = T.now() }
 end
 
+-- Protected -------------------------------------------------------------------------------------------
+-- The outline is the game's own (as vanilla's client/DebugUIs/ISDebugAnimationTextUI.lua sets it on a character); set again every tick, as the
+-- game clears it when something else was outlined. It blinks for the last 1.5 s.
+G.BLINK_MS = 1500
+G.others = {}            -- online id -> true: other players who are protected now
+local function outline(p, on, left)
+    if on and left and left < G.BLINK_MS and math.floor(left / 150) % 2 == 1 then on = false end
+    if on then p:setOutlineHighlightCol(1, 1, 1, 1) end
+    p:setOutlineHighlight(on)
+end
+function G.other(id, on)
+    if type(id) ~= "number" then return end
+    if on then G.others[id] = true return end
+    G.others[id] = nil
+    local p = getPlayerByOnlineID(id)
+    if p then outline(p, false) end
+end
+
+-- Ms left, nil when the player hasn't moved yet.
+function G.left()
+    local p = G.protect
+    if p == nil or p.movingAt == nil then return nil end
+    return math.max(0, T.cfg("ProtectSeconds") * 1000 - (T.now() - p.movingAt))
+end
+
+local Badge = ISUIElement:derive("FMGTitDProtectedBadge")
+function Badge:new()
+    local o = ISUIElement.new(self, 0, 0, 10, 10)
+    return o
+end
+function Badge:render()
+    if G.protect == nil then return end
+    local K, left = C.Kit, G.left()
+    local S, D = K.S, K.C
+    local w, h = 230, K.LS + K.LL + 24
+    self:setWidth(w * S)
+    self:setHeight(h * S)
+    self:setX(math.floor((getCore():getScreenWidth() - w * S) / 2))
+    self:setY(math.floor(getCore():getScreenHeight() * 0.14))
+    K.roundFrame(self, 0, 0, w, h, 4, D.fg, D.bg, 0.85)
+    K.spacedC(self, "PROTECTED", w / 2, 6, D.fg, 1, K.FS, 2)
+    if left == nil then
+        K.textC(self, "until you move", w / 2, 8 + K.LS + (K.LL - K.LS) / 2, D.muted)
+    else
+        K.textC(self, tostring(math.ceil(left / 1000)), w / 2, 6 + K.LS, D.fg, 1, K.FL)
+    end
+    local full = T.cfg("ProtectSeconds") * 1000
+    K.rect(self, 12, h - 12, w - 24, 4, D.line)
+    K.rect(self, 12, h - 12, (w - 24) * (left == nil and 1 or full > 0 and left / full or 0), 4, D.fg)
+end
+
+local function stopProtected(player)
+    G.protect = nil
+    if player then outline(player, false) end
+    if G.badge then
+        G.badge:removeFromUIManager()
+        G.badge = nil
+    end
+end
+
+G.stopProtected = stopProtected
+
+local function startProtected(player)
+    G.protect = { x = player:getX(), y = player:getY(), movingAt = nil }
+    if G.badge == nil then
+        G.badge = Badge:new()
+        G.badge:initialise()
+        G.badge:addToUIManager()
+        G.badge.javaObject:setConsumeMouseEvents(false)
+    end
+end
+
 local function finish(player)
     hideOverlay()
     G.phase = nil
@@ -247,7 +320,7 @@ local function finish(player)
     T.raiseStat(player, CharacterStat.HUNGER, T.cfg("HungerLevel"))
     T.raiseStat(player, CharacterStat.THIRST, T.cfg("ThirstLevel"))
     player:setZombiesDontAttack(true)
-    G.protect = { x = player:getX(), y = player:getY(), movingAt = nil }
+    startProtected(player)
 end
 
 local function checkLanding(player)
@@ -266,18 +339,24 @@ end
 local function protectTick(player)
     local p = G.protect
     if p == nil then return end
+    if player:isDead() then return stopProtected(player) end
+    outline(player, true, G.left())
     if p.movingAt == nil then
         if T.dist(player:getX(), player:getY(), p.x, p.y) > 0.5 then p.movingAt = T.now() end
         return
     end
     if T.now() - p.movingAt >= T.cfg("ProtectSeconds") * 1000 then
-        G.protect = nil
+        stopProtected(player)
         player:setZombiesDontAttack(false)
         T.toServer("protectEnd", {})
     end
 end
 
 Events.OnTick.Add(function()
+    for id in pairs(G.others) do
+        local p = getPlayerByOnlineID(id)
+        if p and not p:isDead() then outline(p, true) end
+    end
     if G.phase == nil and not G.soundOn and G.protect == nil then return end
     local player = getSpecificPlayer(0)
     if player == nil then return end

@@ -1164,6 +1164,22 @@ a session, not right after a restart.
 |---|---|---|---|
 | NI1 | Together | Ask for a Mimic from the "Mimic test" menu, modes off, and stay near it for a minute. Claude reads the log | It is there and follows you. The log has no "never arrived here". Counts only if the Mimic's id in the log is negative |
 
+## Batch 55: The night, roads, protection, the new Zone Manager (v0.7.0, RM-37)
+Where: dedicated
+
+On Thunderdome with 0.7.0, game restarted fully, debug logging on, all modes off. Play NT1 to NT6 alone, in this order; NT3 first needs one restart after the zone is saved.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| NT1 | You | World map, right-click, Zone Manager, with the Map Zones mod's zones in view. Click through the four tabs, move the window by its bar, open a zone in the list and one on the map | The window lies above everything, looks like the RNGesus Admin panel, and shows the right zone |
+| NT2 | Together | Draw a new zone, save it, change its name and a number, save, delete it | While drawing only a strip stays; Delete asks once more; Claude checks what the server stored |
+| NT3 | You | Look at an Angel and a Mimic Spawn Zone on the map, zoomed in and out | The Angel's and the Mimic's face at each place: framed when it is on the map, see-through while it waits |
+| NT4 | Together | Let an Angel catch you. Stand still for 10 seconds, then walk | White outline and "until you move"; with the first step it counts 5, 4, 3, 2, 1, blinks at the end and is gone; then zombies see you |
+| NT5 | Together | "Set: stage 2" shortly after 03:30, let it come and fight it until 04:00. Stay near your base, then wait for 22:00 | At 04:00 it lets go and runs off, no Mimic by day, at 22:00 the next one comes with the wounds it had. You are still at stage 2 all day |
+| NT6 | Together | By day, go to a place in a Mimic Spawn Zone; go again after 22:00 | By day nobody is there, and the window says "only from 22:00 to 04:00"; at night it stands there |
+| NT7 | Claude | After a few restarts with an Angel Spawn Zone that has streets in it | Every gravestone put down in the log lies off the roads of the game's own map |
+| NT8 | You | Needs P2: P2 watches P1 land after a grab | P2 sees P1's white outline, and it goes when the countdown is over |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single
@@ -1487,18 +1503,20 @@ Claude's, on the local test server. What the logs of the session above prove is 
 Where: dedicated
 
 After the Workshop upload. P1 is the admin: the role must be named exactly "admin", in debug mode for the Mimic test menu. P2 is a normal player. Sandbox "debug logging" on. God mode,
-invisible and ghost mode **off** for both (P1's come back on at every load). Three parts: A alone, B with P2, C with the server's other mods. Two restarts, both in part A.
+invisible and ghost mode **off** for both (P1's come back on at every load). Since v0.7.0 Mimics are out only from 22:00 to 04:00: play their tests at night. Three parts: A alone, B with P2, C with the server's other mods. Two restarts, both in part A.
 
 **A. Simple check, P1 alone**
 
 | ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
 |---|---|---|---|---|---|
 | DA1 | Claude | The server starts with the new version, P1 joins | Right version on both sides, no errors from this mod, every animation and sound loads |  | Both logs |
-| DA2 | Together | Zone Manager: save an Angel Spawn Zone, a Mimic Spawn Zone (chance 100, box off) and a Mimic Haunt Zone. Trap one Angel with a mirror. Restart the server | All three zones are still listed, the first two have a hollow square; the Angel is still trapped on the same tile | The window, the Angel | What was placed where, the trap before and after |
+| DA2 | Together | Zone Manager: save an Angel Spawn Zone, a Mimic Spawn Zone (chance 100, box off) and a Mimic Haunt Zone. Trap one Angel with a mirror. Restart the server | All three zones are still listed, the first two show a see-through face; the Angel is still trapped on the same tile | The window, the Angel | What was placed where, the trap before and after |
 | DA3 | Together | Look at an Angelic Gravestone, wait 30 seconds, look away and let it catch you. Stand still, then walk, then go back to it | Static and scream, you land far away or in the drop-off zone; zombies ignore you until 5 seconds after you move; it hunts you again | Screen, sound, zombies | Woken, route, landing, protection over |
 | DA4 | Together | Go to the Mimic zone's hollow square, on its floor | It stands there in its true form; panic, stage 1, it laughs and runs | Look and sound | Its place, stage, when it was gone |
 | DA5 | Together | Test menu "Set: stage 2". Let it copy you, let it grab you once and win, then kill it | A copy with your clothes and weapon, a fair struggle, a body at the end, "Fought off Death" | Does it feel as in the hosted game | Delays, keys, damage, reward |
 | DA6 | Together | "Set: stage 1", log off, restart the server, log in | Still stage 1, no plain zombie left where a Mimic was | Icon | Stage before and after |
+
+- Progress (owner, 2027-01-01, Thunderdome, v0.6.3): DA3, DA4, DA5 pass
 
 **B. What the other player sees, P1 and P2**
 

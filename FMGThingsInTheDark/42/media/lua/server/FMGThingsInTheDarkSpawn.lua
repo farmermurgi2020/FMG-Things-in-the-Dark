@@ -214,11 +214,26 @@ function W.blocksWay(sq)
     return false
 end
 
+-- A road: the pedestal an Angel leaves behind would stand in everybody's way there (owner, 2027-01-01). By its asphalt (streets and car parks), or
+-- by the map's own marking of the roads, type "Nav", which knows the dirt roads too. Pavements are fine.
+function W.isRoad(sq)
+    local floor = sq:getFloor()
+    local sprite = floor and floor:getSprite()
+    local name = sprite and sprite:getName()
+    if name and string.find(name, "blends_street_", 1, true) == 1 then return true end
+    local marks = getWorld():getMetaGrid():getZonesAt(sq:getX(), sq:getY(), 0)
+    for i = 0, marks and marks:size() - 1 or -1 do
+        if marks:get(i):getType() == "Nav" then return true end
+    end
+    return false
+end
+
 -- Is this tile good enough to look for a way out from it? Returns a reason when not.
 local function badTile(sq, floor)
     if not S.Angel.standable(sq) then return "not free" end
     if sq.isWaterSquare and sq:isWaterSquare() then return "water" end
     if floor < 0 and not sq:isInARoom() then return "not in a room" end
+    if floor == 0 and W.isRoad(sq) then return "a road" end
     if sq:isVehicleIntersecting() then return "a vehicle" end
     if SafeHouse and SafeHouse.getSafeHouse(sq) then return "a safehouse" end
     if W.blocksWay(sq) then return "would block the way" end

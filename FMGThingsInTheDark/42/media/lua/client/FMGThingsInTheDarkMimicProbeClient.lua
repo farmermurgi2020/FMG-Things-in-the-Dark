@@ -602,8 +602,8 @@ function P.startWork(args, why)
     scene.work = args
 end
 
-function P.runOff(now, x, y, dx, dy, len)
-    P.log(string.format("you get into a vehicle %.0f tiles away: it runs off", len))
+function P.runOff(now, x, y, dx, dy, len, why)
+    P.log(string.format("%s, %.0f tiles away: it runs off", why or "you get into a vehicle", len))
     anchor, shots, climb, attackUntil, rush, chase = nil, {}, nil, 0, {}, {}
     scene = { step = "flee", t = now, x = x, y = y, dx = dx, dy = dy, car = true, said = now }
     P.toServer("runoff", {})
@@ -1670,6 +1670,11 @@ local function tick()
     if iAmVictim() then
         if scene or pin then upClose(now, ms)
         elseif S.lurk then lurking(now)
+        elseif S.dawn and S.mode ~= "flee" and S.mode ~= "lost" and not P.busy(zed) and not (climb or rush.climb or rush.steps or chase.jump or chase.steps) then
+            local me, x, y = getSpecificPlayer(0), spot()          -- 04:00 (owner, 2027-01-01); first over the fence or off the stairs it is on
+            local dx, dy = x - me:getX(), y - me:getY()
+            local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+            P.runOff(now, x, y, dx / len, dy / len, len, "the night is over")
         elseif S.form == "true" then trueForm(now, ms)
         elseif S.copying then copyVictim(now, ms) else anchor, shots, pose, climb = nil, {}, nil, nil end
         if S == nil or S.form ~= form or zed == nil then return end       -- gone or changed just now: its new body comes first

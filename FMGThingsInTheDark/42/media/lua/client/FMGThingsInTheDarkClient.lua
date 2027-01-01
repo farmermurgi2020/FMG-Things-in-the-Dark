@@ -24,6 +24,8 @@ function C.onCommand(command, args)
         if C.Grab then C.Grab.start() end
     elseif command == "grabLand" then
         if C.Grab then C.Grab.land(args) end
+    elseif command == "protected" then
+        if C.Grab then C.Grab.other(args.id, args.on == true) end
     elseif command == "itemXp" then
         local player, n = getSpecificPlayer(0), tonumber(args.n) or 0
         if player and n > 0 then

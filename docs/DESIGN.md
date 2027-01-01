@@ -130,7 +130,8 @@ It reaches its target (**Claude**: 1.2 tiles, same floor) and goes home. On the 
   is swapped for another behind the static. **Claude**: after 10 tries the last spot is taken as it is.
 - Zombies within **2 tiles** of the landing are removed.
 - **Arrival protection**: zombies and Angels ignore the player while they stand still, and for **5 seconds** (*setting*
-  ProtectSeconds) once they move.
+  ProtectSeconds) once they move. Meanwhile a white outline, which every player sees, and a countdown at the top of their own screen that starts
+  with the first step (owner, 2027-01-01, v0.7.0).
 
 ### Mirror trap
 - **One mirror** holds it. Any vanilla mirror counts (wall mirrors, medicine cabinets, dressers with a mirror).
@@ -157,14 +158,16 @@ It reaches its target (**Claude**: 1.2 tiles, same floor) and goes home. On the 
 - Admins (single player: the player) right-click the world map: **Things In The Dark Zone Manager**. They draw rectangles (two
   corners), name them and pick a **purpose**; zones can be selected, redrawn, renamed and deleted. It has an X button and closes with the map. Saved with
   the world; the server checks every change.
+- The look of the RNGesus Admin panel (owner, 2027-01-01, v0.7.0), drawn with `FMGThingsInTheDarkKit.lua`: a tab for each purpose, its zones on the left, the chosen
+  one on the right. A window of its own above the map, since other mods draw over the map's own windows. `tools/sim/window.sh` paints it without the game.
 - Purpose **Angel Drop off Zone**: where grabbed players land. Bigger zones are picked more often. More purposes come later (Mimics: RM-31).
-- A purpose can have settings of its own (`T.ZONE_PURPOSES`, saved with the zone); the window grows to show them.
+- A purpose can have settings of its own (`T.ZONE_PURPOSES`, saved with the zone).
 - Purpose **Angel Spawn Zone** (RM-34, `FMGThingsInTheDarkSpawn.lua`): settings *chance of a basement room* (50%) and *maximum gravestones* (3, for
   the whole zone). At every restart (single player: every load), never during play, a zone below its maximum gets **one** more.
   - The place is picked at the restart from the game's room list; the gravestone is put down once somebody comes near and the area loads, never within
     10 tiles of a player who counts on that floor. Below ground only in basement rooms from which stairs can be reached. No basement in the
     zone, or no good spot after 5 tries: ground level, indoors or out, where the open air can be reached.
-  - Never on water, under a vehicle, in a safehouse, or where it would shut a doorway, a corridor or the foot of stairs.
+  - Never on a road (asphalt, or marked as one by the map; owner, 2027-01-01, v0.7.0), on water, under a vehicle, in a safehouse, or where it would shut a doorway, a corridor or the foot of stairs.
   - Its gravestone and record carry the zone's id. Picked up by a player it becomes an ordinary one and no longer counts. The vanilla gravestones
     never count. Deleting the zone or lowering the maximum drops only what isn't put down yet.
   - **Map reset**: at a restart, a zone Angel whose piece of map is no longer saved is deleted, also when it was awake; so is one whose gravestone a player
@@ -172,7 +175,7 @@ It reaches its target (**Claude**: 1.2 tiles, same floor) and goes home. On the 
 - Zone ids: ASZ, ADoZ, MHZ, MSZ + number (`code` in `T.ZONE_PURPOSES`); up to v0.5.74 Z1, Z2..., renamed once (`Z.renameOld`; a gravestone's mark in the map
   keeps the old one, `Z.idNow` translates).
 - Purposes **Mimic Haunt Zone** and **Mimic Spawn Zone** (RM-31): [MIMIC.md](MIMIC.md) section 2.
-  - The map shows a full square for each gravestone, a hollow one for a place still waiting, with the floor when it isn't 0.
+  - The map shows each Angel and Mimic by its face (`tools/map_icons.py`): framed when it is on the map, see-through while it waits, with the floor when it isn't 0.
 
 ### Sound
 | Cue | When |

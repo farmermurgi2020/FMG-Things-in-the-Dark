@@ -683,6 +683,15 @@
       "fail": 0,
       "open": 0,
       "summary": "HZS3 passed, by the owner and the logs: two waiting Mimics upstairs noticed the owner, laughed and ran. The earlier fail from the logs was most likely Claude's misreading: it was still fading in. Local hosted 4 is closed."
+    },
+    {
+      "at": "2027-01-01 15:12 EST",
+      "section": "Dedicated 1: the release on Thunderdome (DA3, DA4, DA5)",
+      "version": "0.6.3",
+      "pass": 3,
+      "fail": 0,
+      "open": 0,
+      "summary": "The grab and landing, a Mimic of a spawn zone, and a whole stage 2 fight passed on the dedicated server. Owner's notes became v0.7.0 (RM-37): outline and countdown after a landing, Mimics only at night, no gravestones on roads, a new Zone Manager above all other windows, faces on the map."
     }
   ]
 }

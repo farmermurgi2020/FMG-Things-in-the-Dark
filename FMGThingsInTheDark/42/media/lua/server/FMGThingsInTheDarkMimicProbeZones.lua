@@ -3,6 +3,7 @@
 -- One that waits is only a line in the saved data: { zone, x, y, z, ok = the tile was checked }. It gets a body when somebody comes near.
 --   copies off: it stands there in its true form. Whoever sees it gets stage 1, it laughs and runs (the second visit without a door).
 --   copies on: within 40 tiles, whatever the floor, it is a copy of the nearest player, who is at stage 2 from that moment.
+-- Only from 22:00 to 04:00: by day it stays a line, and one that stands there is gone at 04:00 (owner, 2027-01-01).
 -- Met once it is no longer the zone's. Players at stage 2, with "Fought off Death", in a vehicle or that don't count are passed over.
 if isClient() then return end
 
@@ -83,6 +84,7 @@ local function note(p, haunt)
     local day, first = math.floor(getGameTime():getWorldAgeHours() / 24) + 1, T.cfg("MimicStartDay")
     if haunt and day < first then return "First visits start on day " .. first .. " (sandbox settings); this is day " .. day .. "." end
     if not T.counts(p) then return "God mode, invisible or ghost mode is on: no Mimic comes to you." end
+    if not P.isNight() then return "Mimics are out only from 22:00 to 04:00." end
     return nil
 end
 local function noted(text, p, haunt) local n = note(p, haunt) return text .. (n and " " .. n or "") end
@@ -230,6 +232,14 @@ end
 local function lookAt(rec, z)
     local m = host(rec)
     local copies = setting(z, "copies") == 1
+    if not P.isNight() then
+        if m and not m.lurk.open then
+            local p = T.findPlayer(rec.host)
+            if p and P.inSight(rec.x + 0.5, rec.y + 0.5, rec.z) then P.burst(m.zed, p) end          -- an admin with god mode looks at it: never just gone
+            P.unlurk(rec.host, "the night is over")
+        end
+        return
+    end
     if m then
         -- it is held by a player who has something else coming now, or it may copy since an admin said so
         if copies or P.hauntOf(rec.host).stage == 2 or P.buffed(rec.host) then P.unlurk(rec.host, copies and "it may copy now" or "that player is out of it") end

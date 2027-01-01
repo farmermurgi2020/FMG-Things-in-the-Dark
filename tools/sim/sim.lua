@@ -89,6 +89,8 @@ function SM:HasStairs() return stairTiles[K(self.x, self.y, self.z)] == true end
 function SM:isOutside() return self.z == 0 and not indoor[K(self.x, self.y, self.z)] end
 function SM:isInARoom() return self.z ~= 0 or indoor[K(self.x, self.y, self.z)] == true end
 function SM:isVehicleIntersecting() return false end
+local asphalt, marked = {}, {}      -- tiles with a street's floor; rectangles the map itself marks as a road
+function SM:getFloor() return asphalt[self.x] and IsoObject.new(nil, self, "blends_street_01_86") or IsoObject.new(nil, self, "blends_grassoverlays_01_0") end
 function SM:HasStairTopNorth() return false end
 function SM:HasStairTopWest() return false end
 function SM:isDoorTo() return false end
@@ -598,7 +600,10 @@ do
     local function arr() local l = {} return { l = l, size = function() return #l end, get = function(_, i) return l[i + 1] end } end
     ArrayList = { new = arr }
     checkSaveFileExists = function(f) return chunks[f] == true end
-    getWorld = function() return { getMetaGrid = function() return { getRoomsIntersecting = function(_, x, y, w, h, out)
+    getWorld = function() return { getMetaGrid = function() return { getZonesAt = function(_, x, y)
+        local a = arr() table.insert(a.l, { getType = function() return "TownZone" end })
+        for _, r in ipairs(marked) do if x >= r[1] and x <= r[3] and y >= r[2] and y <= r[4] then table.insert(a.l, { getType = function() return "Nav" end }) end end
+        return a end, getRoomsIntersecting = function(_, x, y, w, h, out)
         calls = calls + 1
         check(w <= 256 and h <= 256 and math.floor(x / 256) == math.floor((x + w - 1) / 256), "asked one map cell at a time")
         for _, r in ipairs(rooms) do
@@ -643,6 +648,15 @@ do
         local sq = o:getSquare()
         check(sq.x >= 10 and sq.x <= 60 and sq.y >= 10 and sq.y <= 60 and sq.z == 0 and o.md.fmgTitDZone == "Z1", "inside the zone, marked as its own")
     end
+    -- never on a road (owner, 2027-01-01): asphalt, or what the map marks as one
+    clear() zone({ basement = 0, max = 12 }) player("P1", 100.5, 100.5)
+    for x = 10, 34 do asphalt[x] = true end marked = { { 35, 10, 60, 30 } }
+    check(S.Spawn.isRoad(cell:getGridSquare(12, 50, 0)) and S.Spawn.isRoad(cell:getGridSquare(40, 20, 0)) and not S.Spawn.isRoad(cell:getGridSquare(40, 50, 0)), "what a road is")
+    for _ = 1, 12 do restart() save() step(400) end
+    check(#graves() == 12, "three quarters of the zone are road: all 12 find a place, got " .. #graves())
+    for _, o in ipairs(graves()) do local sq = o:getSquare() check(sq.x >= 35 and sq.y > 30, "a gravestone on a road at " .. sq.x .. "," .. sq.y) end
+    asphalt, marked = {}, {}
+    clear() zone({ basement = 0, max = 3 }) player("P1", 100.5, 100.5) for _ = 1, 3 do restart() save() step(100) end
     -- picked up by a player: doesn't count any more
     local g = graves()[1]
     fire("OnObjectAboutToBeRemoved", g)
@@ -865,27 +879,6 @@ do
     check(ISDestroyCursor.canDestroy({}, wall) and ISDestroyStuffAction.isValid({ item = wall }) and ISDestroyStuffAction.complete({ item = wall }) and broke == 1, "anything else can")
     ISMoveableSpriteProps, ISDestroyCursor, ISDestroyStuffAction = nil, nil, nil
 
-    -- the Zone Manager in single player: the answer comes back inside the call
-    local UI = setmetatable({}, { __index = function() return function() return {} end end })
-    ISPanel = { derive = function() return UI end }
-    ISWorldMap, ISContextMenu, require = {}, {}, function() end
-    isServer = function() return false end
-    runFile("client/FMGThingsInTheDarkZoneManager.lua")
-    local status, oldTo = {}, T.toServer
-    T.toServer = function() status[#status + 1] = "Saved test." end
-    UI.onSave({ corner1 = { x = 1, y = 1 }, corner2 = { x = 9, y = 9 }, readSettings = function() return {} end, purpose = function() return "angelSpawn" end,
-        nameEntry = { getText = function() return "test" end }, setStatus = function(_, t) status[#status + 1] = t end })
-    check(#status == 2 and status[1] == "Saving..." and status[2] == "Saved test.", "after a save the window ends on Saved, got " .. tostring(status[#status]))
-    T.toServer = oldTo
-    local shown, about = {}, nil
-    local win = setmetatable({ zones = { ASZ10 = { name = "c", purpose = "angelSpawn", by = "Ann", saved = "2026-12-31", editor = "Bob" }, ASZ2 = { name = "b", purpose = "angelSpawn" }, ADoZ1 = { name = "a", purpose = "angelDrop" } }, selectedId = "ASZ10",
-        purpose = function() return "angelSpawn" end, info = { setText = function(_, x) about = x end, paginate = function() end },
-        zoneCombo = { options = shown, clear = function() for k in pairs(shown) do shown[k] = nil end end, addOptionWithData = function(_, l, d) shown[#shown + 1] = { l, d } end } }, { __index = UI })
-    win:refreshList() check(#shown == 3 and shown[2][2] == "ASZ2" and shown[3][2] == "ASZ10" and win.zoneCombo.selected == 3, "the list shows the chosen kind only, in order")
-    check(about == "Created by Ann <LINE> Last saved 2026-12-31 by Bob", "and who made it: " .. tostring(about)) win.selectedId = "ASZ2" win:refreshList() check(string.find(about, "not recorded"), "an old one: not recorded")
-    win.purpose = function() return "mimicSpawn" end win.selectedId = nil win:refreshList() check(#shown == 1 and shown[1][1] == "None of this kind yet" and about == "", "none of a kind")
-    isServer = function() return true end
-    ISPanel, ISWorldMap, ISContextMenu = nil, nil, nil
     reset()
 end
 
@@ -2785,8 +2778,20 @@ do
             -- driving about before it ever got near; god mode: it waits
             begin(2) me.getVehicle = car run(3100) check(rec().away ~= nil and not out(), "a minute in the car with it still on its way: gone too") P.toServer("hauntmenu", { away = true }) check(rec().away == 0, "the menu's shortcut") me.getVehicle = none check(untilOut(1200), "the next one comes")
             me.isGodMod = function() return true end me.getVehicle = car run(400) check(out() and not P.isTrue(zed), "god mode: no change at the car, and it doesn't run off") me.isGodMod = function() return false end me.getVehicle = none
-            -- one that is after me doesn't stop at dawn
-            begin(2) untilOut(1200) HOURS = HOURS + 9 run(50) check(out(), "dawn: it stays after me") 
+            -- 04:00: it runs off, and the next one comes at 22:00 (owner, 2027-01-01)
+            local function dawn() HOURS = HOURS - HOURS % 24 + 21.01 end
+            begin(2) untilOut(1200) local hp0, far2 = P.mimicOut().hp, 0 P.mimicOut().hp, P.mimicOut().kicks = hp0 - 3, 1 logs = {} dawn()
+            for _ = 1, 3000 do run(1) if out() then far2 = math.max(far2, T.dist(zed.x, zed.y, me.x, me.y)) else break end end
+            check(not out() and said("04:00: it runs off") and said("the night is over") and far2 >= 39, "04:00: it runs until it is 40 tiles off, " .. far2)
+            check(rec().stage == 2 and rec().hunt and rec().hunt.hp == hp0 - 3 and rec().hunt.kicks == 1, "the stage, its wounds and its kicks stay")
+            run(4000) HOURS = HOURS + 9 run(4000) check(not out() and rec().stage == 2, "by day none comes") check(string.find(P.huntPlan(me, rec()), "from 22:00 on", 1, true), "the menu says so: " .. P.huntPlan(me, rec()))
+            HOURS = HOURS - HOURS % 24 + 15.05 rec().quiet = 0 check(untilOut(2500) ~= nil and P.mimicOut().hp == hp0 - 3, "22:00: it is back, with its wounds")
+            begin(2) run(20) check(not out(), "still on its way") dawn() run(3000) check(not out() and rec().away ~= nil, "on its way at 04:00: it turns round")
+            -- in the middle of a fight, in its true form
+            begin(2) untilOut(1200) zed.x, zed.y = me.x + 12, me.y P.toServer("turn", { to = "true" }) run(15) check(P.mimicOut() and P.mimicOut().form == "true", "it has changed") logs = {} dawn()
+            local held2 = 0 for _ = 1, 4000 do run(1) if not out() then break end held2 = held2 + 1 end check(not out() and rec() and rec().stage == 2 and said("the night is over"), "while it charges at me: it turns and runs off, after " .. held2 * 0.02 .. " s")
+            -- nothing from the victim's game for a minute
+            begin(2) untilOut(1200) local realRun = P.runOff P.runOff = function() end dawn() run(2900) check(out(), "its victim's game is silent") run(200) check(not out() and rec().stage == 2, "a minute later it is gone in smoke") P.runOff = realRun
         end
         -- no way from there
         begin(2) untilOut(1200) local zx, zy = zed.x, zed.y for x = -1, 1 do for y = -1, 1 do if x ~= 0 or y ~= 0 then solid[K(math.floor(zx) + x, math.floor(zy) + y, 0)] = true end end end
@@ -2876,6 +2881,10 @@ do
             -- somebody else sees it first
             m = standing() p2.x, p2.y = 53.5, 53.5 p2.getAccessLevel = p2.getAccessLevel or function() return "" end P.onServer(p2, "lurknoticed", { of = "P1" }) check(P.savedProbe().haunt.P2 and P.savedProbe().haunt.P2.stage == 1 and rec().stage == nil and m.lurk.open, "somebody else sees it first: stage 1 for them, not for me") P.savedProbe().haunt.P2 = nil
 
+            -- by day it is only a line (owner, 2027-01-01)
+            m = standing() local night = HOURS HOURS = HOURS - HOURS % 24 + 21.01 wait(1500) check(P.mimicOut() == nil and not listed[z] and #waits() == 1 and rec().stage == nil, "04:00: it is gone, and waits on") wait(5000) check(P.mimicOut() == nil, "nobody there by day")
+            check(string.find(S.zoneKinds.mimicSpawn.note(me), "22:00 to 04:00", 1, true), "the window says why") HOURS = night + 24 wait(2500) check(P.mimicOut() ~= nil, "the next night it stands there again")
+            new({ chance = 100, max = 1, copies = 1 }) P.zoneStart() HOURS = HOURS - HOURS % 24 + 21.01 me.x, me.y = 53.5, 80.5 wait(3000) check(P.mimicOut() == nil and rec().stage == nil and #waits() == 1, "one that may copy: nothing by day either") HOURS = night + 48
             -- copies on
             new({ chance = 100, max = 1, copies = 1 }) P.zoneStart() me.x, me.y = 53.5, 98.5 wait(1500) check(P.mimicOut() == nil and rec().stage == nil, "40 tiles and more: nothing")
             me.getVehicle = function() return {} end me.x, me.y = 53.5, 80.5 wait(1500) check(P.mimicOut() == nil and rec().stage == nil, "driving by: nothing") me.getVehicle = function() return nil end

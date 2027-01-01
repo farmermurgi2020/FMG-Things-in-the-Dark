@@ -91,7 +91,7 @@ local function state(now, turned)
     M.stateAt = now
     -- fought: zombies keep out of it (FMGThingsInTheDarkMimicProbeCrowd.lua); a shootout with the copy counts for half a minute
     local fought = M.form == "true" or (M.foughtAt ~= nil and now - M.foughtAt < 30000)
-    tellAll("state", { turned = turned, fought = fought, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, off = M.off, lurk = M.lurk, dying = M.dying ~= nil })
+    tellAll("state", { turned = turned, fought = fought, fight = M.fight, show = M.show, kicks = M.kicks, id = M.zed:getOnlineID(), victim = M.victim, hp = M.hp, delay = M.delay, copying = M.copying, form = M.form, mode = M.mode, off = M.off, dawn = M.dawn ~= nil or nil, lurk = M.lurk, dying = M.dying ~= nil })
 end
 
 -- The Mutants (Workshop 3796669056) looks at every new zombie a moment later and makes a mutant of it when its look number is one of
@@ -291,7 +291,7 @@ end
 -- was at is heard to its end (left ms).
 P.OFF_TILES = 40
 local function runOff(player)
-    if M.mode == "flee" or M.mode == "back" or M.mode == "lost" or M.lurk or M.dying or player:getVehicle() == nil then return end
+    if M.mode == "flee" or M.mode == "back" or M.mode == "lost" or M.lurk or M.dying or (player:getVehicle() == nil and M.dawn == nil) then return end
     M.off = true
     setMode("flee")
     state(T.now())
@@ -304,10 +304,23 @@ local function hide(player, left)
     if M.hunt then return P.huntHide(M.victim) end
     remove("its victim looked away")
 end
+-- 04:00: the one that hunts that player runs off, in the middle of a fight too (owner, 2027-01-01; replaces "one already after its victim doesn't
+-- stop at dawn"). The victim's game starts the run once it has finished what it is at: a leap, a fence, the stairs. Having you in its hands
+-- for good ("lost") goes on to its end. Nothing for a minute: up in smoke.
+P.DAWN_MS = 60000
+function P.dawn(key, now)
+    local m = of(key)
+    if m == nil or m.dying or m.lurk or m.mode == "flee" or m.mode == "lost" then return end
+    if m.dawn == nil then
+        m.dawn = now
+        with(m, note, "04:00: it runs off")
+        with(m, state, now)
+    elseif now - m.dawn > P.DAWN_MS then P.huntLeave(key) end
+end
 -- It ran and nobody sees it any more.
 local function away()
     local hunt, key, off = M.hunt, M.victim, M.off
-    if hunt and off then return P.huntLeave(key, "it ran off from the vehicle") end
+    if hunt and off then return P.huntLeave(key, M.dawn and "the night is over" or "it ran off from the vehicle") end
     remove("got away")                   -- no "Fought off Death": only killing it gives that (owner, 2026-12-27)
     if hunt then P.huntEnd(key, "drove it off") end
 end

@@ -32,7 +32,8 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
 - **Mimic Haunt Zone**: the first visit comes only to a player inside one (owner, 2026-12-31); everything after it goes on anywhere. No such zone: the whole map
   (**Claude**). Each zone has its own chance per night, instead of the sandbox setting (owner). "Mimics: first day" still counts. The night's chance is taken once the player is in a building in the zone; leaving before the knock, it waits there until 04:00.
 - **Mimic Spawn Zone**: upstairs in buildings (balconies and roofs, which the map calls rooms named "emptyoutside", don't count since v0.5.77), never like normal zombies: at a restart, one per restart with the zone's chance (50%), up to the maximum for the whole
-  zone (3); extra ones go. It is a line in the saved data until somebody is within 34 tiles, then a body, never in front of somebody's eyes.
+  zone (3); extra ones go. It is a line in the saved data until somebody is within 34 tiles, then a body, never in front of somebody's eyes. Only from 22:00 to
+  04:00: by day it is a line again (owner, 2027-01-01, v0.7.0).
   - "Allow mimics to become copies" off: whoever sees it gets stage 1, panic and stress, it laughs and runs, as at the second visit.
   - On: within 40 tiles, floors ignored, it is a copy of the nearest player, at stage 2 from that moment.
   - While it stands and waits, here and behind the door of the second visit, its floor is the one the server put it on (`lurk.z`, v0.5.76, test HZS3); the log says why it isn't noticed.
@@ -86,7 +87,10 @@ Days count only while the victim is online. Everybody sees the Mimic; only its v
     gone, a copy comes running from 40 tiles behind the victim, out of their sight. Watched for the whole minute it leaves as smoke.
   - Farther than 10 tiles: it runs away without a laugh and is gone 40 tiles from everybody.
   - After either, the next one sets out from 100 tiles after a random time out of the vehicle, 1 to 3 real minutes (owner, 2026-12-28, v0.5.46; two
-    sandbox boxes, MimicWaitMin / MimicWaitMax; was always 5), only from 22:00 to 04:00; getting back in starts it again with a new time. One already after its victim doesn't stop at dawn.
+    sandbox boxes, MimicWaitMin / MimicWaitMax; was always 5), only from 22:00 to 04:00; getting back in starts it again with a new time.
+- **At 04:00** one that is out runs off, in the middle of a fight too, and is gone 40 tiles from everybody; by day none sets out or is on its way, the next one comes at
+  22:00 with the same wounds and kicks (owner, 2027-01-01, v0.7.0: `P.dawn`). **Claude**: a leap, fence or stairs are finished first; a victim it holds for good is taken;
+  its victim's game silent for a minute: gone in smoke. Taken bodies and Mimics from the test menu stay by day; so do the panic and stress of stage 2.
   - Nothing hurts it while its victim sits in a vehicle, and no vehicle can hit it, whoever drives.
   - **Claude**: wounds and kicks are kept; a minute in the vehicle while it is still on its way counts too; god mode: it only waits.
 - No way to its victim for 10 seconds and nobody sees it: it comes from another side (v0.5.45). The log says where it stood and what was round it.

@@ -12,7 +12,7 @@ add({ id = P.HAUNT_ZONE, code = "MHZ", label = "Mimic Haunt Zone", name = "Mimic
             tip = "For each player inside a building in this zone, 22:00 to 04:00. Counts here instead of the chance in the sandbox settings." },
     } })
 add({ id = P.SPAWN_ZONE, code = "MSZ", label = "Mimic Spawn Zone", name = "Mimic spawn zone", color = { 0.95, 0.55, 0.1 },
-    spots = "Mimics upstairs: %d standing there, %d waiting until somebody comes near.", settings = {
+    spots = "Mimics", icon = "mimic", settings = {
         { id = "chance", label = "Chance per restart (%)", min = 0, max = 100, default = 50,
             tip = "At every restart below the maximum: the chance that one Mimic is added." },
         { id = "max", label = "Maximum Mimics", min = 0, max = 20, default = 3,

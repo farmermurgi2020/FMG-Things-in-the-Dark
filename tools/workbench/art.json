@@ -2,6 +2,37 @@
   "intro": "RM-8 art. Each row shows the four facings (S, E, N, W) next to the vanilla Angelic Gravestone they are made from. 'Game size' is how big it is on screen at default zoom; the larger copies are blown up with hard pixels so you can see detail. Mark keep or redo; a redo note says what to change. Pictures come from content/sprites (local only, rebuilt by tools/angel_sprites.py in Blender).",
   "groups": [
     {
+      "title": "Zone Manager (2027-01-01)",
+      "items": [
+        {
+          "id": "art:mapicon-mimic-1",
+          "name": "The Mimic's face",
+          "status": "round 1",
+          "when": "On the world map, one for each Mimic of a spawn zone, and in the Zone Manager.",
+          "how": "Its smiling, fleshy red face from your drawing, 20 x 20 dots. Small ones: as in the game, framed = it is on the map, see-through = it waits.",
+          "pictures": [
+            {
+              "label": "Enlarged and as in the game",
+              "file": "mapicon_mimic.png"
+            }
+          ]
+        },
+        {
+          "id": "art:mapicon-angel-1",
+          "name": "The Weeping Angel's face",
+          "status": "round 1",
+          "when": "On the world map, one for each gravestone of a spawn zone, and in the Zone Manager.",
+          "how": "Hood, wings and both hands before its face, 20 x 20 dots. Small ones: as in the game, framed = it is on the map, see-through = it waits.",
+          "pictures": [
+            {
+              "label": "Enlarged and as in the game",
+              "file": "mapicon_angel.png"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "Workshop thumbnails, both mods (2026-12-31)",
       "items": [
         {

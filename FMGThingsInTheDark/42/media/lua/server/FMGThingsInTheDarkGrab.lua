@@ -106,6 +106,14 @@ local function teleport(player, g)
     T.log("grab: " .. T.playerKey(player) .. " sent to " .. x .. "," .. y .. " (try " .. g.tries .. ")")
 end
 
+-- The others see the white outline too (owner, 2027-01-01). The player's own game knows by itself (FMGThingsInTheDarkGrabFX.lua).
+local function tellOthers(player, id, on)
+    if not isServer() then return end
+    for _, p in ipairs(T.players()) do
+        if p ~= player then T.toClient(p, "protected", { id = id, on = on }) end
+    end
+end
+
 -- The player's game says when protection is over (it sees each step); this is the safety net, in case that message never
 -- comes: a few seconds after the server itself saw them move off the landing spot, or once they left the game.
 G.PROTECT_LATE_MS = 3000
@@ -114,6 +122,7 @@ local function protectionTick(now)
         local player = T.findPlayer(key)
         if player == nil or player:isDead() then
             G.protected[key] = nil
+            tellOthers(player, p.id, false)
             T.log("grab: protection ended for " .. key .. " (left the game or died)")
         else
             local d = T.dist(player:getX(), player:getY(), p.x + 0.5, p.y + 0.5)
@@ -175,7 +184,8 @@ function G.finish(player, key)
     if n > 0 then T.log("grab: removed " .. n .. " zombie(s) within " .. G.CLEAR_TILES .. " tiles of the landing") end
     local g = G.active[key]
     G.active[key] = nil
-    G.protected[key] = { x = g and g.x or player:getX(), y = g and g.y or player:getY(), t0 = T.now() }
+    G.protected[key] = { x = g and g.x or player:getX(), y = g and g.y or player:getY(), t0 = T.now(), id = player:getOnlineID() }
+    tellOthers(player, G.protected[key].id, true)
     T.log("grab: " .. key .. " landed; zombies ignore them until they have moved for " .. T.cfg("ProtectSeconds") .. " s")
 end
 
@@ -193,7 +203,9 @@ function G.onResult(player, args)
 end
 
 function G.endProtection(player, key, how)
+    local was = G.protected[key]
     G.protected[key] = nil
+    if was then tellOthers(player, was.id, false) end
     player:setZombiesDontAttack(false)
     T.log("grab: protection ended for " .. key .. " (" .. how .. "); Angels hunt them again")
 end

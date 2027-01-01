@@ -8,7 +8,7 @@ GAME="${PZ_DIR:-D:/SteamLibrary/steamapps/common/ProjectZomboid}"
 JDK="${JDK:-$HOME/tools/jdk25}"
 cd "$GAME"
 # The parts need nothing from each other: all at once, printed one after the other.
-part() { "$JDK/bin/java" -cp projectzomboid.jar "$ROOT/tools/sim/Sim.java" "$ROOT/FMGThingsInTheDark/42/media/lua" "$ROOT/tools/sim/sim.lua" "$1"; }
+part() { local f=sim; [ "$1" = window ] && f=window; "$JDK/bin/java" -cp projectzomboid.jar "$ROOT/tools/sim/Sim.java" "$ROOT/FMGThingsInTheDark/42/media/lua" "$ROOT/tools/sim/$f.lua" "$1"; }
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 # run.sh doors roofs = only these parts (while working on one thing); ship.sh always runs all.
@@ -23,10 +23,12 @@ part mimic > "$OUT/mimic" 2>&1 & MIMIC=$!
 part stage2 > "$OUT/stage2" 2>&1 & STAGE2=$!
 part doors > "$OUT/doors" 2>&1 & DOORS=$!
 part roofs > "$OUT/roofs" 2>&1 & ROOFS=$!
+part window > "$OUT/window" 2>&1 & WINDOW=$!
 part angels || bad=1
 wait "$MIMIC" || bad=1
 wait "$STAGE2" || bad=1
 wait "$DOORS" || bad=1
 wait "$ROOFS" || bad=1
-cat "$OUT/mimic" "$OUT/doors" "$OUT/roofs" "$OUT/stage2"
+wait "$WINDOW" || bad=1
+cat "$OUT/mimic" "$OUT/doors" "$OUT/roofs" "$OUT/stage2" "$OUT/window"
 exit $bad

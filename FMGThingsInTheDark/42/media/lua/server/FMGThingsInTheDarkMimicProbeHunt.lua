@@ -6,7 +6,7 @@
 -- Over when it is killed, driven off for good, or has killed you. 2 in-game days without its hands on you: stage 1.
 -- Everybody at stage 2 has a Mimic of their own, all of them at the same time; each only goes for its own victim (owner, 2026-12-28).
 -- In a vehicle for a minute: it goes up in smoke. Out of the vehicle for 1 to 3 minutes on end (random, sandbox), a new copy sets out, but only between 22:00 and
--- 04:00; one that is after you doesn't stop at dawn (owner, 2026-12-28).
+-- 04:00. At 04:00 one that is out runs off, in the middle of a fight too, and by day none is on its way: the next one comes at 22:00 (owner, 2027-01-01).
 -- Its victim looked away from it out of the vehicle: it is hidden (hid) and waits. Out within the minute: a copy 40 tiles behind them at once.
 -- Saved with the haunting's record: hunt = { x, y, hp, kicks }, away = ms until the next one sets out, hid.
 if isClient() then return end
@@ -29,14 +29,14 @@ function P.burst(zed, p)
     P.tellAll("boo", { x = x, y = y, z = z, thick = true, fx = px, fy = py, way = P.awayWay(getCell(), x, y, z, px, py, H.RUN) })
 end
 
--- Its victim stays in the vehicle: gone for now, wounds and kicks kept. off: it ran away and nobody saw the end of it, so no smoke.
+-- Its victim stays in the vehicle, or the night is over: gone for now, wounds and kicks kept. off: it ran away and nobody saw the end of it, so no smoke.
 function P.huntLeave(key, off)
     local r, m, p = P.hauntOf(key), P.mimicOf(key), T.findPlayer(key)
     r.away, r.again, r.hid = P.huntWait(), true, nil
     if m and m.hunt then
         P.huntKeep(key, m.zed:getX(), m.zed:getY(), m.hp, m.kicks)
         if p and not off then P.burst(m.zed, p) end
-        P.mimicRemove(off or "its victim stays in the vehicle", key)
+        P.mimicRemove(off or not P.isNight() and "the night is over" or "its victim stays in the vehicle", key)
     end
     P.log(string.format("%s: the next one sets out after %.1f minutes out of a vehicle, at night", key, r.away / 60000))
 end
@@ -145,6 +145,11 @@ end
 
 local function come(p, key, r, ms, now, looks)
     local m = P.mimicOf(key)
+    if not P.isNight() and (r.away == nil or m and m.hunt) then
+        if m and m.hunt then return P.dawn(key, now) end
+        if r.hunt and r.hunt.kicks >= P.KICKS then return P.huntEnd(key, "drove it off") end
+        return P.huntLeave(key)
+    end
     if m and m.hunt then if looks then stuck(p, r, m, now) end return end
     if r.hid then return hidden(p, key, r, now) end
     local px, py, car = p:getX(), p:getY(), p:getVehicle() ~= nil
