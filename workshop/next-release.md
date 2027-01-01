@@ -1,31 +1,26 @@
-# 0.6.1: texts to paste at the upload
+# 0.6.3: texts to paste at the upload
+
+Includes 0.6.2, which was never uploaded.
 
 ## Change notes
 ```
-0.6.1
-- New thumbnail: Entity 002, The Mimic, shows its face. Nothing else changed since 0.6.0
+0.6.3
+- Fixed: on busy servers the Mimic could stop appearing once the server had been running for a while
+- The Mimic's pool, smoke, flames and trail now show properly in Project Viewpoint's first and third person view
 ```
-
-(0.6.0 went up 2026-12-31 13:13. The Discord post covers both; one post is enough.)
 
 ## Discord post
 ```
-**FMG Things in the Dark 0.6.1 is out!**
+**FMG Things in the Dark 0.6.3 is out!**
 <https://steamcommunity.com/sharedfiles/filedetails/?id=3863087270>
 
-**New Entity: The Mimic**
-If something knocks at night, three times, slowly... think before you open the door. That's all we're telling you.
+**Fixes**
+- On busy servers the Mimic could stop showing up after the server had been running for a while. It finds you again now. Sorry.
+- Playing with Project Viewpoint? The Mimic's pool, smoke, flames and trail now look right in first and third person
 
-**Weeping Angels**
-- 3D models if you play with Project Viewpoint
-- One stuck on a roof now finds its way down to you
-- Gravestones, statues and pedestals can't be smashed with a sledgehammer
+**What to do**
+- Server admins: update the mod and restart the server
+- Players: let Steam update, then restart the game fully, or the new look won't load
 
-**For server admins**
-- Zone Manager (right-click the world map): Angel Spawn Zones, Mimic Haunt Zones and Mimic Spawn Zones
-- Right-click a gravestone or statue: "Delete Weeping Angel"
-- Mimics are on by default; switch them off in the sandbox settings
-- Weekly map resets also clear Angels that came from zones
-
-Bigger download than last time, and please restart the game fully after it, or the new animations won't load. Still alpha: tell us about anything odd!
+Still alpha: tell us about anything odd!
 ```

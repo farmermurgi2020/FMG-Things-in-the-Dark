@@ -314,6 +314,7 @@ the kick), losing, change, change back, hurt, death.
 - Copying is worked out on the **victim's** game, which knows their moves first, and is sent on to the others.
 - The zombie's own mind is switched off (`setUseless`, which the game syncs). Look, clothes and "takes no damage" are not in
   that sync, so our own messages carry them.
+- A player's game finds the Mimic by its online id. That is a 16-bit number: a busy server runs past 32767 into negative ids, which are real; only -1 means none (v0.6.3, RM-36).
 - Weapon hits can be refused before they count. Fire goes another way (`ReduceHealthWhenBurning`), so it needs its own check.
 - Stages, timers and buffs are saved on the server per player name, so logging off or dying does not reset them.
 - Look (v0.5.26): its own shader through `m_Shader` in the clothing file. Nearly white parts of the skin ignore the light. A second black skin v0.5.27: larger, softer pool, smaller shreds, trail and change smoke from the same torn black pictures (`tools/mimic_void.py`).

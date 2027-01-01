@@ -2922,6 +2922,15 @@ do
     local function told(id) P.onClient("state", { id = id, victim = T.playerKey(me), form = "copy", copying = true, delay = 0.5, hp = 20 }) end
     told(7) run(100) P.onClient("gone") run(200) told(8) run(20) check(asked == 0, "a new Mimic gets its own 3 seconds to arrive")
     run(150) check(asked == 1, "one that never comes is asked for again: " .. asked)
+    -- a busy server's zombie ids run past 32767 into negative numbers; only -1 means "no id" (Thunderdome, 2027-01-01)
+    P.onClient("gone") asked = 0
+    local far = addZombiesInOutfit(50, 52):get(0)
+    function far:getOnlineID() return -31865 end function far:isRemoteZombie() return true end
+    told(-31865) check(P.isMimic(far), "a Mimic with a negative id is known as one")
+    run(200) check(asked == 0, "a Mimic with a negative id is found, not asked for again: " .. asked)
+    P.onClient("gone") function far:getOnlineID() return -1 end
+    told(-1) check(not P.isMimic(far), "-1 is no id") run(200) check(asked == 1, "without an id it is asked for again: " .. asked)
+    listed[far] = nil
     P.onClient("gone") isClient = function() return false end sendClientCommand = realSend
     instanceof, getWorld = realInstance, oldWorld
 end

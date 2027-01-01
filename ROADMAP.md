@@ -1,8 +1,9 @@
 # Roadmap: FMG Things in the Dark
 Stage: alpha
-Current version: 0.6.2
+Current version: 0.6.3
 
 ## In progress
+- [ ] RM-36 The Mimic never appears on a server that has been busy for a while (bug) – found 2027-01-01 on Thunderdome, 24 times in 4 minutes: zombie ids past 32767 turn negative and the player's game refused them; code v0.6.3, checked in the simulator, batch 54 to test
 - [ ] RM-35 The Mimic's pool, smoke, flames and trail in Project Viewpoint's first and third person view (bug) – found by the owner 2027-01-01 on v0.6.1 (red square under it, smoke in the wrong place); code v0.6.2, Lua only, batch 53 to test. FMG-RNGesus has the same fault (its own repo)
 - [ ] RM-2 Entity framework: registry, spawn-point finder, wake/sleep swap, brain runner (feature) – batch 1 code v0.2.9 (round 6 fixes), testing
 - [ ] RM-3 Weeping Angel: wake on sight, freeze while seen, hunt closest player (feature) – batch 1 code v0.2.9 (round 6 fixes), testing

@@ -29,13 +29,14 @@ function P.toClient(player, command, args)
 end
 
 -- Is this a Mimic's zombie? Every victim has a Mimic of their own (owner, 2026-12-28). P.zeds[victim]: the server's and single player's, the
--- same object on both sides. P.ids[victim]: a player's game in multiplayer, by its online id.
+-- same object on both sides. P.ids[victim]: a player's game in multiplayer, by its online id. The id is a 16-bit number: on a busy server it runs
+-- past 32767 into negative ones, which are real. Only -1 means none.
 P.zeds, P.ids = {}, {}
 function P.isMimic(zed)
     if zed == nil then return false end
     for _, z in pairs(P.zeds) do if z == zed then return true end end
     if not instanceof(zed, "IsoZombie") then return false end
-    for _, id in pairs(P.ids) do if id >= 0 and zed:getOnlineID() == id then return true end end
+    for _, id in pairs(P.ids) do if id ~= -1 and zed:getOnlineID() == id then return true end end
     return false
 end
 

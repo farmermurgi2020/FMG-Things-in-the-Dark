@@ -1154,6 +1154,16 @@ ghost mode on for VM1 to VM5, so that it only follows you. Numbers that are a ma
 | VM7 | Switch to the game's own view while it stands there | Everything as before: moving pool, flames, trail |
 | VM8 | Modes off again after the test, look at the frame rate in VM2 and VM4 | No new stutter |
 
+## Batch 54: The Mimic on a busy server (v0.6.3, RM-36)
+Where: dedicated
+
+On Thunderdome, once it has 0.6.3, debug logging on. The fault only shows once the server has made more than about 32,000 zombies since its start, so late in
+a session, not right after a restart.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| NI1 | Together | Ask for a Mimic from the "Mimic test" menu, modes off, and stay near it for a minute. Claude reads the log | It is there and follows you. The log has no "never arrived here". Counts only if the Mimic's id in the log is negative |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single

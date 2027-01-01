@@ -144,7 +144,7 @@ local function findZed()
     if P.alive(zed) and (zed == P.zeds[key] or isClient() and zed:getOnlineID() == id) then return zed end
     forget()
     if not isClient() then zed = P.alive(P.zeds[key]) and P.zeds[key] or nil return zed end
-    if id == nil or id < 0 then return nil end
+    if id == nil or id == -1 then return nil end        -- other negative ids are real: see P.isMimic
     local list = getCell():getZombieList()
     for i = 0, list:size() - 1 do
         if list:get(i):getOnlineID() == id then zed = list:get(i) return zed end
