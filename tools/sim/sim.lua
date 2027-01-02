@@ -1446,15 +1446,16 @@ do
         check(zed:getHumanVisual().bandaged == false, "my bandages don't stick to its true form")
         P.toServer("set", { mode = "walk" }) local most = 0 for _ = 1, 150 do run(1) draw() most = math.max(most, (P.voidPatches())) end
         check(most > n and most < 60 and taken > 0, "it leaves a trail that closes: at most " .. most .. ", " .. taken .. " closed again")
-        check(smokes > 0, "smoke creeps round it")
+        check(smokes == 0 and P.isTrue(zed), "the large flames are in its body (the blaze): nothing laid over the picture, " .. smokes)
         zed.getAlpha = function() return 0 end run(60) local _, hid = P.voidPatches() check(hid < 0.8, "I can't see it: its ground fades too")
         P.toServer("set", { kill = true }) run(320) local rn, ra = P.restPatches() check(P.voidPatches() == 0 and rn >= 6 and ra > 0.9 and bad == 0, "dead: its trail closes, a full shadow stays where it fell: " .. rn .. ", " .. ra)
         NOW = NOW + 80000 run(20) check((P.restPatches()) == rn, "still there after a minute and a half") NOW = NOW + 10000 run(100) local _, half = P.restPatches() check(half > 0.3 and half < 0.95, "then it fades: " .. half)
         NOW = NOW + 12000 run(100) check(P.restPatches() == 0 and marks == taken and bad == 0, "and is gone, every patch taken away: " .. marks .. " / " .. taken .. ", wrong " .. bad)
         -- the flames beside it have a setting
         fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) local deep = zed.getZ zed.getZ = function() return -1 end run(60) check(P.voidPatches() == 0, "in a cellar no pictures on the ground (batch 30)") zed.getZ = deep
-        fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) run(60) SandboxVars.FMGThingsInTheDark.MimicFlames = false smokes = 0 draw() check(smokes == 0 and P.voidPatches() > 0, "flames beside it off: none, its ground stays")
-        SandboxVars.FMGThingsInTheDark.MimicFlames = nil draw() check(smokes > 0, "on: there they are") P.toServer("remove", {}) run(300)
+        fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) run(60) SandboxVars.FMGThingsInTheDark.MimicFlames = false smokes = 0 run(3) draw() check(smokes == 0 and P.voidPatches() > 0 and P.isTrue(zed, P.CALM) and P.isTrueBody(zed) and P.trueBody() ~= nil, "the blaze off: the body without it, still a Mimic, its ground stays")
+        P.liveLook = function() return true end run(3) check(P.isTrue(zed, P.CALM) and P.shownBodies(NOW)[1] ~= nil and P.shownBodies(NOW)[1].fire == false, "off with the Viewpoint add-on too: it is told") P.liveLook = nil
+        SandboxVars.FMGThingsInTheDark.MimicFlames = nil run(3) check(P.isTrue(zed, P.BODY) and P.shownBodies(NOW)[1].fire == true, "on: its usual body again") P.toServer("remove", {}) run(300)
         -- on a wall: no shadow on the ground, back where it lands; the shreds go up with it (batch 36)
         do
             fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) run(60)
@@ -1463,7 +1464,7 @@ do
             local toY = isoToScreenY isoToScreenY = function(p, x, y, z) ys[#ys + 1] = z return toY and toY(p, x, y, z) or 0 end
             local _, d0 = P.voidPatches() run(5) local _, d1 = P.voidPatches() run(60) local left = P.voidPatches()
             check(d0 > 0.9 and d1 < d0 and d1 > 0.3 and left == 0, "on a wall its shadow on the ground fades, slowly: " .. d0 .. ", " .. d1 .. ", squares left " .. left)
-            smokes = 0 draw() check(smokes > 0 and ys[#ys] > 1.5 and ys[#ys] < 3, "the flames stay and go up with it: " .. smokes .. " at " .. tostring(ys[#ys]))
+            smokes = 0 draw() check(smokes == 0 and P.isTrue(zed, P.BODY), "the flames stay and go up with it: they are in its body")
             wall, high = false, 0 run(5) local _, u1 = P.voidPatches() run(60) local n2, u2 = P.voidPatches()
             check(u1 < 0.7 and n2 >= 6 and u2 > 0.9, "it spreads out again where it lands: " .. u1 .. ", " .. u2 .. ", " .. n2 .. " squares")
             P.trueBodies, isoToScreenY = bodiesOf, toY P.toServer("remove", {}) run(300)
@@ -1524,6 +1525,8 @@ do
                 local b = P.shownBodies(NOW) check(#b == 1 and math.abs(b[1].hh - b[1].h - 0.7) < 0.25 and b[1].pool > 0.9, "the add-on hears where it is and its head: " .. tostring(b[1] and b[1].hh - b[1].h))
                 check(P.LIVE ~= nil and P.isTrueBody(zed) and P.liveLook == nil, "without the add-on it wears its usual skin")
                 P.liveLook = function() return true end run(3) check(P.isTrue(zed, P.LIVE) and P.trueBody() ~= nil, "with it the living one, still a Mimic")
+                tall = 0 NOW = NOW + 16 draw() check(tall == 0, "and no flames laid over it: " .. tall)
+                SandboxVars.FMGThingsInTheDark.MimicFlames = false run(3) check(P.isTrue(zed, P.LIVE) and P.shownBodies(NOW)[1].fire == false, "the blaze off in Viewpoint: the living skin, the add-on leaves it out") SandboxVars.FMGThingsInTheDark.MimicFlames = nil
                 P.liveLook = nil run(3) check(P.isTrue(zed), "switched off: the usual one again")
                 local back = isClient isClient = function() return false end
                 check(near(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 133)[1], 0) and near(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 149.5)[1], 0.5), "single player: it glides with Viewpoint between two steps")

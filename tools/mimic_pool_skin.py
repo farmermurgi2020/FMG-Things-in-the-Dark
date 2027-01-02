@@ -1,6 +1,6 @@
 # The Mimic's skin for the game: the owner's picture with its pool painted into an empty corner, see-through round it. The game's own view never
 # shows that corner (the shader draws a moving pool instead); Project Viewpoint does, it knows nothing of our shader (owner, 2027-01-01).
-# Run by make-mimic-probe-body.js. Usage: py tools/mimic_pool_skin.py <skin.png> <out.png> <u> <v> <size> <flames u> <v> <wide> <high> <how many> <live out.png>   (of the picture, 0 to 1)
+# Run by make-mimic-probe-body.js. Usage: py tools/mimic_pool_skin.py <skin.png> <out.png> <u> <v> <size> <flames u> <v> <wide> <high> <how many> <live out.png> <blaze u> <v> <its mark u> <v> <calm out.png>   (of the picture, 0 to 1)
 import sys, numpy as np
 from PIL import Image
 src, out = sys.argv[1:3]; u, v, size, fu, fv, fw, fh, many = map(float, sys.argv[3:11]); many = int(many)
@@ -26,6 +26,11 @@ for k in range(many):
     a = .62 * (1 - step(0, 1, d)) * step(0, .35, q) * (1 - step(.35, 1, q)) * np.clip(.6 + .7 * cloud(p * 1.6 + own, q * 2.6), 0, 1)
     edge = np.minimum(1, np.minimum(np.arange(w), np.arange(w)[::-1]) / 5)[None, :]
     im[fy:fy + h, fx + k * w:fx + (k + 1) * w, 3] = np.clip(a * edge * 255, 0, 255)
+# two small spots: one that only the second skin colours (the blaze in Viewpoint), and white = the blaze burns in the game's own view (sandbox switch)
+bx, by, mx, my = (round(float(a) * S) for a in sys.argv[12:16])
+im[by - 16:my + 16, bx - 16:bx + 16] = 0
+Image.fromarray(im).save(sys.argv[16])
+im[my - 8:my + 8, mx - 8:mx + 8] = 255
 Image.fromarray(im).save(out)
 
 # A second skin, worn only while our Viewpoint add-on is on (owner, 2027-01-02; ThingsintheDark-Addon, java/look). It can change each point of the body by
@@ -42,4 +47,5 @@ for k in range(many):
     soft = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
     a = .49 + .51 * (1 - soft(q, .25, .8)) * (1 - soft(abs(p - .5) * 2, .1, .5)); a[:, :2] = a[:, -2:] = a[:2] = a[-2:] = 0
     live[fy:fy + h, i:i + w] = says(.28 + .21 * p, q, a)
+live[by - 10:by + 10, bx - 10:bx + 10] = (30, 0, 170, 125)          # the blaze: no other point has this colour
 Image.fromarray(live).save(sys.argv[11])

@@ -1,5 +1,5 @@
 // How much of the Mimic's pool shows in its climbs, read back from the finished clips the way the shader does it: whole on the ground, nothing on the
-// wall, whole again where it lands. Every other clip must leave it whole. And the clock of the fire on its skin: the same bone turns evenly, whole turns, in every clip. Run by clips.sh.
+// wall, whole again where it lands. Every other clip must leave it whole. And the clock of the fire on its skin: the same bone turns evenly, whole turns, in every clip. And where the blaze comes from: upright, halfway between hips and head. Run by clips.sh.
 const fs = require("fs"), R = require("../mimic_rig.js"), { frames, clip, pose, mul, inverse, BIND, pos } = R;
 const D = __dirname + "/../../FMGThingsInTheDark/common/media/anims_X/", show = process.argv.includes("--show");
 let fast = 99, slow = 0, bad = 0, climbs = 0, others = 0;
@@ -17,6 +17,7 @@ for (const dir of ["fmg_titd_mimicprobe", "fmg_titd_mimicprobe_moves"]) for (con
   for (let i = 0; i <= n; i++) {
     const G = pose(c, F, i * 160), T = p => mul(inverse(BIND[p]), G[p]), a = T("Bip01_Pelvis"), b = T("Bip01_DressFront"), row = m => { const v = [m[0], m[1], m[2]], l = Math.hypot(...v); return v.map(x => x / l); };
     { const o = b.slice(4, 7), turn = [4, 8].map(r => R.dot(o, a.slice(r, r + 3))); hand.push(Math.atan2(turn[1], turn[0]) / 2 / Math.PI); }          // against the hips
+    { const f = T("Bip01_DressFront02"), hips = pos(G.Bip01_Pelvis), top = pos(G.Bip01_Head), off = Math.hypot(...[0, 1, 2].map(x => R.MIDDLE[x] + f[12 + x] - (hips[x] + top[x]) / 2)), lean = [0, 5, 10].reduce((s, x) => s + Math.abs(f[x] - 1), 0); if (off > .002 || lean > .001) { bad++; console.log("BLAZE " + name + " " + i + ": " + off.toFixed(4) + " off, leans " + lean.toFixed(4)); } }
     k.push(Math.max(0, row(a).reduce((s, x, j) => s + x * row(b)[j], 0))); feet.push(Math.min(pos(G.Bip01_L_Foot)[1], pos(G.Bip01_R_Foot)[1]));
   }
   const climb = /^M_Climb/.test(name), up = /^M_ClimbUp_/.test(name), down = /^M_ClimbCrawl_Down/.test(name), mid = k.slice(17, n - 16), air = k.some((x, i) => i > n - 17 && x > .2 && feet[i] - feet[n] > .3);

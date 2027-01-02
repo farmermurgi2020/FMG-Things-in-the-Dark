@@ -64,7 +64,8 @@ function View:render()
     if T.cfg("MimicFlames") ~= false then self:smokes(now) end          -- the flames beside it (sandbox; owner, 2026-12-27)
 end
 function View:smokes(now)
-    for _, v in pairs(voids) do if v.seen > 0 then P.drawFlames(self, v, v.seen, now) end end
+    -- Since 2027-01-02 the large flames are one blaze behind its body, in the body's own shader. Viewpoint shows that only with our add-on: without, the flames drawn here
+    if T.View3D.on() and not (P.liveLook and P.liveLook()) then for _, v in pairs(voids) do if v.seen > 0 then P.drawFlames(self, v, v.seen, now) end end end
     for _, g in ipairs(ghosts) do if not g.over then self:wisps(g, g.strength) end end
 end
 function View:wisps(place, seen)
@@ -248,12 +249,12 @@ function P.voidTick(now)
     end
 end
 
--- For our add-on for Project Viewpoint (ThingsintheDark-Addon): where each of them is and the middle of its head, heights in floors; pool: 0 on a wall, 1 on the ground.
+-- For our add-on for Project Viewpoint (ThingsintheDark-Addon): where each of them is and the middle of its head, heights in floors; pool: 0 on a wall, 1 on the ground; fire: the blaze behind it burns (sandbox).
 function P.shownBodies(now)
     local out = {}
     for _, v in pairs(voids) do
         local p = v.zed and P.limbsNow(v, now)
-        if p then out[#out + 1] = { x = v.place.x, y = v.place.y, h = v.place.h, pool = v.down or 1, hx = p[1], hy = p[2], hh = p[3] } end
+        if p then out[#out + 1] = { x = v.place.x, y = v.place.y, h = v.place.h, pool = v.down or 1, fire = T.cfg("MimicFlames") ~= false, hx = p[1], hy = p[2], hh = p[3] } end
     end
     return out
 end

@@ -1181,14 +1181,15 @@ list and switch "The Mimic's look (Things in the Dark)" on. Then night, a Mimic 
 
 | ID | Steps | Expected |
 |---|---|---|
-| VF7 | The game's own view: watch the tall flames and the flames on its skin while it stands still, walks and runs | Black fire, both: curls, in all directions, every flame different, also while it stands still. The tall ones come off its body and stream behind it, none over its face |
-| VF8 | Viewpoint, first or third person: the same | The same fire |
+| VF7 | The game's own view: watch the large fire and the flames on its skin while it stands still, walks and runs | One wide black fire out of the middle of its body, behind it, never over its face; fewer and larger flames on its skin; both move all the time, also while it stands still |
+| VF8 | Viewpoint, first or third person: the same, and walk once round it | The same fire, from every side, without lines or jumps in it |
 | VF9 | Viewpoint, in the dark: its face, also while it runs, turns its head, opens its mouth, and with you or a wall in between | Its own eyes and teeth shine, exactly where they are; nothing shines through you or a wall |
 | VF10 | Viewpoint: its skin and its pool, near and from some 10 tiles | The flames on its skin curl and lick like the tall ones, the pool moves. No purple or coloured spots, no holes in your clothes when it is close |
 | VF11 | Switch the add-on off in Viewpoint's list, look again, then on again | Off: no shine, still flames, nothing coloured |
 | VF12 | Modes off. Let it climb a wall after you, once in each view | Flames go with it up the wall, no pool up there, nothing stiff |
 | VF13 | Kill it, in Viewpoint | The shine and the flames go out, its shadow stays |
 | VF14 | Lose the struggle once in Viewpoint and watch the ending | Its face shines in the ending too, nothing coloured |
+| VF15 | In both views: sandbox "Black flames beside the Mimic" off in the game's settings panel, look, then on again | Off: the large fire is gone, the flames on its skin stay. On: it is back |
 
 ## Batch 54: The Mimic on a busy server (v0.6.3, RM-36)
 Where: dedicated

@@ -30,6 +30,32 @@ float fire(vec2 p, float own, float turn)
 	return a * (1.0 - smoothstep(0.75, 1.0, abs(p.x))) * smoothstep(0.0, 0.1, p.y) * (1.0 - smoothstep(0.85, 1.0, p.y));
 }
 
+// The blaze behind it. Nine wide flames out of one point, round a dark middle (owner, 2027-01-02). p: tiles from that point. The same sums are in mimic.glsl.
+float blaze(vec2 p, float own, float turn)
+{
+	float left = 1.0 - 0.85 * (1.0 - smoothstep(0.15, 0.68, length(vec2(p.x, p.y > 0.0 ? p.y * 0.8 : p.y))));
+	for(int j = 0; j < 9; j++)
+	{
+		float m = float(j), h = (m + 0.5) * 0.69813 + 0.35 * sin(m * 2.4 + own) + 0.16 * sin(6.2832 * (turn + m * 0.37)), up = cos(h), out_ = sin(h);
+		float far = (1.05 + 0.45 * max(up, 0.0) - 0.1 * max(-up, 0.0)) * (0.88 + 0.14 * sin(m * 4.1 + own * 1.3) + 0.1 * sin(6.2832 * (turn + m * 0.618)));
+		vec2 e = vec2((p.x * up - p.y * out_) / 1.5, p.x * out_ + p.y * up) / far, q = e;
+		if(e.y < 0.0 || e.y > 1.0 || abs(e.x) > 0.6)
+			continue;
+		float mine = m * 3.7 + 2.0 + own * 0.1;
+		for(int i = 0; i < 4; i++)
+		{
+			float n = float(i), s = fract(turn + n * 0.25 + mine * 0.618), side = mod(n + m, 2.0) < 0.5 ? 1.0 : -1.0;
+			vec2 d = q - vec2(side * (0.15 + 0.05 * sin(mine * 5.0 + n * 2.0)), 1.25 * s - 0.05);
+			float a = side * 1.1 * sin(3.14159 * s) * exp(-dot(d, d) / 0.03);
+			q += vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a)) - d;
+		}
+		q.x += 0.05 * q.y * sin(6.2832 * (turn + mine * 0.37) - 5.0 * q.y);
+		float thin = abs(q.x) / (0.34 * max(1.0 - 0.8 * q.y, 0.08));
+		left *= 1.0 - 0.9 * (1.0 - smoothstep(0.1, 1.0, thin)) * smoothstep(-0.04, 0.14, q.y) * (1.0 - smoothstep(0.45, 1.0, q.y)) * (1.0 - smoothstep(0.85, 1.0, e.y)) * (1.0 - smoothstep(0.42, 0.6, abs(e.x)));
+	}
+	return 1.0 - left;
+}
+
 varying vec3 vertColour; 
 varying vec3 vertNormal;
 varying vec2 texCoords;
@@ -58,6 +84,14 @@ uniform float HueChange;
 
 void main()
 {
+	if(theVoid.x > 2.5)
+	{
+		float a = texture2D(Texture, vec2(0.30664063, 0.02343750)).r > 0.5 ? 0.93 * blaze(texCoords, theVoid.y, theVoid.z) : 0.0;
+		if(a < 0.008)
+			discard;
+		gl_FragColor = vec4(0.0, 0.0, 0.0, Alpha * a);
+		return;
+	}
 	if(theVoid.x > 1.5)
 	{
 		// the pool: tongues that creep outwards, torn at the edge; there is less of it, and smaller, while it climbs

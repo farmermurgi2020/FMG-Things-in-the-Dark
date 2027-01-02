@@ -115,6 +115,7 @@ function P.limbsNow(v, now)
 end
 
 -- ---- the flames ---------------------------------------------------------------------------------------------------------------------
+-- Only for Viewpoint without our add-on. Everywhere else one blaze burns behind its body, in the body's own shader (owner, 2027-01-02).
 -- Like fire, chaotic in every direction and in curves (owner, 2027-01-02, test VF1): each picture is a moment of a small simulated fire that swirls and curls
 -- over. Every flame is born on a limb, points somewhere of its own, turns while it burns, and is another one the next time. Its foot stays on the
 -- limb; its tip comes after, so it streams behind whatever the limb does, on a wall too.

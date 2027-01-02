@@ -49,7 +49,7 @@ const body = {
 for (const b of Object.values(body)) {
   if (!fs.existsSync(b.file)) throw Error("run make-mimic-probe-body.js first");
   const t = fs.readFileSync(b.file, "utf8").replace(/\r\n/g, "\n"); b.head = t.slice(0, t.search(/^AnimationSet /m)); b.F = frames(t);
-  b.order = Object.keys(b.F).filter(n => n !== "Body" && !(b === body.mimic && /Nub$|DressFront02/.test(n)));
+  b.order = Object.keys(b.F).filter(n => n !== "Body" && !(b === body.mimic && /Nub$/.test(n)));
 }
 const FOLLOWS = { Bip01_Prop1: "Bip01_R_Hand", Bip01_Prop2: "Bip01_L_Hand" };        // what hangs on the hands, when nobody says otherwise
 const REAL = { Bip01_L_Clavicle: "Bip01_Spine1", Bip01_R_Clavicle: "Bip01_Spine1", Bip01_L_Thigh: "Bip01_Pelvis", Bip01_R_Thigh: "Bip01_Pelvis", ...R.CARRY, [MIDS.L]: "Bip01_L_Finger1", [MIDS.R]: "Bip01_R_Finger1", [TIPS.L]: MIDS.L, [TIPS.R]: MIDS.R, Bip01_BackPack: "Bip01_Head" };
@@ -67,6 +67,7 @@ function globals(who, f, full, order = body[who].order) {
   const thing = Object.keys(f).find(n => /^Weapon_/.test(n));
   if (thing) G.Bip01_Prop1 = mul(fromQuat(f[thing].slice(0, 4)), move(f[thing].slice(4, 7)));
   G.Bip01 = mul(turnOnly(stand.Bip01), move(pos(G.Bip01_Pelvis)));
+  if (who === "mimic") G.Bip01_DressFront02 = R.fireBone(G);
   const base = who === "player" ? stand : BIND, one = m => { const k = len(m.slice(0, 3)); return m.map((x, i) => i < 12 ? x / k : x); };
   for (const n of order) if (!G[n]) {
     const p = FOLLOWS[n] || F[n].parent;

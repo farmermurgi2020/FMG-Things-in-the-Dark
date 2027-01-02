@@ -221,7 +221,7 @@ local function dropWeapon(player, id)
 end
 
 -- The head with a mouth that opens: on for the ending, off again after it.
-local HEADS, BODIES = { [P.HEAD] = true }, { [P.BODY] = true, [P.THIN] = true, [P.DEAD] = true, [P.LIVE] = true, [P.LIVE_THIN] = true }
+local HEADS, BODIES = { [P.HEAD] = true }, { [P.BODY] = true, [P.THIN] = true, [P.DEAD] = true, [P.LIVE] = true, [P.CALM] = true, [P.LIVE_THIN] = true }
 local function strip(player, types)
     local inv, n = player:getInventory(), P.undress(player, types)
     for what in pairs(types) do

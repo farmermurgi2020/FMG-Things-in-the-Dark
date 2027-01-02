@@ -50,7 +50,7 @@ function P.isMimicBody(body)
     local worn = body:getWornItems()
     for i = 0, (worn and worn:size() or 0) - 1 do
         local t = worn:get(i):getItem():getType()
-        if t == P.DEAD or t == P.BODY or t == P.LIVE then return true end
+        if t == P.DEAD or t == P.BODY or t == P.LIVE or t == P.CALM then return true end
     end
     return false
 end

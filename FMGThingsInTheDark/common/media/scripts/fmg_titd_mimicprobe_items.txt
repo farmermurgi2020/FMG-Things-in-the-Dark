@@ -50,4 +50,16 @@ module Base
 		CanHaveHoles = false,
 		Tags = base:noragdoll,
 	}
+	item FMGTitDMimicProbeCalm
+	{
+		ItemType = base:clothing,
+		DisplayCategory = Hidden,
+		ClothingItem = FMGTitDMimicProbeCalm,
+		BodyLocation = base:wound,
+		Weight = 0.0,
+		WorldRender = false,
+		hidden = true,
+		CanHaveHoles = false,
+		Tags = base:noragdoll,
+	}
 }

@@ -1585,10 +1585,13 @@ local function tick()
         -- (that one's flames are missing too, which Viewpoint never shows anyway)
         -- With our add-on for Viewpoint it gets the skin that one reads, and there the pool can go by itself (owner, 2027-01-02)
         if want ~= P.DEAD and P.liveLook and P.liveLook() then want = want == P.THIN and P.LIVE_THIN or P.LIVE end
+        -- The blaze behind it can be switched off (sandbox). In Viewpoint the add-on leaves it out (P.shownBodies)
+        if T.cfg("MimicFlames") == false and (want == P.BODY or want == P.LIVE and not T.View3D.on()) then want = T.View3D.on() and P.BODY or P.CALM end
         if want == P.BODY and pose and string.sub(tostring(pose.k), 1, 8) == "mv_climb" and T.View3D.on() then want = P.DEAD end
         if look ~= want or not P.isTrue(zed, want) then
             if look == want then P.log("lost its body, putting it back")
             elseif want == P.THIN or want == P.LIVE_THIN then P.log("its thin body, for the way in")
+            elseif want == P.CALM and look ~= nil then P.log("without the blaze behind it (sandbox)")
             elseif want == P.LIVE and look == P.BODY then P.log("its living skin, for the Viewpoint add-on")
             elseif want == P.DEAD then P.log(S.dying and "dying: its flames go out" or "on a wall in Viewpoint: its body without the pool")
             else

@@ -15,7 +15,7 @@ const NAME = "FMGTitDMimicProbeBody", GUID = "6b0f5a52-7c1e-4d0b-9a35-1f4d5c0e7a
 // the body it leaves behind: the same without flames and pool, which the game would cut off square (a corpse is drawn into a small picture)
 const DEAD = "FMGTitDMimicProbeDead", GUID_DEAD = "c3e58d17-4a92-4b6e-a0f1-27d96b84e5f2";
 // the same body in the skin our Viewpoint add-on reads (owner, 2027-01-02): only worn while that is on
-const LIVE = "FMGTitDMimicProbeLive", GUID_LIVE = "5d1f0c7e-83b6-4f29-9e64-b27a41d8c350", LIVE_THIN = "FMGTitDMimicProbeLiveThin", GUID_LIVE_THIN = "e07b94a3-5c6d-4812-a9fb-3d60c2e7184b";          // thin: the mesh of make-mimic-probe-moves.js
+const LIVE = "FMGTitDMimicProbeLive", GUID_LIVE = "5d1f0c7e-83b6-4f29-9e64-b27a41d8c350", LIVE_THIN = "FMGTitDMimicProbeLiveThin", GUID_LIVE_THIN = "e07b94a3-5c6d-4812-a9fb-3d60c2e7184b", CALM = "FMGTitDMimicProbeCalm", GUID_CALM = "91c4e6b2-3f0a-4d78-b5c9-60ae7d12f843";          // thin: the mesh of make-mimic-probe-moves.js
 const THIN_MESH = "Skinned/fmg_titd_mimicprobe_thin/FMGTitDMimicProbeThin";
 const TAU = Math.PI * 2, wave = (u, n = 1) => 0.5 - 0.5 * Math.cos(TAU * n * u);
 const ramp = (u, rows) => { let i = 0; while (i < rows.length - 2 && u > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return a[1] + (b[1] - a[1]) * S(u, a[0], b[0]); };
@@ -47,6 +47,7 @@ const FILES = {
   deadClothing: "clothing/clothingItems/" + DEAD + ".xml",
   skin: "textures/fmg_titd_mimicprobe/FMGTitDMimicProbeSkin.png",
   live: "textures/fmg_titd_mimicprobe/FMGTitDMimicProbeLive.png",
+  calm: "textures/fmg_titd_mimicprobe/FMGTitDMimicProbeCalm.png", calmClothing: "clothing/clothingItems/" + CALM + ".xml",
   liveClothing: "clothing/clothingItems/" + LIVE + ".xml", liveThinClothing: "clothing/clothingItems/" + LIVE_THIN + ".xml",
   clothing: "clothing/clothingItems/" + NAME + ".xml",
   item: "scripts/fmg_titd_mimicprobe_items.txt",
@@ -73,7 +74,7 @@ if (process.argv.includes("--poses")) {
 
 const VOIDS = "textures/fmg_titd_mimicprobe_void/";       // trail and smoke, drawn by mimic_void.py
 // the lines make-mimic-probe-moves.js added (head, thin body) stay
-const others = fs.existsSync(MEDIA + FILES.guid) ? (fs.readFileSync(MEDIA + FILES.guid, "utf8").replace(/\r\n/g, "\n").match(/\t<files>[\s\S]*?<\/files>\n/g) || []).filter(x => !x.includes(GUID) && !x.includes(GUID_DEAD) && !x.includes(GUID_LIVE) && !x.includes(GUID_LIVE_THIN)).join("") : "";
+const others = fs.existsSync(MEDIA + FILES.guid) ? (fs.readFileSync(MEDIA + FILES.guid, "utf8").replace(/\r\n/g, "\n").match(/\t<files>[\s\S]*?<\/files>\n/g) || []).filter(x => !x.includes(GUID) && !x.includes(GUID_DEAD) && !x.includes(GUID_LIVE) && !x.includes(GUID_LIVE_THIN) && !x.includes(GUID_CALM)).join("") : "";
 fs.rmSync(MEDIA + VOIDS, { recursive: true, force: true });
 for (const f of Object.values(FILES)) if (fs.existsSync(MEDIA + f)) fs.unlinkSync(MEDIA + f);
 for (const d of ["models_X/Skinned/fmg_titd_mimicprobe", "models_X/Skinned", "models_X", "anims_X/fmg_titd_mimicprobe", "anims_X", "textures/fmg_titd_mimicprobe", "clothing/clothingItems", "clothing", "shaders", "ui/fmg_titd_mimicprobe", "ui"])
@@ -155,7 +156,11 @@ function write(file, text) { fs.mkdirSync(path.dirname(MEDIA + file), { recursiv
 const POOL = { AT: [40 / 2048, 8 / 2048], SIZE: 176 / 2048, HIGH: .03 };        // where on the skin, and how high over the floor in Viewpoint
 // The flames once more for Project Viewpoint, which draws only what is on the skin (owner, test VM1, 2027-01-01): real upright pictures that stand out from
 // the body, each on the bones of its point, their flames painted into an empty corner of the skin (N side by side). u = 2 more than there: the game's own view leaves them out.
-const FINS = { AT: [240 / 2048, 12 / 2048], SIZE: [368 / 2048, 176 / 2048], N: 4, APART: [38, 46, 44, 36], WIDE: [[.15, .21], [.19, .23], [.24, .34], [.22, .31]], FOOT: [.42, .40, .26, .26] };
+const FINS = { AT: [240 / 2048, 12 / 2048], SIZE: [368 / 2048, 176 / 2048], N: 4, APART: [62, 74, 70, 57], WIDE: [[.21, .29], [.27, .32], [.34, .48], [.29, .40]], FOOT: [.42, .40, .26, .26] };
+// The blaze (owner, 2027-01-02: the large flames come from one point in the middle, wide): for the game's own view one picture behind the body that the shader fills (u = 14 to 15). For
+// Viewpoint with our add-on PLANES upright pictures through that point, all of one colour that says so; of these the add-on shows the one that faces the camera. HALF, DOWN, UP: tiles.
+// MARK: a white spot on the skin = it burns; the skin without is for the sandbox switch.
+const BLAZE = { AT: [628 / 2048, 20 / 2048], MARK: [628 / 2048, 48 / 2048], PLANES: 12, HALF: 1.45, DOWN: 1.15, UP: 1.7 };
 BIND.Dummy01 = V.Dummy01.global;
 const VOID = (() => {
   const o = model.Outline, key = v => v.slice(0, 3).map(x => x.toFixed(1)).join(), seen = new Map(), all = [], out = { v: [], n: [], uv: [], w: [], f: [] };
@@ -164,7 +169,9 @@ const VOID = (() => {
   // size 3 on the head, 2 on shoulders and back, 1 on the rest of the trunk, 0 along arms and legs; how far apart they are, in the drawing's pixels
   // three bones at most and the clock's, which doesn't move it (mimic.vert)
   const clocked = w => { const top = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 3), all = top.reduce((s, q) => s + q[1], 0); return { ...Object.fromEntries(top.map(([n, x]) => [n, x / all * .99])), Bip01_DressFront: .01 }; };
-  const APART = [66, 80, 84, 70];
+  const APART = [99, 118, 124, 103];          // half as many as until 2027-01-02, each 1.4 times as large (owner)
+  for (const [across, tip] of [[0, 0], [1, 0], [0, .5], [1, .5]]) { out.v.push(rig.MIDDLE); out.n.push([0, 1, 0]); out.uv.push([14 + across, tip]); out.w.push({ Bip01_DressFront02: .99, Bip01_DressFront: .01 }); }
+  out.f.push([0, 1, 2], [1, 3, 2], [0, 2, 1], [1, 2, 3]);
   for (const { p, n } of all.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1])) {
     const [x, y, d] = p, back = n[2] / (Math.hypot(...n) || 1), limb = Math.abs(x) > 200 || y > 1000;
     const size = limb ? 0 : y < 200 ? 3 : y < 560 && back > -.3 ? 2 : 1;
@@ -194,6 +201,13 @@ const VOID = (() => {
     out.f.push([o1, o1 + 1, o1 + 2], [o1 + 1, o1 + 3, o1 + 2], [o1, o1 + 2, o1 + 1], [o1 + 1, o1 + 2, o1 + 3]);
   }
   out.fins = near.length;
+  for (let k = 0; k < BLAZE.PLANES; k++) {
+    const t = Math.PI * k / BLAZE.PLANES, c = Math.cos(t), s = Math.sin(t), o1 = out.v.length, T = 1 / 1.5;
+    for (const [across, up] of [[-1, -BLAZE.DOWN], [1, -BLAZE.DOWN], [-1, BLAZE.UP], [1, BLAZE.UP]]) { const P = rig.MIDDLE;
+      out.v.push([P[0] + c * across * BLAZE.HALF * T, P[1] + up * T, P[2] + s * across * BLAZE.HALF * T]); out.n.push([-s, 0, c]);
+      out.uv.push([2 + BLAZE.AT[0] + across / 2048, BLAZE.AT[1] - Math.sign(up) / 2048]); out.w.push({ Bip01_DressFront02: 1 }); }
+    out.f.push([o1, o1 + 1, o1 + 2], [o1 + 1, o1 + 3, o1 + 2], [o1, o1 + 2, o1 + 1], [o1 + 1, o1 + 2, o1 + 3]);
+  }
   // the pool on the ground under it: a flat square round its feet, u = 4 to 5 and v = 0 to 1 across it; the shader draws the torn edge
   // Project Viewpoint draws it with its own shader, straight from the skin and the bones (owner, 2027-01-01): so its u and v point at a pool painted into
   // an empty corner of the skin (tools/mimic_pool_skin.py), and it hangs on the bone on the ground. On the hips it dipped through the floor.
@@ -207,7 +221,7 @@ const VOID = (() => {
 const BODY_POINTS = M.v.length, join = k => M[k].concat(VOID[k]);
 write(FILES.body, refit(vanillaBody, { v: join("v"), n: join("n"), uv: join("uv"), w: join("w"), f: M.f.map(t => t.i).concat(VOID.f.map(t => t.map(i => i + BODY_POINTS))) }, BIND));
 write(FILES.dead, refit(vanillaBody, { v: M.v, n: M.n, uv: M.uv, w: M.w, f: M.f.map(t => t.i) }, BIND));
-for (const k of ["vert", "frag"]) write(FILES[k], fs.readFileSync(__dirname + "/shaders/mimic." + k, "utf8").replace(/\r\n/g, "\n").replace("PELVIS", J.Bip01_Pelvis.map(x => x.toFixed(5)).join(", ")).replace("POOL_AT", `vec2(${POOL.AT.map(x => x.toFixed(8)).join(", ")})`).replace("POOL_SIZE", POOL.SIZE.toFixed(8)));
+for (const k of ["vert", "frag"]) write(FILES[k], fs.readFileSync(__dirname + "/shaders/mimic." + k, "utf8").replace(/\r\n/g, "\n").replace("PELVIS", J.Bip01_Pelvis.map(x => x.toFixed(5)).join(", ")).replace("POOL_AT", `vec2(${POOL.AT.map(x => x.toFixed(8)).join(", ")})`).replace("POOL_SIZE", POOL.SIZE.toFixed(8)).replace("BLAZE_MARK", `vec2(${BLAZE.MARK.map(x => x.toFixed(8)).join(", ")})`));
 
 // the clip files only need the skeleton: one tiny triangle per bone as their mesh
 const crumbs = { v: [], n: [], uv: [], f: [], w: [] };
@@ -216,7 +230,7 @@ const report = [];
 for (const [key, spec] of Object.entries(CLIPS)) {
   const text = fs.readFileSync(GAME + "anims_X/" + spec.from + ".x", "utf8"), c = clip(text), F = frames(text), many = spec.repeat || 1, tracks = {};
   const h = spec.hand, roll = {};
-  const step = spec.step || (spec.fine ? 80 : 160), count = Math.round(c.end / step), order = Object.keys(F).filter(n => n !== "Body" && !(key === "Death" ? /Nub$/ : /Nub$|DressFront02/).test(n));
+  const step = spec.step || (spec.fine ? 80 : 160), count = Math.round(c.end / step), order = Object.keys(F).filter(n => n !== "Body" && !/Nub$/.test(n));
   let lowV = 9, lift = [9, -9];
   for (let k = 0; k <= count * many; k++) {
     const inside = k === count * many ? count : k % count, t = Math.min(c.end, inside * step), u = k / (count * many), G = pose(c, F, t);
@@ -243,7 +257,7 @@ for (const [key, spec] of Object.entries(CLIPS)) {
       // Head towards the top of the screen it was still cut (test DD3 of batch 23): only 31 dots were free there. The picture is as high as the
       // bones need, so two that hold nothing of this body (a skirt's) go straight up and down: the full height from every side.
       N.Bip01_DressFront = move([P[0], P[1] + .62, P[2]]); N.Bip01_DressFront02 = move([P[0], P[1] - .62, P[2]]); }
-    else N.Bip01_DressFront = rig.clockBone(N, u, count * many * step / 4800);          // the clock of the fire
+    else { N.Bip01_DressFront = rig.clockBone(N, u, count * many * step / 4800); N.Bip01_DressFront02 = rig.fireBone(N); }          // the clock of the fire, and where the blaze comes from
     for (const n of order) {
       const p = F[n].parent, global = N[n] || G[n], parent = p && (N[p] || G[p]), local = parent ? mul(global, inverse(parent)) : global;
       let q = toQuat(FLIP(local)); const tr = tracks[n] = tracks[n] || { R: [], T: [] };
@@ -260,13 +274,14 @@ for (const [key, spec] of Object.entries(CLIPS)) {
 
 fs.mkdirSync(path.dirname(MEDIA + FILES.skin), { recursive: true });
 { const used = mesh => mesh.uv.every(([u, v]) => u > POOL.AT[0] + POOL.SIZE + .003 || u < POOL.AT[0] - .003 || v > POOL.AT[1] + POOL.SIZE + .003); if (!used(M)) throw Error("the body uses the corner of the skin where the pool goes");
-  const [u0, v0] = FINS.AT, [w, h] = FINS.SIZE; if (M.uv.some(([u, v]) => u > u0 - .003 && u < u0 + w + .003 && v > v0 - .003 && v < v0 + h + .003)) throw Error("the body uses the corner of the skin where the flames go"); }
-require("child_process").execFileSync("py", [__dirname + "/mimic_pool_skin.py", ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin, ...POOL.AT, POOL.SIZE, ...FINS.AT, ...FINS.SIZE, FINS.N, MEDIA + FILES.live].map(String));
+  const [u0, v0] = FINS.AT, [w, h] = FINS.SIZE; if (M.uv.some(([u, v]) => u > u0 - .003 && u < u0 + w + .003 && v > v0 - .003 && v < v0 + h + .003)) throw Error("the body uses the corner of the skin where the flames go");
+  if (M.uv.some(([u, v]) => Math.abs(u - BLAZE.AT[0]) < 18 / 2048 && v < 66 / 2048)) throw Error("the body uses the spots of the blaze"); }
+require("child_process").execFileSync("py", [__dirname + "/mimic_pool_skin.py", ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin, ...POOL.AT, POOL.SIZE, ...FINS.AT, ...FINS.SIZE, FINS.N, MEDIA + FILES.live, ...BLAZE.AT, ...BLAZE.MARK, MEDIA + FILES.calm].map(String));
 for (const k in FILES) if (/^icon_/.test(k)) { fs.mkdirSync(path.dirname(MEDIA + FILES[k]), { recursive: true }); fs.copyFileSync(ROOT + "content/sprites/" + k + ".png", MEDIA + FILES[k]); }
 for (const f of fs.existsSync(MEDIA + VOIDS) ? fs.readdirSync(MEDIA + VOIDS) : []) fs.unlinkSync(MEDIA + VOIDS + f);
 require("child_process").execFileSync("py", [__dirname + "/mimic_void.py", MEDIA + VOIDS]);
 require("child_process").execFileSync("py", [__dirname + "/mimic_flames.py", MEDIA + VOIDS]);
-for (const [file, name, guid, mesh, skin] of [[FILES.clothing, NAME, GUID, NAME, FILES.skin], [FILES.deadClothing, DEAD, GUID_DEAD, DEAD, FILES.skin], [FILES.liveClothing, LIVE, GUID_LIVE, NAME, FILES.live], [FILES.liveThinClothing, LIVE_THIN, GUID_LIVE_THIN, "", FILES.live]]) write(file, `<?xml version="1.0" encoding="utf-8"?>
+for (const [file, name, guid, mesh, skin] of [[FILES.clothing, NAME, GUID, NAME, FILES.skin], [FILES.deadClothing, DEAD, GUID_DEAD, DEAD, FILES.skin], [FILES.liveClothing, LIVE, GUID_LIVE, NAME, FILES.live], [FILES.liveThinClothing, LIVE_THIN, GUID_LIVE_THIN, "", FILES.live], [FILES.calmClothing, CALM, GUID_CALM, NAME, FILES.calm]]) write(file, `<?xml version="1.0" encoding="utf-8"?>
 <clothingItem>
 	<m_MaleModel>${mesh ? "Skinned/fmg_titd_mimicprobe/" + mesh : THIN_MESH}</m_MaleModel>
 	<m_FemaleModel>${mesh ? "Skinned/fmg_titd_mimicprobe/" + mesh : THIN_MESH}</m_FemaleModel>
@@ -282,7 +297,7 @@ ${[...Array(16).keys()].map(i => `	<m_Masks>${i}</m_Masks>`).join("\n")}
 `);
 write(FILES.guid, `<?xml version="1.0" encoding="utf-8"?>
 <fileGuidTable>
-${[[NAME, GUID], [DEAD, GUID_DEAD], [LIVE, GUID_LIVE], [LIVE_THIN, GUID_LIVE_THIN]].map(([n, g]) => `	<files>
+${[[NAME, GUID], [DEAD, GUID_DEAD], [LIVE, GUID_LIVE], [LIVE_THIN, GUID_LIVE_THIN], [CALM, GUID_CALM]].map(([n, g]) => `	<files>
 		<path>media/clothing/clothingItems/${n}.xml</path>
 		<guid>${g}</guid>
 	</files>
@@ -292,7 +307,7 @@ write(FILES.item, `/* The Mimic (RM-24). The hidden item that carries the Mimic'
    Never base:zeddmg: the game dresses its own zombies in anything from there at random (test of 2026-12-27). */
 module Base
 {
-${[NAME, DEAD, LIVE, LIVE_THIN].map(n => `	item ${n}
+${[NAME, DEAD, LIVE, LIVE_THIN, CALM].map(n => `	item ${n}
 	{
 		ItemType = base:clothing,
 		DisplayCategory = Hidden,
@@ -319,7 +334,7 @@ check(sum.every(s => near(s[0], 1, 1e-4) && s[1] <= 4), "weights");
 check(mesh.bones.every(b => V[b.name]), "a bone vanilla's body doesn't have");
 check(mesh.v.length === BODY_POINTS + VOID.v.length && mesh.uv.every((t, i) => t[0] > 1.5 === i >= BODY_POINTS), "the void's points");
 { const all = Object.fromEntries(mesh.bones.map(b => [b.name, b])), at = BODY_POINTS + VOID.v.length - 81, sum = mesh.bones.filter(b => b.ids.includes(at)).map(b => b.name).sort().join(); check(sum === "Bip01_DressFront,Bip01_Pelvis,Dummy01" && all.Dummy01.ids.length === 81, "the pool's bones: " + sum); }
-check(mesh.uv.filter(t => t[0] > 1.5 && t[0] < 3.5).length === VOID.fins * 4 && VOID.fins > 150, "the flames for Viewpoint");
+check(mesh.uv.filter(t => t[0] > 1.5 && t[0] < 3.5).length === (VOID.fins + BLAZE.PLANES) * 4 && VOID.fins > 150, "the flames for Viewpoint");
 const wrong = mesh.f.slice(0, M.f.length).filter(([a, b, c], i) => dot(cross(sub(mesh.v[b], mesh.v[a]), sub(mesh.v[c], mesh.v[a])), M.f[i].n) * WINDING < -1e-9).length;
 check(wrong === 0, wrong + " triangles the wrong way round");
 const len = (G, a, b) => Math.hypot(...sub(pos(G[a]), pos(G[b])));

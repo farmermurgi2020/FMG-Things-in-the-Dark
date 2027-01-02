@@ -148,6 +148,10 @@ seat("Bip01", snap(stand.Bip01));
 // says how much of the pool shows (make-mimic-probe-moves.js, POOL). The same as the hips: the game leaves a bone that a clip doesn't name unturned, and then
 // the pool is whole
 BIND.Bip01_DressFront = BIND.Bip01_Pelvis;
+// Where the blaze behind it comes from (owner, 2027-01-02: one point in the middle): a second bone that holds nothing of the body, always upright, halfway between hips and head.
+BIND.Bip01_DressFront02 = BIND.Bip01_Pelvis;
+const middle = G => pos(G.Bip01_Pelvis).map((x, i) => (x + pos(G.Bip01_Head)[i]) / 2), MIDDLE = J.Bip01_Pelvis.map((x, i) => (x + J.Bip01_Head[i]) / 2);
+function fireBone(G) { return mul(BIND.Bip01_DressFront02, move(sub(middle(G), MIDDLE))); }
 // It is also the clock of the fire on the skin (owner, 2027-01-02): the game gives a body's shader none. In every clip it turns evenly about the hips' left-right line, which says
 // nothing about the pool, a whole number of times, about once in 1.3 seconds. G: every bone's place; u: 0 to 1 through the clip; pool: a turn that says how much pool there is.
 const spins = seconds => Math.max(1, Math.round(seconds / 1.3));
@@ -240,6 +244,6 @@ function refit(text, m, BIND) {      // our bone places in the frames, our mesh 
   do { const c = text[end++]; if (c === "{") depth++; else if (c === "}") depth--; if (c === "}" && depth === 0) break; } while (end < text.length);
   return text.slice(0, from) + meshText(m, material, BIND) + text.slice(end);
 }
-module.exports = { clockBone, refit, reach, swing,  GAME, S, mul, ID, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, around, basis, fromQuat, 
+module.exports = { clockBone, fireBone, MIDDLE, refit, reach, swing,  GAME, S, mul, ID, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, around, basis, fromQuat, 
   toQuat, FLIP, n6, frames, clip, sample, pose, readMesh, noVoid, skinned, vanillaBody, V, vMesh, TALL, PX, J, U, 
   SIDE, TIPS, MIDS, CARRY, BIND, LEGS, carry, stand };

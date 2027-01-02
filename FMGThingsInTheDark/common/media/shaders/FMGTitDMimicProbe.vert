@@ -89,12 +89,13 @@ void main()
 			float size = floor((uv.x - 6.0) * 0.5), across = uv.x - 6.0 - 2.0 * size - 0.5;
 			float own = floor(uv.y), up = fract(uv.y) * 2.0;
 			float wave = (0.55 + 0.45 * fract(own * 0.618)) * (0.85 + 0.15 * sin(clock * (0.6 + fract(own * 0.37)) + own * 5.0));
-			vec2 wide = size > 2.5 ? vec2(0.24, 0.34) : size > 1.5 ? vec2(0.25, 0.40) : size > 0.5 ? vec2(0.22, 0.25) : vec2(0.17, 0.27);
+			vec2 wide = size > 2.5 ? vec2(0.33, 0.47) : size > 1.5 ? vec2(0.35, 0.56) : size > 0.5 ? vec2(0.31, 0.35) : vec2(0.24, 0.38);
 			vec3 side = normalize(vec3(ModelViewProjection[0][0], ModelViewProjection[1][0], ModelViewProjection[2][0]));
 			float foot = size > 1.5 ? 0.16 : 0.36;               // so much of it is below its point
-			positionScaled.xyz += side * wide.x * across;
-			positionScaled.y += wide.y * (up * wave - foot);
-			texCoords = vec2(across * 2.0, up);
+			bool blaze = size > 3.5;          // the large one behind it all: from 1.15 tiles below the middle of the body to 1.7 above, 1.45 to each side
+			texCoords = blaze ? vec2(across * 2.9, up * 2.85 - 1.15) : vec2(across * 2.0, up);
+			positionScaled.xyz += blaze ? side * texCoords.x / 1.5 : side * wide.x * across;
+			positionScaled.y += blaze ? texCoords.y / 1.5 : wide.y * (up * wave - foot);
 			// its clock: how far that bone has turned about the hips' left-right line, 0 to 1 and round again (tools/mimic_rig.js, clockBone)
 			float turned = 0.0;
 			for(int i = 0; i < 4; i++)
@@ -104,7 +105,7 @@ void main()
 					vec3 line = normalize(c[0].xyz), a = normalize(cross(line, vec3(0.3, 0.5, 0.8))), b = cross(line, a);
 					turned = atan(dot(c[1].xyz, b), dot(c[1].xyz, a)) / 6.2831853;
 				}
-			theVoid = vec3(1.0, own + 0.05 * sin(clock * 0.3), turned);
+			theVoid = blaze ? vec3(3.0, 20.0 + 0.6 * sin(clock * 0.11), turned) : vec3(1.0, own + 0.05 * sin(clock * 0.3), turned);
 		}
 	}
 	positionScaled.xyz *= FinalScale;
@@ -119,7 +120,7 @@ void main()
 		// one upright sheet through the middle of the body: how far away it is depends only on where on the screen a point lands
 		o.z = origin.z + (o.y - origin.y) / ModelViewProjection[1][1] * ModelViewProjection[1][2];
 		o.z += (origin.z - o.z) * HighResDepthMultiplier;
-		o.z += (0.3 - 0.00003 * float(gl_VertexID % 4096)) * length(vec3(ModelViewProjection[0][2], ModelViewProjection[1][2], ModelViewProjection[2][2]));
+		o.z += ((uv.x > 13.5 ? 0.34 : 0.3) - 0.00003 * float(gl_VertexID % 4096)) * length(vec3(ModelViewProjection[0][2], ModelViewProjection[1][2], ModelViewProjection[2][2]));
 	}
 
 	float clip = ((o.z+1.0) / 2.0);

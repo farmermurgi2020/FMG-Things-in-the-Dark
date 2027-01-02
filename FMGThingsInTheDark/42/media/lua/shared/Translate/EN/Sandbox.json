@@ -74,7 +74,7 @@
     "Sandbox_FMGThingsInTheDark.MimicItemXp": "Fought off Death: FMG-RNGesus XP multiplier",
     "Sandbox_FMGThingsInTheDark.MimicItemXp_tooltip": "How many times more XP your FMG-RNGesus items gain for 5 in-game days after killing your Mimic (1 to 16). 1 = no bonus.",
     "Sandbox_FMGThingsInTheDark.MimicFlames": "Black flames beside the Mimic",
-    "Sandbox_FMGThingsInTheDark.MimicFlames_tooltip": "Black flames rise from the ground around the Mimic in its true form. Off: only the flames on its body and its shadow on the ground.",
+    "Sandbox_FMGThingsInTheDark.MimicFlames_tooltip": "A large black fire burns behind the Mimic in its true form. Off: only the flames on its skin and its shadow on the ground.",
     "Sandbox_FMGThingsInTheDark.DebugLog": "Debug logging",
     "Sandbox_FMGThingsInTheDark.DebugLog_tooltip": "Writes detailed lines (cues, form changes) to the console and server log, for testing. Leave off for normal play."
 }
