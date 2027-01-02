@@ -710,6 +710,15 @@
       "fail": 1,
       "open": 0,
       "summary": "Passed: VM2 to VM8 (smoke, trail, change, third person, climbing, own view, frame rate). Failed: VM1: no black flames on its skin, eyes and teeth don't shine. Note: the tall flames beside it look stiff, worst while it climbs. All built in v0.7.1, tests in batch 57."
+    },
+    {
+      "at": "2027-01-02 00:12 EST",
+      "section": "Batch 57: Flames and shining face of the Mimic",
+      "version": "0.7.1",
+      "pass": 0,
+      "fail": 2,
+      "open": 4,
+      "summary": "Failed: VF1 (skin flames stiff in Viewpoint, tall flames only in one direction) and VF2 (the shine drawn over the face doesn't sit on it). Rebuilt in the same version: simulated black fire, and an optional add-on for Viewpoint that makes the model itself shine and its skin flames move. VF3 to VF6 are in batch 58 again."
     }
   ]
 }

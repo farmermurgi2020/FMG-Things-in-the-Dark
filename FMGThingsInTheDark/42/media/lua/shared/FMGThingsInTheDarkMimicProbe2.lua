@@ -5,6 +5,7 @@ local P = T.MimicProbe
 
 P.BODY = "FMGTitDMimicProbeBody"      -- the hidden item that carries the body (common/media/scripts)
 P.THIN = "FMGTitDMimicProbeThin"      -- the same body able to get thin, for the end of a lost struggle
+P.LIVE, P.LIVE_THIN = "FMGTitDMimicProbeLive", "FMGTitDMimicProbeLiveThin"          -- both once more in the skin our Viewpoint add-on reads
 P.THIN_POSE = "mv_ending_in"          -- the one animation made for it
 P.DYING_MS = 1100                     -- the death clip, before it becomes a corpse
 P.RESUME_TILES, P.LEAVE_TILES = 38, 44   -- taken out beyond 44 tiles from its victim, put back within 38
@@ -37,6 +38,8 @@ function P.isTrue(zed, body)
     local visuals = zed:getItemVisuals()
     return visuals:size() == 1 and visuals:get(0):getClothingItemName() == (body or P.BODY)
 end
+
+function P.isTrueBody(zed) return P.isTrue(zed) or P.isTrue(zed, P.LIVE) or P.isTrue(zed, P.THIN) or P.isTrue(zed, P.LIVE_THIN) or P.isTrue(zed, P.DEAD) end
 
 -- An exact copy of a weapon, other mods' data (FMG-RNGesus gems) included. The game's own createCloneItem only works in
 -- debug mode.

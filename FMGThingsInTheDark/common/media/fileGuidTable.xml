@@ -9,6 +9,14 @@
 		<guid>c3e58d17-4a92-4b6e-a0f1-27d96b84e5f2</guid>
 	</files>
 	<files>
+		<path>media/clothing/clothingItems/FMGTitDMimicProbeLive.xml</path>
+		<guid>5d1f0c7e-83b6-4f29-9e64-b27a41d8c350</guid>
+	</files>
+	<files>
+		<path>media/clothing/clothingItems/FMGTitDMimicProbeLiveThin.xml</path>
+		<guid>e07b94a3-5c6d-4812-a9fb-3d60c2e7184b</guid>
+	</files>
+	<files>
 		<path>media/clothing/clothingItems/FMGTitDMimicProbeHead.xml</path>
 		<guid>2f6c1d0e-93ab-4c57-8e14-77d0a3c9b512</guid>
 	</files>

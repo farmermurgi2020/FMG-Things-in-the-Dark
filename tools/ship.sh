@@ -24,8 +24,8 @@ need "$M/anims_X/fmg_titd_mimicprobe_mix" "*.x" 739
 need "$M/anims_X/fmg_titd_mimicprobe_moves" "*.x" 117
 need "$M/anims_X/fmg_titd_mimicprobe" "*.x" 11
 need "$M/sound" "tid_mimicprobe_*.ogg" 14
-need "$M/textures/fmg_titd_mimicprobe" "*.png" 1
-need "$M/textures/fmg_titd_mimicprobe_glow" "glow_*.png" 18
+need "$M/textures/fmg_titd_mimicprobe" "*.png" 2
+need "$M/textures/fmg_titd_mimicprobe_void" "flame_*.png" 144
 need "$M/models_X/Skinned/fmg_titd_mimicprobe" "*" 2
 need "$M/models_X/Skinned/fmg_titd_mimicprobe_head" "*" 2
 need "$M/models_X/Skinned/fmg_titd_mimicprobe_thin" "*" 1

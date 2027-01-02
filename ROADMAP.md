@@ -3,7 +3,7 @@ Stage: alpha
 Current version: 0.6.3
 
 ## In progress
-- [ ] RM-39 The Mimic in Viewpoint: flames on its skin, shining eyes and teeth; in both views the tall flames come off its body (bug) – owner, 2027-01-01, test VM1 and its note; built in v0.7.1, TEST-PLAN batch 57
+- [ ] RM-39 The Mimic in Viewpoint: flames on its skin, shining eyes and teeth; in both views the tall flames come off its body (bug) – owner, 2027-01-01, test VM1 and its note; batch 57: VF1 and VF2 fail (shine not on the model, flames stiff / in one direction); rebuilt in v0.7.1 with an optional Viewpoint add-on in ThingsintheDark-Addon 0.4.0 and simulated flames, TEST-PLAN batch 58
 - [ ] RM-38 Fixes after batch 55: drawing a zone, the countdown after a landing, no pauses when the Mimic runs away (bug) – owner, 2027-01-01; built in v0.7.1, TEST-PLAN batch 56
 - [ ] RM-37 Owner's notes from Dedicated 1: Mimics only at night, no gravestones on roads, outline and countdown after a landing, new Zone Manager with faces on the map (feature) – owner, 2027-01-01; built in v0.7.0, TEST-PLAN batch 55
 - [ ] RM-36 The Mimic never appears on a server that has been busy for a while (bug) – found 2027-01-01 on Thunderdome, 24 times in 4 minutes: zombie ids past 32767 turn negative and the player's game refused them; code v0.6.3, checked in the simulator, batch 54 to test
@@ -55,5 +55,5 @@ Current version: 0.6.3
 | The Mutants | 3796669056 | Check needed | read in its files 2026-12-31: it looks at every new zombie a moment later and turns some into its own (6 kinds, 0.4% each by default), so about 1 Mimic in 40 could be turned; fixed in v0.6.0 (`P.plainLook`, simulated); TEST-PLAN DC3 | RM-26 |
 | Cry of Fear Monsters | 3813406470 | Check needed | also uses zombies; DC3, DC4 | – |
 | Aegis, Daily Challenges, New Music | 3766508989, 3752111970, 3739256725 | Check needed | same tile functions, each passes the question on (read 2026-12-31); DC8 | – |
-| Project Viewpoint | 3809306528 | Check needed | 3D Angels passed in single player (batch 42); the Mimic in it: batch 53 passed but for VM1, batch 57, DC1 | RM-8, RM-35, RM-39 |
+| Project Viewpoint | 3809306528 | Check needed | 3D Angels passed in single player (batch 42); the Mimic in it: batch 53 passed but for VM1, batch 58, DC1. Our optional add-on for it uses its official API 1.0 (checked against Viewpoint 0.1.7.2) | RM-8, RM-35, RM-39 |
 | Guns of Marz, True Ballistics, Real Limbs, Tripping Zombies | – | Check needed | DC5 | – |

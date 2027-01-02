@@ -14,6 +14,9 @@ const ROOT = path.join(__dirname, "../"), MEDIA = ROOT + "FMGThingsInTheDark/com
 const NAME = "FMGTitDMimicProbeBody", GUID = "6b0f5a52-7c1e-4d0b-9a35-1f4d5c0e7a11", SHADER = "FMGTitDMimicProbe";
 // the body it leaves behind: the same without flames and pool, which the game would cut off square (a corpse is drawn into a small picture)
 const DEAD = "FMGTitDMimicProbeDead", GUID_DEAD = "c3e58d17-4a92-4b6e-a0f1-27d96b84e5f2";
+// the same body in the skin our Viewpoint add-on reads (owner, 2027-01-02): only worn while that is on
+const LIVE = "FMGTitDMimicProbeLive", GUID_LIVE = "5d1f0c7e-83b6-4f29-9e64-b27a41d8c350", LIVE_THIN = "FMGTitDMimicProbeLiveThin", GUID_LIVE_THIN = "e07b94a3-5c6d-4812-a9fb-3d60c2e7184b";          // thin: the mesh of make-mimic-probe-moves.js
+const THIN_MESH = "Skinned/fmg_titd_mimicprobe_thin/FMGTitDMimicProbeThin";
 const TAU = Math.PI * 2, wave = (u, n = 1) => 0.5 - 0.5 * Math.cos(TAU * n * u);
 const ramp = (u, rows) => { let i = 0; while (i < rows.length - 2 && u > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return a[1] + (b[1] - a[1]) * S(u, a[0], b[0]); };
 // clip: from, times it repeats (for slow movements of jaw and fingers), and per moment u (0-1) in degrees: how far the jaw is
@@ -43,6 +46,8 @@ const FILES = {
   dead: "models_X/Skinned/fmg_titd_mimicprobe/" + DEAD + ".x",
   deadClothing: "clothing/clothingItems/" + DEAD + ".xml",
   skin: "textures/fmg_titd_mimicprobe/FMGTitDMimicProbeSkin.png",
+  live: "textures/fmg_titd_mimicprobe/FMGTitDMimicProbeLive.png",
+  liveClothing: "clothing/clothingItems/" + LIVE + ".xml", liveThinClothing: "clothing/clothingItems/" + LIVE_THIN + ".xml",
   clothing: "clothing/clothingItems/" + NAME + ".xml",
   item: "scripts/fmg_titd_mimicprobe_items.txt",
   guid: "fileGuidTable.xml",
@@ -68,7 +73,7 @@ if (process.argv.includes("--poses")) {
 
 const VOIDS = "textures/fmg_titd_mimicprobe_void/";       // trail and smoke, drawn by mimic_void.py
 // the lines make-mimic-probe-moves.js added (head, thin body) stay
-const others = fs.existsSync(MEDIA + FILES.guid) ? (fs.readFileSync(MEDIA + FILES.guid, "utf8").replace(/\r\n/g, "\n").match(/\t<files>[\s\S]*?<\/files>\n/g) || []).filter(x => !x.includes(GUID) && !x.includes(GUID_DEAD)).join("") : "";
+const others = fs.existsSync(MEDIA + FILES.guid) ? (fs.readFileSync(MEDIA + FILES.guid, "utf8").replace(/\r\n/g, "\n").match(/\t<files>[\s\S]*?<\/files>\n/g) || []).filter(x => !x.includes(GUID) && !x.includes(GUID_DEAD) && !x.includes(GUID_LIVE) && !x.includes(GUID_LIVE_THIN)).join("") : "";
 fs.rmSync(MEDIA + VOIDS, { recursive: true, force: true });
 for (const f of Object.values(FILES)) if (fs.existsSync(MEDIA + f)) fs.unlinkSync(MEDIA + f);
 for (const d of ["models_X/Skinned/fmg_titd_mimicprobe", "models_X/Skinned", "models_X", "anims_X/fmg_titd_mimicprobe", "anims_X", "textures/fmg_titd_mimicprobe", "clothing/clothingItems", "clothing", "shaders", "ui/fmg_titd_mimicprobe", "ui"])
@@ -253,14 +258,15 @@ for (const [key, spec] of Object.entries(CLIPS)) {
 fs.mkdirSync(path.dirname(MEDIA + FILES.skin), { recursive: true });
 { const used = mesh => mesh.uv.every(([u, v]) => u > POOL.AT[0] + POOL.SIZE + .003 || u < POOL.AT[0] - .003 || v > POOL.AT[1] + POOL.SIZE + .003); if (!used(M)) throw Error("the body uses the corner of the skin where the pool goes");
   const [u0, v0] = FINS.AT, [w, h] = FINS.SIZE; if (M.uv.some(([u, v]) => u > u0 - .003 && u < u0 + w + .003 && v > v0 - .003 && v < v0 + h + .003)) throw Error("the body uses the corner of the skin where the flames go"); }
-require("child_process").execFileSync("py", [__dirname + "/mimic_pool_skin.py", ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin, ...POOL.AT, POOL.SIZE, ...FINS.AT, ...FINS.SIZE, FINS.N].map(String));
+require("child_process").execFileSync("py", [__dirname + "/mimic_pool_skin.py", ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin, ...POOL.AT, POOL.SIZE, ...FINS.AT, ...FINS.SIZE, FINS.N, MEDIA + FILES.live].map(String));
 for (const k in FILES) if (/^icon_/.test(k)) { fs.mkdirSync(path.dirname(MEDIA + FILES[k]), { recursive: true }); fs.copyFileSync(ROOT + "content/sprites/" + k + ".png", MEDIA + FILES[k]); }
 for (const f of fs.existsSync(MEDIA + VOIDS) ? fs.readdirSync(MEDIA + VOIDS) : []) fs.unlinkSync(MEDIA + VOIDS + f);
 require("child_process").execFileSync("py", [__dirname + "/mimic_void.py", MEDIA + VOIDS]);
-for (const [file, name, guid] of [[FILES.clothing, NAME, GUID], [FILES.deadClothing, DEAD, GUID_DEAD]]) write(file, `<?xml version="1.0" encoding="utf-8"?>
+require("child_process").execFileSync("py", [__dirname + "/mimic_flames.py", MEDIA + VOIDS]);
+for (const [file, name, guid, mesh, skin] of [[FILES.clothing, NAME, GUID, NAME, FILES.skin], [FILES.deadClothing, DEAD, GUID_DEAD, DEAD, FILES.skin], [FILES.liveClothing, LIVE, GUID_LIVE, NAME, FILES.live], [FILES.liveThinClothing, LIVE_THIN, GUID_LIVE_THIN, "", FILES.live]]) write(file, `<?xml version="1.0" encoding="utf-8"?>
 <clothingItem>
-	<m_MaleModel>Skinned/fmg_titd_mimicprobe/${name}</m_MaleModel>
-	<m_FemaleModel>Skinned/fmg_titd_mimicprobe/${name}</m_FemaleModel>
+	<m_MaleModel>${mesh ? "Skinned/fmg_titd_mimicprobe/" + mesh : THIN_MESH}</m_MaleModel>
+	<m_FemaleModel>${mesh ? "Skinned/fmg_titd_mimicprobe/" + mesh : THIN_MESH}</m_FemaleModel>
 	<m_GUID>${guid}</m_GUID>
 	<m_Static>false</m_Static>
 	<m_AllowRandomHue>false</m_AllowRandomHue>
@@ -268,12 +274,12 @@ for (const [file, name, guid] of [[FILES.clothing, NAME, GUID], [FILES.deadCloth
 	<m_AttachBone></m_AttachBone>
 	<m_Shader>${SHADER}</m_Shader>
 ${[...Array(16).keys()].map(i => `	<m_Masks>${i}</m_Masks>`).join("\n")}
-	<textureChoices>${FILES.skin.replace(/^textures\/|\.png$/g, "")}</textureChoices>
+	<textureChoices>${skin.replace(/^textures\/|\.png$/g, "")}</textureChoices>
 </clothingItem>
 `);
 write(FILES.guid, `<?xml version="1.0" encoding="utf-8"?>
 <fileGuidTable>
-${[[NAME, GUID], [DEAD, GUID_DEAD]].map(([n, g]) => `	<files>
+${[[NAME, GUID], [DEAD, GUID_DEAD], [LIVE, GUID_LIVE], [LIVE_THIN, GUID_LIVE_THIN]].map(([n, g]) => `	<files>
 		<path>media/clothing/clothingItems/${n}.xml</path>
 		<guid>${g}</guid>
 	</files>
@@ -283,7 +289,7 @@ write(FILES.item, `/* The Mimic (RM-24). The hidden item that carries the Mimic'
    Never base:zeddmg: the game dresses its own zombies in anything from there at random (test of 2026-12-27). */
 module Base
 {
-${[NAME, DEAD].map(n => `	item ${n}
+${[NAME, DEAD, LIVE, LIVE_THIN].map(n => `	item ${n}
 	{
 		ItemType = base:clothing,
 		DisplayCategory = Hidden,

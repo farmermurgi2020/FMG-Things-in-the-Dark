@@ -1,25 +1,25 @@
 -- FMG Things in the Dark: THE MIMIC, what is drawn on its body and has to follow it (owner, 2027-01-01, test VM1 and its note): the flames that come off its
--- shoulders, arms and legs, in the game's own view and in Project Viewpoint, and there also the light of its eyes and teeth, because that view draws
--- bodies with its own shader and nothing on them can shine by itself. Lua can't ask where a bone is, so the places come from a table made from its clips
--- (FMGThingsInTheDarkMimicProbeFace.lua) and from which clips play right now.
+-- shoulders, arms and legs, in the game's own view and in Project Viewpoint. Lua can't ask where a bone is, so the places come from a table made from its
+-- clips (FMGThingsInTheDarkMimicProbeFace.lua) and from which clips play right now. Its eyes and teeth shine by themselves: in the game's own view through
+-- our shader, in Viewpoint only with our add-on (ThingsintheDark-Addon; owner, 2027-01-02: nothing laid over the face).
 if isServer() then return end
 
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 local SCALE, UP = 1.5, 2.4494896          -- tiles for 1 of the model; one floor in tiles
--- COUNT: flames in each view; CYCLE: ms from one birth to the next; LAG: ms the tip is behind; LONG, WIDE: tiles at birth and what it grows; DARK; FACE: tiles round the head without any
-P.FLAMES = { COUNT = 15, CYCLE = 1500, LAG = 170, LONG = { 0.4, 0.45 }, WIDE = { 0.24, 0.16 }, DARK = 0.5, FACE = 0.2, FAR = 1.1 }
-P.GLOWS = "media/textures/fmg_titd_mimicprobe_glow/glow_"
+-- COUNT: flames in each view; LIFE: ms, shortest and longest; LAG: ms the tip is behind; LONG: tiles, shortest and longest; DARK; FACE: tiles round the middle of
+-- the head without any; FAR: tiles the tip may be off; KINDS, SHOTS, RATE: the simulated fires of tools/mimic_flames.py, pictures of each, pictures a second
+P.FLAMES = { COUNT = 16, LIFE = { 900, 2000 }, LAG = 170, LONG = { 0.5, 1.05 }, DARK = 0.76, FACE = 0.24, FAR = 1.3, KINDS = 4, SHOTS = 36, RATE = 27 }
 P.LIMBS = { LAYERS = 3, TRACKS = 8, REST = "FMGTitDMimicProbe_Idle" }
 
 -- ---- the table -------------------------------------------------------------------------------------------------------------------
--- One step of a clip as plain numbers: head place 1-3, turn 4-7, jaw place 8-10, turn 11-14, then three for each anchor. Read once, when it is needed.
+-- One step of a clip as plain numbers: head place 1-3, turn 4-7, then three for each anchor. Read once, when it is needed.
 local function step(clip, k)
     clip.read = clip.read or {}
     local row = clip.read[k]
     if row then return row end
     local F = P.FACE
-    local many = 14 + 3 * #F.ANCHORS
+    local many = 7 + 3 * #F.ANCHORS
     row = {}
     local from, text, range = k * many * 2, clip[3], 2 * F.MOST / (F.LEVELS * F.LEVELS - 1)
     for i = 1, many do
@@ -30,21 +30,19 @@ local function step(clip, k)
     clip.read[k] = row
     return row
 end
-local function turnAt(i) return i >= 4 and i <= 7 or i >= 11 and i <= 14 end
+local function turnAt(i) return i >= 4 and i <= 7 end
 -- Adds so much (w) of a step to the sum. A turn and its opposite number mean the same: taken the near way round.
 local function add(sum, row, w)
-    for j = 4, 11, 7 do
-        local s = sum[j] * row[j] + sum[j + 1] * row[j + 1] + sum[j + 2] * row[j + 2] + sum[j + 3] * row[j + 3]
-        local v = s < 0 and -w or w
-        for i = j, j + 3 do sum[i] = sum[i] + row[i] * v end
-    end
+    local s = sum[4] * row[4] + sum[5] * row[5] + sum[6] * row[6] + sum[7] * row[7]
+    local v = s < 0 and -w or w
+    for i = 4, 7 do sum[i] = sum[i] + row[i] * v end
     for i = 1, #row do if not turnAt(i) then sum[i] = sum[i] + row[i] * w end end
 end
 -- The clips that play on it, mixed the way the game mixes them. nil: none of them is known.
 local unknown = {}
 function P.clipMix(zed)
     local F, sum, all = P.FACE, {}, 0
-    for i = 1, 14 + 3 * #F.ANCHORS do sum[i] = 0 end
+    for i = 1, 7 + 3 * #F.ANCHORS do sum[i] = 0 end
     if zed and zed.dbgGetAnimTrackName then
         for layer = 0, P.LIMBS.LAYERS - 1 do
             for i = 0, P.LIMBS.TRACKS - 1 do
@@ -77,10 +75,10 @@ local function rows(s, j)
     w, x, y, z = w / l, x / l, y / l, z / l
     return 1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y), 2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x), 2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)
 end
--- Everything that is drawn, in the world: a flat list, x, y and height in floors for each point. face: with the corners of what shines, and the way those face.
+-- In the world: a flat list, x, y and height in floors, first of the middle of its head, then of each anchor.
 -- px, py, pz: where it stands; fx, fy: the way it faces.
-function P.limbPoints(s, px, py, pz, fx, fy, face)
-    local F, out, n = P.FACE, {}, 0
+function P.limbPoints(s, px, py, pz, fx, fy)
+    local out, n = {}, 0
     local function put(x, y, z)
         out[n + 1] = px + SCALE * (-z * fx + x * fy)
         out[n + 2] = py + SCALE * (-z * fy - x * fx)
@@ -88,24 +86,9 @@ function P.limbPoints(s, px, py, pz, fx, fy, face)
         n = n + 3
     end
     local a, b, c, d, e, f, g, h, i = rows(s, 4)
-    -- first the middle of the head, then the anchors
     local hx, hy, hz = 0, 0.045, -0.03
     put(hx * a + hy * d + hz * g + s[1], hx * b + hy * e + hz * h + s[2], hx * c + hy * f + hz * i + s[3])
-    for k = 1, #F.ANCHORS do put(s[12 + 3 * k], s[13 + 3 * k], s[14 + 3 * k]) end
-    if not face then return out end
-    local ja, jb, jc, jd, je, jf, jg, jh, ji = rows(s, 11)
-    for _, p in ipairs(F.SHINE) do
-        local o, at = F.HEAD, 1
-        if p[2] then a, b, c, d, e, f, g, h, i, o, at = ja, jb, jc, jd, je, jf, jg, jh, ji, F.JAW, 8 end          -- the jaw's come after the head's
-        for q = 1, 5 do          -- four corners, then a point straight in front of the middle
-            local x, y, z
-            if q < 5 then x, y, z = p[3][q][1], p[3][q][2], p[3][q][3] else
-                x, y, z = (p[3][1][1] + p[3][3][1]) / 2 + p[4][1] * 0.1, (p[3][1][2] + p[3][3][2]) / 2 + p[4][2] * 0.1, (p[3][1][3] + p[3][3][3]) / 2 + p[4][3] * 0.1
-            end
-            x, y, z = x - o[1], y - o[2], z - o[3]
-            put(x * a + y * d + z * g + s[at], x * b + y * e + z * h + s[at + 1], x * c + y * f + z * i + s[at + 2])
-        end
-    end
+    for k = 1, #P.FACE.ANCHORS do put(s[5 + 3 * k], s[6 + 3 * k], s[7 + 3 * k]) end
     return out
 end
 
@@ -115,7 +98,7 @@ function P.limbTick(v, zed, now)
     v.mix = s
     local a = zed.getAnimAngleRadians and zed:getAnimAngleRadians() or 0
     v.before, v.beforeAt = v.points, v.pointsAt
-    v.points, v.pointsAt = P.limbPoints(s, v.place.x, v.place.y, v.place.h, math.cos(a), math.sin(a), T.View3D.on()), now
+    v.points, v.pointsAt = P.limbPoints(s, v.place.x, v.place.y, v.place.h, math.cos(a), math.sin(a)), now
 end
 -- In single player Viewpoint runs the world 30 times a second and glides between two of these steps: so do the points. Elsewhere the last ones.
 function P.limbsNow(v, now)
@@ -132,28 +115,60 @@ function P.limbsNow(v, now)
 end
 
 -- ---- the flames ---------------------------------------------------------------------------------------------------------------------
--- Each is born on a limb and stays on it while it grows, rises and fades. Its tip comes after: it streams behind whatever the limb does, and on a wall too.
--- rx, ry: to the right on the screen. Returns where its foot and its tip are; `f` keeps the tip between two frames.
-function P.flameAt(f, i, u, p, rx, ry, ms)
-    local A = #P.FACE.ANCHORS
-    local k = (i * 4) % (A + 1)          -- 0 the head, 1 its back, then the limbs
-    local x, y, h = p[1 + 3 * k], p[2 + 3 * k], p[3 + 3 * k]
-    local mine = (x - p[4]) * rx + (y - p[5]) * ry          -- how far to the right of its back
-    local side = i % 2 == 0 and 1 or -1
-    if k > 1 and math.abs(mine) > 0.05 then side = mine > 0 and 1 or -1 end
+-- Like fire, chaotic in every direction and in curves (owner, 2027-01-02, test VF1): each picture is a moment of a small simulated fire that swirls and curls
+-- over. Every flame is born on a limb, points somewhere of its own, turns while it burns, and is another one the next time. Its foot stays on the
+-- limb; its tip comes after, so it streams behind whatever the limb does, on a wall too.
+local pics = nil
+local function picture(kind, shot)
+    if pics == nil then
+        pics = {}
+        for k = 0, P.FLAMES.KINDS - 1 do
+            pics[k] = {}
+            for s = 0, P.FLAMES.SHOTS - 1 do pics[k][s] = string.format("%sflame_%d_%02d.png", P.VOIDS, k, s) end
+        end
+    end
+    return getTexture(pics[kind][shot])
+end
+local function dice(f) f.seed = (f.seed * 16807) % 2147483647 return f.seed / 2147483647 end
+-- A new flame in the place of the one that went out. 0 the head, 1 its back, then the limbs.
+function P.flameBorn(f, i, now)
     local V = P.FLAMES
-    local long, off = V.LONG[1] + V.LONG[2] * u, (k <= 1 and 0.14 or 0.03) + 0.14 * u
-    x, y, h = x + side * rx * off, y + side * ry * off, h + ((k == 0 and 0.12 or 0) + 0.16 * u) / UP
-    local lean = 0.35 + 0.15 * ((i * 3) % 4)
-    local tx, ty, th = x + side * rx * lean * long, y + side * ry * lean * long, h + long * 0.85 / UP
-    if f.x == nil or f.u > u then f.x, f.y, f.h = tx, ty, th end          -- a new one
-    f.u = u
+    local first = f.seed == nil
+    f.seed = f.seed or 7919 * (i + 1) + math.floor(now) % 100000 + 1
+    dice(f)
+    f.life = V.LIFE[1] + (V.LIFE[2] - V.LIFE[1]) * dice(f)
+    f.born = first and now - f.life * dice(f) or now
+    f.limb = math.floor(dice(f) * (#P.FACE.ANCHORS + 1))
+    f.long = V.LONG[1] + (V.LONG[2] - V.LONG[1]) * dice(f) ^ 1.5
+    f.turn = f.limb == 0 and dice(f) * 1.4 - 0.7 or 0.1 + 1.9 * dice(f)          -- away from straight up; to which side: outwards
+    f.swing = (dice(f) - 0.5) * 2.4          -- so far it turns while it burns
+    f.side, f.flip = dice(f) < 0.5 and 1 or -1, dice(f) < 0.5 and 1 or -1
+    f.off = dice(f) - 0.5
+    f.kind, f.from, f.rate = math.floor(dice(f) * V.KINDS), math.floor(dice(f) * V.SHOTS), 0.8 + 0.5 * dice(f)
+    f.x = nil
+end
+-- rx, ry: to the right on the screen. Returns where its foot and its tip are; `f` keeps the tip between two frames.
+function P.flameAt(f, u, p, rx, ry, ms)
+    local V, k = P.FLAMES, f.limb
+    local x, y, h = p[1 + 3 * k], p[2 + 3 * k], p[3 + 3 * k]
+    local side = f.side
+    if k > 1 then
+        local mine = (x - p[4]) * rx + (y - p[5]) * ry          -- how far to the right of its back
+        if math.abs(mine) > 0.05 then side = mine > 0 and 1 or -1 end
+    end
+    local off = k == 0 and 0.2 * f.off or side * (k == 1 and 0.12 or 0.02) + 0.1 * f.off
+    x, y, h = x + rx * off, y + ry * off, h + ((k == 0 and 0.16 or 0) + 0.1 * u) / UP
+    local turn = (k == 0 and 1 or side) * (f.turn + f.swing * (u - 0.5))
+    local long = f.long * (0.55 + 0.45 * math.min(1, 2.5 * u))
+    local across = math.sin(turn) * long
+    local tx, ty, th = x + rx * across, y + ry * across, h + math.cos(turn) * long / UP
+    if f.x == nil then f.x, f.y, f.h = tx, ty, th end
     local part = 1 - math.exp(-ms / V.LAG)
     f.x, f.y, f.h = f.x + (tx - f.x) * part, f.y + (ty - f.y) * part, f.h + (th - f.h) * part
     local dx, dy, dh = f.x - x, f.y - y, (f.h - h) * UP
     local far = math.sqrt(dx * dx + dy * dy + dh * dh)
     if far > V.FAR then f.x, f.y, f.h = x + dx / far * V.FAR, y + dy / far * V.FAR, h + dh / far * V.FAR / UP end
-    return x, y, h, f.x, f.y, f.h
+    return x, y, h, f.x, f.y, f.h, long
 end
 function P.drawFlames(ui, v, seen, now)
     local V, E, p = P.FLAMES, T.View3D, P.limbsNow(v, now)
@@ -170,14 +185,15 @@ function P.drawFlames(ui, v, seen, now)
     v.flamesAt, v.flames = now, v.flames or {}
     local hx, hy, ht = E.spot(p[1], p[2], p[3])
     for i = 0, V.COUNT - 1 do
-        local u = (now / V.CYCLE + i / V.COUNT * 3.7) % 1
-        v.flames[i] = v.flames[i] or {}
-        local x, y, h, tx, ty, th = P.flameAt(v.flames[i], i, u, p, rx, ry, ms)
+        local f = v.flames[i] or {}
+        v.flames[i] = f
+        if f.born == nil or now >= f.born + f.life or now < f.born then P.flameBorn(f, i, now) end
+        local u = math.min(1, (now - f.born) / f.life)
+        local x, y, h, tx, ty, th, size = P.flameAt(f, u, p, rx, ry, ms)
         local ax, ay, tile = E.spot(x, y, h)
         local bx, by = E.spot(tx, ty, th)
-        local tex = getTexture(P.VOIDS .. "shred_" .. i % 8 .. ".png")
-        local a = V.DARK * seen * math.sin(u * math.pi)
-        if ax and bx and tex and a > 0.01 then
+        local a = V.DARK * seen * math.min(1, 1.6 * math.sin(u * math.pi))
+        if ax and bx and a > 0.01 then
             local dot = tile / E.TILE          -- pixels for one tile
             local dx, dy = bx - ax, by - ay
             local long = math.sqrt(dx * dx + dy * dy)
@@ -188,50 +204,15 @@ function P.drawFlames(ui, v, seen, now)
                     local nx, ny = ax + dx * along - hx, ay + dy * along - hy
                     a = a * math.max(0, math.min(1, math.sqrt(nx * nx + ny * ny) / (ht / E.TILE) / V.FACE - 1))
                 end
-                local w = (V.WIDE[1] + V.WIDE[2] * u) * dot / 2
-                local back = long * 0.25          -- the picture is empty at its foot
-                local fx, fy = ax - dx * back, ay - dy * back
-                local sx, sy = -dy * w, dx * w
-                if a > 0.01 then ui:drawTextureAllPoint(tex, bx - sx, by - sy, bx + sx, by + sy, fx + sx, fy + sy, fx - sx, fy - sy, 1, 1, 1, a) end
+                local tex = a > 0.01 and picture(f.kind, math.floor(f.from + (now - f.born) / 1000 * V.RATE * f.rate) % V.SHOTS)
+                if tex then
+                    -- the picture: 128 wide, 160 high, the foot at 0.85 of it
+                    local w, back = size * dot * 0.47 * f.flip, long * 0.1765
+                    local fx, fy = ax - dx * back, ay - dy * back
+                    local sx, sy = -dy * w, dx * w
+                    ui:drawTextureAllPoint(tex, bx - sx, by - sy, bx + sx, by + sy, fx + sx, fy + sy, fx - sx, fy - sy, 1, 1, 1, a)
+                end
             end
         end
-    end
-end
-
--- ---- its eyes and teeth, in Viewpoint only --------------------------------------------------------------------------------------------
--- Is somebody standing in front of that place of the screen? In third person that is the player.
-local function inFront(c, sx, sy, deep)
-    local me = getSpecificPlayer(0)
-    if me == nil then return false end
-    local x, y, s, near = T.View3D.project(c, me:getX(), me:getY(), me:getZ())
-    return x ~= nil and near < deep and near > 0.8 and math.abs(sx - x) < 0.22 * s and sy < y and sy > y - 1.25 * s
-end
-function P.drawShine(ui, v, seen, now)
-    local E, F = T.View3D, P.FACE
-    if not E.on() or v.zed == nil then return end
-    local c, p = E.now(), P.limbsNow(v, now)
-    local n = 3 + 3 * #F.ANCHORS
-    if c == nil or p == nil or #p < n + 15 * #F.SHINE then return end
-    seen = seen * E.clear(v.place, v.place.x, v.place.y, v.place.h)
-    if seen <= 0.01 then return end
-    local rise = E.rise(v.place.x, v.place.y)
-    for _, q in ipairs(F.SHINE) do
-        -- does it face the camera? q[5]: a point in front of its middle
-        local mx, my, mz = (p[n + 1] + p[n + 7]) / 2, (p[n + 2] + p[n + 8]) / 2, (p[n + 3] + p[n + 9]) / 2
-        local vx, vy, vz = c.x - mx, c.y - my, (c.z - mz - rise) * UP
-        local wx, wy, wz = p[n + 13] - mx, p[n + 14] - my, (p[n + 15] - mz) * UP
-        local faces = (vx * wx + vy * wy + vz * wz) / (math.sqrt(vx * vx + vy * vy + vz * vz) * math.sqrt(wx * wx + wy * wy + wz * wz) + 0.00001)
-        local a = seen * math.max(0, math.min(1, (faces - 0.08) / 0.25))
-        if a > 0.01 then
-            local x1, y1, _, deep = E.project(c, p[n + 1], p[n + 2], p[n + 3] + rise)
-            local x2, y2 = E.project(c, p[n + 4], p[n + 5], p[n + 6] + rise)
-            local x3, y3 = E.project(c, p[n + 7], p[n + 8], p[n + 9] + rise)
-            local x4, y4 = E.project(c, p[n + 10], p[n + 11], p[n + 12] + rise)
-            local tex = getTexture(P.GLOWS .. q[1] .. ".png")
-            if x1 and x2 and x3 and x4 and tex and not inFront(c, (x1 + x3) / 2, (y1 + y3) / 2, deep) then
-                ui:drawTextureAllPoint(tex, x1, y1, x2, y2, x3, y3, x4, y4, 1, 1, 1, a)
-            end
-        end
-        n = n + 15
     end
 end

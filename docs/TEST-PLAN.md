@@ -1171,6 +1171,25 @@ Close the game to the desktop first (new body and skin). Night, a Mimic in its t
 | VF5 | Modes off. Let it climb a wall after you, once in each view | The flames go with arms and legs up the wall, nothing stiff |
 | VF6 | Kill it, in Viewpoint | The shine and the flames go out, its shadow stays |
 
+- Result: 2027-01-02, v0.7.1 (not uploaded), owner, single player. VF1 fails: in Viewpoint the flames on its skin look stiff, and in both views the tall flames move in one direction only; they should be like real fire, chaotic and curved. VF2 fails: the shine doesn't sit on the face; the model itself should shine. VF3 to VF6 not done: in batch 58 again, for the new version.
+
+## Batch 58: Black fire, and the Mimic's look with the Viewpoint add-on (v0.7.1, RM-39)
+Where: single
+
+Close the game to the desktop first. Mods on in the main menu: FMG Things in the Dark, ThingsintheDark-Addon 0.4.0, ZombieBuddy, Viewpoint. At the main menu, open Viewpoint's add-on
+list and switch "The Mimic's look (Things in the Dark)" on. Then night, a Mimic in its true form from the "Mimic test" menu; god mode, invisible and ghost mode on until VF12.
+
+| ID | Steps | Expected |
+|---|---|---|
+| VF7 | The game's own view: watch the tall flames while it stands, walks and runs | Black fire: curls, in all directions, every flame different; they come off its body and stream behind it, none over its face |
+| VF8 | Viewpoint, first or third person: the same | The same fire |
+| VF9 | Viewpoint, in the dark: its face, also while it runs, turns its head, opens its mouth, and with you or a wall in between | Its own eyes and teeth shine, exactly where they are; nothing shines through you or a wall |
+| VF10 | Viewpoint: its skin and its pool, near and from some 10 tiles | Flames and pool move, as in the game's own view. No purple or coloured spots, no holes in your clothes when it is close |
+| VF11 | Switch the add-on off in Viewpoint's list, look again, then on again | Off: no shine, still flames, nothing coloured |
+| VF12 | Modes off. Let it climb a wall after you, once in each view | Flames go with it up the wall, no pool up there, nothing stiff |
+| VF13 | Kill it, in Viewpoint | The shine and the flames go out, its shadow stays |
+| VF14 | Lose the struggle once in Viewpoint and watch the ending | Its face shines in the ending too, nothing coloured |
+
 ## Batch 54: The Mimic on a busy server (v0.6.3, RM-36)
 Where: dedicated
 

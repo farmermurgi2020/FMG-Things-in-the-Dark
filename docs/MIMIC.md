@@ -307,7 +307,9 @@ has to be asked twice.
 | v0.5.28 | Its steps slide behind a slower player | Steps follow its real speed, and it keeps the player's pace close behind |
 | v0.5.54 | No shadow under it while it climbs, it looks out of place; flames stay | Pool and ground shadow shrink and fade in about 0.5 s as the climb starts, spread out again on landing |
 | v0.7.1 | The tall flames beside it look stiff, as if they only rise from the ground, worst while it climbs: they must come off the Mimic | 15 flames born on its head, back, arms and legs, tips 0.17 s behind its movement, none over its face; on walls too |
-| v0.7.1 | In Viewpoint no black flames on its skin, eyes and teeth don't shine | 489 flame pictures built into the body for that view only; eyes and teeth drawn over the picture from the same model and skin |
+| v0.7.1 | In Viewpoint no black flames on its skin, eyes and teeth don't shine | 489 flame pictures built into the body for that view only; eyes and teeth drawn over the picture (rejected, next line) |
+| v0.7.1 | In Viewpoint the shine must be the 3D model itself, not laid over it; the flames on the skin must move as in the game's own view | Optional add-on for Viewpoint (ThingsintheDark-Addon): the eyes' and teeth's own points shine, skin flames and pool move. Without it: no shine, still flames |
+| v0.7.1 | The tall flames move in one direction only: they must be like fire, chaotic in every direction, in curves | 16 flames from 4 simulated fires, each with its own place on the body, direction, turn and length, a new one every 0.9 to 2 s |
 
 ### Sounds (owner, 2026-12-26)
 Dark, distorted, low; only the true form makes them, plus the laugh with the knocks. CC0 recordings from freesound.org, options on the
@@ -329,7 +331,10 @@ the kick), losing, change, change back, hurt, death.
 - Project Viewpoint (v0.6.2, RM-35) draws bodies with its own shader, leaves `isoToScreenX` as it is and doesn't show ground pictures. So: the pool is also painted into a corner
   of the skin (`tools/mimic_pool_skin.py`), and smoke, shreds and trail are placed with its camera (`FMGThingsInTheDarkView3D.lua`, `T.View3D`). New effects: use `T.View3D.spot`, never `isoToScreenX`.
   Since v0.7.1 (RM-39) the flames on its skin are in the body twice: u 6 and up for our shader, u 2 to 3 for Viewpoint (ours leaves those out), painted into the skin. What must follow the body
-  (tall flames, shining eyes and teeth) takes its place from `FMGThingsInTheDarkMimicProbeFace.lua`, a table of every clip, and the clips that play now (`FMGThingsInTheDarkMimicProbeLimbs.lua`).
+  (the tall flames) takes its place from `FMGThingsInTheDarkMimicProbeFace.lua`, a table of every clip, and the clips that play now (`FMGThingsInTheDarkMimicProbeLimbs.lua`).
+  With our Viewpoint add-on (`../ThingsintheDark-Addon`, `java/look`) it wears `P.LIVE` / `P.LIVE_THIN` instead (`P.liveLook`): the same body in a skin whose colours tell that shader what each point is
+  (`FMGTitDMimicProbeLive.png`: what shines = white with +6 red, -6 green; flames and pool = red + blue 200, red = across, green = up). `P.shownBodies` says where it and its head are.
+  Change the skin's numbers and `mimic.glsl` together. The game's own view looks the same with either skin. Preview: `LIVE=<mimic.glsl>` with `PLAIN` for `shade.sh`.
   **After any change of a clip run `node tools/make-mimic-probe-face.js`**; `ship.sh` stops when it is out of date.
 - M.A.D. vision: vanilla headgear narrows the view through `VisionModifier`, so an invisible worn item may do the same. It multiplies
   with Eagle Eyed and other traits instead of overriding them.

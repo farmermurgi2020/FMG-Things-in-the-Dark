@@ -1583,15 +1583,19 @@ local function tick()
         local want = S.dying and P.DEAD or pose and pose.k == P.THIN_POSE and P.THIN or P.BODY
         -- On a wall it has no pool. The game's own view fades it in the shader, Viewpoint doesn't use that one: there it gets the body without
         -- (that one's flames are missing too, which Viewpoint never shows anyway)
+        -- With our add-on for Viewpoint it gets the skin that one reads, and there the pool can go by itself (owner, 2027-01-02)
+        if want ~= P.DEAD and P.liveLook and P.liveLook() then want = want == P.THIN and P.LIVE_THIN or P.LIVE end
         if want == P.BODY and pose and string.sub(tostring(pose.k), 1, 8) == "mv_climb" and T.View3D.on() then want = P.DEAD end
         if look ~= want or not P.isTrue(zed, want) then
             if look == want then P.log("lost its body, putting it back")
-            elseif want == P.THIN then P.log("its thin body, for the way in")
+            elseif want == P.THIN or want == P.LIVE_THIN then P.log("its thin body, for the way in")
+            elseif want == P.LIVE and look == P.BODY then P.log("its living skin, for the Viewpoint add-on")
             elseif want == P.DEAD then P.log(S.dying and "dying: its flames go out" or "on a wall in Viewpoint: its body without the pool")
             else
                 P.log("takes its true form")
                 -- loaded now, or it would be missing for a moment in the middle of the ending
                 loadZomboidModel(P.THIN, "Skinned/fmg_titd_mimicprobe_thin/" .. P.THIN, "fmg_titd_mimicprobe/FMGTitDMimicProbeSkin", "FMGTitDMimicProbe", false)
+                if P.liveLook then loadZomboidModel(P.THIN, "Skinned/fmg_titd_mimicprobe_thin/" .. P.THIN, "fmg_titd_mimicprobe/FMGTitDMimicProbeLive", "FMGTitDMimicProbe", false) end
                 loadZomboidModel(P.DEAD, "Skinned/fmg_titd_mimicprobe/" .. P.DEAD, "fmg_titd_mimicprobe/FMGTitDMimicProbeSkin", "FMGTitDMimicProbe", false)
             end
             look = want
@@ -1750,7 +1754,7 @@ end
 
 -- The Mimic in its true form as this game shows it, and where; nil while it is a copy, dying or not here.
 local function trueBody()
-    if S == nil or S.dying or S.form ~= "true" or zed == nil or not (P.isTrue(zed) or P.isTrue(zed, P.THIN) or P.isTrue(zed, P.DEAD)) then return nil end
+    if S == nil or S.dying or S.form ~= "true" or zed == nil or not P.isTrueBody(zed) then return nil end
     if pose then return zed, pose.x, pose.y, pose.z or zed:getZ(), string.sub(tostring(pose.k), 1, 8) == "mv_climb" end          -- on a wall?
     return zed, zed:getX(), zed:getY(), zed:getZ()
 end

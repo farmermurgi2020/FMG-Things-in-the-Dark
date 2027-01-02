@@ -62,7 +62,6 @@ function View:render()
     if T.View3D.on() then self:trails() end
     local now = T.now()
     if T.cfg("MimicFlames") ~= false then self:smokes(now) end          -- the flames beside it (sandbox; owner, 2026-12-27)
-    for _, v in pairs(voids) do if v.seen > 0 then P.drawShine(self, v, v.seen, now) end end
 end
 function View:smokes(now)
     for _, v in pairs(voids) do if v.seen > 0 then P.drawFlames(self, v, v.seen, now) end end
@@ -249,6 +248,15 @@ function P.voidTick(now)
     end
 end
 
+-- For our add-on for Project Viewpoint (ThingsintheDark-Addon): where each of them is and the middle of its head, heights in floors; pool: 0 on a wall, 1 on the ground.
+function P.shownBodies(now)
+    local out = {}
+    for _, v in pairs(voids) do
+        local p = v.zed and P.limbsNow(v, now)
+        if p then out[#out + 1] = { x = v.place.x, y = v.place.y, h = v.place.h, pool = v.down or 1, hx = p[1], hy = p[2], hh = p[3] } end
+    end
+    return out
+end
 function P.restPatches() local n, most = 0, 0 for _, r in ipairs(rests) do for _, p in pairs(r.patches) do n, most = n + 1, math.max(most, p.a) end end return n, most end
 function P.voidPatches() local n, most = 0, 0 for _, v in pairs(voids) do for _, p in pairs(v.patches) do n, most = n + 1, math.max(most, p.a) end end return n, most end
 

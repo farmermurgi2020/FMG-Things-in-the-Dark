@@ -1488,46 +1488,43 @@ do
             local function face() local _, bx, by = P.trueBody() look(bx - 6, by, 0.65, 0, -5) return bx, by end
             fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) view = nil run(60) face() run(20) NOW = NOW + 16 draw()
             check(tall > 0 and wrong == 0, "flames on it: " .. tall .. ", wrong " .. wrong)
-            -- its face and limbs (VM1, 2027-01-01): the table against the clips, what shines, flames that hang on it
+            -- its face and limbs (VM1, 2027-01-01): the table against the clips, flames that hang on it
             do
                 local F, plays = P.FACE, {}
                 local function zedOf() return { dbgGetAnimTrackName = function(_, l, i) local p = plays[l * 10 + i + 1] return p and p[1] or "" end, dbgGetAnimTrackTime = function(_, l, i) return plays[l * 10 + i + 1][2] end,
                     dbgGetAnimTrackWeight = function(_, l, i) return plays[l * 10 + i + 1][3] end } end
-                local far, shine = 0, F.SHINE
+                local far = 0
                 local function gap(p, n, q) return math.sqrt((p[n + 1] - q[1]) ^ 2 + (p[n + 2] - q[2]) ^ 2 + ((p[n + 3] - q[3]) * 2.4494896) ^ 2) end
-                local o = F.PROOF_AT local four = { o, o, o, o }
-                F.SHINE = { { "a", false, four, { 0, 0, -1 } }, { "b", true, four, { 0, 0, -1 } } }
                 for _, q in ipairs(F.PROOF) do
                     plays = { { q[1], q[2], 1 } }
-                    local p = P.limbPoints(P.clipMix(zedOf()), 0, 0, 0, math.cos(0.7), math.sin(0.7), true) local n = 3 + 3 * #F.ANCHORS
-                    far = math.max(far, gap(p, 3 + 3 * 5, q[3]), gap(p, n, q[4]), gap(p, n + 15, q[5]))
+                    local p = P.limbPoints(P.clipMix(zedOf()), 0, 0, 0, math.cos(0.7), math.sin(0.7))
+                    far = math.max(far, gap(p, 3 + 3 * 5, q[3]), gap(p, 0, q[4]))
                 end
-                F.SHINE = shine
-                check(#F.PROOF == 8 and far < 0.06, "hand, head and jaw are where the clips put them, to " .. far .. " tiles")
+                check(#F.PROOF == 8 and far < 0.06, "hand and head are where the clips put them, to " .. far .. " tiles")
                 plays = { { F.PROOF[1][1], 0, 0.5 }, { F.PROOF[3][1], 0, 0.5 } } local m = P.clipMix(zedOf()) plays = { { F.PROOF[1][1], 0, 1 } } local a = P.clipMix(zedOf()) plays = { { F.PROOF[3][1], 0, 1 } } local b = P.clipMix(zedOf())
                 check(math.abs(m[2] - (a[2] + b[2]) / 2) < 0.001, "two clips at once: in between")
                 plays = { { "Bob_Idle", 0, 1 } } check(P.clipMix(zedOf()) == nil and P.clipMix(nil) == nil, "a clip it doesn't know: no places, the last ones stay")
-                -- what shines, seen from the front, from behind, behind the player, on a server
-                local pics, name = {}, nil local was = ISUIElement.drawTextureAllPoint
-                ISUIElement.drawTextureAllPoint = function(_, tex, x1, y1, x2, y2, x3, y3, x4, y4, r, g, b, a) if tostring(tex):find("glow_", 1, true) then pics[#pics + 1] = { tex, x1, y1, x2, y2, x3, y3, x4, y4, a } end end
-                local function shineFrom(yaw, angle)
-                    local _, bx, by, bz = P.trueBody() local d = 2
-                    look(bx - d * math.cos(math.rad(yaw)), by - d * math.sin(math.rad(yaw)), bz + 0.7, yaw, 0) zed.getAnimAngleRadians = function() return angle end
-                    run(3) pics = {} NOW = NOW + 16 draw() return #pics
-                end
-                local front = shineFrom(0, math.pi) local one = pics[1]
-                check(front >= 10 and front <= 18, "from the front its eyes and teeth shine: " .. front .. " of 18 pieces")
-                check(one and one[2] < one[4] and one[3] < one[7] and math.abs(one[2] - 500) < 120, "the right way round: " .. tostring(one and one[2]) .. " to " .. tostring(one and one[4]))
-                local other = shineFrom(90, -math.pi / 2) check(other == front, "the same along the other axis: " .. other)
-                check(shineFrom(0, 0) == 0, "from behind nothing shines through its head")
-                open = false for _ = 1, 40 do NOW = NOW + 30 draw() end check(shineFrom(0, math.pi) == 0, "nor through a wall") open = true for _ = 1, 40 do NOW = NOW + 30 draw() end
-                on = false check(shineFrom(0, math.pi) == 0, "the game's own view: its skin shines by itself") on = true
-                ISUIElement.drawTextureAllPoint = was zed.getAnimAngleRadians = nil
                 -- flames: on the body, tip behind it when it moves
                 local p = {} for i = 1, 3 * (#F.ANCHORS + 1) do p[i] = 0 end for k = 0, #F.ANCHORS do p[3 + 3 * k] = 0.3 end
-                local f, far2, tip = {}, 0, nil
-                for i = 1, 60 do for k = 0, #F.ANCHORS do p[2 + 3 * k] = i * 0.08 end local x, y, h, _, ty = P.flameAt(f, 2, i / 61, p, 1, 0, 16) far2 = math.max(far2, math.abs(y - i * 0.08), math.abs(h - 0.3) * 2.45) tip = y - ty end
-                check(far2 < 0.5 and tip > 0.5 and tip <= P.FLAMES.FAR + 0.01, "a flame stays on the body that runs (" .. far2 .. "), its tip comes after: " .. tip .. " tiles")
+                local f, far2, tip = {}, 0, nil P.flameBorn(f, 2, NOW) f.limb = 5
+                for i = 1, 60 do for k = 0, #F.ANCHORS do p[2 + 3 * k] = i * 0.08 end local x, y, h, _, ty = P.flameAt(f, 0.5, p, 1, 0, 16) far2 = math.max(far2, math.abs(y - i * 0.08), math.abs(h - 0.3) * 2.45) tip = y - ty end
+                check(far2 < 0.3 and tip > 0.5 and tip <= P.FLAMES.FAR + 0.01, "a flame stays on the body that runs (" .. far2 .. "), its tip comes after: " .. tip .. " tiles")
+                -- chaotic in every direction (VF1, 2027-01-02): left, right, up, sideways, downwards; each turns as it burns; never the same twice
+                for k = 0, #F.ANCHORS do p[1 + 3 * k], p[2 + 3 * k] = (k % 2 == 0 and 1 or -1) * (k > 1 and 0.3 or 0), 0 end
+                local ways, turned, limbs, same, last = {}, 0, {}, 0, nil
+                for i = 1, 300 do
+                    P.flameBorn(f, 3, NOW + i) limbs[f.limb] = true
+                    local function at(u) f.x = nil local x, _, h, tx, _, th = P.flameAt(f, u, p, 1, 0, 16) return math.deg(math.atan2(tx - x, (th - h) * 2.4494896)) end
+                    local a, b = at(0.5), at(1) local sort = math.floor((a + 180) / 45) ways[sort] = (ways[sort] or 0) + 1
+                    if math.abs(a - b) > 10 then turned = turned + 1 end if last and math.abs(last - a) < 1 then same = same + 1 end last = a
+                end
+                local n, l = 0, 0 for _, c in pairs(ways) do if c > 5 then n = n + 1 end end for _ in pairs(limbs) do l = l + 1 end
+                check(n >= 6 and turned > 200 and same < 30 and l == #F.ANCHORS + 1, "flames in " .. n .. " of 8 directions, " .. turned .. " of 300 turn while they burn, " .. same .. " like the one before, on " .. l .. " places")
+                -- what the Viewpoint add-on asks
+                local b = P.shownBodies(NOW) check(#b == 1 and math.abs(b[1].hh - b[1].h - 0.7) < 0.25 and b[1].pool > 0.9, "the add-on hears where it is and its head: " .. tostring(b[1] and b[1].hh - b[1].h))
+                check(P.LIVE ~= nil and P.isTrueBody(zed) and P.liveLook == nil, "without the add-on it wears its usual skin")
+                P.liveLook = function() return true end run(3) check(P.isTrue(zed, P.LIVE) and P.trueBody() ~= nil, "with it the living one, still a Mimic")
+                P.liveLook = nil run(3) check(P.isTrue(zed), "switched off: the usual one again")
                 local back = isClient isClient = function() return false end
                 check(near(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 133)[1], 0) and near(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 149.5)[1], 0.5), "single player: it glides with Viewpoint between two steps")
                 isClient = function() return true end check(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 133)[1] == 1, "on a server: where it is now") isClient = back
