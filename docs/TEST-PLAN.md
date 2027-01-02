@@ -1228,6 +1228,8 @@ Close the game to the desktop first. Viewpoint off.
 | BW1 | The Mimic in its true form beside a wall that the game fades out because you stand behind it, like the one in your picture. Then a window, a door and a tree beside it | Smoke first, then the background: no outline in which the wall is missing |
 | BW2 | Look at the blaze on open floor, before a solid wall and upstairs, zoomed in and out | The large flames as you approved them, no visible dots at their edge |
 
+- Result (owner, 2027-01-02, v0.7.1): passed BW1, BW2. The single-player tests of RM-39 are done; hosted: "Local hosted 5", two players: "Dedicated 4".
+
 ## Batch 54: The Mimic on a busy server (v0.6.3, RM-36)
 Where: dedicated
 
@@ -1588,6 +1590,29 @@ Claude's, on the local test server. What the logs of the session above prove is 
   It also worked on v0.5.75, as the owner said; Claude's "never noticed" was most likely wrong. A Mimic that gets its body with the player already in the room is faded in by the game and notices only once it can be seen:
   4.3 s and 5.3 s after it appeared this time, and on v0.5.75 god mode was on again after 3.3 s at most. Its height was exactly its floor's, so the floor change of v0.5.76 wasn't the cure; it does no harm and stays.
   On v0.5.75 the log didn't have how visible it was, so that part isn't proven.
+
+## Local hosted 5: the Mimic's fire, its death and the ending (v0.7.1, RM-39)
+
+Where: hosted
+
+Only what could differ from single player: there the server decides when it dies and when the struggle is over. One session, no restart. Debug logging on, modes off for HF1 and HF2, Viewpoint and our add-on on.
+
+| ID | Who | Steps | Expected | Your part | Claude's part, from the logs |
+|---|---|---|---|---|---|
+| HF1 | Together | Stage 2, in Viewpoint: kill your Mimic | Shine and small flames fade in about 0.75 seconds, the large fire in about 1.5, its shadow stays | Does it fade, or go out at once | The time of its death in the server's and your log |
+| HF2 | Together | Stage 2, in Viewpoint: lose the struggle and watch the ending | Nothing of its thin body stays in the picture at the end | Is anything left | When the body with nothing to see was put on, in both logs |
+| HF3 | Claude | The logs of that session | No errors or missing files of this mod in either log | | |
+
+## Dedicated 4: the Mimic's fire for a second player (v0.7.1, RM-39)
+
+Where: dedicated
+
+P1 has the Mimic, P2 watches. Modes off for both.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| DF1 | You | P2 watches P1's Mimic in its true form, in the game's own view and in Viewpoint | The same fire as P1 sees |
+| DF2 | You | P2 watches while P1 kills it, and once while P1 loses the struggle | Its fire fades when it dies; nothing is left of it after the ending |
 
 ## Dedicated 1: the release on Thunderdome (RM-20, RM-31, RM-34, RM-26)
 

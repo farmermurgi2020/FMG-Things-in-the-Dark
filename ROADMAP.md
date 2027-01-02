@@ -3,7 +3,7 @@ Stage: alpha
 Current version: 0.6.3
 
 ## In progress
-- [ ] RM-39 The Mimic in Viewpoint: flames on its skin, shining eyes and teeth; in both views the tall flames come off its body (bug) – owner, 2027-01-01, test VM1 and its note; batch 57: VF1 and VF2 fail (shine not on the model, flames stiff / in one direction); rebuilt in v0.7.1 with an optional Viewpoint add-on in ThingsintheDark-Addon 0.4.0 and simulated flames, TEST-PLAN batch 58
+- [ ] RM-39 The Mimic in Viewpoint: flames on its skin, shining eyes and teeth; in both views the tall flames come off its body (bug) – owner, 2027-01-01, test VM1 and its note; batch 57: VF1 and VF2 fail (shine not on the model, flames stiff / in one direction); rebuilt in v0.7.1 with an optional Viewpoint add-on in ThingsintheDark-Addon 0.4.0 and simulated flames; batches 58 to 61 passed in single player (2027-01-02), open: TEST-PLAN "Local hosted 5" and "Dedicated 4"
 - [ ] RM-38 Fixes after batch 55: drawing a zone, the countdown after a landing, no pauses when the Mimic runs away (bug) – owner, 2027-01-01; built in v0.7.1, TEST-PLAN batch 56
 - [ ] RM-37 Owner's notes from Dedicated 1: Mimics only at night, no gravestones on roads, outline and countdown after a landing, new Zone Manager with faces on the map (feature) – owner, 2027-01-01; built in v0.7.0, TEST-PLAN batch 55
 - [ ] RM-36 The Mimic never appears on a server that has been busy for a while (bug) – found 2027-01-01 on Thunderdome, 24 times in 4 minutes: zombie ids past 32767 turn negative and the player's game refused them; code v0.6.3, checked in the simulator, batch 54 to test

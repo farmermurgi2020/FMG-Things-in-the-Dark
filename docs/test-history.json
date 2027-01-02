@@ -746,6 +746,15 @@
       "fail": 0,
       "open": 0,
       "summary": "In Viewpoint its body stays visible in front of the fire. Found beside it, in the game's own view: the clear edge of the blaze hides a faded wall behind it. Fixed in the same version, again in batch 61."
+    },
+    {
+      "at": "2027-01-02 06:15 EST",
+      "section": "Batch 61: What stands behind the black fire, in the game's own view",
+      "version": "0.7.1",
+      "pass": 2,
+      "fail": 0,
+      "open": 0,
+      "summary": "Behind the smoke one sees the background again, faded walls too, and the large flames look as approved. All single-player tests of 0.7.1 are done."
     }
   ]
 }
