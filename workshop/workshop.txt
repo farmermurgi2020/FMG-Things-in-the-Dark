@@ -12,6 +12,14 @@ description=[/list]
 description=Each Entity has a data sheet in the pictures above. It tells you what you're up against, not how to beat it.
 description=More mystical beings are under development.
 description=
+description=[h2]Optional: the Voice Add-on[/h2]
+description=[b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3867429978]FMG Things in the Dark - Voice Add-on[/url][/b] goes further with the Mimic. This mod is complete without it.
+description=[list]
+description=[*]The Mimic repeats what you say in voice chat near it, in your own voice. Recordings are only held in memory, never written to disk.
+description=[*]With Project Viewpoint its eyes and teeth glow in the dark and its black fire burns in layers, in single player too.
+description=[*]Needs [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3619862853]ZombieBuddy[/url], because it contains Java. For the voices, the server and every player need the add-on.
+description=[/list]
+description=
 description=[h2]For server admins[/h2]
 description=[list]
 description=[*]Sandbox options for speeds, ranges, timings and the state a caught player is left in, plus an on / off switch.

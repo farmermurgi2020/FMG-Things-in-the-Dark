@@ -23,6 +23,9 @@ Admins right-click the world map for the Things In The Dark Zone Manager, which 
 ## Install
 Needed on the server and on every player's game. Works in single player.
 
+## Optional: the Voice Add-on
+[FMG Things in the Dark - Voice Add-on](https://steamcommunity.com/sharedfiles/filedetails/?id=3867429978) ([code](https://github.com/farmermurgi2020/ThingsintheDark-Addon)): the Mimic repeats what you say in voice chat near it, in your own voice, and with Project Viewpoint its eyes and teeth glow and its black fire burns in layers. Needs ZombieBuddy (it contains Java). This mod is complete without it.
+
 ## Test status
 Build 42.23.0: single player (v0.7.1, 2027-01-02), hosted game (v0.5.77, 2026-12-31) and dedicated server (v0.7.0, 2027-01-01), each with one player. Not tested yet: several players.
 
