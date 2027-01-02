@@ -130,8 +130,8 @@ It reaches its target (**Claude**: 1.2 tiles, same floor) and goes home. On the 
   is swapped for another behind the static. **Claude**: after 10 tries the last spot is taken as it is.
 - Zombies within **2 tiles** of the landing are removed.
 - **Arrival protection**: zombies and Angels ignore the player while they stand still, and for **5 seconds** (*setting*
-  ProtectSeconds) once they move. Meanwhile a white outline, which every player sees, and a countdown at the top of their own screen that starts
-  with the first step (owner, 2027-01-01, v0.7.0).
+  ProtectSeconds) once they move. Meanwhile a white outline, which every player sees, and a red number beside their character (own screen only) that
+  starts with the first step once they are on their feet again (owner, 2027-01-01, v0.7.1).
 
 ### Mirror trap
 - **One mirror** holds it. Any vanilla mirror counts (wall mirrors, medicine cabinets, dressers with a mirror).

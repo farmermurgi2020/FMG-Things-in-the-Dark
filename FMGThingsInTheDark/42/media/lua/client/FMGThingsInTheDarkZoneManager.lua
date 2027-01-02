@@ -159,7 +159,7 @@ function Panel:onPick()
     self:clearDraft()
     self.before = { self.corner1, self.corner2 }
     self.corner1, self.corner2 = nil, nil
-    self.map.fmgTitDPicking = true
+    self.map.fmgTitDPicking, self.map.fmgTitDPress = true, nil
     self:setStatus("Click two opposite corners on the map.")
 end
 function Panel:onPickCancel()
@@ -516,7 +516,7 @@ local function installMapHooks()
 
     ISWorldMap.onMouseDown = function(self, x, y)
         if self.fmgTitDPicking then
-            self.fmgTitDClick = nil
+            self.fmgTitDClick, self.fmgTitDPress = nil, true
             return true
         end
         self.fmgTitDClick = true
@@ -527,6 +527,9 @@ local function installMapHooks()
 
     ISWorldMap.onMouseUp = function(self, x, y)
         if self.fmgTitDPicking and panel and panel.map == self then
+            -- the button reacts to the press and the window shrinks at once, so its release lands on the map: no corner (test NT2)
+            if not self.fmgTitDPress then return true end
+            self.fmgTitDPress = nil
             local point = { x = math.floor(self.mapAPI:uiToWorldX(x, y)), y = math.floor(self.mapAPI:uiToWorldY(x, y)) }
             if not self.fmgTitDCorner1 then
                 self.fmgTitDCorner1 = point

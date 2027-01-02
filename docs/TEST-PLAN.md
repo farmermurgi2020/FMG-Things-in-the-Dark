@@ -1180,6 +1180,23 @@ On Thunderdome with 0.7.0, game restarted fully, debug logging on, all modes off
 | NT7 | Claude | After a few restarts with an Angel Spawn Zone that has streets in it | Every gravestone put down in the log lies off the roads of the game's own map |
 | NT8 | You | Needs P2: P2 watches P1 land after a grab | P2 sees P1's white outline, and it goes when the countdown is over |
 
+- Result: closed, 2027-01-01, Thunderdome, v0.7.0. NT1, NT3, NT5, NT6 pass. NT2 fails: the release of the button counted as the first corner. NT4 fails: it counted during the fall, and the
+  look should be that of the login protection. Server log: protection ended 7.7 s after the landing; the Mimic ran off at 04:00 and was gone 19 s later. The logs at hand don't show the 22:00 half of NT5. NT7 and NT8 weren't played. All of that is in batch 56.
+
+## Batch 56: The fixes after batch 55 (v0.7.1, RM-38)
+Where: dedicated
+
+On Thunderdome with 0.7.1, game restarted fully, debug logging on, all modes off.
+
+| ID | Who | Steps | Expected |
+|---|---|---|---|
+| NF1 | You | Zone Manager, "Draw on the map", then two clicks on the map | Nothing is set until your first click on the map; the second click finishes the rectangle |
+| NF2 | Together | Let an Angel catch you. Stay still for 10 seconds once you are up, then walk | White outline at once, no number while you fall, lie or stand. With the first step a red 5s, 4s, 3s, 2s, 1s beside you, like after logging in |
+| NF3 | Together | "Set: stage 2" shortly after 03:30, let it come to you inside a building and wait for 04:00 | It runs off without a stutter. Claude: no pause of the Mimic above 20 ms while it runs away |
+| NF4 | Together | After NF3 stay until 22:00 | The next one comes, with the wounds it had. Claude: its health and kicks before and after |
+| NF5 | Claude | =NT7 | |
+| NF6 | You | =NT8 | |
+
 ## Open for later: hard to set up (RM-26, RM-28)
 
 Where: single
@@ -1517,6 +1534,7 @@ invisible and ghost mode **off** for both (P1's come back on at every load). Sin
 | DA6 | Together | "Set: stage 1", log off, restart the server, log in | Still stage 1, no plain zombie left where a Mimic was | Icon | Stage before and after |
 
 - Progress (owner, 2027-01-01, Thunderdome, v0.6.3): DA3, DA4, DA5 pass
+- Progress (owner, 2027-01-01, Thunderdome, v0.7.0): DA2, DA6 pass
 
 **B. What the other player sees, P1 and P2**
 

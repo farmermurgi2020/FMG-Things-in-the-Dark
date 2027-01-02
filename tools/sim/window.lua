@@ -16,7 +16,7 @@ UIFont = { Small = 1, Medium = 2, Large = 3 }
 IsoFlagType, CharacterStat = {}, { HUNGER = 1, THIRST = 2 }
 SandboxVars = { FMGThingsInTheDark = { ProtectSeconds = 5 } }
 getSandboxOptions = function() return { getOptionByName = function() return nil end } end
-getCore = function() return { getOptionFontSizeReal = function() return FONT end, getScreenWidth = function() return 1920 end, getScreenHeight = function() return 1080 end } end
+getCore = function() return { getOptionFontSizeReal = function() return FONT end, getScreenWidth = function() return 1920 end, getScreenHeight = function() return 1080 end, getZoom = function() return 2 end } end
 local function high(f) return f * 4 + PX - 2 end
 getTextManager = function() return { getFontHeight = function(_, f) return high(f) end, MeasureStringX = function(_, f, s) return math.floor(#s * high(f) * 0.38) end } end
 getTexture = function(p) return { path = p } end
@@ -24,6 +24,9 @@ local me = { x = 100, y = 100, outline = false }
 function me:getX() return self.x end function me:getY() return self.y end function me:isDead() return self.dead == true end
 function me:setOutlineHighlight(on) self.outline = on end function me:setOutlineHighlightCol(r, g, b) self.col = r + g + b end
 function me:setZombiesDontAttack(on) self.safe = on end function me:getEmitter() return nil end
+function me:isBumped() return self.down == 1 end function me:isOnFloor() return self.down == 2 end function me:isKnockedDown() return false end
+function me:getCurrentActionContextStateName() return self.down == 3 and "getup" or "idle" end
+isoToScreenX, isoToScreenY = function(_, x) return x * 10 end, function(_, _, y) return y * 5 end
 setmetatable(me, { __index = function() return function() end end })
 local other = setmetatable({ outline = false }, { __index = me })
 getSpecificPlayer = function(n) return n == 0 and me or nil end
@@ -179,7 +182,9 @@ click("Save changes") check(last().a.settings.copies == 0 and last().a.settings.
 local full = w.height
 click("Draw it again") check(map.fmgTitDPicking == true and w.height < full / 3 and said("Cancel") and not w.nameEntry.shown, "while drawing only a strip stays")
 click("Cancel") check(not map.fmgTitDPicking and w.corner1.x == 12180 and w.height == full and w.nameEntry.shown, "cancel: the old area is back")
-click("Draw it again") map:onMouseUp(800, 160) map:onMouseUp(900, 260)
+click("Draw it again") map:onMouseUp(640, 90) check(w.corner1 == nil and map.fmgTitDPicking, "the button's own release over the map is no corner (NT2)")
+map:onMouseDown(800, 160) map:onMouseUp(800, 160) check(w.corner1 ~= nil and w.corner2 == nil, "the first click: one corner only") map:onMouseUp(5, 5) check(w.corner2 == nil, "a release without a press counts for nothing")
+map:onMouseDown(900, 260) map:onMouseUp(900, 260)
 check(w.corner1.x == 12050 and w.corner2.x == 12100 and w.corner2.y == 7100 and not map.fmgTitDPicking, "two clicks draw it") frame() check(said("51 x 51 tiles"), "and the window shows it")
 -- the map: a click on a zone opens it; the window comes up again above whatever another mod raised
 local up = w.raised map:onMouseDown(770, 150) check(w.raised == up + 1 and under == 1, "a click on the map raises the window again")
@@ -205,12 +210,14 @@ CharacterStat, T.raiseStat = {}, function() end
 ISTimedActionQueue = nil
 G.start() tick(1000) G.landed = true tick(5000)
 check(G.phase == nil and me.safe == true and G.badge ~= nil and me.outline == true and me.col == 3, "landed: a white outline")
-badge() check(said("until you move"), "the countdown waits for the first step") tick(20000) check(me.outline and G.left() == nil, "however long you stand there")
-me.x = 101 tick(50) check(G.left() > 4900, "the first step starts it") badge() check(said("\t5"), "at 5")
-tick(3000) badge() check(said("\t2") and me.outline, "3 seconds later: 2")
+badge() check(#draws == 0, "no number before the first step")
+for down = 1, 3 do me.down = down me.x = me.x + 0.9 tick(500) check(G.left() == nil, "falling, lying, getting up: it doesn't count yet, " .. down) end me.down = nil
+tick(20000) check(me.outline and G.left() == nil, "however long you stand there")
+me.x = me.x + 1 tick(50) check(G.left() > 4900, "the first step starts it") badge() check(#draws == 1 and said("\t1\t0\t0\t5s") and said("left\t" .. me.x * 10 + 15 .. "\t" .. me.y * 5 - 10), "a red 5 beside you, nothing else: " .. tostring(draws[1]))
+tick(3000) badge() check(said("\t2s") and me.outline, "3 seconds later: 2")
 local on, off = 0, 0 tick(600) for _ = 1, 20 do tick(50) if me.outline then on = on + 1 else off = off + 1 end end check(on > 4 and off > 4, "the last moments blink: " .. on .. ", " .. off)
 tick(500) check(G.protect == nil and G.badge == nil and me.outline == false and me.safe == false and last().c == "protectEnd", "over: no outline, no countdown, zombies see you")
-G.start() tick(1000) G.landed = true tick(5000) me.dead = true tick(100) check(G.badge == nil and me.outline == false, "dead: nothing stays") me.dead = nil
+G.start() tick(1000) G.landed = true tick(5000) me.down = 2 tick(21000) me.x = me.x + 1 tick(50) check(G.left() ~= nil, "the game never says you are up: after 20 s a step counts anyway") me.down = nil me.dead = true tick(100) check(G.badge == nil and me.outline == false, "dead: nothing stays") me.dead = nil
 G.other(7, true) tick(100) check(other.outline == true, "another player's outline shows") G.other(7, false) tick(100) check(other.outline == false, "and goes")
 
 for _, l in ipairs(logs) do if string.find(l, "error") or string.find(l, "failed") or string.find(l, "closed after") then check(false, "log: " .. l) end end

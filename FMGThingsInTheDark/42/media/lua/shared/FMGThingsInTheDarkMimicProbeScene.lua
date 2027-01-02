@@ -188,27 +188,41 @@ function P.over(kind, thing)
 end
 
 local AROUND = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
-local function flood(cell, x, y, z, most, done, can)     -- squares in order of distance; done(node) ends it
+-- squares in order of distance, one each time next() is called; nil and over at the end
+local function flooding(cell, x, y, z, most, can)
     local first = { x = math.floor(x), y = math.floor(y) }
-    local seen, list, at = { [first.x .. "," .. first.y] = true }, { first }, 1
-    while list[at] and at <= most do
-        local n = list[at]
-        at = at + 1
-        if done(n) then return n, list end
-        for _, d in ipairs(AROUND) do
-            local nx, ny = n.x + d[1], n.y + d[2]
-            local key = nx .. "," .. ny
-            if not seen[key] then
-                local free, kind = P.canStep(cell, n.x + 0.5, n.y + 0.5, nx + 0.5, ny + 0.5, z, true), nil
-                if not free and can and (d[1] == 0 or d[2] == 0) then kind = P.crossing(cell, n.x, n.y, nx, ny, z) end
-                if free or (kind and can[kind]) then
-                    seen[key] = true
-                    list[#list + 1] = { x = nx, y = ny, from = n, d = (n.d or 0) + 1, cross = kind }
+    local seen, f = { [first.x .. "," .. first.y] = true }, { list = { first }, at = 1 }
+    local last
+    function f.next()
+        local n = last
+        if n then
+            for _, d in ipairs(AROUND) do
+                local nx, ny = n.x + d[1], n.y + d[2]
+                local key = nx .. "," .. ny
+                if not seen[key] then
+                    local free, kind = P.canStep(cell, n.x + 0.5, n.y + 0.5, nx + 0.5, ny + 0.5, z, true), nil
+                    if not free and can and (d[1] == 0 or d[2] == 0) then kind = P.crossing(cell, n.x, n.y, nx, ny, z) end
+                    if free or (kind and can[kind]) then
+                        seen[key] = true
+                        f.list[#f.list + 1] = { x = nx, y = ny, from = n, d = (n.d or 0) + 1, cross = kind }
+                    end
                 end
             end
         end
+        last = f.at <= most and f.list[f.at] or nil
+        if last == nil then f.over = true return nil end
+        f.at = f.at + 1
+        return last
     end
-    return nil, list
+    return f
+end
+local function flood(cell, x, y, z, most, done, can)     -- all at once; done(node) ends it
+    local f = flooding(cell, x, y, z, most, can)
+    while true do
+        local n = f.next()
+        if n == nil then return nil, f.list end
+        if done(n) then return n, f.list end
+    end
 end
 
 local function wayTo(node)
@@ -481,14 +495,49 @@ function P.nearestOf(list, x, y)
     for _, p in ipairs(list) do d = math.min(d, T.dist(p.x, p.y, x, y)) end
     return d
 end
-function P.runFrom(cell, x, y, z, list, can)
-    local far, best = nil, P.nearestOf(list, x, y) + 2
-    flood(cell, x, y, z, 600, function(n)
-        local d = P.nearestOf(list, n.x + 0.5, n.y + 0.5)
-        if d > best then far, best = n, d end
-        return false
-    end, can)
-    return far and wayTo(far) or nil
+-- list = everybody, px, py = the one it hides from when it is cornered: then to the nearest square they can't see, else the one farthest from
+-- them. In slices like P.search (all at once it was a hang of 66 to 83 ms, 0.7.0 on the dedicated server): step(n) says whether it is done;
+-- then way and cornered are there.
+function P.runFrom(cell, x, y, z, list, px, py, can)
+    local s = { x = x, y = y, z = z }
+    local f = flooding(cell, x, y, z, 600, can)
+    local far, best, at = nil, P.nearestOf(list, x, y) + 2, 1
+    local ax, ay, back, most = math.floor(px), math.floor(py), nil, -1
+    s.step = function(slice)
+        for _ = 1, slice or 1e9 do
+            if s.way then return true end
+            if not f.over then
+                local n = f.next()
+                if n then
+                    local d = P.nearestOf(list, n.x + 0.5, n.y + 0.5)
+                    if d > best then far, best = n, d end
+                elseif far then s.way, s.cornered = wayTo(far), false end
+            else
+                local n = at < f.at and f.list[at] or nil
+                at = at + 1
+                if n == nil then s.way, s.cornered = wayTo(back), true
+                elseif n.d then
+                    local d = T.dist(n.x, n.y, ax, ay)
+                    if d > most then back, most = n, d end
+                    if n.d > 1 and d > 3 and not T.clearLine(cell, ax, ay, z, n.x, n.y) then s.way, s.cornered = wayTo(n), true end
+                end
+            end
+        end
+        return s.way ~= nil
+    end
+    return s
+end
+-- Keeps w.way up to date while it runs away, a few squares a frame. True once, when a new way is there.
+function P.seekAway(w, cell, x, y, z, list, px, py, can, now)
+    local s = w.off
+    if s and s.z ~= z then s = nil end
+    if s == nil and (w.way == nil or (w.way[1] == nil and now - (w.planned or 0) > 300)) then s = P.runFrom(cell, x, y, z, list, px, py, can) end
+    w.off = s
+    if s == nil or not s.step(P.SEEK.SLICE) then return false end
+    w.off = nil
+    if not join(cell, s, x, y, z) then return false end
+    w.way, w.cornered, w.planned = s.way, s.cornered, now
+    return true
 end
 -- The same for a few steps, away from one spot: { { x, y }, ... } with the start.
 function P.awayWay(cell, x, y, z, px, py, most)
@@ -501,18 +550,6 @@ function P.awayWay(cell, x, y, z, px, py, most)
     local way = { { x = x, y = y } }
     for _, p in ipairs(wayTo(far)) do way[#way + 1] = { x = p.x, y = p.y } end
     return way
-end
-
--- Where to hide: the nearest square the player can't see, else the one farthest from them.
-function P.hideaway(cell, x, y, z, px, py, can)
-    local ax, ay = math.floor(px), math.floor(py)
-    local far, best = nil, -1
-    local hit = flood(cell, x, y, z, 600, function(n)
-        local d = T.dist(n.x, n.y, ax, ay)
-        if d > best and (n.d or 0) > 0 then far, best = n, d end
-        return (n.d or 0) > 1 and d > 3 and not T.clearLine(cell, ax, ay, z, n.x, n.y)
-    end, can)
-    return wayTo(hit or far), hit ~= nil
 end
 
 -- One step along a way, corners cut where nothing is in between. Returns the new spot and its direction, or nil at the end; before

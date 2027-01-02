@@ -692,6 +692,15 @@
       "fail": 0,
       "open": 0,
       "summary": "The grab and landing, a Mimic of a spawn zone, and a whole stage 2 fight passed on the dedicated server. Owner's notes became v0.7.0 (RM-37): outline and countdown after a landing, Mimics only at night, no gravestones on roads, a new Zone Manager above all other windows, faces on the map."
+    },
+    {
+      "at": "2027-01-01 22:53 EST",
+      "section": "Batch 55 (night, roads, protection, Zone Manager) and Dedicated 1 (DA2, DA6)",
+      "version": "0.7.0",
+      "pass": 6,
+      "fail": 2,
+      "open": 2,
+      "summary": "Passed: NT1, NT3, NT5, NT6, DA2, DA6. Failed: NT2 (the button's release counted as the first corner) and NT4 (counted during the fall, wrong look). The log also showed pauses of 66 to 83 ms while the Mimic ran away. All three fixed in v0.7.1, tests in batch 56, with NT7, NT8 and the 22:00 half of NT5."
     }
   ]
 }

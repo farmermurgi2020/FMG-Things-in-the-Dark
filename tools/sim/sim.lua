@@ -1972,6 +1972,14 @@ do
             check(slices > 5 and s.whole and whole and #way == #s.way and way[#way].x == s.way[#s.way].x, "the same way in slices as all at once: " .. slices .. ", " .. #way)
             local w, most, real, looked = {}, 0, P.canStep, 0 P.canStep = function(...) looked = looked + 1 return real(...) end
             for i = 1, 100 do looked = 0 P.seek(w, cell, 50.5, 60.5, 50.5, 40.5, 0, {}, 1000 + i * 20) most = math.max(most, looked) if w.way then break end end P.canStep = real check(w.way and w.whole and most <= 8 * 2 * P.SEEK.SLICE + 40, "never more than a slice in one frame: " .. most)
+            -- running away: a shut room of 9 x 9 with me in it, then the open field (0.7.0 on the dedicated server: 66 to 83 ms at once)
+            local real2 = P.canStep P.canStep = function(c, ax, ay, bx, by, ...) return bx >= 46 and bx < 55 and by >= 56 and by < 65 and real2(c, ax, ay, bx, by, ...) end
+            local r, n = P.runFrom(cell, 50.5, 60.5, 0, { { x = 50.5, y = 61.5 } }, 50.5, 61.5, {}), 1 while not r.step(7) do n = n + 1 end
+            local r2 = P.runFrom(cell, 50.5, 60.5, 0, { { x = 50.5, y = 61.5 } }, 50.5, 61.5, {}) r2.step()
+            check(n > 5 and #r.way > 2 and #r.way == #r2.way and r.cornered == r2.cornered, "away in a shut room, the same in slices: " .. n .. ", " .. #r.way)
+            local corner = P.runFrom(cell, 46.5, 56.5, 0, { { x = 54.5, y = 64.5 } }, 54.5, 64.5, {}) corner.step() check(corner.cornered == true and corner.way ~= nil, "in the far corner: cornered, and still an answer")
+            P.canStep = real2 local w2, got = {}, false for i = 1, 60 do if P.seekAway(w2, cell, 50.5, 60.5, 0, { { x = 50.5, y = 61.5 } }, 50.5, 61.5, {}, 1000 + i * 20) then got = i break end end
+            check(got and got > 3 and #w2.way > 5 and not w2.cornered, "in the open: a way after a few frames, " .. tostring(got))
             -- it walked on meanwhile: no way through the furniture back to where the search began
             w = {} for i = 1, 100 do P.seek(w, cell, 50.5, 60.5 - math.min(3, i * 0.12), 50.5, 40.5, 0, {}, 5000 + i * 20) if w.way then break end end check(w.way and P.freeWay(cell, 50.5, 57.5, w.way[1].x, w.way[1].y, 0), "the way begins where it is by then") solid = {}
         end
@@ -2065,7 +2073,7 @@ do
         check(rec().stage == 1 and me.stats:get(CharacterStat.PANIC) == 100 and me.stats:get(CharacterStat.STRESS) == 1, "opened and seen: stage 1, panic and stress in full")
         run(60) check(z.vars.fmgTitDMimicAnim == "mv_laugh" and everPlayed.Laugh == 1, "it laughs, got " .. z.vars.fmgTitDMimicAnim) check(P.nearMimic() ~= nil and P.madAt(P.nearMimic()) > 0.5, "M.A.D. now, it is close") local x0, y0, t0 = z.x, z.y, NOW for _ = 1, 400 do run(1) if z.vars.fmgTitDMimicAnim ~= "mv_laugh" then break end end check(NOW - t0 > 2800 and NOW - t0 < 4400, "the whole laugh: " .. NOW - t0) run(40) check(z.vars.fmgTitDMimicAnim == "true_flee" and T.dist(x0, y0, z.x, z.y) > 1, "and runs, got " .. z.vars.fmgTitDMimicAnim)
         me.fy = 1 local far = 0 for _ = 1, 900 do if listed[z] then far = T.dist(me.x, me.y, z.x, z.y) end run(1) if not listed[z] then break end end check(not listed[z] and far >= 29.5 and P.xpOn ~= true, "gone 30 tiles away, and that is no win: " .. far) check(rec().stage == 1, "stage 1 stays")
-        check(rec().wake and rec().wake > HOURS and rec().wake - HOURS <= 24 and rec().wake % 24 == 15, "the mirrors begin the next night at 22:00") local s0, w0 = HOURS, rec().wake HOURS = w0 - 0.1 run(60) check(near(rec().quiet, w0 - 0.1 - s0) and not P.mirrorsAwake(rec()), "the 2 days run from the start, the mirrors are quiet: " .. rec().quiet) HOURS = w0 + 0.1 check(P.mirrorsAwake(rec()), "22:06: they wail") HOURS = w0 + 5.9 check(P.mirrorsAwake(rec()), "03:54: still") HOURS = w0 + 6.1 check(not P.mirrorsAwake(rec()), "04:06: quiet") HOURS = s0 + 47.9 run(60) check(rec().stage == 1, "not quite 2 days") HOURS = s0 + 48.4 run(60) check(rec().stage == 0 and rec().quiet < 1, "2 days: back to stage 0") HOURS = HOURS + 48 run(60) check(rec().stage == nil, "2 more: free")
+        check(rec().wake and rec().wake > HOURS and rec().wake - HOURS <= 24 and rec().wake % 24 == 15, "the mirrors begin the next night at 22:00") local s0, w0 = HOURS, rec().wake HOURS = w0 - 0.1 run(60) check(math.abs(rec().quiet - (w0 - 0.1 - s0)) < 0.1 and not P.mirrorsAwake(rec()), "the 2 days run from the start, the mirrors are quiet: " .. rec().quiet) HOURS = w0 + 0.1 check(P.mirrorsAwake(rec()), "22:06: they wail") HOURS = w0 + 5.9 check(P.mirrorsAwake(rec()), "03:54: still") HOURS = w0 + 6.1 check(not P.mirrorsAwake(rec()), "04:06: quiet") HOURS = s0 + 47.9 run(60) check(rec().stage == 1, "not quite 2 days") HOURS = s0 + 48.4 run(60) check(rec().stage == 0 and rec().quiet < 1, "2 days: back to stage 0") HOURS = HOURS + 48 run(60) check(rec().stage == nil, "2 more: free")
         -- shot at: aside, nothing more
         house() door = opening("IsoDoor", 50) P.toServer("hauntmenu", { stage = 0 }) P.toServer("hauntmenu", { visit = 2 }) run(20) z = zed door.open = true run(30) hit() fire("OnWeaponSwingHitPoint", me, gun) run(3)
         check(string.find(z.vars.fmgTitDMimicAnim, "^mv_dodge") , "a shot: it steps aside, got " .. z.vars.fmgTitDMimicAnim) run(45) check(z.vars.fmgTitDMimicAnim == "true_flee", "then runs, got " .. z.vars.fmgTitDMimicAnim)
@@ -2742,7 +2750,9 @@ do
             local function near8(d) begin(2) untilOut(1200) zed.x, zed.y = me.x, me.y - (d or 8) face() run(3) end
             -- farther than 10 tiles: it runs away, as the copy it is
             begin(2) untilOut(1200) zed.x, zed.y = me.x, me.y - 15 face() run(3) logs, ghosts, everPlayed = {}, {}, {} me.getVehicle = car local x0, y0, seen, far, laughed = zed.x, zed.y, {}, 0, false
-            for _ = 1, 900 do run(1) if not out() then break end seen[anim()] = true far = T.dist(zed.x, zed.y, me.x, me.y) laughed = laughed or P.isTrue(zed) end
+            local real, steps, mostSteps = P.canStep, 0, 0 P.canStep = function(...) steps = steps + 1 return real(...) end
+            for _ = 1, 900 do steps = 0 run(1) mostSteps = math.max(mostSteps, steps) if not out() then break end seen[anim()] = true far = T.dist(zed.x, zed.y, me.x, me.y) laughed = laughed or P.isTrue(zed) end P.canStep = real
+            check(mostSteps <= 9 * P.SEEK.SLICE, "the way it runs is looked for a few squares a frame, most steps asked in one: " .. mostSteps)
             check(said("it runs off") and not out() and far >= 39, "15 tiles off when I get in: it runs away until it is 40 tiles off, " .. far) check(seen.sprint_handgun and not laughed and not seen.mv_laugh and not everPlayed.Laugh, "as the copy it is, without a laugh")
             check(rec().stage == 2 and rec().away and rec().away >= 60000 and rec().away <= 180000 and #ghosts == 0 and not said("drove it off"), "the stage stays, the wait begins, no smoke, and I didn't drive it off")
             me.getVehicle = none

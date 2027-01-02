@@ -1209,7 +1209,7 @@ local function flee(now, ms, me, v)
     if scene.steps then return onFlight(scene, now, ms, nil, show) end
     if scene.plan and scene.plan.step() then
         scene.flight, scene.plan = scene.plan.g, nil
-        if scene.flight then scene.way, scene.look = nil, nil P.log("down from here by the " .. (scene.flight.kind or "stairs")) end
+        if scene.flight then scene.way, scene.look, scene.off = nil, nil, nil P.log("down from here by the " .. (scene.flight.kind or "stairs")) end
     end
     local down = scene.flight
     if down and scene.jump == nil then
@@ -1229,19 +1229,23 @@ local function flee(now, ms, me, v)
     if scene.jump == nil and scene.climb == nil then
         local ox, oy = P.stepOut(x, y, z, ms)
         if ox then
-            scene.x, scene.y, scene.way = ox, oy, nil
+            scene.x, scene.y, scene.way, scene.off = ox, oy, nil, nil
             return setPose(ox, oy, ox - x, oy - y, S.form == "copy" and "run_" .. P.weaponClass(me:getVariableString("Weapon")) or "true_walk", v, now)
         end
     end
-    if scene.jump == nil and (scene.way == nil or (scene.way[1] == nil and now - scene.planned > 300)) then
-        local way = P.runFrom(cell, x, y, z, all, AWAY)
-        scene.way = way or P.hideaway(cell, x, y, z, me:getX(), me:getY(), AWAY)          -- cornered: at least out of sight
-        scene.planned = now
-        if way == nil and z > 0 and S.form == "true" and scene.lookedOn ~= z then
+    if scene.jump == nil and scene.climb == nil and scene.flight == nil and P.seekAway(scene, cell, x, y, z, all, me:getX(), me:getY(), AWAY, now) then
+        if scene.cornered and z > 0 and S.form == "true" and scene.lookedOn ~= z then
             scene.lookedOn = z
             scene.plan = P.wayUp(cell, x, y, z, x + dx / len * 20, y + dy / len * 20, 0, false)
         end
-        P.log("runs away, " .. #scene.way .. " tiles" .. (way and "" or ", cornered"))
+        P.log("runs away, " .. #scene.way .. " tiles" .. (scene.cornered and ", cornered" or ""))
+    end
+    if scene.way == nil and scene.jump == nil and scene.climb == nil then          -- until it knows where to: straight away from you
+        local copy, speed = S.form == "copy", S.form == "copy" and P.RUSH.SPEED or SPEED.run
+        local class = copy and P.weaponClass(me:getVariableString("Weapon"))
+        local nx, ny = P.meanwhile(cell, x, y, dx / len, dy / len, z, speed * ms / 1000)
+        if nx then scene.x, scene.y, scene.dx, scene.dy = nx, ny, dx / len, dy / len end
+        return setPose(scene.x, scene.y, scene.dx, scene.dy, copy and (nx and "sprint_" or "idle_") .. class or nx and "true_flee" or "mv_stand", v, now)
     end
     if S.form == "copy" then                 -- it looks like a player, so it runs and climbs like one
         local class = P.weaponClass(me:getVariableString("Weapon"))
