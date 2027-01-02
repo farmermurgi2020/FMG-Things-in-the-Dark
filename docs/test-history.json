@@ -728,6 +728,15 @@
       "fail": 3,
       "open": 0,
       "summary": "The black fire is right in both views, pool smooth, FPS fine. Failed in Viewpoint: VF9 (the shine is lost after a while in the dark), VF13 (goes out at once when it dies), VF14 (the thin body stays in the picture at the end). Fixed in the same version, again in batch 59."
+    },
+    {
+      "at": "2027-01-02 05:34 EST",
+      "section": "Batch 59: The Mimic's shine in the dark, its death and the ending in Viewpoint",
+      "version": "0.7.1",
+      "pass": 2,
+      "fail": 1,
+      "open": 0,
+      "summary": "Shine and flames hold in the dark, fade when it dies, and nothing of the thin body is left at the end. VD1: the innermost flames blacked out its belly; now they hardly darken its body, again in batch 60."
     }
   ]
 }

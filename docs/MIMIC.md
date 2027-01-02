@@ -315,6 +315,7 @@ has to be asked twice.
 | v0.7.1 | The large blaze is perfect; the flames on its skin are still too much, they must be as smooth as the blaze | 66 on its skin (Viewpoint 132), about 1.3 times as large again, the blaze's soft shape, 0.62 dark instead of 0.75; the blaze unchanged |
 | v0.7.1 | In Viewpoint: three more layers of the large flame, each smaller and darker, same centre and movement, 0.1 s apart; a smooth pool; no purple triangles | With the add-on: four layers, 1 / 0.78 / 0.59 / 0.43 as large and 0.6 / 0.74 / 0.88 / 1 as dark, the innermost first; they and the pool darken what lies behind and under it, without grain. Game's own view unchanged |
 | v0.7.1 | In Viewpoint: shine also after a while in the dark; fade when it dies; no thin body left in the picture at the end | Visible there as long as it is there; shine out after 0.75 s, large fire after 1.5 s; a body with nothing to see (`P.NONE`) for the last 2 seconds |
+| v0.7.1 | In Viewpoint its belly and body must stay visible, the flames are perfect | The innermost flames darken its body by 20% at most, was 90% |
 
 ### Sounds (owner, 2026-12-26)
 Dark, distorted, low; only the true form makes them, plus the laugh with the knocks. CC0 recordings from freesound.org, options on the

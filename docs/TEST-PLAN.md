@@ -1205,6 +1205,17 @@ Close the game to the desktop first. Viewpoint asks once more about "The Mimic's
 | VD2 | Modes off. Kill it | Shine and flames fade within a second, the large fire fades with the falling body; no jump, no purple, its shadow stays |
 | VD3 | Modes off. Lose the struggle, watch to the end | Once all of it is in your mouth, nothing of it is left in the picture |
 
+- Result (owner, 2027-01-02, v0.7.1): passed VD2, VD3. VD1: shine and flames hold in the dark ("perfect"), but the innermost flames blacked out its belly; its body must stay visible. Again in batch 60.
+
+## Batch 60: The Mimic's body in front of its fire (v0.7.1, RM-39)
+Where: single
+
+Close the game to the desktop first. Viewpoint asks once more about "The Mimic's look" (key Delete, Addons).
+
+| ID | Steps | Expected |
+|---|---|---|
+| VB1 | Viewpoint, at night and in a lit place: look at the Mimic in its true form from the front, the side and behind | Chest, belly and hips can be seen like the arms and legs; the fire behind it as before |
+
 ## Batch 54: The Mimic on a busy server (v0.6.3, RM-36)
 Where: dedicated
 
