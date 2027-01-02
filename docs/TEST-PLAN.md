@@ -1181,10 +1181,10 @@ list and switch "The Mimic's look (Things in the Dark)" on. Then night, a Mimic 
 
 | ID | Steps | Expected |
 |---|---|---|
-| VF7 | The game's own view: watch the tall flames while it stands, walks and runs | Black fire: curls, in all directions, every flame different; they come off its body and stream behind it, none over its face |
+| VF7 | The game's own view: watch the tall flames and the flames on its skin while it stands still, walks and runs | Black fire, both: curls, in all directions, every flame different, also while it stands still. The tall ones come off its body and stream behind it, none over its face |
 | VF8 | Viewpoint, first or third person: the same | The same fire |
 | VF9 | Viewpoint, in the dark: its face, also while it runs, turns its head, opens its mouth, and with you or a wall in between | Its own eyes and teeth shine, exactly where they are; nothing shines through you or a wall |
-| VF10 | Viewpoint: its skin and its pool, near and from some 10 tiles | Flames and pool move, as in the game's own view. No purple or coloured spots, no holes in your clothes when it is close |
+| VF10 | Viewpoint: its skin and its pool, near and from some 10 tiles | The flames on its skin curl and lick like the tall ones, the pool moves. No purple or coloured spots, no holes in your clothes when it is close |
 | VF11 | Switch the add-on off in Viewpoint's list, look again, then on again | Off: no shine, still flames, nothing coloured |
 | VF12 | Modes off. Let it climb a wall after you, once in each view | Flames go with it up the wall, no pool up there, nothing stiff |
 | VF13 | Kill it, in Viewpoint | The shine and the flames go out, its shadow stays |

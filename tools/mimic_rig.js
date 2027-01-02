@@ -148,6 +148,13 @@ seat("Bip01", snap(stand.Bip01));
 // says how much of the pool shows (make-mimic-probe-moves.js, POOL). The same as the hips: the game leaves a bone that a clip doesn't name unturned, and then
 // the pool is whole
 BIND.Bip01_DressFront = BIND.Bip01_Pelvis;
+// It is also the clock of the fire on the skin (owner, 2027-01-02): the game gives a body's shader none. In every clip it turns evenly about the hips' left-right line, which says
+// nothing about the pool, a whole number of times, about once in 1.3 seconds. G: every bone's place; u: 0 to 1 through the clip; pool: a turn that says how much pool there is.
+const spins = seconds => Math.max(1, Math.round(seconds / 1.3));
+function clockBone(G, u, seconds, pool) {
+  const P = J.Bip01_Pelvis, spin = around([1, 0, 0], 360 * u * spins(seconds));
+  return mul(mul(mul(mul(mul(BIND.Bip01_DressFront, move(P.map(x => -x))), pool ? mul(spin, pool) : spin), move(P)), inverse(BIND.Bip01_Pelvis)), G.Bip01_Pelvis);
+}
 
 const LEGS = (J.Bip01_Pelvis[1] - 0) / (pos(stand.Bip01_Pelvis)[1]);     // how much longer its steps are
 
@@ -233,6 +240,6 @@ function refit(text, m, BIND) {      // our bone places in the frames, our mesh 
   do { const c = text[end++]; if (c === "{") depth++; else if (c === "}") depth--; if (c === "}" && depth === 0) break; } while (end < text.length);
   return text.slice(0, from) + meshText(m, material, BIND) + text.slice(end);
 }
-module.exports = { refit, reach, swing,  GAME, S, mul, ID, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, around, basis, fromQuat, 
+module.exports = { clockBone, refit, reach, swing,  GAME, S, mul, ID, turnOnly, move, inverse, pos, at, sub, dot, cross, unit, around, basis, fromQuat, 
   toQuat, FLIP, n6, frames, clip, sample, pose, readMesh, noVoid, skinned, vanillaBody, V, vMesh, TALL, PX, J, U, 
   SIDE, TIPS, MIDS, CARRY, BIND, LEGS, carry, stand };

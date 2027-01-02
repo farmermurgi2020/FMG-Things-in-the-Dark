@@ -20,7 +20,7 @@ im[y0:y0 + n, x0:x0 + n, 3] = np.clip(a * 255, 0, 255)
 fx, fy, w, h = round(fu * S), round(fv * S), round(fw * S / many), round(fh * S)
 im[max(0, fy - M):fy + h + M, fx - M:fx + w * many + M] = 0
 for k in range(many):
-    q, p = np.mgrid[0:h, 0:w]; p = (p + .5) / w * 2 - 1; q = 1 - (q + .5) / h
+    q, p = np.mgrid[0:h, 0:w]; p = ((p + .5) / w * 2 - 1) * 1.9; q = 1 - (q + .5) / h          # the picture is wider than the flame: with our add-on it curls
     own = k * 7.3 + 1.7; p = p + (cloud(q * 2.6, q * 0 + own) - .5) * .9 * q
     d = np.abs(p) / (1 - .6 * q)
     a = .62 * (1 - step(0, 1, d)) * step(0, .35, q) * (1 - step(.35, 1, q)) * np.clip(.6 + .7 * cloud(p * 1.6 + own, q * 2.6), 0, 1)
@@ -38,7 +38,8 @@ y, x = (np.mgrid[0:n, 0:n] + .5) / n
 live[y0:y0 + n, x0:x0 + n] = says(.51 + .21 * x, y, np.where(np.hypot(x - .5, y - .5) < .5, 1, 0))
 for k in range(many):
     q, p = np.mgrid[0:h, 0:w]; p = (p + .5) / w; q = 1 - (q + .5) / h; i = fx + k * w
-    still = im[fy:fy + h, i:i + w, 3] > 115          # its thick middle as before: solid, with a shadow
-    a = np.where(still, 1, .49); a[:, :2] = a[:, -2:] = a[:2] = a[-2:] = 0
+    # solid (and with a shadow) where the moving fire mostly is, fading out to the sides and the tip: a hard edge would stand still in the fire
+    soft = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+    a = .49 + .51 * (1 - soft(q, .25, .8)) * (1 - soft(abs(p - .5) * 2, .1, .5)); a[:, :2] = a[:, -2:] = a[:2] = a[-2:] = 0
     live[fy:fy + h, i:i + w] = says(.28 + .21 * p, q, a)
 Image.fromarray(live).save(sys.argv[11])

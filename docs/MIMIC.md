@@ -310,6 +310,7 @@ has to be asked twice.
 | v0.7.1 | In Viewpoint no black flames on its skin, eyes and teeth don't shine | 489 flame pictures built into the body for that view only; eyes and teeth drawn over the picture (rejected, next line) |
 | v0.7.1 | In Viewpoint the shine must be the 3D model itself, not laid over it; the flames on the skin must move as in the game's own view | Optional add-on for Viewpoint (ThingsintheDark-Addon): the eyes' and teeth's own points shine, skin flames and pool move. Without it: no shine, still flames |
 | v0.7.1 | The tall flames move in one direction only: they must be like fire, chaotic in every direction, in curves | 16 flames from 4 simulated fires, each with its own place on the body, direction, turn and length, a new one every 0.9 to 2 s |
+| v0.7.1 | The flames on its skin must move the same way as the tall ones | Each of the 233 (Viewpoint: 489) curls by itself, about one round in 1.3 s, also while it stands still; in Viewpoint with the add-on |
 
 ### Sounds (owner, 2026-12-26)
 Dark, distorted, low; only the true form makes them, plus the laugh with the knocks. CC0 recordings from freesound.org, options on the
@@ -327,7 +328,8 @@ the kick), losing, change, change back, hurt, death.
 - Stages, timers and buffs are saved on the server per player name, so logging off or dying does not reset them.
 - Look (v0.5.26): its own shader through `m_Shader` in the clothing file. Nearly white parts of the skin ignore the light. A second black skin v0.5.27: larger, softer pool, smaller shreds, trail and change smoke from the same torn black pictures (`tools/mimic_void.py`).
   outside the body, seen from the inside only, gives the shreds; a flat square under its hips is the pool. The game gives body shaders
-  no clock, so the bones' places are used as one: it all moves only while the Mimic does.
+  no clock. For the flames on its skin the clips carry one (v0.7.1): the skirt's bone, which holds nothing, turns evenly in every clip (`clockBone`
+  in `mimic_rig.js`, read in `mimic.vert`, checked by `tools/sim/pool.js`). The pool uses the bones' places: it moves only while the Mimic does.
 - Project Viewpoint (v0.6.2, RM-35) draws bodies with its own shader, leaves `isoToScreenX` as it is and doesn't show ground pictures. So: the pool is also painted into a corner
   of the skin (`tools/mimic_pool_skin.py`), and smoke, shreds and trail are placed with its camera (`FMGThingsInTheDarkView3D.lua`, `T.View3D`). New effects: use `T.View3D.spot`, never `isoToScreenX`.
   Since v0.7.1 (RM-39) the flames on its skin are in the body twice: u 6 and up for our shader, u 2 to 3 for Viewpoint (ours leaves those out), painted into the skin. What must follow the body

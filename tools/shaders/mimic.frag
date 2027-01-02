@@ -12,6 +12,24 @@ float cloud(vec2 p)
 	return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// Black fire (owner, 2027-01-02: like the tall flames beside it): whirls rise through a flame on its left and right and roll it up. Looked at backwards: where was
+// this point before they turned it? p: -1 to 1 across, 0 to 1 up. turn: 0 to 1 and round again. The same sums are in the Viewpoint add-on (ThingsintheDark-Addon, mimic.glsl).
+float fire(vec2 p, float own, float turn)
+{
+	vec2 q = vec2(p.x * 0.34, p.y);
+	for(int i = 0; i < 4; i++)
+	{
+		float n = float(i), s = fract(turn + n * 0.25 + own * 0.618), side = mod(n + floor(own), 2.0) < 0.5 ? 1.0 : -1.0;
+		vec2 d = q - vec2(side * (0.15 + 0.05 * sin(own * 5.0 + n * 2.0)), 1.25 * s - 0.05);
+		float a = side * 2.4 * sin(3.14159 * s) * exp(-dot(d, d) / 0.022);
+		q += vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a)) - d;
+	}
+	q.x += 0.05 * q.y * sin(6.2832 * (turn + own * 0.37) - 5.0 * q.y);
+	float thin = abs(q.x) / (0.22 * max(1.0 - 0.75 * q.y, 0.1));
+	float a = (1.0 - smoothstep(0.1, 1.0, thin)) * smoothstep(-0.04, 0.14, q.y) * (1.0 - smoothstep(0.45, 1.0, q.y));
+	return a * (1.0 - smoothstep(0.75, 1.0, abs(p.x))) * smoothstep(0.0, 0.1, p.y) * (1.0 - smoothstep(0.85, 1.0, p.y));
+}
+
 varying vec3 vertColour; 
 varying vec3 vertNormal;
 varying vec2 texCoords;
@@ -59,12 +77,7 @@ void main()
 	if(theVoid.x > 0.5)
 	{
 		// a flame: full at the foot, narrower and thinner towards the tip, nowhere an edge
-		vec2 p = texCoords;
-		float t = theVoid.z * 0.25;
-		p.x += (cloud(vec2(p.y * 2.2 - t, theVoid.y)) - 0.5) * 1.1 * p.y;
-		float d = abs(p.x) / (1.0 - 0.55 * p.y);
-		float a = 0.62 * (1.0 - smoothstep(0.0, 1.0, d)) * smoothstep(0.0, 0.35, p.y) * (1.0 - smoothstep(0.35, 1.0, p.y));
-		a *= 0.6 + 0.6 * cloud(vec2(p.x * 1.6 + theVoid.y, p.y * 2.4 - t));
+		float a = 0.75 * fire(texCoords, theVoid.y, theVoid.z);
 		if(a < 0.008)
 			discard;
 		gl_FragColor = vec4(0.0, 0.0, 0.0, Alpha * a);

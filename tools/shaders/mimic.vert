@@ -32,14 +32,18 @@ void main()
 	theVoid = vec3(0.0);
 
 	mat4 boneEffect = mat4(0.0);
-	if(boneWeights.x > 0.0)
+	float least = uv.x > 5.5 ? 0.05 : 0.0;          // a flame's bone with hardly any weight is only its clock
+	if(boneWeights.x > least)
 		boneEffect += MatrixPalette[int(boneIndices.x)] * boneWeights.x;
-	if(boneWeights.y > 0.0)
+	if(boneWeights.y > least)
 		boneEffect += MatrixPalette[int(boneIndices.y)] * boneWeights.y;
-	if(boneWeights.z > 0.0)
+	if(boneWeights.z > least)
 		boneEffect += MatrixPalette[int(boneIndices.z)] * boneWeights.z;
-	if(boneWeights.w > 0.0)
+	if(boneWeights.w > least)
 		boneEffect += MatrixPalette[int(boneIndices.w)] * boneWeights.w;
+
+	if(least > 0.0)
+		boneEffect /= boneEffect[3][3];
 
 	normal = boneEffect * normal;
 	vertNormal = normal.xyz;
@@ -85,13 +89,22 @@ void main()
 			float size = floor((uv.x - 6.0) * 0.5), across = uv.x - 6.0 - 2.0 * size - 0.5;
 			float own = floor(uv.y), up = fract(uv.y) * 2.0;
 			float wave = (0.55 + 0.45 * fract(own * 0.618)) * (0.85 + 0.15 * sin(clock * (0.6 + fract(own * 0.37)) + own * 5.0));
-			vec2 wide = size > 2.5 ? vec2(0.12, 0.30) : size > 1.5 ? vec2(0.12, 0.36) : size > 0.5 ? vec2(0.13, 0.20) : vec2(0.085, 0.24);
+			vec2 wide = size > 2.5 ? vec2(0.24, 0.34) : size > 1.5 ? vec2(0.25, 0.40) : size > 0.5 ? vec2(0.22, 0.25) : vec2(0.17, 0.27);
 			vec3 side = normalize(vec3(ModelViewProjection[0][0], ModelViewProjection[1][0], ModelViewProjection[2][0]));
 			float foot = size > 1.5 ? 0.16 : 0.36;               // so much of it is below its point
 			positionScaled.xyz += side * wide.x * across;
 			positionScaled.y += wide.y * (up * wave - foot);
 			texCoords = vec2(across * 2.0, up);
-			theVoid = vec3(1.0, own, clock);
+			// its clock: how far that bone has turned about the hips' left-right line, 0 to 1 and round again (tools/mimic_rig.js, clockBone)
+			float turned = 0.0;
+			for(int i = 0; i < 4; i++)
+				if(boneWeights[i] > 0.0 && boneWeights[i] < 0.05)
+				{
+					mat4 c = MatrixPalette[int(boneIndices[i])];
+					vec3 line = normalize(c[0].xyz), a = normalize(cross(line, vec3(0.3, 0.5, 0.8))), b = cross(line, a);
+					turned = atan(dot(c[1].xyz, b), dot(c[1].xyz, a)) / 6.2831853;
+				}
+			theVoid = vec3(1.0, own + 0.05 * sin(clock * 0.3), turned);
 		}
 	}
 	positionScaled.xyz *= FinalScale;

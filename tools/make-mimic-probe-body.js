@@ -155,20 +155,22 @@ function write(file, text) { fs.mkdirSync(path.dirname(MEDIA + file), { recursiv
 const POOL = { AT: [40 / 2048, 8 / 2048], SIZE: 176 / 2048, HIGH: .03 };        // where on the skin, and how high over the floor in Viewpoint
 // The flames once more for Project Viewpoint, which draws only what is on the skin (owner, test VM1, 2027-01-01): real upright pictures that stand out from
 // the body, each on the bones of its point, their flames painted into an empty corner of the skin (N side by side). u = 2 more than there: the game's own view leaves them out.
-const FINS = { AT: [240 / 2048, 12 / 2048], SIZE: [368 / 2048, 176 / 2048], N: 4, APART: [38, 46, 44, 36], WIDE: [[.075, .20], [.11, .21], [.13, .32], [.12, .28]], FOOT: [.42, .40, .26, .26] };
+const FINS = { AT: [240 / 2048, 12 / 2048], SIZE: [368 / 2048, 176 / 2048], N: 4, APART: [38, 46, 44, 36], WIDE: [[.15, .21], [.19, .23], [.24, .34], [.22, .31]], FOOT: [.42, .40, .26, .26] };
 BIND.Dummy01 = V.Dummy01.global;
 const VOID = (() => {
   const o = model.Outline, key = v => v.slice(0, 3).map(x => x.toFixed(1)).join(), seen = new Map(), all = [], out = { v: [], n: [], uv: [], w: [], f: [] };
   for (const v of o.v) { const k = key(v); if (!seen.has(k)) { seen.set(k, all.length); all.push({ p: v.slice(0, 3), n: [0, 0, 0] }); } const a = all[seen.get(k)]; for (let j = 0; j < 3; j++) a.n[j] -= v[3 + j]; }
   let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, put = [];
   // size 3 on the head, 2 on shoulders and back, 1 on the rest of the trunk, 0 along arms and legs; how far apart they are, in the drawing's pixels
+  // three bones at most and the clock's, which doesn't move it (mimic.vert)
+  const clocked = w => { const top = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 3), all = top.reduce((s, q) => s + q[1], 0); return { ...Object.fromEntries(top.map(([n, x]) => [n, x / all * .99])), Bip01_DressFront: .01 }; };
   const APART = [66, 80, 84, 70];
   for (const { p, n } of all.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1])) {
     const [x, y, d] = p, back = n[2] / (Math.hypot(...n) || 1), limb = Math.abs(x) > 200 || y > 1000;
     const size = limb ? 0 : y < 200 ? 3 : y < 560 && back > -.3 ? 2 : 1;
     if (put.some(q => q.size === size && Math.hypot(...sub(q.p, p)) < APART[size])) continue;
     put.push({ size, p });
-    const o1 = out.v.length, own = Math.floor(rnd() * 64), w = weights(p);
+    const o1 = out.v.length, own = Math.floor(rnd() * 64), w = clocked(weights(p));
     for (const [across, tip] of [[0, 0], [1, 0], [0, .5], [1, .5]]) { out.v.push(U(...p)); out.n.push([0, 1, 0]); out.uv.push([6 + 2 * size + across, own + tip]); out.w.push(w); }
     // both ways round, so it shows whichever way the camera stands
     out.f.push([o1, o1 + 1, o1 + 2], [o1 + 1, o1 + 3, o1 + 2], [o1, o1 + 2, o1 + 1], [o1 + 1, o1 + 2, o1 + 3]);
@@ -186,7 +188,7 @@ const VOID = (() => {
     const up = unit([o2[0] * .22, 1, o2[2] * .22]), [wide, high] = FINS.WIDE[size], grow = (y > 1440 && Math.abs(x) > 250 ? .55 : .75) + .5 * rnd(), which = Math.floor(rnd() * FINS.N), o1 = out.v.length, w = weights(p), at0 = U(...p);
     const face = unit(cross(o2, up));
     for (const [across, tip] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-      out.v.push(at0.map((c, k) => c + o2[k] * wide * (across - .38) + up[k] * high * grow * (tip - FINS.FOOT[size])));
+      out.v.push(at0.map((c, k) => c + o2[k] * wide * (across - .44) + up[k] * high * grow * (tip - FINS.FOOT[size])));
       out.n.push(face); out.uv.push([2 + FINS.AT[0] + FINS.SIZE[0] * (which + across) / FINS.N, FINS.AT[1] + FINS.SIZE[1] * (1 - tip)]); out.w.push(w);
     }
     out.f.push([o1, o1 + 1, o1 + 2], [o1 + 1, o1 + 3, o1 + 2], [o1, o1 + 2, o1 + 1], [o1 + 1, o1 + 2, o1 + 3]);
@@ -214,7 +216,7 @@ const report = [];
 for (const [key, spec] of Object.entries(CLIPS)) {
   const text = fs.readFileSync(GAME + "anims_X/" + spec.from + ".x", "utf8"), c = clip(text), F = frames(text), many = spec.repeat || 1, tracks = {};
   const h = spec.hand, roll = {};
-  const step = spec.step || (spec.fine ? 80 : 160), count = Math.round(c.end / step), order = Object.keys(F).filter(n => n !== "Body" && !(key === "Death" ? /Nub$/ : /Nub$|DressFront/).test(n));
+  const step = spec.step || (spec.fine ? 80 : 160), count = Math.round(c.end / step), order = Object.keys(F).filter(n => n !== "Body" && !(key === "Death" ? /Nub$/ : /Nub$|DressFront02/).test(n));
   let lowV = 9, lift = [9, -9];
   for (let k = 0; k <= count * many; k++) {
     const inside = k === count * many ? count : k % count, t = Math.min(c.end, inside * step), u = k / (count * many), G = pose(c, F, t);
@@ -241,6 +243,7 @@ for (const [key, spec] of Object.entries(CLIPS)) {
       // Head towards the top of the screen it was still cut (test DD3 of batch 23): only 31 dots were free there. The picture is as high as the
       // bones need, so two that hold nothing of this body (a skirt's) go straight up and down: the full height from every side.
       N.Bip01_DressFront = move([P[0], P[1] + .62, P[2]]); N.Bip01_DressFront02 = move([P[0], P[1] - .62, P[2]]); }
+    else N.Bip01_DressFront = rig.clockBone(N, u, count * many * step / 4800);          // the clock of the fire
     for (const n of order) {
       const p = F[n].parent, global = N[n] || G[n], parent = p && (N[p] || G[p]), local = parent ? mul(global, inverse(parent)) : global;
       let q = toQuat(FLIP(local)); const tr = tracks[n] = tracks[n] || { R: [], T: [] };

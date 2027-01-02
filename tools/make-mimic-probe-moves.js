@@ -49,7 +49,7 @@ const body = {
 for (const b of Object.values(body)) {
   if (!fs.existsSync(b.file)) throw Error("run make-mimic-probe-body.js first");
   const t = fs.readFileSync(b.file, "utf8").replace(/\r\n/g, "\n"); b.head = t.slice(0, t.search(/^AnimationSet /m)); b.F = frames(t);
-  b.order = Object.keys(b.F).filter(n => n !== "Body" && !(b === body.mimic && /Nub$|DressFront/.test(n)));
+  b.order = Object.keys(b.F).filter(n => n !== "Body" && !(b === body.mimic && /Nub$|DressFront02/.test(n)));
 }
 const FOLLOWS = { Bip01_Prop1: "Bip01_R_Hand", Bip01_Prop2: "Bip01_L_Hand" };        // what hangs on the hands, when nobody says otherwise
 const REAL = { Bip01_L_Clavicle: "Bip01_Spine1", Bip01_R_Clavicle: "Bip01_Spine1", Bip01_L_Thigh: "Bip01_Pelvis", Bip01_R_Thigh: "Bip01_Pelvis", ...R.CARRY, [MIDS.L]: "Bip01_L_Finger1", [MIDS.R]: "Bip01_R_Finger1", [TIPS.L]: MIDS.L, [TIPS.R]: MIDS.R, Bip01_BackPack: "Bip01_Head" };
@@ -79,7 +79,7 @@ function globals(who, f, full, order = body[who].order) {
 const back = m => { const k = len(m.slice(0, 3)), r = inverse(m.map((x, i) => i < 12 ? x / k : x)); return mul(r, scaled(1 / k)); };
 
 // How much of the pool under it shows in a climb (owner, 2026-12-29): it shrinks and fades while it leaves the ground and spreads out again as it lands.
-// The skirt's bone says so to the shader: turned round the hips, cos of the angle = how much. No other clip turns it.
+// The skirt's bone says so to the shader: turned round the hips, cos of the angle = how much. Its turning about the hips' left-right line is the clock of the fire (mimic_rig.js, clockBone).
 const POOL = { BONE: "Bip01_DressFront", OFF: 16, ON: 16, OVER: 8 };      // OVER: its feet land later when it comes over a railing or fence
 function poolOf(name, i, last) {
   if (!/^Mimic_Climb/.test(name)) return null;
@@ -90,16 +90,16 @@ function poolOf(name, i, last) {
 }
 const TRAVEL = {}, report = [], worst = { place: 0, turn: 0, at: "" };
 function clipFile(c) {
-  const who = c.who, climbs = poolOf(c.name, 0, 1) !== null, order = c.order || (climbs ? [...body[who].order, POOL.BONE] : body[who].order), name = "FMGTitDMimicProbe_" + (who === "mimic" ? "M_" : "P_") + c.name.replace(/^(Mimic|Player)_/, "");
+  const who = c.who, climbs = poolOf(c.name, 0, 1) !== null, order = c.order || body[who].order, name = "FMGTitDMimicProbe_" + (who === "mimic" ? "M_" : "P_") + c.name.replace(/^(Mimic|Player)_/, "");
   // the change is two clips that meet at one frame: the copy up to it, the Mimic from there on
   const list = c.name === "Copy_Change" ? c.frames.slice(0, SWAP + 1) : c.name === "Mimic_Change" ? c.frames.slice(SWAP) : c.frames;
   const want = list.map((f, i) => {
     const G = globals(who, f, c.full, order);
     // the head that opens goes on halfway through losing: its jaw sits closed on the head from then on, not on the left hand (test CH7)
     if (/^Player_Lose/.test(c.name) && i >= Math.floor(list.length / 2) - 1) G[JAW] = mul(mul(move(END.HINGE), inverse(stand.Bip01_Head)), G.Bip01_Head);
-    if (climbs) {
-      const s = poolOf(c.name, i, list.length - 1), n = Math.sqrt(1 - s * s), P = J.Bip01_Pelvis, turn = [s, 0, -n, 0, 0, 1, 0, 0, n, 0, s, 0, 0, 0, 0, 1];
-      G[POOL.BONE] = mul(mul(mul(mul(mul(BIND[POOL.BONE], move(P.map(x => -x))), turn), move(P)), inverse(BIND.Bip01_Pelvis)), G.Bip01_Pelvis);
+    if (who === "mimic") {
+      const s = climbs ? poolOf(c.name, i, list.length - 1) : 1, n = Math.sqrt(1 - s * s);
+      G[POOL.BONE] = R.clockBone(G, i / (list.length - 1), (list.length - 1) * TICK / 4800, climbs && [s, 0, -n, 0, 0, 1, 0, 0, n, 0, s, 0, 0, 0, 0, 1]);
     }
     return G;
   });
