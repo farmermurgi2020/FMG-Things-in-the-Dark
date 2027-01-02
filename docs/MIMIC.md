@@ -312,6 +312,7 @@ has to be asked twice.
 | v0.7.1 | The tall flames move in one direction only: they must be like fire, chaotic in every direction, in curves | 16 flames from 4 simulated fires, each with its own place on the body, direction, turn and length, a new one every 0.9 to 2 s |
 | v0.7.1 | The flames on its skin must move the same way as the tall ones | Each curls by itself, about one round in 1.3 s, also while it stands still; in Viewpoint with the add-on |
 | v0.7.1 | Half as many flames on its skin, but larger; the large flames must come from one central point and be wide, not long and narrow out of the limbs | 122 on its skin (Viewpoint 239), each 1.4 times as large; one blaze of nine wide flames behind the body, from halfway between hips and head, up to about 1.6 tiles high, in the body's own shader |
+| v0.7.1 | The large blaze is perfect; the flames on its skin are still too much, they must be as smooth as the blaze | 66 on its skin (Viewpoint 132), about 1.3 times as large again, the blaze's soft shape, 0.62 dark instead of 0.75; the blaze unchanged |
 
 ### Sounds (owner, 2026-12-26)
 Dark, distorted, low; only the true form makes them, plus the laugh with the knocks. CC0 recordings from freesound.org, options on the

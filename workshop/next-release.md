@@ -5,7 +5,7 @@
 0.7.1
 - Fixed short freezes when a Mimic runs away
 - Protection after an Angel sends you away: the countdown now starts when you are back on your feet and walk, not while you fall. It is a red number beside your character
-- Mimic: new black fire. One wide blaze burns out of the middle of its body, and the flames on its skin are larger and curl like real fire. Both follow its movements, also when it climbs
+- Mimic: new black fire. One wide blaze burns out of the middle of its body, and the flames on its skin are soft and melt into it. Both follow its movements, also when it climbs
 - The sandbox option "Black flames beside the Mimic" now switches that blaze
 - Project Viewpoint: the Mimic has black flames on its skin there too
 - Project Viewpoint: with the optional add-on (0.4.0), its eyes and teeth glow in the dark and the flames on its skin move
@@ -20,7 +20,7 @@
 A small update with fixes:
 - No more short freezes when a Mimic runs away from you
 - After an Angel sends you somewhere, your protection only starts counting down once you are back on your feet and walk. A red number beside your character shows the seconds left
-- A Mimic now burns with real black fire: one wide blaze out of the middle of its body and curling flames on its skin, following every move, also up a wall
+- A Mimic now burns with real black fire: one wide blaze out of the middle of its body and soft flames on its skin, following every move, also up a wall
 - Playing with Project Viewpoint? The Mimic has black flames on its skin there too. With the optional add-on its eyes and teeth also glow in the dark: <https://steamcommunity.com/sharedfiles/filedetails/?id=3867429978>
 - For admins: drawing a zone works with two clicks on the map again
 

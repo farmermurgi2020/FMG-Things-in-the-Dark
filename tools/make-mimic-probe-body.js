@@ -156,7 +156,7 @@ function write(file, text) { fs.mkdirSync(path.dirname(MEDIA + file), { recursiv
 const POOL = { AT: [40 / 2048, 8 / 2048], SIZE: 176 / 2048, HIGH: .03 };        // where on the skin, and how high over the floor in Viewpoint
 // The flames once more for Project Viewpoint, which draws only what is on the skin (owner, test VM1, 2027-01-01): real upright pictures that stand out from
 // the body, each on the bones of its point, their flames painted into an empty corner of the skin (N side by side). u = 2 more than there: the game's own view leaves them out.
-const FINS = { AT: [240 / 2048, 12 / 2048], SIZE: [368 / 2048, 176 / 2048], N: 4, APART: [62, 74, 70, 57], WIDE: [[.21, .29], [.27, .32], [.34, .48], [.29, .40]], FOOT: [.42, .40, .26, .26] };
+const FINS = { AT: [240 / 2048, 12 / 2048], SIZE: [368 / 2048, 176 / 2048], N: 4, APART: [88, 104, 100, 81], WIDE: [[.27, .35], [.35, .40], [.44, .58], [.37, .48]], FOOT: [.42, .40, .26, .26] };
 // The blaze (owner, 2027-01-02: the large flames come from one point in the middle, wide): for the game's own view one picture behind the body that the shader fills (u = 14 to 15). For
 // Viewpoint with our add-on PLANES upright pictures through that point, all of one colour that says so; of these the add-on shows the one that faces the camera. HALF, DOWN, UP: tiles.
 // MARK: a white spot on the skin = it burns; the skin without is for the sandbox switch.
@@ -169,7 +169,7 @@ const VOID = (() => {
   // size 3 on the head, 2 on shoulders and back, 1 on the rest of the trunk, 0 along arms and legs; how far apart they are, in the drawing's pixels
   // three bones at most and the clock's, which doesn't move it (mimic.vert)
   const clocked = w => { const top = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 3), all = top.reduce((s, q) => s + q[1], 0); return { ...Object.fromEntries(top.map(([n, x]) => [n, x / all * .99])), Bip01_DressFront: .01 }; };
-  const APART = [99, 118, 124, 103];          // half as many as until 2027-01-02, each 1.4 times as large (owner)
+  const APART = [140, 168, 176, 146];          // owner, 2027-01-02, twice: fewer and larger, soft like the blaze
   for (const [across, tip] of [[0, 0], [1, 0], [0, .5], [1, .5]]) { out.v.push(rig.MIDDLE); out.n.push([0, 1, 0]); out.uv.push([14 + across, tip]); out.w.push({ Bip01_DressFront02: .99, Bip01_DressFront: .01 }); }
   out.f.push([0, 1, 2], [1, 3, 2], [0, 2, 1], [1, 2, 3]);
   for (const { p, n } of all.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1])) {
@@ -334,7 +334,7 @@ check(sum.every(s => near(s[0], 1, 1e-4) && s[1] <= 4), "weights");
 check(mesh.bones.every(b => V[b.name]), "a bone vanilla's body doesn't have");
 check(mesh.v.length === BODY_POINTS + VOID.v.length && mesh.uv.every((t, i) => t[0] > 1.5 === i >= BODY_POINTS), "the void's points");
 { const all = Object.fromEntries(mesh.bones.map(b => [b.name, b])), at = BODY_POINTS + VOID.v.length - 81, sum = mesh.bones.filter(b => b.ids.includes(at)).map(b => b.name).sort().join(); check(sum === "Bip01_DressFront,Bip01_Pelvis,Dummy01" && all.Dummy01.ids.length === 81, "the pool's bones: " + sum); }
-check(mesh.uv.filter(t => t[0] > 1.5 && t[0] < 3.5).length === (VOID.fins + BLAZE.PLANES) * 4 && VOID.fins > 150, "the flames for Viewpoint");
+check(mesh.uv.filter(t => t[0] > 1.5 && t[0] < 3.5).length === (VOID.fins + BLAZE.PLANES) * 4 && VOID.fins > 80, "the flames for Viewpoint");
 const wrong = mesh.f.slice(0, M.f.length).filter(([a, b, c], i) => dot(cross(sub(mesh.v[b], mesh.v[a]), sub(mesh.v[c], mesh.v[a])), M.f[i].n) * WINDING < -1e-9).length;
 check(wrong === 0, wrong + " triangles the wrong way round");
 const len = (G, a, b) => Math.hypot(...sub(pos(G[a]), pos(G[b])));

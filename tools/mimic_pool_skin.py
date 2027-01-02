@@ -43,9 +43,8 @@ y, x = (np.mgrid[0:n, 0:n] + .5) / n
 live[y0:y0 + n, x0:x0 + n] = says(.51 + .21 * x, y, np.where(np.hypot(x - .5, y - .5) < .5, 1, 0))
 for k in range(many):
     q, p = np.mgrid[0:h, 0:w]; p = (p + .5) / w; q = 1 - (q + .5) / h; i = fx + k * w
-    # solid (and with a shadow) where the moving fire mostly is, fading out to the sides and the tip: a hard edge would stand still in the fire
-    soft = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
-    a = .49 + .51 * (1 - soft(q, .25, .8)) * (1 - soft(abs(p - .5) * 2, .1, .5)); a[:, :2] = a[:, -2:] = a[:2] = a[-2:] = 0
+    # as see-through as the blaze everywhere, and no shadow: a solid part showed as a dark spike in it (owner, 2027-01-02)
+    a = np.full(q.shape, .49); a[:, :2] = a[:, -2:] = a[:2] = a[-2:] = 0
     live[fy:fy + h, i:i + w] = says(.28 + .21 * p, q, a)
 live[by - 10:by + 10, bx - 10:bx + 10] = (30, 0, 170, 125)          # the blaze: no other point has this colour
 Image.fromarray(live).save(sys.argv[11])

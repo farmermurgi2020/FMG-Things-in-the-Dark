@@ -89,7 +89,7 @@ void main()
 			float size = floor((uv.x - 6.0) * 0.5), across = uv.x - 6.0 - 2.0 * size - 0.5;
 			float own = floor(uv.y), up = fract(uv.y) * 2.0;
 			float wave = (0.55 + 0.45 * fract(own * 0.618)) * (0.85 + 0.15 * sin(clock * (0.6 + fract(own * 0.37)) + own * 5.0));
-			vec2 wide = size > 2.5 ? vec2(0.33, 0.47) : size > 1.5 ? vec2(0.35, 0.56) : size > 0.5 ? vec2(0.31, 0.35) : vec2(0.24, 0.38);
+			vec2 wide = size > 2.5 ? vec2(0.42, 0.56) : size > 1.5 ? vec2(0.46, 0.68) : size > 0.5 ? vec2(0.41, 0.45) : vec2(0.32, 0.46);
 			vec3 side = normalize(vec3(ModelViewProjection[0][0], ModelViewProjection[1][0], ModelViewProjection[2][0]));
 			float foot = size > 1.5 ? 0.16 : 0.36;               // so much of it is below its point
 			bool blaze = size > 3.5;          // the large one behind it all: from 1.15 tiles below the middle of the body to 1.7 above, 1.45 to each side

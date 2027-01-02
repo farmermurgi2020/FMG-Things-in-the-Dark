@@ -1181,10 +1181,10 @@ list and switch "The Mimic's look (Things in the Dark)" on. Then night, a Mimic 
 
 | ID | Steps | Expected |
 |---|---|---|
-| VF7 | The game's own view: watch the large fire and the flames on its skin while it stands still, walks and runs | One wide black fire out of the middle of its body, behind it, never over its face; fewer and larger flames on its skin; both move all the time, also while it stands still |
+| VF7 | The game's own view: watch the large fire and the flames on its skin while it stands still, walks and runs | One wide black fire out of the middle of its body, behind it, never over its face; the flames on its skin are few and soft and melt into it, no jagged fringe; both move all the time, also while it stands still |
 | VF8 | Viewpoint, first or third person: the same, and walk once round it | The same fire, from every side, without lines or jumps in it |
 | VF9 | Viewpoint, in the dark: its face, also while it runs, turns its head, opens its mouth, and with you or a wall in between | Its own eyes and teeth shine, exactly where they are; nothing shines through you or a wall |
-| VF10 | Viewpoint: its skin and its pool, near and from some 10 tiles | The flames on its skin curl and lick like the tall ones, the pool moves. No purple or coloured spots, no holes in your clothes when it is close |
+| VF10 | Viewpoint: its skin and its pool, near and from some 10 tiles | The flames on its skin are soft, move and melt into the large fire, no dark spikes; the pool moves. No purple or coloured spots, no holes in your clothes when it is close |
 | VF11 | Switch the add-on off in Viewpoint's list, look again, then on again | Off: no shine, still flames, nothing coloured |
 | VF12 | Modes off. Let it climb a wall after you, once in each view | Flames go with it up the wall, no pool up there, nothing stiff |
 | VF13 | Kill it, in Viewpoint | The shine and the flames go out, its shadow stays |
