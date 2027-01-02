@@ -1177,18 +1177,19 @@ Close the game to the desktop first (new body and skin). Night, a Mimic in its t
 Where: single
 
 Close the game to the desktop first. Mods on in the main menu: FMG Things in the Dark, ThingsintheDark-Addon 0.4.0, ZombieBuddy, Viewpoint. At the main menu, open Viewpoint's add-on
-list and switch "The Mimic's look (Things in the Dark)" on. Then night, a Mimic in its true form from the "Mimic test" menu; god mode, invisible and ghost mode on until VF12.
+list (key Delete, Addons) and switch "The Mimic's look (Things in the Dark)" on; it asks once more after this update. Then night, a Mimic in its true form from the "Mimic test" menu; god mode, invisible and ghost mode on until VF12.
 
 | ID | Steps | Expected |
 |---|---|---|
 | VF7 | The game's own view: watch the large fire and the flames on its skin while it stands still, walks and runs | One wide black fire out of the middle of its body, behind it, never over its face; the flames on its skin are few and soft and melt into it, no jagged fringe; both move all the time, also while it stands still |
-| VF8 | Viewpoint, first or third person: the same, and walk once round it | The same fire, from every side, without lines or jumps in it |
+| VF8 | Viewpoint, first or third person: the same, and walk once round it | The same fire, from every side, without lines or jumps in it. Four layers out of one point: thin and large outside, small and black inside, each following the one inside it. Also against the sky from below: no purple triangles |
 | VF9 | Viewpoint, in the dark: its face, also while it runs, turns its head, opens its mouth, and with you or a wall in between | Its own eyes and teeth shine, exactly where they are; nothing shines through you or a wall |
-| VF10 | Viewpoint: its skin and its pool, near and from some 10 tiles | The flames on its skin are soft, move and melt into the large fire, no dark spikes; the pool moves. No purple or coloured spots, no holes in your clothes when it is close |
-| VF11 | Switch the add-on off in Viewpoint's list, look again, then on again | Off: no shine, still flames, nothing coloured |
+| VF10 | Viewpoint: its skin and its pool, near and from some 10 tiles | Dark flames lick over its body, not over its face; the pool is smooth, moves, and stays in place when you turn quickly. No purple or coloured spots, no holes in your clothes when it is close |
+| VF11 | Switch the add-on off in Viewpoint's list, look again, then on again | Off: no shine, a pool that stands still, the older flames, nothing coloured |
 | VF12 | Modes off. Let it climb a wall after you, once in each view | Flames go with it up the wall, no pool up there, nothing stiff |
 | VF13 | Kill it, in Viewpoint | The shine and the flames go out, its shadow stays |
 | VF14 | Lose the struggle once in Viewpoint and watch the ending | Its face shines in the ending too, nothing coloured |
+| VF16 | Viewpoint: watch your FPS with the Mimic right in front of you, then look away | Hardly a difference |
 | VF15 | In both views: sandbox "Black flames beside the Mimic" off in the game's settings panel, look, then on again | Off: the large fire is gone, the flames on its skin stay. On: it is back |
 
 ## Batch 54: The Mimic on a busy server (v0.6.3, RM-36)

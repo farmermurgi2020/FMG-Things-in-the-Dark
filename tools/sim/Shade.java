@@ -39,7 +39,7 @@ public class Shade {
         System.out.println(glGetString(GL_RENDERER));
         int prog = glCreateProgram();
         glAttachShader(prog, unit(GL_VERTEX_SHADER, source(plain == null ? Path.of(a[0], "FMGTitDMimicProbe.vert") : Path.of(a[4], "plain.vert"), game), "vert"));
-        glAttachShader(prog, unit(GL_FRAGMENT_SHADER, source(plain == null ? Path.of(a[0], "FMGTitDMimicProbe.frag") : Path.of(a[4], "plain.frag"), game).replace("//LIVE", live == null ? "void addon(inout GBuffer g) {}" : "uniform vec2 shift, mimicSize; uniform vec4 mimicRight, mimicUp, mimicBodyOne, mimicBodyTwo, mimicBodyThree; uniform vec3 mimicAhead, mimicHeadOne, mimicHeadTwo, mimicHeadThree;\nvoid addon(inout GBuffer g) {\n" + Files.readString(Path.of(live)).replace("gl_FragCoord.xy / mimicSize", "(gl_FragCoord.xy - shift) / mimicSize") + "}\n"), "frag"));
+        glAttachShader(prog, unit(GL_FRAGMENT_SHADER, source(plain == null ? Path.of(a[0], "FMGTitDMimicProbe.frag") : Path.of(a[4], "plain.frag"), game).replace("//LIVE", live == null ? "void addon(inout GBuffer g) {}" : "uniform vec2 shift; uniform vec4 mimicSize, mimicBodyOne, mimicBodyTwo, mimicBodyThree, mimicHeadOne, mimicHeadTwo, mimicHeadThree; uniform vec3 mimicEye, mimicAhead, mimicRight, mimicUp;\nvoid addon(inout GBuffer g) {\n" + Files.readString(Path.of(live)).replace("gl_FragCoord.xy / mimicSize", "(gl_FragCoord.xy - shift) / mimicSize") + "}\n"), "frag"));
         if (plain == null) for (String inc : new String[] { "util/math", "util/hueShift" }) glAttachShader(prog, unit(GL_FRAGMENT_SHADER, source(Path.of(game, inc + ".glsl"), game), inc));
         glLinkProgram(prog);
         if (glGetProgrami(prog, GL_LINK_STATUS) == 0) { System.out.println("FAIL link: " + glGetProgramInfoLog(prog)); System.exit(1); }
@@ -67,13 +67,13 @@ public class Shade {
             org.joml.Matrix4f m = new org.joml.Matrix4f().ortho(-1.05f, 1.05f, -.67f, 1.83f, -10, 10).rotateX((float) Math.toRadians(30)).rotateY((float) Math.toRadians(k % 2 == 0 ? 200 : 45)).scale(-1, 1, 1);
             if (plain != null) { String[] q = plain.split(","); float far = Float.parseFloat(q[2]) / 1.5f, high = Float.parseFloat(q[1]) / 1.5f; m = new org.joml.Matrix4f().perspective((float) Math.toRadians(1.9 / far * 57.3), C / (float) H, .05f, 50).lookAt(0, high, far, 0, .62f, 0, 0, 1, 0).rotateY((float) Math.toRadians(Float.parseFloat(q[0]) + (k % 2 == 0 ? 0 : 55))).scale(-1, 1, 1); }
             if (shot != null) m = new org.joml.Matrix4f().ortho(-1, 1, cam[3] - 1, cam[3] + 1, -10, 10).rotateX((float) Math.toRadians(cam[1])).rotateY((float) Math.toRadians(cam[0])).scale(-1, 1, 1);
-            if (live != null) {          // what the add-on's Lua tells it: everything in tiles, seen from the camera, up last
+            if (live != null) {          // what the add-on's Lua tells it: everything in tiles, y up
                 org.joml.Matrix4f back0 = new org.joml.Matrix4f(m).invert();
                 org.joml.Vector3f e0 = back0.transformProject(new org.joml.Vector3f(0, 0, -1)), far1 = back0.transformProject(new org.joml.Vector3f(0, 0, 1));
                 org.joml.Vector3f go = new org.joml.Vector3f(far1).sub(e0).normalize(), ri = back0.transformProject(new org.joml.Vector3f(1, 0, 1)).sub(far1).normalize(), hi = back0.transformProject(new org.joml.Vector3f(0, 1, 1)).sub(far1).normalize();
                 float[] q = { Float.parseFloat(plain.split(",")[2]) / 1.5f, Float.parseFloat(plain.split(",")[1]) / 1.5f }; org.joml.Vector3f eye = new org.joml.Matrix4f().lookAt(0, q[1], q[0], 0, .62f, 0, 0, 1, 0).rotateY((float) Math.toRadians(Float.parseFloat(plain.split(",")[0]) + (k % 2 == 0 ? 0 : 55))).scale(-1, 1, 1).invert().transformPosition(new org.joml.Vector3f());
-                glUniform2f(glGetUniformLocation(prog, "shift"), X, Y); glUniform2f(glGetUniformLocation(prog, "mimicSize"), C, H); glUniform3f(glGetUniformLocation(prog, "mimicAhead"), go.x, go.z, go.y); glUniform4f(glGetUniformLocation(prog, "mimicRight"), ri.x, ri.z, ri.y, 3 + L * .3f);
-                glUniform4f(glGetUniformLocation(prog, "mimicUp"), hi.x, hi.z, hi.y, (float) Math.tan(Math.toRadians(1.9 / q[0] * 57.3) / 2)); glUniform4f(glGetUniformLocation(prog, "mimicBodyTwo"), -eye.x * 1.5f, -eye.z * 1.5f, -eye.y * 1.5f, 2); glUniform3f(glGetUniformLocation(prog, "mimicHeadTwo"), -eye.x * 1.5f, -eye.z * 1.5f, (1.15f - eye.y) * 1.5f);
+                glUniform2f(glGetUniformLocation(prog, "shift"), X, Y); glUniform4f(glGetUniformLocation(prog, "mimicSize"), C, H, (float) Math.tan(Math.toRadians(1.9 / q[0] * 57.3) / 2), 3 + L * .3f); glUniform3f(glGetUniformLocation(prog, "mimicEye"), eye.x * 1.5f, eye.y * 1.5f, eye.z * 1.5f);
+                glUniform3f(glGetUniformLocation(prog, "mimicAhead"), go.x, go.y, go.z); glUniform3f(glGetUniformLocation(prog, "mimicRight"), ri.x, ri.y, ri.z); glUniform3f(glGetUniformLocation(prog, "mimicUp"), hi.x, hi.y, hi.z); glUniform4f(glGetUniformLocation(prog, "mimicBodyTwo"), 0, 0, 0, 2); glUniform4f(glGetUniformLocation(prog, "mimicHeadTwo"), 0, 1.15f * 1.5f, 0, 1);
             }
             glUniformMatrix4fv(glGetUniformLocation(prog, "ModelViewProjection"), false, times(m.get(new float[16]), live == null ? 1 : 1.5f));          // its w = how far away, in tiles
             glUniformMatrix4fv(glGetUniformLocation(prog, "MatrixPalette"), false, pal[k]);
@@ -84,6 +84,16 @@ public class Shade {
             for (int i = 0; i < 5; i++) if (at[i] != null) { glBindBuffer(GL_ARRAY_BUFFER, glGenBuffers()); glBufferData(GL_ARRAY_BUFFER, at[i], GL_STATIC_DRAW); glEnableVertexAttribArray(i); glVertexAttribPointer(i, size[i], GL_FLOAT, false, 0, 0); }
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, glGenBuffers()); glBufferData(GL_ELEMENT_ARRAY_BUFFER, idx, GL_STATIC_DRAW);
             glDrawElements(GL_TRIANGLES, idx.length, GL_UNSIGNED_INT, 0);
+        }
+        if (live != null && System.getenv("DUMP") != null) {          // for the add-on's own test: each cell's picture, depth and camera, in tiles (ThingsintheDark-Addon, java/look-test)
+            String[] q = plain.split(","); float high = Float.parseFloat(q[1]), far = Float.parseFloat(q[2]);
+            ByteBuffer o = BufferUtils.createByteBuffer(C * H * 4), z = BufferUtils.createByteBuffer(C * H * 4);
+            try (DataOutputStream to = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(System.getenv("DUMP"))))) {
+                to.writeInt(poses); to.writeInt(lights); to.writeInt(C); to.writeInt(H);
+                float[] P = new org.joml.Matrix4f().perspective((float) Math.toRadians(1.9 / (far / 1.5) * 57.3), C / (float) H, .075f, 75).get(new float[16]), V = new org.joml.Matrix4f().lookAt(0, high, far, 0, .93f, 0, 0, 1, 0).get(new float[16]);
+                for (float x : P) to.writeFloat(x); for (float x : V) to.writeFloat(x); to.writeFloat(high); to.writeFloat(far); to.writeFloat(1.15f * 1.5f);
+                for (int L = 0; L < lights; L++) for (int k = 0; k < poses; k++) { glReadPixels(k * C, (lights - 1 - L) * H, C, H, GL_RGBA, GL_UNSIGNED_BYTE, o.clear()); glReadPixels(k * C, (lights - 1 - L) * H, C, H, GL_DEPTH_COMPONENT, GL_FLOAT, z.clear()); byte[] w1 = new byte[C * H * 4]; o.get(w1); to.write(w1); java.nio.FloatBuffer zf = z.asFloatBuffer(); for (int i = 0; i < C * H; i++) to.writeFloat(zf.get(i)); to.writeFloat(3 + L * .3f); }
+            }
         }
         if (glGetError() != 0) { System.out.println("FAIL GL error"); System.exit(1); }
         ByteBuffer o = BufferUtils.createByteBuffer(W * H * lights * 4); glReadPixels(0, 0, W, H * lights, GL_RGBA, GL_UNSIGNED_BYTE, o);

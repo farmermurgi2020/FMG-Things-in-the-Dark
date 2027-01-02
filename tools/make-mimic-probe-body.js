@@ -157,10 +157,10 @@ const POOL = { AT: [40 / 2048, 8 / 2048], SIZE: 176 / 2048, HIGH: .03 };        
 // The flames once more for Project Viewpoint, which draws only what is on the skin (owner, test VM1, 2027-01-01): real upright pictures that stand out from
 // the body, each on the bones of its point, their flames painted into an empty corner of the skin (N side by side). u = 2 more than there: the game's own view leaves them out.
 const FINS = { AT: [240 / 2048, 12 / 2048], SIZE: [368 / 2048, 176 / 2048], N: 4, APART: [88, 104, 100, 81], WIDE: [[.27, .35], [.35, .40], [.44, .58], [.37, .48]], FOOT: [.42, .40, .26, .26] };
-// The blaze (owner, 2027-01-02: the large flames come from one point in the middle, wide): for the game's own view one picture behind the body that the shader fills (u = 14 to 15). For
-// Viewpoint with our add-on PLANES upright pictures through that point, all of one colour that says so; of these the add-on shows the one that faces the camera. HALF, DOWN, UP: tiles.
+// The blaze (owner, 2027-01-02: the large flames come from one point in the middle, wide): for the game's own view one picture behind the body that the shader fills (u = 14 to 15). In
+// Viewpoint our add-on draws it itself, and the pool too (ThingsintheDark-Addon, java/look): nothing of them is on the body.
 // MARK: a white spot on the skin = it burns; the skin without is for the sandbox switch.
-const BLAZE = { AT: [628 / 2048, 20 / 2048], MARK: [628 / 2048, 48 / 2048], PLANES: 12, HALF: 1.45, DOWN: 1.15, UP: 1.7 };
+const BLAZE = { MARK: [628 / 2048, 48 / 2048] };
 BIND.Dummy01 = V.Dummy01.global;
 const VOID = (() => {
   const o = model.Outline, key = v => v.slice(0, 3).map(x => x.toFixed(1)).join(), seen = new Map(), all = [], out = { v: [], n: [], uv: [], w: [], f: [] };
@@ -201,13 +201,6 @@ const VOID = (() => {
     out.f.push([o1, o1 + 1, o1 + 2], [o1 + 1, o1 + 3, o1 + 2], [o1, o1 + 2, o1 + 1], [o1 + 1, o1 + 2, o1 + 3]);
   }
   out.fins = near.length;
-  for (let k = 0; k < BLAZE.PLANES; k++) {
-    const t = Math.PI * k / BLAZE.PLANES, c = Math.cos(t), s = Math.sin(t), o1 = out.v.length, T = 1 / 1.5;
-    for (const [across, up] of [[-1, -BLAZE.DOWN], [1, -BLAZE.DOWN], [-1, BLAZE.UP], [1, BLAZE.UP]]) { const P = rig.MIDDLE;
-      out.v.push([P[0] + c * across * BLAZE.HALF * T, P[1] + up * T, P[2] + s * across * BLAZE.HALF * T]); out.n.push([-s, 0, c]);
-      out.uv.push([2 + BLAZE.AT[0] + across / 2048, BLAZE.AT[1] - Math.sign(up) / 2048]); out.w.push({ Bip01_DressFront02: 1 }); }
-    out.f.push([o1, o1 + 1, o1 + 2], [o1 + 1, o1 + 3, o1 + 2], [o1, o1 + 2, o1 + 1], [o1 + 1, o1 + 2, o1 + 3]);
-  }
   // the pool on the ground under it: a flat square round its feet, u = 4 to 5 and v = 0 to 1 across it; the shader draws the torn edge
   // Project Viewpoint draws it with its own shader, straight from the skin and the bones (owner, 2027-01-01): so its u and v point at a pool painted into
   // an empty corner of the skin (tools/mimic_pool_skin.py), and it hangs on the bone on the ground. On the hips it dipped through the floor.
@@ -275,8 +268,8 @@ for (const [key, spec] of Object.entries(CLIPS)) {
 fs.mkdirSync(path.dirname(MEDIA + FILES.skin), { recursive: true });
 { const used = mesh => mesh.uv.every(([u, v]) => u > POOL.AT[0] + POOL.SIZE + .003 || u < POOL.AT[0] - .003 || v > POOL.AT[1] + POOL.SIZE + .003); if (!used(M)) throw Error("the body uses the corner of the skin where the pool goes");
   const [u0, v0] = FINS.AT, [w, h] = FINS.SIZE; if (M.uv.some(([u, v]) => u > u0 - .003 && u < u0 + w + .003 && v > v0 - .003 && v < v0 + h + .003)) throw Error("the body uses the corner of the skin where the flames go");
-  if (M.uv.some(([u, v]) => Math.abs(u - BLAZE.AT[0]) < 18 / 2048 && v < 66 / 2048)) throw Error("the body uses the spots of the blaze"); }
-require("child_process").execFileSync("py", [__dirname + "/mimic_pool_skin.py", ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin, ...POOL.AT, POOL.SIZE, ...FINS.AT, ...FINS.SIZE, FINS.N, MEDIA + FILES.live, ...BLAZE.AT, ...BLAZE.MARK, MEDIA + FILES.calm].map(String));
+  if (M.uv.some(([u, v]) => Math.abs(u - BLAZE.MARK[0]) < 18 / 2048 && v < 66 / 2048)) throw Error("the body uses the spots of the blaze"); }
+require("child_process").execFileSync("py", [__dirname + "/mimic_pool_skin.py", ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin, ...POOL.AT, POOL.SIZE, ...FINS.AT, ...FINS.SIZE, FINS.N, MEDIA + FILES.live, ...BLAZE.MARK, MEDIA + FILES.calm].map(String));
 for (const k in FILES) if (/^icon_/.test(k)) { fs.mkdirSync(path.dirname(MEDIA + FILES[k]), { recursive: true }); fs.copyFileSync(ROOT + "content/sprites/" + k + ".png", MEDIA + FILES[k]); }
 for (const f of fs.existsSync(MEDIA + VOIDS) ? fs.readdirSync(MEDIA + VOIDS) : []) fs.unlinkSync(MEDIA + VOIDS + f);
 require("child_process").execFileSync("py", [__dirname + "/mimic_void.py", MEDIA + VOIDS]);
@@ -334,7 +327,7 @@ check(sum.every(s => near(s[0], 1, 1e-4) && s[1] <= 4), "weights");
 check(mesh.bones.every(b => V[b.name]), "a bone vanilla's body doesn't have");
 check(mesh.v.length === BODY_POINTS + VOID.v.length && mesh.uv.every((t, i) => t[0] > 1.5 === i >= BODY_POINTS), "the void's points");
 { const all = Object.fromEntries(mesh.bones.map(b => [b.name, b])), at = BODY_POINTS + VOID.v.length - 81, sum = mesh.bones.filter(b => b.ids.includes(at)).map(b => b.name).sort().join(); check(sum === "Bip01_DressFront,Bip01_Pelvis,Dummy01" && all.Dummy01.ids.length === 81, "the pool's bones: " + sum); }
-check(mesh.uv.filter(t => t[0] > 1.5 && t[0] < 3.5).length === (VOID.fins + BLAZE.PLANES) * 4 && VOID.fins > 80, "the flames for Viewpoint");
+check(mesh.uv.filter(t => t[0] > 1.5 && t[0] < 3.5).length === VOID.fins * 4 && VOID.fins > 80, "the flames for Viewpoint");
 const wrong = mesh.f.slice(0, M.f.length).filter(([a, b, c], i) => dot(cross(sub(mesh.v[b], mesh.v[a]), sub(mesh.v[c], mesh.v[a])), M.f[i].n) * WINDING < -1e-9).length;
 check(wrong === 0, wrong + " triangles the wrong way round");
 const len = (G, a, b) => Math.hypot(...sub(pos(G[a]), pos(G[b])));

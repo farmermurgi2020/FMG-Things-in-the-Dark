@@ -249,12 +249,12 @@ function P.voidTick(now)
     end
 end
 
--- For our add-on for Project Viewpoint (ThingsintheDark-Addon): where each of them is and the middle of its head, heights in floors; pool: 0 on a wall, 1 on the ground; fire: the blaze behind it burns (sandbox).
+-- For our add-on for Project Viewpoint (ThingsintheDark-Addon): where each of them is and the middle of its head, heights in floors; pool: 0 on a wall, 1 on the ground; fire: the blaze behind it burns (sandbox); seen: how visible it is.
 function P.shownBodies(now)
     local out = {}
     for _, v in pairs(voids) do
         local p = v.zed and P.limbsNow(v, now)
-        if p then out[#out + 1] = { x = v.place.x, y = v.place.y, h = v.place.h, pool = v.down or 1, fire = T.cfg("MimicFlames") ~= false, hx = p[1], hy = p[2], hh = p[3] } end
+        if p then out[#out + 1] = { x = v.place.x, y = v.place.y, h = v.place.h, pool = v.down or 1, seen = v.seen, fire = T.cfg("MimicFlames") ~= false, hx = p[1], hy = p[2], hh = p[3] } end
     end
     return out
 end
