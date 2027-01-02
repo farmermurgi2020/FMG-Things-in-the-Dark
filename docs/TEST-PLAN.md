@@ -1192,6 +1192,19 @@ list (key Delete, Addons) and switch "The Mimic's look (Things in the Dark)" on;
 | VF16 | Viewpoint: watch your FPS with the Mimic right in front of you, then look away | Hardly a difference |
 | VF15 | In both views: sandbox "Black flames beside the Mimic" off in the game's settings panel, look, then on again | Off: the large fire is gone, the flames on its skin stay. On: it is back |
 
+- Result (owner, 2027-01-02, v0.7.1): passed VF7, VF8, VF10, VF11, VF12, VF15, VF16. Failed: VF9 (shines just after a lit place, not after a while in the dark), VF13 (goes out at once, should fade), VF14 (the thin body stays in the picture for some seconds at the end). Again in batch 59.
+
+## Batch 59: The Mimic's shine in the dark, its death and the ending in Viewpoint (v0.7.1, RM-39)
+Where: single
+
+Close the game to the desktop first. Viewpoint asks once more about "The Mimic's look" (key Delete, Addons). All three in Viewpoint.
+
+| ID | Steps | Expected |
+|---|---|---|
+| VD1 | God mode, invisible and ghost mode on. At night, away from every light, stand with the Mimic in its true form for two minutes, then walk so that it follows you | Its eyes, teeth and fire stay all the time, and stay on its head while it walks |
+| VD2 | Modes off. Kill it | Shine and flames fade within a second, the large fire fades with the falling body; no jump, no purple, its shadow stays |
+| VD3 | Modes off. Lose the struggle, watch to the end | Once all of it is in your mouth, nothing of it is left in the picture |
+
 ## Batch 54: The Mimic on a busy server (v0.6.3, RM-36)
 Where: dedicated
 

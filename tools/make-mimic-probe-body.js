@@ -16,6 +16,8 @@ const NAME = "FMGTitDMimicProbeBody", GUID = "6b0f5a52-7c1e-4d0b-9a35-1f4d5c0e7a
 const DEAD = "FMGTitDMimicProbeDead", GUID_DEAD = "c3e58d17-4a92-4b6e-a0f1-27d96b84e5f2";
 // the same body in the skin our Viewpoint add-on reads (owner, 2027-01-02): only worn while that is on
 const LIVE = "FMGTitDMimicProbeLive", GUID_LIVE = "5d1f0c7e-83b6-4f29-9e64-b27a41d8c350", LIVE_THIN = "FMGTitDMimicProbeLiveThin", GUID_LIVE_THIN = "e07b94a3-5c6d-4812-a9fb-3d60c2e7184b", CALM = "FMGTitDMimicProbeCalm", GUID_CALM = "91c4e6b2-3f0a-4d78-b5c9-60ae7d12f843";          // thin: the mesh of make-mimic-probe-moves.js
+// nothing to see (owner, test VF14, 2027-01-02): Viewpoint draws a hidden body all the same, so for the end of the way into a mouth it wears this one
+const NONE = "FMGTitDMimicProbeNone", GUID_NONE = "3ab86f15-d2c9-4e07-8f4b-a6150e9d7c28";
 const THIN_MESH = "Skinned/fmg_titd_mimicprobe_thin/FMGTitDMimicProbeThin";
 const TAU = Math.PI * 2, wave = (u, n = 1) => 0.5 - 0.5 * Math.cos(TAU * n * u);
 const ramp = (u, rows) => { let i = 0; while (i < rows.length - 2 && u > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return a[1] + (b[1] - a[1]) * S(u, a[0], b[0]); };
@@ -44,6 +46,7 @@ const CLIPS = {
 const FILES = {
   body: "models_X/Skinned/fmg_titd_mimicprobe/" + NAME + ".x",
   dead: "models_X/Skinned/fmg_titd_mimicprobe/" + DEAD + ".x",
+  none: "models_X/Skinned/fmg_titd_mimicprobe/" + NONE + ".x", noneClothing: "clothing/clothingItems/" + NONE + ".xml",
   deadClothing: "clothing/clothingItems/" + DEAD + ".xml",
   skin: "textures/fmg_titd_mimicprobe/FMGTitDMimicProbeSkin.png",
   live: "textures/fmg_titd_mimicprobe/FMGTitDMimicProbeLive.png",
@@ -74,7 +77,7 @@ if (process.argv.includes("--poses")) {
 
 const VOIDS = "textures/fmg_titd_mimicprobe_void/";       // trail and smoke, drawn by mimic_void.py
 // the lines make-mimic-probe-moves.js added (head, thin body) stay
-const others = fs.existsSync(MEDIA + FILES.guid) ? (fs.readFileSync(MEDIA + FILES.guid, "utf8").replace(/\r\n/g, "\n").match(/\t<files>[\s\S]*?<\/files>\n/g) || []).filter(x => !x.includes(GUID) && !x.includes(GUID_DEAD) && !x.includes(GUID_LIVE) && !x.includes(GUID_LIVE_THIN) && !x.includes(GUID_CALM)).join("") : "";
+const others = fs.existsSync(MEDIA + FILES.guid) ? (fs.readFileSync(MEDIA + FILES.guid, "utf8").replace(/\r\n/g, "\n").match(/\t<files>[\s\S]*?<\/files>\n/g) || []).filter(x => !x.includes(GUID) && !x.includes(GUID_DEAD) && !x.includes(GUID_LIVE) && !x.includes(GUID_LIVE_THIN) && !x.includes(GUID_CALM) && !x.includes(GUID_NONE)).join("") : "";
 fs.rmSync(MEDIA + VOIDS, { recursive: true, force: true });
 for (const f of Object.values(FILES)) if (fs.existsSync(MEDIA + f)) fs.unlinkSync(MEDIA + f);
 for (const d of ["models_X/Skinned/fmg_titd_mimicprobe", "models_X/Skinned", "models_X", "anims_X/fmg_titd_mimicprobe", "anims_X", "textures/fmg_titd_mimicprobe", "clothing/clothingItems", "clothing", "shaders", "ui/fmg_titd_mimicprobe", "ui"])
@@ -219,6 +222,7 @@ for (const k of ["vert", "frag"]) write(FILES[k], fs.readFileSync(__dirname + "/
 // the clip files only need the skeleton: one tiny triangle per bone as their mesh
 const crumbs = { v: [], n: [], uv: [], f: [], w: [] };
 for (const n of used) { const o = crumbs.v.length; for (const d of [[0, 0, 0], [.002, 0, 0], [0, .002, 0]]) { crumbs.v.push(J[n].map((x, i) => x + d[i])); crumbs.n.push([0, 0, -1]); crumbs.uv.push([.5, .5]); crumbs.w.push({ [n]: 1 }); } crumbs.f.push([o, o + 1, o + 2]); }
+{ const o = 1e-4; write(FILES.none, refit(vanillaBody, { ...crumbs, v: crumbs.v.map((p, i) => crumbs.v[i - i % 3].map((x, k) => x + (p[k] - x) * o / .002)) }, BIND)); }          // a speck of a tenth of a millimetre on every bone
 const report = [];
 for (const [key, spec] of Object.entries(CLIPS)) {
   const text = fs.readFileSync(GAME + "anims_X/" + spec.from + ".x", "utf8"), c = clip(text), F = frames(text), many = spec.repeat || 1, tracks = {};
@@ -274,7 +278,7 @@ for (const k in FILES) if (/^icon_/.test(k)) { fs.mkdirSync(path.dirname(MEDIA +
 for (const f of fs.existsSync(MEDIA + VOIDS) ? fs.readdirSync(MEDIA + VOIDS) : []) fs.unlinkSync(MEDIA + VOIDS + f);
 require("child_process").execFileSync("py", [__dirname + "/mimic_void.py", MEDIA + VOIDS]);
 require("child_process").execFileSync("py", [__dirname + "/mimic_flames.py", MEDIA + VOIDS]);
-for (const [file, name, guid, mesh, skin] of [[FILES.clothing, NAME, GUID, NAME, FILES.skin], [FILES.deadClothing, DEAD, GUID_DEAD, DEAD, FILES.skin], [FILES.liveClothing, LIVE, GUID_LIVE, NAME, FILES.live], [FILES.liveThinClothing, LIVE_THIN, GUID_LIVE_THIN, "", FILES.live], [FILES.calmClothing, CALM, GUID_CALM, NAME, FILES.calm]]) write(file, `<?xml version="1.0" encoding="utf-8"?>
+for (const [file, name, guid, mesh, skin] of [[FILES.clothing, NAME, GUID, NAME, FILES.skin], [FILES.deadClothing, DEAD, GUID_DEAD, DEAD, FILES.skin], [FILES.liveClothing, LIVE, GUID_LIVE, NAME, FILES.live], [FILES.liveThinClothing, LIVE_THIN, GUID_LIVE_THIN, "", FILES.live], [FILES.calmClothing, CALM, GUID_CALM, NAME, FILES.calm], [FILES.noneClothing, NONE, GUID_NONE, NONE, FILES.skin]]) write(file, `<?xml version="1.0" encoding="utf-8"?>
 <clothingItem>
 	<m_MaleModel>${mesh ? "Skinned/fmg_titd_mimicprobe/" + mesh : THIN_MESH}</m_MaleModel>
 	<m_FemaleModel>${mesh ? "Skinned/fmg_titd_mimicprobe/" + mesh : THIN_MESH}</m_FemaleModel>
@@ -290,7 +294,7 @@ ${[...Array(16).keys()].map(i => `	<m_Masks>${i}</m_Masks>`).join("\n")}
 `);
 write(FILES.guid, `<?xml version="1.0" encoding="utf-8"?>
 <fileGuidTable>
-${[[NAME, GUID], [DEAD, GUID_DEAD], [LIVE, GUID_LIVE], [LIVE_THIN, GUID_LIVE_THIN], [CALM, GUID_CALM]].map(([n, g]) => `	<files>
+${[[NAME, GUID], [DEAD, GUID_DEAD], [LIVE, GUID_LIVE], [LIVE_THIN, GUID_LIVE_THIN], [CALM, GUID_CALM], [NONE, GUID_NONE]].map(([n, g]) => `	<files>
 		<path>media/clothing/clothingItems/${n}.xml</path>
 		<guid>${g}</guid>
 	</files>
@@ -300,7 +304,7 @@ write(FILES.item, `/* The Mimic (RM-24). The hidden item that carries the Mimic'
    Never base:zeddmg: the game dresses its own zombies in anything from there at random (test of 2026-12-27). */
 module Base
 {
-${[NAME, DEAD, LIVE, LIVE_THIN, CALM].map(n => `	item ${n}
+${[NAME, DEAD, LIVE, LIVE_THIN, CALM, NONE].map(n => `	item ${n}
 	{
 		ItemType = base:clothing,
 		DisplayCategory = Hidden,
@@ -321,6 +325,7 @@ const check = (ok, what) => { if (!ok) { bad++; console.error("FAIL " + what); }
 const near = (a, b, e) => Math.abs(a - b) <= e, bodyText = fs.readFileSync(MEDIA + FILES.body, "utf8"), mesh = readMesh(bodyText), rest = frames(bodyText);
 const G0 = Object.fromEntries(Object.entries(rest).map(([n, b]) => [n, b.global]));
 { const d = readMesh(fs.readFileSync(MEDIA + FILES.dead, "utf8")); check(d.v.length === BODY_POINTS && d.f.length === M.f.length && d.uv.every(t => t[0] < 1.5), "the dead body has flames or misses a part"); }
+{ const d = readMesh(fs.readFileSync(MEDIA + FILES.none, "utf8")); let most = 0; for (const t of d.f) for (const i of t) most = Math.max(most, Math.hypot(...sub(d.v[i], d.v[t[0]]))); check(d.f.length > 20 && most < 2e-4, "the body with nothing to see has something to see: " + d.f.length + ", " + most); }
 check(Math.max(...skinned(mesh, G0).map((p, i) => Math.hypot(...sub(p, mesh.v[i])))) < 2e-4, "the model changes shape when nothing moves");
 const sum = mesh.v.map(() => [0, 0]); for (const b of mesh.bones) b.ids.forEach((id, i) => { sum[id][0] += b.w[i]; sum[id][1]++; });
 check(sum.every(s => near(s[0], 1, 1e-4) && s[1] <= 4), "weights");

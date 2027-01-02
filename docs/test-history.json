@@ -719,6 +719,15 @@
       "fail": 2,
       "open": 4,
       "summary": "Failed: VF1 (skin flames stiff in Viewpoint, tall flames only in one direction) and VF2 (the shine drawn over the face doesn't sit on it). Rebuilt in the same version: simulated black fire, and an optional add-on for Viewpoint that makes the model itself shine and its skin flames move. VF3 to VF6 are in batch 58 again."
+    },
+    {
+      "at": "2027-01-02 04:18 EST",
+      "section": "Batch 58: Black fire, and the Mimic's look with the Viewpoint add-on",
+      "version": "0.7.1",
+      "pass": 7,
+      "fail": 3,
+      "open": 0,
+      "summary": "The black fire is right in both views, pool smooth, FPS fine. Failed in Viewpoint: VF9 (the shine is lost after a while in the dark), VF13 (goes out at once when it dies), VF14 (the thin body stays in the picture at the end). Fixed in the same version, again in batch 59."
     }
   ]
 }

@@ -7,7 +7,8 @@ require "ISUI/ISUIElement"
 local T = FMGThingsInTheDark
 local P = T.MimicProbe
 P.VOID = { REACH = 1.7, DARK = 0.42, RISE = 250, CLOSE = 3500, WISPS = 9, CYCLE = 1800,      -- tiles, darkness of one patch, ms, ms, smoke, ms
-    REST = 90000, GO = 15000, OFF = 600, ON = 800 }                 -- its shadow on the ground after its death: stays, then fades, ms (owner, 2026-12-27: a minute or two)
+    REST = 90000, GO = 15000, OFF = 600, ON = 800,
+    DIE = 1500, SHINE = 800 }                 -- its shadow on the ground after its death: stays, then fades, ms (owner, 2026-12-27: a minute or two)
 local voids, view, lastMs = {}, nil, 0       -- voids[victim] = { patches, seen, place = where it is }, one for each Mimic
 local rests, wasDying = {}, {}            -- the shadows of its deaths: { x, y, z, at, patches }
 
@@ -224,13 +225,19 @@ function P.voidTick(now)
         -- its body does the same in its climbs (tools/make-mimic-probe-moves.js, POOL)
         v.down = b[6] and math.max(0, (v.down or 1) - ms / P.VOID.OFF) or math.min(1, (v.down or 1) + ms / P.VOID.ON)
     end
+    local dying, in3D = {}, T.View3D.on()
+    for _, d in ipairs(P.dyingSpots()) do dying[d[1]] = d end
     for key, v in pairs(voids) do
         -- only as visible as it is itself: behind a wall nothing gives it away
         local zed = bodies[key]
-        local want = zed and math.max(0, math.min(1, zed:getAlpha(0) or 1)) or 0
-        if v.seen < want then v.seen = math.min(want, v.seen + ms / 400) else v.seen = math.max(want, v.seen - ms / 700) end
+        -- Viewpoint draws it whether the game shows it or not, in the dark too, where the game soon takes it for unseen (owner, test VF9)
+        local want = zed and (in3D and 1 or math.max(0, math.min(1, zed:getAlpha(0) or 1))) or 0
+        -- it dies: its fire goes out slowly and falls with it (owner, test VF13); the shine is out after half of that, before it becomes a corpse
+        local d = dying[key]
+        if zed then v.dying = nil elseif d then v.dying, v.place.x, v.place.y, v.place.h = true, d[2], d[3], d[4] end
+        if v.seen < want then v.seen = math.min(want, v.seen + ms / 400) else v.seen = math.max(want, v.seen - ms / (v.dying and P.VOID.DIE or 700)) end
         v.zed = zed
-        if zed and v.seen > 0 then P.limbTick(v, zed, now) end
+        if (zed or d and d[5]) and v.seen > 0 then P.limbTick(v, zed or d[5], now) end
         ground(v.patches, v.place.x, v.place.y, v.place.z, ms, zed and v.seen * (v.down or 1) or 0, (v.down or 1) < 1 and P.VOID.OFF * 1.5 or nil)
         draws = draws or v.seen > 0
         local left = zed ~= nil or v.seen > 0
@@ -253,7 +260,7 @@ end
 function P.shownBodies(now)
     local out = {}
     for _, v in pairs(voids) do
-        local p = v.zed and P.limbsNow(v, now)
+        local p = (v.zed or v.dying and v.seen > 0) and P.limbsNow(v, now)
         if p then out[#out + 1] = { x = v.place.x, y = v.place.y, h = v.place.h, pool = v.down or 1, seen = v.seen, fire = T.cfg("MimicFlames") ~= false, hx = p[1], hy = p[2], hh = p[3] } end
     end
     return out

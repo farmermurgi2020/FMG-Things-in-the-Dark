@@ -9,6 +9,7 @@
 - The sandbox option "Black flames beside the Mimic" now switches that blaze
 - Project Viewpoint: the Mimic has black flames on its skin there too
 - Project Viewpoint: with the optional add-on (0.4.0), its eyes and teeth glow in the dark, and its black fire burns in layers over a dark, moving pool
+- Project Viewpoint: nothing of the Mimic is left in the picture any more at the end of a lost struggle
 - Zone Manager: the "Draw on the map" button no longer sets the first corner by itself
 ```
 

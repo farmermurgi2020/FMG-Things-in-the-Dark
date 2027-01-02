@@ -1528,6 +1528,9 @@ do
                 tall = 0 NOW = NOW + 16 draw() check(tall == 0, "and no flames laid over it: " .. tall)
                 SandboxVars.FMGThingsInTheDark.MimicFlames = false run(3) check(P.isTrue(zed, P.LIVE) and P.shownBodies(NOW)[1].fire == false, "the blaze off in Viewpoint: the living skin, the add-on leaves it out") SandboxVars.FMGThingsInTheDark.MimicFlames = nil
                 P.liveLook = nil run(3) check(P.isTrue(zed), "switched off: the usual one again")
+                -- in the dark the game takes it for unseen; Viewpoint draws it all the same (test VF9)
+                P.liveLook = function() return true end local look = zed.getAlpha zed.getAlpha = function() return 0 end run(120) b = P.shownBodies(NOW)
+                check(#b == 1 and b[1].seen == 1, "unseen for the game, in Viewpoint it still burns and shines: " .. tostring(b[1] and b[1].seen)) zed.getAlpha = look P.liveLook = nil run(3)
                 local back = isClient isClient = function() return false end
                 check(near(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 133)[1], 0) and near(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 149.5)[1], 0.5), "single player: it glides with Viewpoint between two steps")
                 isClient = function() return true end check(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 133)[1] == 1, "on a server: where it is now") isClient = back
@@ -1541,6 +1544,16 @@ do
             SandboxVars.FMGThingsInTheDark.MimicFlames = false tall, flats = 0, 0 draw() check(tall == 0 and flats > 0, "flames off: the trail stays") SandboxVars.FMGThingsInTheDark.MimicFlames = nil
             tall, flats = 0, 0 P.smoke(view.eye.x + 4, view.eye.y, 0, 0) run(5) NOW = NOW + 100 draw() check(tall > 40 and flats > 0 and wrong == 0, "the thick smoke of a change, and its pool: " .. tall)
             on = false flats = 0 NOW = NOW + 16 draw() check(flats == 0, "back in the game's own view nothing is laid on the ground twice") on = true
+            -- it dies with the Viewpoint add-on: shine and fire go out slowly, and its skin changes only when the shine is out (test VF13)
+            P.liveLook = function() return true end run(3) local was, lows, early, steps = 1, 1, false, 0 check(P.isTrue(zed, P.LIVE) and P.shownBodies(NOW)[1].seen == 1, "alive: the living skin, its fire in full")
+            P.toServer("set", { kill = true })
+            for i = 1, 150 do
+                run(1) local b = P.shownBodies(NOW)[1] local seen = b and b.seen or 0
+                if seen > was + 0.001 or was - seen > 0.2 then early = true end if seen < was then steps = steps + 1 end was = seen
+                if P.isTrue(zed, P.LIVE) then lows = seen elseif seen > 0.5 then early = true end
+            end
+            check(not early and steps > 5 and lows > 0.3 and lows < 0.6 and was == 0 and not P.isTrue(zed, P.LIVE), "it dies: the fire fades in " .. steps .. " steps, its skin changes when the shine is out (" .. lows .. ")")
+            P.liveLook = nil
             P.viewAcross = across P.toServer("remove", {}) run(300) ISUIElement.drawTextureAllPoint = nil Viewpoint = nil
         end
         -- icons
@@ -1803,7 +1816,7 @@ do
         check(rawget(me, "hand") == nil and #me.inv.items == 1 and me.inv.items[1].t == P.HEAD and headWorn == 2, "my weapon is gone from my hands, the head is on, skin " .. tostring(headWorn))
         local n = 0 for _ in pairs(floor) do n = n + 1 end check(n == 1, "the weapon lies on the floor, once")
         local hid = { n = 0, early = 0 } zed.setAlphaAndTarget = function(_, _, a) hid.n, hid.last = hid.n + 1, a end run(70) hid.early = hid.n
-        check(died == 0 and me.blocked, "not dead yet halfway") run(140) check(headWorn ~= false and died == 0, "the ending is over, the head still on") check(hid.last == 0 and hid.n > 40 and hid.early == 0, "what is left of its thin body is hidden till I die (test HS36), " .. hid.n)
+        check(died == 0 and me.blocked, "not dead yet halfway") run(136) local flat = T.View3D.on T.View3D.on = function() return true end run(3) check(P.isTrue(zed, P.NONE) and P.trueBody() == nil and P.isTrueBody(zed), "and in Viewpoint, which draws hidden bodies, there is nothing of it to see (test VF14)") T.View3D.on = flat run(1) check(headWorn ~= false and died == 0, "the ending is over, the head still on") check(hid.last == 0 and hid.n > 40 and hid.early == 0, "what is left of its thin body is hidden till I die (test HS36), " .. hid.n)
         run(6) check(headWorn == false and died == 0 and me.vars.fmgTitDPinAnim == "pv_ending", "my own head is back before I die, still in the same pose") run(40)
         check(headWorn == false and #me.inv.items == 0, "the head is off again") check(not me.blocked and me.vars.fmgTitDPinned == nil, "the scene is over")
         local left = 0 for _ in pairs(listed) do left = left + 1 end check(left == 0, "the Mimic is gone")
