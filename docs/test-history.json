@@ -737,6 +737,15 @@
       "fail": 1,
       "open": 0,
       "summary": "Shine and flames hold in the dark, fade when it dies, and nothing of the thin body is left at the end. VD1: the innermost flames blacked out its belly; now they hardly darken its body, again in batch 60."
+    },
+    {
+      "at": "2027-01-02 05:49 EST",
+      "section": "Batch 60: The Mimic's body in front of its fire",
+      "version": "0.7.1",
+      "pass": 1,
+      "fail": 0,
+      "open": 0,
+      "summary": "In Viewpoint its body stays visible in front of the fire. Found beside it, in the game's own view: the clear edge of the blaze hides a faded wall behind it. Fixed in the same version, again in batch 61."
     }
   ]
 }

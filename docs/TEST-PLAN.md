@@ -1216,6 +1216,18 @@ Close the game to the desktop first. Viewpoint asks once more about "The Mimic's
 |---|---|---|
 | VB1 | Viewpoint, at night and in a lit place: look at the Mimic in its true form from the front, the side and behind | Chest, belly and hips can be seen like the arms and legs; the fire behind it as before |
 
+- Result (owner, 2027-01-02, v0.7.1): passed VB1. Found beside it, in the game's own view: the clear edge of the blaze hides a faded wall behind it. Again in batch 61.
+
+## Batch 61: What stands behind the black fire, in the game's own view (v0.7.1, RM-39)
+Where: single
+
+Close the game to the desktop first. Viewpoint off.
+
+| ID | Steps | Expected |
+|---|---|---|
+| BW1 | The Mimic in its true form beside a wall that the game fades out because you stand behind it, like the one in your picture. Then a window, a door and a tree beside it | Smoke first, then the background: no outline in which the wall is missing |
+| BW2 | Look at the blaze on open floor, before a solid wall and upstairs, zoomed in and out | The large flames as you approved them, no visible dots at their edge |
+
 ## Batch 54: The Mimic on a busy server (v0.6.3, RM-36)
 Where: dedicated
 

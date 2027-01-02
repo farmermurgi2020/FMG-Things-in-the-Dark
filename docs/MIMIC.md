@@ -316,6 +316,7 @@ has to be asked twice.
 | v0.7.1 | In Viewpoint: three more layers of the large flame, each smaller and darker, same centre and movement, 0.1 s apart; a smooth pool; no purple triangles | With the add-on: four layers, 1 / 0.78 / 0.59 / 0.43 as large and 0.6 / 0.74 / 0.88 / 1 as dark, the innermost first; they and the pool darken what lies behind and under it, without grain. Game's own view unchanged |
 | v0.7.1 | In Viewpoint: shine also after a while in the dark; fade when it dies; no thin body left in the picture at the end | Visible there as long as it is there; shine out after 0.75 s, large fire after 1.5 s; a body with nothing to see (`P.NONE`) for the last 2 seconds |
 | v0.7.1 | In Viewpoint its belly and body must stay visible, the flames are perfect | The innermost flames darken its body by 20% at most, was 90% |
+| v0.7.1 | In the game's own view the clear edge of the large flames hides the wall behind it: after the smoke one should just see the background | The clear dots lie just before the floor behind them (`behind()` in `mimic.frag`), so a faded wall is drawn over them; `LAYER=1 tools/sim/shade.sh` measures it |
 
 ### Sounds (owner, 2026-12-26)
 Dark, distorted, low; only the true form makes them, plus the laugh with the knocks. CC0 recordings from freesound.org, options on the

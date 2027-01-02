@@ -3,6 +3,7 @@
 // it (eyes, teeth) shines by itself, and the void round it is black in any light.
 
 varying vec3 theVoid;
+varying float floorDepth;
 
 float speck(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 437.58); }
 float cloud(vec2 p)
@@ -56,6 +57,23 @@ float blaze(vec2 p, float own, float turn)
 	return 1.0 - left;
 }
 
+// The game draws faded walls and everything see-through after the bodies, and whatever stands behind a dot drawn here is then missing, however clear the dot is (owner,
+// 2027-01-02: behind the smoke one should just see the background). So the clearer a place, the more of its dots count as lying just before the floor one sees
+// there: on the floor that changes nothing, and a faded wall before that floor is drawn over them. a: how dark, 0 to 1.
+void behind(float a)
+{
+	float place = 0.0078125;
+	vec2 spot = floor(gl_FragCoord.xy);
+	for(float part = 0.25; part > 0.01; part *= 0.25)          // neighbours as different as can be, so that it looks smooth
+	{
+		vec2 odd = mod(spot, 2.0);
+		place += part * (odd.x < 0.5 ? 3.0 * odd.y : 2.0 - odd.y);
+		spot = floor(spot * 0.5);
+	}
+	if(place >= sqrt(a / 0.5))
+		gl_FragDepth = max(gl_FragCoord.z, floorDepth);
+}
+
 varying vec3 vertColour; 
 varying vec3 vertNormal;
 varying vec2 texCoords;
@@ -84,11 +102,13 @@ uniform float HueChange;
 
 void main()
 {
+	gl_FragDepth = gl_FragCoord.z;
 	if(theVoid.x > 2.5)
 	{
 		float a = texture2D(Texture, BLAZE_MARK).r > 0.5 ? 0.93 * blaze(texCoords, theVoid.y, theVoid.z) : 0.0;
 		if(a < 0.008)
 			discard;
+		behind(a);
 		gl_FragColor = vec4(0.0, 0.0, 0.0, Alpha * a);
 		return;
 	}
@@ -114,6 +134,7 @@ void main()
 		float a = 0.62 * fire(texCoords, theVoid.y, theVoid.z);
 		if(a < 0.008)
 			discard;
+		behind(a);
 		gl_FragColor = vec4(0.0, 0.0, 0.0, Alpha * a);
 		return;
 	}

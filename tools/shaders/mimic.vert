@@ -13,6 +13,7 @@ layout (location = 4) in vec2 uv;
 out vec3 vertColour;
 out vec3 vertNormal;
 out vec2 texCoords;
+out float floorDepth;                 // how far away the floor is that one sees behind this point
 out vec3 theVoid;                     // is it the void (0 no, 1 a flame, 2 the pool), a flame's own number or how much of the pool there is, a clock
 
 uniform mat4 ModelViewProjection;
@@ -30,6 +31,7 @@ void main()
 
 	texCoords = uv * UVScale.xy;
 	theVoid = vec3(0.0);
+	floorDepth = 0.0;
 
 	mat4 boneEffect = mat4(0.0);
 	float least = uv.x > 5.5 ? 0.05 : 0.0;          // a flame's bone with hardly any weight is only its clock
@@ -114,18 +116,27 @@ void main()
 	vec4 origin = ModelViewProjection * vec4(0, 0, 0, 1);
 	o.z += (origin.z - o.z) * HighResDepthMultiplier;
 
+	float before = 0.0;
 	// all flames stand behind the body, each a hair nearer than the one drawn before it, so none cuts a hard edge into another
 	if(uv.x > 5.5)
 	{
 		// one upright sheet through the middle of the body: how far away it is depends only on where on the screen a point lands
 		o.z = origin.z + (o.y - origin.y) / ModelViewProjection[1][1] * ModelViewProjection[1][2];
 		o.z += (origin.z - o.z) * HighResDepthMultiplier;
-		o.z += ((uv.x > 13.5 ? 0.34 : 0.3) - 0.00003 * float(gl_VertexID % 4096)) * length(vec3(ModelViewProjection[0][2], ModelViewProjection[1][2], ModelViewProjection[2][2]));
+		float tile = length(vec3(ModelViewProjection[0][2], ModelViewProjection[1][2], ModelViewProjection[2][2]));
+		before = (0.06 + 0.00003 * float(gl_VertexID % 4096)) * tile;
+		o.z += (uv.x > 13.5 ? 0.34 : 0.3) * tile - before + 0.06 * tile;
+		// straight on from the eye through this point, down to the floor
+		vec3 x = vec3(ModelViewProjection[0][0], ModelViewProjection[1][0], ModelViewProjection[2][0]), y = vec3(ModelViewProjection[0][1], ModelViewProjection[1][1], ModelViewProjection[2][1]);
+		vec3 on = cross(x, y);
+		vec4 down = ModelViewProjection * vec4(positionScaled.xyz - on * (positionScaled.y / (abs(on.y) < 0.0001 ? 0.0001 : on.y)), 1.0);
+		floorDepth = down.z + (origin.z - down.z) * HighResDepthMultiplier - before;
 	}
 
 	float clip = ((o.z+1.0) / 2.0);
 	clip += targetDepth - 0.5;
 	o.z = (clip*2)-1;
+	floorDepth = (floorDepth + 1.0) / 2.0 + targetDepth - 0.5;
 
 	gl_Position = o;
 }

@@ -29,7 +29,7 @@ every session; keep this file under about 100 lines.
   checks at the same time (PART in sim.lua). `ship.sh` runs it and stops on a failure. Add a check for each brain bug.
   Never run a generator (`make-mimic-probe-*.js`) meanwhile.
 - `tools/sim/clips.sh` loads every clip with the game's own importer; `corpse.sh` checks the death clip;
-  `shade.sh <out.png>` draws the body with its shader (`PLAIN="180,1.3,2.6"`: as Viewpoint shows it, plus `LIVE=<mimic.glsl>`: with our add-on for it) and `window.sh <state> <out.png>` the Zone Manager, without the game.
+  `shade.sh <out.png>` draws the body with its shader (`PLAIN="180,1.3,2.6"`: as Viewpoint shows it, plus `LIVE=<mimic.glsl>`: with our add-on for it; `LAYER=1`: before a faded and a solid wall) and `window.sh <state> <out.png>` the Zone Manager, without the game.
 - Tile sheet: `tools/make-tiles.js` writes the `.tiles` and `.pack` files from `content/sprites`. Edit the script, never the
   outputs. Tileset `fmg_titd_angel_01`, 8 wide, each look 4 tiles S, E, N, W: calm 0, reach 4, pedestal 8, lunge 12,
   kneel 16, grab 20, rising 24. tiledef number 8143 (the game accepts only 100-8189).

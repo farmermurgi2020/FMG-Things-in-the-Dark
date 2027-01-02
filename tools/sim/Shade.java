@@ -13,6 +13,8 @@ import static org.lwjgl.opengl.GL33.*;
 
 // LIVE=<mimic.glsl of ThingsintheDark-Addon> with PLAIN: as with our Viewpoint add-on, the rows are moments 0.3 s apart.
 // PLAIN="turn,height,far" (environment): as Project Viewpoint draws it, from so many tiles away and so high: its skin only, lit, see-through as a fine grid (tools/sim/plain.*).
+// LAYER=1: the Mimic before things the game draws (owner, 2027-01-02: behind the clear edge of the fire a faded wall was missing). Rows: the floor and a faded wall
+// drawn after the body; the floor and a solid wall; the floor alone. The run fails when too little of the faded wall is left where the fire is nearly clear.
 public class Shade {
     static String source(Path file, String game) throws IOException {      // an include is looked for beside the file that asks for it
         if (file.startsWith(game)) game = file.getParent().toString();
@@ -62,6 +64,13 @@ public class Shade {
         float[][] back = { { .55f, .57f, .5f }, { .2f, .21f, .22f }, { .05f, .055f, .07f } }; float[] amb = { .45f, .2f, .05f }, sun = { .6f, .2f, .02f };
         if (shot != null) { back[0] = new float[] { 0, 0, 0 }; amb[0] = .75f; sun[0] = 1.1f; glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); int kept = 0; for (int i = 0; i < idx.length; i += 3) if (cam[4] > 1.5f ? uv[idx[i] * 2] > 1.5f && uv[idx[i] * 2] < 5.5f : uv[idx[i] * 2] < 1.5f || cam[4] > .5f && uv[idx[i] * 2] > 5.5f) { idx[kept] = idx[i]; idx[kept + 1] = idx[i + 1]; idx[kept + 2] = idx[i + 2]; kept += 3; } idx = java.util.Arrays.copyOf(idx, kept); }
         glEnable(GL_SCISSOR_TEST);
+        boolean layer = System.getenv("LAYER") != null; int flat = 0, base = 0; java.nio.FloatBuffer corners = BufferUtils.createFloatBuffer(16);
+        if (layer) {
+            for (int i = 0; i < 3; i++) { back[i] = new float[] { .36f, .23f, .12f }; amb[i] = .3f; sun[i] = .2f; }
+            flat = glCreateProgram();
+            glAttachShader(flat, unit(GL_VERTEX_SHADER, "#version 330\nuniform vec4 at[4]; void main() { gl_Position = at[gl_VertexID]; }", "flat"));
+            glAttachShader(flat, unit(GL_FRAGMENT_SHADER, "#version 330\nuniform vec4 is; out vec4 c; void main() { c = is; }", "flat")); glLinkProgram(flat);
+        }
         for (int L = 0; L < lights; L++) for (int k = 0; k < poses; k++) {
             int X = k * C, Y = (lights - 1 - L) * H; glViewport(X, Y, C, H); glScissor(X, Y, C, H); glClearColor(back[L][0], back[L][1], back[L][2], shot == null ? 1 : 0); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             org.joml.Matrix4f m = new org.joml.Matrix4f().ortho(-1.05f, 1.05f, -.67f, 1.83f, -10, 10).rotateX((float) Math.toRadians(30)).rotateY((float) Math.toRadians(k % 2 == 0 ? 200 : 45)).scale(-1, 1, 1);
@@ -79,11 +88,26 @@ public class Shade {
             glUniformMatrix4fv(glGetUniformLocation(prog, "MatrixPalette"), false, pal[k]);
             glUniform1f(glGetUniformLocation(prog, "Alpha"), 1); glUniform3f(glGetUniformLocation(prog, "TintColour"), 1, 1, 1); glUniform3f(glGetUniformLocation(prog, "AmbientColour"), amb[L], amb[L], amb[L]);
             for (int i = 0; i < 5; i++) { glUniform3f(glGetUniformLocation(prog, "Light" + i + "Direction"), .4f, 1, i == 0 ? .5f : -.5f); float c = i < 2 ? sun[L] : 0; glUniform3f(glGetUniformLocation(prog, "Light" + i + "Colour"), c, c, c); }
+            org.joml.Vector3f away = new org.joml.Matrix4f(m).invert().transformDirection(new org.joml.Vector3f(0, 0, 1)); away.y = 0; away.normalize(); org.joml.Vector3f along = new org.joml.Vector3f(-away.z, 0, away.x);
+            float[][] floor = new float[4][], wall = new float[4][];          // the floor, and a wall across the picture 0.6 tiles behind it
+            for (int i = 0; i < 4; i++) { float s = i % 2 == 0 ? -6 : 6, t = i < 2 ? -6 : 6; floor[i] = new float[] { s, 0, t }; wall[i] = new float[] { along.x * s + away.x * .4f, i < 2 ? 0 : 6, along.z * s + away.z * .4f }; }
+            java.util.function.BiConsumer<float[][], float[]> plain1 = (p, c) -> { };
+            if (layer) {
+                base = Math.round((m.transformProject(new org.joml.Vector3f(away.x * .4f, 0, away.z * .4f)).y + 1) / 2 * H);
+                final int F = flat, G = prog; final org.joml.Matrix4f M = m;
+                plain1 = (p, c) -> {
+                    glUseProgram(F); corners.clear(); for (float[] q : p) { org.joml.Vector4f o = M.transform(new org.joml.Vector4f(q[0], q[1], q[2], 1)); corners.put(o.x).put(o.y).put(o.z).put(o.w); } corners.flip();
+                    glUniform4fv(glGetUniformLocation(F, "at"), corners); glUniform4f(glGetUniformLocation(F, "is"), c[0], c[1], c[2], c[3]); glDisable(GL_CULL_FACE); glDepthFunc(GL_LEQUAL); glDepthMask(c[3] == 1);
+                    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); glDepthMask(true); glDepthFunc(GL_LESS); glEnable(GL_CULL_FACE); glUseProgram(G);
+                };
+                glBindVertexArray(glGenVertexArrays()); plain1.accept(floor, new float[] { .36f, .23f, .12f, 1 }); if (L == 1) plain1.accept(wall, new float[] { .36f, .23f, .12f, 1 });
+            }
             glBindVertexArray(glGenVertexArrays());
             float[][] at = { v, n, we, id, uv }; int[] size = { 3, 3, 4, 4, 2 };
             for (int i = 0; i < 5; i++) if (at[i] != null) { glBindBuffer(GL_ARRAY_BUFFER, glGenBuffers()); glBufferData(GL_ARRAY_BUFFER, at[i], GL_STATIC_DRAW); glEnableVertexAttribArray(i); glVertexAttribPointer(i, size[i], GL_FLOAT, false, 0, 0); }
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, glGenBuffers()); glBufferData(GL_ELEMENT_ARRAY_BUFFER, idx, GL_STATIC_DRAW);
             glDrawElements(GL_TRIANGLES, idx.length, GL_UNSIGNED_INT, 0);
+            if (layer && L == 0) plain1.accept(wall, new float[] { .75f, .72f, .66f, .5f });
         }
         if (live != null && System.getenv("DUMP") != null) {          // for the add-on's own test: each cell's picture, depth and camera, in tiles (ThingsintheDark-Addon, java/look-test)
             String[] q = plain.split(","); float high = Float.parseFloat(q[1]), far = Float.parseFloat(q[2]);
@@ -100,5 +124,16 @@ public class Shade {
         BufferedImage out = new BufferedImage(W, H * lights, shot == null ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < H * lights; y++) for (int x = 0; x < W; x++) { int i = ((H * lights - 1 - y) * W + x) * 4; out.setRGB(x, y, (o.get(i + 3) & 255) << 24 | (o.get(i) & 255) << 16 | (o.get(i + 1) & 255) << 8 | o.get(i + 2) & 255); }
         ImageIO.write(out, "png", new File(a[3])); System.out.println("drawn: " + a[3]);
+        if (layer) {          // 8 x 8 dots at a time: how dark the fire makes the floor (bottom row), how much of the faded wall shows over that (top row), how dark the solid wall is
+            double[] sum = new double[5], solid = new double[5]; int[] many = new int[5]; double B = Math.round(.36 * 255), full = (.75 * 255 - B) * .5;
+            for (int y = 0; y + 8 <= H - base; y += 8) for (int x = 0; x + 8 <= W; x += 8) {
+                double with = 0, hard = 0, none = 0; for (int i = 0; i < 64; i++) { int X = x + i % 8, Y = y + i / 8; with += out.getRGB(X, Y) >> 16 & 255; hard += out.getRGB(X, Y + H) >> 16 & 255; none += out.getRGB(X, Y + 2 * H) >> 16 & 255; }
+                with /= 64; none /= 64; hard /= 64; double dark = 1 - none / B; if (dark < .004 || dark > .9) continue;
+                int k = dark < .03 ? 0 : dark < .1 ? 1 : dark < .3 ? 2 : dark < .6 ? 3 : 4; sum[k] += (with - none) / full; solid[k] += (1 - hard / B) / dark; many[k]++;
+            }
+            String[] name = { "under 3%", "3 to 10%", "10 to 30%", "30 to 60%", "60 to 90%" }; boolean bad = false;
+            for (int k = 0; k < 5; k++) { double m = many[k] == 0 ? 0 : sum[k] / many[k]; System.out.printf("fire %s dark: %.0f%% of the faded wall is there, before a solid wall it is %.0f%% as dark (%d places)%n", name[k], m * 100, solid[k] / many[k] * 100, many[k]); if (k < 2 && m < (k == 0 ? .75 : .5)) bad = true; }
+            if (bad) { System.out.println("FAIL the clear edge of the fire hides the faded wall behind it"); System.exit(1); }
+        }
     }
 }
