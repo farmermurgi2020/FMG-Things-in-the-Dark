@@ -56,7 +56,7 @@ for (const k of Object.keys(CLIPS)) FILES["clip" + k] = "anims_X/fmg_titd_mimicp
 // ---- --poses: what the game will draw, from the written files --------------------------------------------------------------
 if (process.argv.includes("--poses")) {
   const theirs = process.argv.includes("--vanilla"), file = theirs ? GAME + "models_X/Skinned/MaleBody.x" : MEDIA + FILES.body;
-  const mesh = readMesh(fs.readFileSync(file, "utf8")), out = { f: mesh.f, uv: mesh.uv, poses: [], rest: mesh.v, normal: mesh.normal, bones: mesh.bones.map(b => ({ ids: b.ids, w: b.w })) };
+  const mesh = readMesh(fs.readFileSync(file, "utf8")), out = { f: mesh.f, uv: mesh.uv, poses: [], rest: mesh.v, normal: mesh.normal, bones: mesh.bones.map(b => ({ name: b.name, ids: b.ids, w: b.w })) };
   for (const [k, n] of Object.entries(process.env.POSES ? JSON.parse(process.env.POSES) : { Idle: 5, Walk: 6, Run: 5, Lunge: 6, Choke: 3, Death: 5 })) {
     const t = fs.readFileSync(theirs ? GAME + "anims_X/" + CLIPS[k].from + ".x" : MEDIA + (FILES["clip" + k] || "anims_X/fmg_titd_mimicprobe_moves/FMGTitDMimicProbe_M_" + k + ".x"), "utf8"), c = clip(t), F = frames(t);
     const end = theirs ? c.end * (CLIPS[k].repeat || 1) : c.end;
@@ -148,6 +148,9 @@ function write(file, text) { fs.mkdirSync(path.dirname(MEDIA + file), { recursiv
 // spikes): small upright pictures that the shader turns to the camera, sways and fades at every edge. Each hangs on one point of the body.
 // Its corners say what they are by their place on the skin: u = 6 + 2 x size + across (0 or 1), v = its own number + 0 at the foot, 0.5 at the tip.
 const POOL = { AT: [40 / 2048, 8 / 2048], SIZE: 176 / 2048, HIGH: .03 };        // where on the skin, and how high over the floor in Viewpoint
+// The flames once more for Project Viewpoint, which draws only what is on the skin (owner, test VM1, 2027-01-01): real upright pictures that stand out from
+// the body, each on the bones of its point, their flames painted into an empty corner of the skin (N side by side). u = 2 more than there: the game's own view leaves them out.
+const FINS = { AT: [240 / 2048, 12 / 2048], SIZE: [368 / 2048, 176 / 2048], N: 4, APART: [38, 46, 44, 36], WIDE: [[.075, .20], [.11, .21], [.13, .32], [.12, .28]], FOOT: [.42, .40, .26, .26] };
 BIND.Dummy01 = V.Dummy01.global;
 const VOID = (() => {
   const o = model.Outline, key = v => v.slice(0, 3).map(x => x.toFixed(1)).join(), seen = new Map(), all = [], out = { v: [], n: [], uv: [], w: [], f: [] };
@@ -166,6 +169,24 @@ const VOID = (() => {
     out.f.push([o1, o1 + 1, o1 + 2], [o1 + 1, o1 + 3, o1 + 2], [o1, o1 + 2, o1 + 1], [o1 + 1, o1 + 2, o1 + 3]);
   }
   out.flames = put.length;
+  // Viewpoint's flames: a picture's plane holds the way out of the body and the way up, so along the body's edge it faces whoever looks, and in front of
+  // the body it is a line. Nothing round the face.
+  const near = [];
+  for (const { p, n } of all.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1])) {
+    const [x, y, d] = p, back = n[2] / (Math.hypot(...n) || 1), limb = Math.abs(x) > 200 || y > 1000, size = limb ? 0 : y < 200 ? 3 : y < 560 && back > -.3 ? 2 : 1;
+    if (y > 2120 || y < 330 && Math.abs(x) < 150 && d < -45) continue;
+    if (near.some(q => q.size === size && Math.hypot(...sub(q.p, p)) < FINS.APART[size])) continue;
+    near.push({ size, p });
+    const flat = Math.hypot(n[0], n[2]), turn = rnd() * TAU, o2 = flat > .3 * Math.hypot(...n) ? [n[0] / flat, 0, n[2] / flat] : [Math.cos(turn), 0, Math.sin(turn)];
+    const up = unit([o2[0] * .22, 1, o2[2] * .22]), [wide, high] = FINS.WIDE[size], grow = (y > 1440 && Math.abs(x) > 250 ? .55 : .75) + .5 * rnd(), which = Math.floor(rnd() * FINS.N), o1 = out.v.length, w = weights(p), at0 = U(...p);
+    const face = unit(cross(o2, up));
+    for (const [across, tip] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      out.v.push(at0.map((c, k) => c + o2[k] * wide * (across - .38) + up[k] * high * grow * (tip - FINS.FOOT[size])));
+      out.n.push(face); out.uv.push([2 + FINS.AT[0] + FINS.SIZE[0] * (which + across) / FINS.N, FINS.AT[1] + FINS.SIZE[1] * (1 - tip)]); out.w.push(w);
+    }
+    out.f.push([o1, o1 + 1, o1 + 2], [o1 + 1, o1 + 3, o1 + 2], [o1, o1 + 2, o1 + 1], [o1 + 1, o1 + 2, o1 + 3]);
+  }
+  out.fins = near.length;
   // the pool on the ground under it: a flat square round its feet, u = 4 to 5 and v = 0 to 1 across it; the shader draws the torn edge
   // Project Viewpoint draws it with its own shader, straight from the skin and the bones (owner, 2027-01-01): so its u and v point at a pool painted into
   // an empty corner of the skin (tools/mimic_pool_skin.py), and it hangs on the bone on the ground. On the hips it dipped through the floor.
@@ -230,8 +251,9 @@ for (const [key, spec] of Object.entries(CLIPS)) {
 }
 
 fs.mkdirSync(path.dirname(MEDIA + FILES.skin), { recursive: true });
-{ const used = mesh => mesh.uv.every(([u, v]) => u > POOL.AT[0] + POOL.SIZE + .003 || u < POOL.AT[0] - .003 || v > POOL.AT[1] + POOL.SIZE + .003); if (!used(M)) throw Error("the body uses the corner of the skin where the pool goes"); }
-require("child_process").execFileSync("py", [__dirname + "/mimic_pool_skin.py", ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin, ...POOL.AT, POOL.SIZE].map(String));
+{ const used = mesh => mesh.uv.every(([u, v]) => u > POOL.AT[0] + POOL.SIZE + .003 || u < POOL.AT[0] - .003 || v > POOL.AT[1] + POOL.SIZE + .003); if (!used(M)) throw Error("the body uses the corner of the skin where the pool goes");
+  const [u0, v0] = FINS.AT, [w, h] = FINS.SIZE; if (M.uv.some(([u, v]) => u > u0 - .003 && u < u0 + w + .003 && v > v0 - .003 && v < v0 + h + .003)) throw Error("the body uses the corner of the skin where the flames go"); }
+require("child_process").execFileSync("py", [__dirname + "/mimic_pool_skin.py", ROOT + "content/sprites/mimic_skin_blood2.png", MEDIA + FILES.skin, ...POOL.AT, POOL.SIZE, ...FINS.AT, ...FINS.SIZE, FINS.N].map(String));
 for (const k in FILES) if (/^icon_/.test(k)) { fs.mkdirSync(path.dirname(MEDIA + FILES[k]), { recursive: true }); fs.copyFileSync(ROOT + "content/sprites/" + k + ".png", MEDIA + FILES[k]); }
 for (const f of fs.existsSync(MEDIA + VOIDS) ? fs.readdirSync(MEDIA + VOIDS) : []) fs.unlinkSync(MEDIA + VOIDS + f);
 require("child_process").execFileSync("py", [__dirname + "/mimic_void.py", MEDIA + VOIDS]);
@@ -288,6 +310,7 @@ check(sum.every(s => near(s[0], 1, 1e-4) && s[1] <= 4), "weights");
 check(mesh.bones.every(b => V[b.name]), "a bone vanilla's body doesn't have");
 check(mesh.v.length === BODY_POINTS + VOID.v.length && mesh.uv.every((t, i) => t[0] > 1.5 === i >= BODY_POINTS), "the void's points");
 { const all = Object.fromEntries(mesh.bones.map(b => [b.name, b])), at = BODY_POINTS + VOID.v.length - 81, sum = mesh.bones.filter(b => b.ids.includes(at)).map(b => b.name).sort().join(); check(sum === "Bip01_DressFront,Bip01_Pelvis,Dummy01" && all.Dummy01.ids.length === 81, "the pool's bones: " + sum); }
+check(mesh.uv.filter(t => t[0] > 1.5 && t[0] < 3.5).length === VOID.fins * 4 && VOID.fins > 150, "the flames for Viewpoint");
 const wrong = mesh.f.slice(0, M.f.length).filter(([a, b, c], i) => dot(cross(sub(mesh.v[b], mesh.v[a]), sub(mesh.v[c], mesh.v[a])), M.f[i].n) * WINDING < -1e-9).length;
 check(wrong === 0, wrong + " triangles the wrong way round");
 const len = (G, a, b) => Math.hypot(...sub(pos(G[a]), pos(G[b])));
@@ -306,4 +329,4 @@ for (const [key, spec] of Object.entries(CLIPS)) {
 // The picture the game makes of the corpse: all of the body has to be inside, whichever way it lies.
 if (!bad) { const r = require("child_process").spawnSync("bash", ["tools/sim/corpse.sh"], { cwd: ROOT, encoding: "utf8" }); check(r.status === 0, "the dead body:\n" + r.stdout + r.stderr); }
 if (bad) process.exit(1);
-console.log(`Mimic body: ${mesh.v.length} points, ${mesh.f.length} triangles (${VOID.flames} flames), ${mesh.bones.length} bones, winding ${WINDING}, vanilla mesh ${TALL.toFixed(3)} tall, steps ${LEGS.toFixed(2)}x as long; ${report.join(", ")}`);
+console.log(`Mimic body: ${mesh.v.length} points, ${mesh.f.length} triangles (${VOID.flames} flames, ${VOID.fins} for Viewpoint), ${mesh.bones.length} bones, winding ${WINDING}, vanilla mesh ${TALL.toFixed(3)} tall, steps ${LEGS.toFixed(2)}x as long; ${report.join(", ")}`);

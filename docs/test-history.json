@@ -701,6 +701,15 @@
       "fail": 2,
       "open": 2,
       "summary": "Passed: NT1, NT3, NT5, NT6, DA2, DA6. Failed: NT2 (the button's release counted as the first corner) and NT4 (counted during the fall, wrong look). The log also showed pauses of 66 to 83 ms while the Mimic ran away. All three fixed in v0.7.1, tests in batch 56, with NT7, NT8 and the 22:00 half of NT5."
+    },
+    {
+      "at": "2027-01-01 23:20 EST",
+      "section": "Batch 53: The Mimic in Project Viewpoint",
+      "version": "0.7.0",
+      "pass": 7,
+      "fail": 1,
+      "open": 0,
+      "summary": "Passed: VM2 to VM8 (smoke, trail, change, third person, climbing, own view, frame rate). Failed: VM1: no black flames on its skin, eyes and teeth don't shine. Note: the tall flames beside it look stiff, worst while it climbs. All built in v0.7.1, tests in batch 57."
     }
   ]
 }

@@ -25,9 +25,13 @@ need "$M/anims_X/fmg_titd_mimicprobe_moves" "*.x" 117
 need "$M/anims_X/fmg_titd_mimicprobe" "*.x" 11
 need "$M/sound" "tid_mimicprobe_*.ogg" 14
 need "$M/textures/fmg_titd_mimicprobe" "*.png" 1
+need "$M/textures/fmg_titd_mimicprobe_glow" "glow_*.png" 18
 need "$M/models_X/Skinned/fmg_titd_mimicprobe" "*" 2
 need "$M/models_X/Skinned/fmg_titd_mimicprobe_head" "*" 2
 need "$M/models_X/Skinned/fmg_titd_mimicprobe_thin" "*" 1
+
+# The places of its face and limbs must fit the clips.
+node tools/make-mimic-probe-face.js --check
 
 # The game dresses its own zombies at random in anything whose place is zeddmg (Mimic skins on ordinary zombies, 2026-12-27).
 if grep -rlE "BodyLocation *= *base:zeddmg" "$MOD" --include=*.txt; then echo "!! an item sits in base:zeddmg: random zombies would wear it"; exit 1; fi

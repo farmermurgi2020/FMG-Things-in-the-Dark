@@ -1004,6 +1004,7 @@ do
     runFile("client/FMGThingsInTheDarkMimicProbeCrowd.lua")
     Viewpoint = nil          -- the game's own view
     runFile("client/FMGThingsInTheDarkView3D.lua")
+    runFile("client/FMGThingsInTheDarkMimicProbeFace.lua") runFile("client/FMGThingsInTheDarkMimicProbeLimbs.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeHuskClient.lua")
     runFile("client/FMGThingsInTheDarkMimicProbeClient2.lua")
@@ -1435,6 +1436,7 @@ do
         getIsoMarkers = function() return { addIsoMarker = function(_, _, sq) if sq == nil then bad = bad + 1 end marks = marks + 1 return marker() end, removeIsoMarker = function() taken = taken + 1 end } end
         SM.getFloor = function() return {} end
         ISUIElement.drawTextureScaled = function(_, tex, x, y, w, h, a) smokes = smokes + 1 if not (a >= 0 and a <= 1) then bad = bad + 1 end end
+        ISUIElement.drawTextureAllPoint = function(_, tex, x1, y1, x2, y2, x3, y3, x4, y4, r, g, b, a) smokes = smokes + 1 if not (a >= 0 and a <= 1) or x1 ~= x1 or y4 ~= y4 then bad = bad + 1 end end
         getTexture = function(n) return n end
         runFile("client/FMGThingsInTheDarkMimicProbeVoid.lua")
         fresh() run(60) check(P.voidPatches() == 0 and P.trueBody() == nil, "a copy brings no void")
@@ -1461,7 +1463,7 @@ do
             local toY = isoToScreenY isoToScreenY = function(p, x, y, z) ys[#ys + 1] = z return toY and toY(p, x, y, z) or 0 end
             local _, d0 = P.voidPatches() run(5) local _, d1 = P.voidPatches() run(60) local left = P.voidPatches()
             check(d0 > 0.9 and d1 < d0 and d1 > 0.3 and left == 0, "on a wall its shadow on the ground fades, slowly: " .. d0 .. ", " .. d1 .. ", squares left " .. left)
-            smokes = 0 draw() check(smokes > 0 and ys[#ys] == 1.5, "the shreds stay and go up with it: " .. smokes .. " at " .. tostring(ys[#ys]))
+            smokes = 0 draw() check(smokes > 0 and ys[#ys] > 1.5 and ys[#ys] < 3, "the flames stay and go up with it: " .. smokes .. " at " .. tostring(ys[#ys]))
             wall, high = false, 0 run(5) local _, u1 = P.voidPatches() run(60) local n2, u2 = P.voidPatches()
             check(u1 < 0.7 and n2 >= 6 and u2 > 0.9, "it spreads out again where it lands: " .. u1 .. ", " .. u2 .. ", " .. n2 .. " squares")
             P.trueBodies, isoToScreenY = bodiesOf, toY P.toServer("remove", {}) run(300)
@@ -1480,12 +1482,57 @@ do
             view = nil NOW = NOW + 16 check(V.spot(1, 1, 0) == nil, "no camera yet: nothing is drawn")
             -- the real thing: a Mimic in its true form, seen from 6 tiles away
             local flats, tall, wrong, sky = 0, 0, 0, 0
-            ISUIElement.drawTextureAllPoint = function(_, tex, x1, y1, x2, y2, x3, y3, x4, y4, r, g, b, a) flats = flats + 1 if not (a > 0 and a <= 1) then wrong = wrong + 1 end if math.min(y1, y2, y3, y4) < 0 then sky = sky + 1 end end
+            ISUIElement.drawTextureAllPoint = function(_, tex, x1, y1, x2, y2, x3, y3, x4, y4, r, g, b, a) if not tostring(tex):find("ground_", 1, true) then tall = tall + 1 return end flats = flats + 1 if not (a > 0 and a <= 1) then wrong = wrong + 1 end if math.min(y1, y2, y3, y4) < 0 then sky = sky + 1 end end
             ISUIElement.drawTextureScaled = function(_, tex, x, y, w, h, a) tall = tall + 1 if not (a >= 0 and a <= 1) or x ~= x or w <= 0 then wrong = wrong + 1 end end
             local across, open = P.viewAcross, true P.viewAcross = function() return open end
             local function face() local _, bx, by = P.trueBody() look(bx - 6, by, 0.65, 0, -5) return bx, by end
             fresh() zed.getAlpha = function() return 1 end P.toServer("set", { form = "true" }) view = nil run(60) face() run(20) NOW = NOW + 16 draw()
-            check(tall > 0 and wrong == 0, "shreds round it: " .. tall .. ", wrong " .. wrong)
+            check(tall > 0 and wrong == 0, "flames on it: " .. tall .. ", wrong " .. wrong)
+            -- its face and limbs (VM1, 2027-01-01): the table against the clips, what shines, flames that hang on it
+            do
+                local F, plays = P.FACE, {}
+                local function zedOf() return { dbgGetAnimTrackName = function(_, l, i) local p = plays[l * 10 + i + 1] return p and p[1] or "" end, dbgGetAnimTrackTime = function(_, l, i) return plays[l * 10 + i + 1][2] end,
+                    dbgGetAnimTrackWeight = function(_, l, i) return plays[l * 10 + i + 1][3] end } end
+                local far, shine = 0, F.SHINE
+                local function gap(p, n, q) return math.sqrt((p[n + 1] - q[1]) ^ 2 + (p[n + 2] - q[2]) ^ 2 + ((p[n + 3] - q[3]) * 2.4494896) ^ 2) end
+                local o = F.PROOF_AT local four = { o, o, o, o }
+                F.SHINE = { { "a", false, four, { 0, 0, -1 } }, { "b", true, four, { 0, 0, -1 } } }
+                for _, q in ipairs(F.PROOF) do
+                    plays = { { q[1], q[2], 1 } }
+                    local p = P.limbPoints(P.clipMix(zedOf()), 0, 0, 0, math.cos(0.7), math.sin(0.7), true) local n = 3 + 3 * #F.ANCHORS
+                    far = math.max(far, gap(p, 3 + 3 * 5, q[3]), gap(p, n, q[4]), gap(p, n + 15, q[5]))
+                end
+                F.SHINE = shine
+                check(#F.PROOF == 8 and far < 0.06, "hand, head and jaw are where the clips put them, to " .. far .. " tiles")
+                plays = { { F.PROOF[1][1], 0, 0.5 }, { F.PROOF[3][1], 0, 0.5 } } local m = P.clipMix(zedOf()) plays = { { F.PROOF[1][1], 0, 1 } } local a = P.clipMix(zedOf()) plays = { { F.PROOF[3][1], 0, 1 } } local b = P.clipMix(zedOf())
+                check(math.abs(m[2] - (a[2] + b[2]) / 2) < 0.001, "two clips at once: in between")
+                plays = { { "Bob_Idle", 0, 1 } } check(P.clipMix(zedOf()) == nil and P.clipMix(nil) == nil, "a clip it doesn't know: no places, the last ones stay")
+                -- what shines, seen from the front, from behind, behind the player, on a server
+                local pics, name = {}, nil local was = ISUIElement.drawTextureAllPoint
+                ISUIElement.drawTextureAllPoint = function(_, tex, x1, y1, x2, y2, x3, y3, x4, y4, r, g, b, a) if tostring(tex):find("glow_", 1, true) then pics[#pics + 1] = { tex, x1, y1, x2, y2, x3, y3, x4, y4, a } end end
+                local function shineFrom(yaw, angle)
+                    local _, bx, by, bz = P.trueBody() local d = 2
+                    look(bx - d * math.cos(math.rad(yaw)), by - d * math.sin(math.rad(yaw)), bz + 0.7, yaw, 0) zed.getAnimAngleRadians = function() return angle end
+                    run(3) pics = {} NOW = NOW + 16 draw() return #pics
+                end
+                local front = shineFrom(0, math.pi) local one = pics[1]
+                check(front >= 10 and front <= 18, "from the front its eyes and teeth shine: " .. front .. " of 18 pieces")
+                check(one and one[2] < one[4] and one[3] < one[7] and math.abs(one[2] - 500) < 120, "the right way round: " .. tostring(one and one[2]) .. " to " .. tostring(one and one[4]))
+                local other = shineFrom(90, -math.pi / 2) check(other == front, "the same along the other axis: " .. other)
+                check(shineFrom(0, 0) == 0, "from behind nothing shines through its head")
+                open = false for _ = 1, 40 do NOW = NOW + 30 draw() end check(shineFrom(0, math.pi) == 0, "nor through a wall") open = true for _ = 1, 40 do NOW = NOW + 30 draw() end
+                on = false check(shineFrom(0, math.pi) == 0, "the game's own view: its skin shines by itself") on = true
+                ISUIElement.drawTextureAllPoint = was zed.getAnimAngleRadians = nil
+                -- flames: on the body, tip behind it when it moves
+                local p = {} for i = 1, 3 * (#F.ANCHORS + 1) do p[i] = 0 end for k = 0, #F.ANCHORS do p[3 + 3 * k] = 0.3 end
+                local f, far2, tip = {}, 0, nil
+                for i = 1, 60 do for k = 0, #F.ANCHORS do p[2 + 3 * k] = i * 0.08 end local x, y, h, _, ty = P.flameAt(f, 2, i / 61, p, 1, 0, 16) far2 = math.max(far2, math.abs(y - i * 0.08), math.abs(h - 0.3) * 2.45) tip = y - ty end
+                check(far2 < 0.5 and tip > 0.5 and tip <= P.FLAMES.FAR + 0.01, "a flame stays on the body that runs (" .. far2 .. "), its tip comes after: " .. tip .. " tiles")
+                local back = isClient isClient = function() return false end
+                check(near(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 133)[1], 0) and near(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 149.5)[1], 0.5), "single player: it glides with Viewpoint between two steps")
+                isClient = function() return true end check(P.limbsNow({ points = { 1, 0, 0 }, before = { 0, 0, 0 }, pointsAt = 133, beforeAt = 100 }, 133)[1] == 1, "on a server: where it is now") isClient = back
+                run(2) face()
+            end
             P.toServer("set", { mode = "walk" }) for _ = 1, 60 do run(1) face() end NOW = NOW + 16 flats = 0 draw()
             check(flats > 0 and sky == 0 and wrong == 0, "its trail lies on the ground: " .. flats .. " pictures, " .. sky .. " in the sky")
             open = false for _ = 1, 40 do NOW = NOW + 30 draw() end tall, flats = 0, 0 NOW = NOW + 30 draw() check(tall == 0 and flats == 0, "a wall in between: nothing shows through: " .. tall .. ", " .. flats)

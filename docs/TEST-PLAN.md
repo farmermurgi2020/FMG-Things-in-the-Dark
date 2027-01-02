@@ -1154,6 +1154,23 @@ ghost mode on for VM1 to VM5, so that it only follows you. Numbers that are a ma
 | VM7 | Switch to the game's own view while it stands there | Everything as before: moving pool, flames, trail |
 | VM8 | Modes off again after the test, look at the frame rate in VM2 and VM4 | No new stutter |
 
+- Result: closed 2027-01-01, v0.7.0, single player: VM2 to VM8 pass. VM1 fails: pool right, but no flames on its skin, and eyes and teeth don't shine. Note: the tall
+  flames beside it look stiff, as if they rise from the ground, worst while it climbs. All in v0.7.1, batch 57.
+
+## Batch 57: Flames and shining face of the Mimic (v0.7.1, RM-39)
+Where: single
+
+Close the game to the desktop first (new body and skin). Night, a Mimic in its true form from the "Mimic test" menu. God mode, invisible and ghost mode on for VF1 to VF4.
+
+| ID | Steps | Expected |
+|---|---|---|
+| VF1 | Viewpoint, first person: look at it from the front, the side and behind, standing and running | Soft black flames all along its skin, as in the game's own view |
+| VF2 | The same in the dark, mostly its face | Eyes and teeth shine and sit exactly on its face, also while it runs, turns its head, opens its mouth; nothing shines through from behind |
+| VF3 | Viewpoint's third person: stand between the camera and it, then a house wall between you and it | The shine doesn't show through you or the wall |
+| VF4 | The game's own view: watch the tall flames beside it while it stands, walks and runs | They come off its head, arms and legs and stream behind it; none over its face; the rest of its look as before |
+| VF5 | Modes off. Let it climb a wall after you, once in each view | The flames go with arms and legs up the wall, nothing stiff |
+| VF6 | Kill it, in Viewpoint | The shine and the flames go out, its shadow stays |
+
 ## Batch 54: The Mimic on a busy server (v0.6.3, RM-36)
 Where: dedicated
 

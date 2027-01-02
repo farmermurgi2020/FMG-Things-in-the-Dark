@@ -45,6 +45,12 @@ void main()
 	vertNormal = normal.xyz;
 	vertColour = vec3(1.0);
 
+	if(uv.x > 1.5 && uv.x < 3.5)
+	{
+		// the flames Project Viewpoint draws: here the shader has its own
+		gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+		return;
+	}
 	vec4 positionScaled = boneEffect * position;
 	if(uv.x > 1.5)
 	{

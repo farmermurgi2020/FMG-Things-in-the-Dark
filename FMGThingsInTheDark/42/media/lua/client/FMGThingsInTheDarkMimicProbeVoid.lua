@@ -54,13 +54,18 @@ local function ground(patches, x, y, z, ms, want, close)
     end
 end
 
--- The smoke: only behind and beside it, this is drawn over the whole world and must not hide its face.
+-- The smoke of what runs off unseen: shreds that rise from the ground. Those of a body come off the body (FMGThingsInTheDarkMimicProbeLimbs.lua; owner,
+-- 2027-01-01: rising beside it they looked stiff, most of all while it climbs).
 local ghosts = {}                    -- what ran from the first door: { way, z, t, x, y, patches, smoked }
 local View = ISUIElement:derive("FMGTitDMimicVoid")
 function View:render()
     if T.View3D.on() then self:trails() end
-    if T.cfg("MimicFlames") == false then return end          -- the flames beside it (sandbox; owner, 2026-12-27)
-    for _, v in pairs(voids) do if v.seen > 0 then self:wisps(v.place, v.seen) end end
+    local now = T.now()
+    if T.cfg("MimicFlames") ~= false then self:smokes(now) end          -- the flames beside it (sandbox; owner, 2026-12-27)
+    for _, v in pairs(voids) do if v.seen > 0 then P.drawShine(self, v, v.seen, now) end end
+end
+function View:smokes(now)
+    for _, v in pairs(voids) do if v.seen > 0 then P.drawFlames(self, v, v.seen, now) end end
     for _, g in ipairs(ghosts) do if not g.over then self:wisps(g, g.strength) end end
 end
 function View:wisps(place, seen)
@@ -79,8 +84,8 @@ function View:wisps(place, seen)
     end
 end
 
--- The same in Viewpoint's first and third person view (owner, 2027-01-01). That view doesn't draw the flames of its body, so more of them rise here,
--- from the ground up to its shoulders. They lie over the whole picture: to its left and right only, as the camera sees it, never over its face.
+-- The same in Viewpoint's first and third person view (owner, 2027-01-01). More of them rise here.
+-- They lie over the whole picture: to its left and right only, as the camera sees it, never over its face.
 P.VOID3D = { WISPS = 16, GROUND = 0.7, NEAR = 0.9 }          -- shreds; size of one ground picture (1 = two tiles); tiles round its body with little of them
 function P.wispAt(i, u, cam)
     local side = i % 2 == 0 and 1 or -1
@@ -224,6 +229,8 @@ function P.voidTick(now)
         local zed = bodies[key]
         local want = zed and math.max(0, math.min(1, zed:getAlpha(0) or 1)) or 0
         if v.seen < want then v.seen = math.min(want, v.seen + ms / 400) else v.seen = math.max(want, v.seen - ms / 700) end
+        v.zed = zed
+        if zed and v.seen > 0 then P.limbTick(v, zed, now) end
         ground(v.patches, v.place.x, v.place.y, v.place.z, ms, zed and v.seen * (v.down or 1) or 0, (v.down or 1) < 1 and P.VOID.OFF * 1.5 or nil)
         draws = draws or v.seen > 0
         local left = zed ~= nil or v.seen > 0

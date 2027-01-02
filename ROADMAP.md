@@ -3,10 +3,11 @@ Stage: alpha
 Current version: 0.6.3
 
 ## In progress
+- [ ] RM-39 The Mimic in Viewpoint: flames on its skin, shining eyes and teeth; in both views the tall flames come off its body (bug) – owner, 2027-01-01, test VM1 and its note; built in v0.7.1, TEST-PLAN batch 57
 - [ ] RM-38 Fixes after batch 55: drawing a zone, the countdown after a landing, no pauses when the Mimic runs away (bug) – owner, 2027-01-01; built in v0.7.1, TEST-PLAN batch 56
 - [ ] RM-37 Owner's notes from Dedicated 1: Mimics only at night, no gravestones on roads, outline and countdown after a landing, new Zone Manager with faces on the map (feature) – owner, 2027-01-01; built in v0.7.0, TEST-PLAN batch 55
 - [ ] RM-36 The Mimic never appears on a server that has been busy for a while (bug) – found 2027-01-01 on Thunderdome, 24 times in 4 minutes: zombie ids past 32767 turn negative and the player's game refused them; code v0.6.3, checked in the simulator, batch 54 to test
-- [ ] RM-35 The Mimic's pool, smoke, flames and trail in Project Viewpoint's first and third person view (bug) – found by the owner 2027-01-01 on v0.6.1 (red square under it, smoke in the wrong place); code v0.6.2, Lua only, batch 53 to test. FMG-RNGesus has the same fault (its own repo)
+- [ ] RM-35 The Mimic's pool, smoke, flames and trail in Project Viewpoint's first and third person view (bug) – found by the owner 2027-01-01 on v0.6.1 (red square under it, smoke in the wrong place); code v0.6.2, Lua only, batch 53: VM2 to VM8 pass, VM1 goes on as RM-39. FMG-RNGesus has the same fault (its own repo)
 - [ ] RM-2 Entity framework: registry, spawn-point finder, wake/sleep swap, brain runner (feature) – batch 1 code v0.2.9 (round 6 fixes), testing
 - [ ] RM-3 Weeping Angel: wake on sight, freeze while seen, hunt closest player (feature) – batch 1 code v0.2.9 (round 6 fixes), testing
 - [ ] RM-4 Weeping Angel: grab, random dry teleport, hunger/thirst, arrival protection (feature) – batch 1 code v0.2.9 (round 6 fixes), testing
@@ -54,5 +55,5 @@ Current version: 0.6.3
 | The Mutants | 3796669056 | Check needed | read in its files 2026-12-31: it looks at every new zombie a moment later and turns some into its own (6 kinds, 0.4% each by default), so about 1 Mimic in 40 could be turned; fixed in v0.6.0 (`P.plainLook`, simulated); TEST-PLAN DC3 | RM-26 |
 | Cry of Fear Monsters | 3813406470 | Check needed | also uses zombies; DC3, DC4 | – |
 | Aegis, Daily Challenges, New Music | 3766508989, 3752111970, 3739256725 | Check needed | same tile functions, each passes the question on (read 2026-12-31); DC8 | – |
-| Project Viewpoint | 3809306528 | Check needed | 3D Angels passed in single player (batch 42); the Mimic in it: batch 53, DC1 | RM-8, RM-35 |
+| Project Viewpoint | 3809306528 | Check needed | 3D Angels passed in single player (batch 42); the Mimic in it: batch 53 passed but for VM1, batch 57, DC1 | RM-8, RM-35, RM-39 |
 | Guns of Marz, True Ballistics, Real Limbs, Tripping Zombies | – | Check needed | DC5 | – |

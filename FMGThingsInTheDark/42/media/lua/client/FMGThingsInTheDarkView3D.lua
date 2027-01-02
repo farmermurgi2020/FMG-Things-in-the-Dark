@@ -45,7 +45,7 @@ function V.now()
 end
 
 -- Hills: Viewpoint can raise the ground, in floors.
-local function rise(x, y)
+function V.rise(x, y)
     local f = Viewpoint and Viewpoint.Addons and Viewpoint.Addons.terrainHeight
     return f and f(x, y) or 0
 end
@@ -64,7 +64,7 @@ function V.spot(x, y, z)
     if not V.on() then return isoToScreenX(0, x, y, z), isoToScreenY(0, x, y, z), 128 / getCore():getZoom(0) end
     local c = V.now()
     if c == nil then return nil end
-    local sx, sy, s, deep = V.project(c, x, y, z + rise(x, y))
+    local sx, sy, s, deep = V.project(c, x, y, z + V.rise(x, y))
     if sx == nil then return nil end
     return sx, sy, s * V.TILE, deep
 end
@@ -75,7 +75,7 @@ local CORNERS = { { -2, 0 }, { 0, -2 }, { 2, 0 }, { 0, 2 } }
 function V.flat(ui, tex, x, y, z, size, a)
     local c = V.now()
     if c == nil or tex == nil or a <= 0 then return false end
-    local q, up = {}, rise(x, y)
+    local q, up = {}, V.rise(x, y)
     for _, k in ipairs(CORNERS) do
         local sx, sy = V.project(c, x + k[1] * size, y + k[2] * size, z + up)
         if sx == nil then return false end

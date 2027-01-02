@@ -16,6 +16,7 @@ const four=(k)=>w.flatMap(l=>[0,1,2,3].map(j=>l[j]?l[j][k]:0)),pal=P.flatMap(p=>
 const ints=[P.length,n,d.f.length],f1=d.uv.flat(),i2=d.f.flat(),f2=[...d.rest.flat(),...d.normal.flat(),...four(0),...four(1)];
 const b=Buffer.alloc(4*(3+f1.length+i2.length+f2.length+pal.length));let o=0;
 const f=x=>{b.writeFloatLE(x,o);o+=4},i=x=>{b.writeInt32LE(x,o);o+=4};ints.forEach(i);f1.forEach(f);i2.forEach(i);f2.forEach(f);pal.forEach(f);fs.writeFileSync(process.argv[1]+".bin",b)' "$OUT.json"
+[ -z "${PLAIN:-}" ] || node tools/sim/glow.js "$OUT.json" "$OUT.glow"     # what the mod draws on its face in Viewpoint
 cd "$GAME"
-"$JDK/bin/java" --enable-native-access=ALL-UNNAMED -cp projectzomboid.jar "$ROOT/tools/sim/Shade.java" "$M/shaders" "$OUT.json.bin" "$M/textures/fmg_titd_mimicprobe/FMGTitDMimicProbeSkin.png" "$OUT"
-rm -f "$OUT.json" "$OUT.json.bin"
+"$JDK/bin/java" --enable-native-access=ALL-UNNAMED -cp projectzomboid.jar "$ROOT/tools/sim/Shade.java" "$M/shaders" "$OUT.json.bin" "$M/textures/fmg_titd_mimicprobe/FMGTitDMimicProbeSkin.png" "$OUT" "$ROOT/tools/sim"
+rm -f "$OUT.json" "$OUT.json.bin" "$OUT.glow"
